@@ -260,6 +260,35 @@ quadruple_bond = "Четверные связи не поддерживаютс�
 unknown_labels = "Некоторые метки нельзя записать в SMILES: {labels}"
 label_separator = ", "
 
+[thermo.row]
+heading = "Физические свойства"
+computing = "Вычисление…"
+copy_tip = "Копировать физические свойства"
+copied = "Скопировано"
+unsupported = "— (не поддерживается: {reason})"
+note = "Оценки GC-PC-SAFT (feos, группы Sauer et al. 2014), а не измеренные значения"
+groups = "Группы: {groups}"
+critical_temperature = "Критическая температура"
+critical_pressure = "Критическое давление"
+critical_density = "Критическая плотность"
+boiling_point = "Нормальная температура кипения"
+vapor_pressure = "Давление пара при 25 °C"
+liquid_density = "Плотность жидкости при 25 °C"
+enthalpy_of_vaporization = "Энтальпия испарения при 25 °C"
+supercritical = "сверхкритическое"
+not_converged = "не сошлось"
+
+[thermo.error]
+several_molecules = "Выберите одну молекулу"
+charged = "Заряженные атомы не поддерживаются"
+radical = "Радикалы не поддерживаются"
+elements = "В методе нет групп для {elements}"
+uncovered = "Ни одна группа метода не подходит для некоторых атомов {elements}"
+overlap = "Группы перекрываются"
+too_small = "Слишком мала для метода групповых вкладов"
+list_separator = ", "
+internal = "Внутренняя ошибка расчёта"
+
 [properties]
 collapse = "Свернуть панель"
 expand = "Открыть панель «{title}»"

@@ -52,6 +52,12 @@ acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9
 # Pure Rust (ports of RDKit's, BSD-3-Clause). Pinned to a tag: not on crates.io.
 molecule_optimizer_rs = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", tag = "v0.2.1" }
 
+# The 解析 panel's physical-property estimates (see `src/thermo/`): homosegmented
+# group-contribution PC-SAFT (Sauer et al. 2014) through feos. MIT OR Apache-2.0. Only the
+# `pcsaft` model; `quantity` is feos's SI-unit type and must be the version feos uses.
+feos = { version = "0.11.0", default-features = false, features = ["pcsaft"] }
+quantity = "0.16.0"
+
 # Only used to decode the embedded window icon, so the heavy default codecs are off.
 image = { version = "0.25.10", default-features = false, features = ["png"] }
 
@@ -129,6 +135,17 @@ CDX/CDXML files.
 # The force fields and the embedder are numeric loops that run tens of times slower unoptimised;
 # optimise them in debug builds and tests too, so Generate, Optimize and scans keep their speed.
 [profile.dev.package.molecule_optimizer_rs]
+opt-level = 3
+
+# The same for feos's equation-of-state solvers (dual numbers and small dense matrices), so the
+# 解析 panel's physical properties come back quickly in debug builds and tests.
+[profile.dev.package.feos]
+opt-level = 3
+[profile.dev.package.feos-core]
+opt-level = 3
+[profile.dev.package.num-dual]
+opt-level = 3
+[profile.dev.package.quantity]
 opt-level = 3
 
 [profile.release]

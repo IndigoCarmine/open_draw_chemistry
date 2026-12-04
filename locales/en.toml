@@ -402,6 +402,40 @@ unknown_labels = "Some labels cannot be written as SMILES: {labels}"
 # Between labels in unknown_labels (note the trailing space)
 label_separator = ", "
 
+[thermo.row]
+heading = "Physical properties"
+computing = "Computing…"
+copy_tip = "Copy the physical properties"
+copied = "Copied"
+# Shown instead of the values. {reason}: why there are none
+unsupported = "— (not supported: {reason})"
+note = "GC-PC-SAFT estimates (feos, Sauer et al. 2014 groups), not measured values"
+# Tooltip of the note. {groups}: e.g. "2 × CH3, 4 × CH2"
+groups = "Groups: {groups}"
+critical_temperature = "Critical temperature"
+critical_pressure = "Critical pressure"
+critical_density = "Critical density"
+boiling_point = "Normal boiling point"
+vapor_pressure = "Vapour pressure at 25 °C"
+liquid_density = "Liquid density at 25 °C"
+enthalpy_of_vaporization = "Enthalpy of vaporisation at 25 °C"
+supercritical = "supercritical"
+not_converged = "did not converge"
+
+[thermo.error]
+several_molecules = "Select a single molecule"
+charged = "Charged atoms are not supported"
+radical = "Radicals are not supported"
+# {elements}: element symbols, joined by list_separator
+elements = "The method has no groups for {elements}"
+# {elements}: element symbols of the atoms left over, joined by list_separator
+uncovered = "No group of the method fits some {elements} atoms"
+overlap = "The groups overlap"
+too_small = "Too small for the group-contribution method"
+# Between element symbols (note the trailing space)
+list_separator = ", "
+internal = "Internal error in the calculation"
+
 [properties]
 # Tooltip of the button collapsing the right panel
 collapse = "Collapse panel"

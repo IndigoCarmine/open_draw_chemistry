@@ -40,7 +40,7 @@ Windows, macOS and Linux.
 | ✏️ **Draw** | Bonds of every style (wedge, hash, bold, wavy, dative…), element picker, ChemDraw-style right-click menus, fragments, 2D clean-up, undo/redo. Fonts, colours, ring fills and shadows. |
 | 📂 **ChemDraw-compatible** | Open and save `.cdx` / `.cdxml`. Objects the editor can't show yet are kept when you save. |
 | 🏷️ **IUPAC names** | Preferred IUPAC names (2013 recommendations), including E/Z and R/S, rings, spiro and bicyclic systems, and inorganic salts. Alternatives are listed too: functional-class, retained and other systematic names. Copy a name or put it on the page. |
-| 🔬 **Analysis** | Formula, exact mass and molecular weight, isotope pattern (m/z) and elemental analysis of the structures you select. |
+| 🔬 **Analysis** | Formula, exact mass and molecular weight, isotope pattern (m/z) and elemental analysis of the structures you select, and estimates of their critical point, boiling point and 25 °C vapour pressure, liquid density and enthalpy of vaporisation (group-contribution PC-SAFT). |
 | 🧊 **3D** | Generate a 3D model (ETKDG), which respects wedges and expands Ph / OMe. Optimise it with MMFF94, MMFF94s or UFF, build structures of several molecules by soft-core optimization (the interactions between molecules turned up gradually from weak and soft), search its conformers (ETKDG or random torsions; the list sorted by energy, any one applied with a click, all saved as SDF), view and edit it in 3D, and export MOL, SDF, XYZ or PDB. |
 | 🧩 **Assemblies and scans** | Build rings, stacks, helices and crystal lattices from monomers. Check clashes, and measure distances and angles. Run multi-dimensional energy scans, rigid or relaxed, and soft-core optimize an assembly into a new 3D model. |
 | 📝 **Office integration** (Windows) | Edit ChemDraw objects in Word and PowerPoint on a PC without ChemDraw. Copy puts a ChemDraw-compatible structure and a picture on the clipboard. |
@@ -94,6 +94,7 @@ so ChemDraw and Word can still open it.
 - [cdx_file_rs](https://github.com/IndigoCarmine/cdx_file_rs): ChemDraw file codecs
 - [molecule_optimizer_rs](https://github.com/IndigoCarmine/molecule_optimizer_rs): pure-Rust molecular mechanics (UFF, MMFF94 and ETKDG ported from RDKit), used for 3D generation, optimisation and scans, and for reading 3D files
 - [egui](https://github.com/emilk/egui): the UI
+- [feos](https://github.com/feos-org/feos): the PC-SAFT equation of state and the group parameters of Sauer, Stavrou & Gross, *Ind. Eng. Chem. Res.* 2014, 53, 14854 ([doi:10.1021/ie502203w](https://doi.org/10.1021/ie502203w)) behind the physical-property estimates
 
 ## 📄 License
 

@@ -42,7 +42,7 @@ Rust と [egui](https://github.com/emilk/egui) で作られており、Windows�
 | ✏️ **作図** | くさび・破線・太線・波線・配位などあらゆる結合、元素の選択、ChemDraw 風の右クリックメニュー、フラグメント、2D クリーンアップ、元に戻す／やり直し。フォント・色・環の塗りつぶし・影も設定できます。 |
 | 📂 **ChemDraw 互換** | `.cdx` / `.cdxml` を開いて保存。まだ表示できないオブジェクトも、保存時にそのまま残ります。 |
 | 🏷️ **IUPAC 名** | IUPAC 2013 勧告の優先名に対応しています。E/Z・R/S、環・スピロ・二環、無機塩も扱えます。基官能名・慣用名などの別名も一覧でき、名前はコピーしたり図に書き込んだりできます。 |
-| 🔬 **解析** | 分子式、精密質量・分子量、同位体パターン（m/z）、元素分析を、選択した構造について表示します。 |
+| 🔬 **解析** | 分子式、精密質量・分子量、同位体パターン（m/z）、元素分析を、選択した構造について表示します。臨界点、沸点、25 °C の蒸気圧・液体密度・蒸発エンタルピーの推算値（官能基寄与 PC-SAFT）も表示します。 |
 | 🧊 **3D** | 3D モデルを生成します（ETKDG。くさびの立体を反映し、Ph / OMe などの略号を展開）。MMFF94・MMFF94s・UFF で最適化し、ソフトコア最適化（分子間相互作用を弱く柔らかい状態から段階的に強めて複数分子の構造を構築）、配座探索（ETKDG またはランダム二面角。エネルギー順の一覧からクリックで適用、全配座を SDF 保存）を行い、3D で表示・編集して、MOL / SDF / XYZ / PDB に書き出せます。 |
 | 🧩 **集合体とスキャン** | モノマーから環・積層・らせん・結晶格子を組み立てます。原子の衝突を調べ、距離・角度を測れます。多次元のエネルギースキャンは rigid と relaxed の両方に対応し、集合体をソフトコア最適化して新しい 3D モデルにできます。 |
 | 📝 **Office 連携**（Windows） | ChemDraw がない PC でも、Word・PowerPoint に埋め込まれた ChemDraw オブジェクトを編集できます。コピーすると、ChemDraw 互換の構造と図がクリップボードに入ります。 |
@@ -88,6 +88,7 @@ AcaudaOffice は [acauda-embed](https://github.com/IndigoCarmine/acauda-embed) �
 - [cdx_file_rs](https://github.com/IndigoCarmine/cdx_file_rs)：ChemDraw ファイルの読み書き
 - [molecule_optimizer_rs](https://github.com/IndigoCarmine/molecule_optimizer_rs)：純 Rust の分子力学（RDKit から移植した UFF・MMFF94・ETKDG。3D 生成、最適化、スキャン、3D ファイルの読み込み）
 - [egui](https://github.com/emilk/egui)：UI
+- [feos](https://github.com/feos-org/feos)：物性推算の PC-SAFT 状態方程式と、Sauer, Stavrou & Gross（*Ind. Eng. Chem. Res.* 2014, 53, 14854、[doi:10.1021/ie502203w](https://doi.org/10.1021/ie502203w)）の官能基パラメーター
 
 ## 📄 ライセンス
 

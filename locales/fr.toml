@@ -260,6 +260,35 @@ quadruple_bond = "Les liaisons quadruples ne sont pas prises en charge en SMILES
 unknown_labels = "Certaines étiquettes ne peuvent pas s'écrire en SMILES : {labels}"
 label_separator = ", "
 
+[thermo.row]
+heading = "Propriétés physiques"
+computing = "Calcul en cours…"
+copy_tip = "Copier les propriétés physiques"
+copied = "Copié"
+unsupported = "— (non pris en charge : {reason})"
+note = "Estimations GC-PC-SAFT (feos, groupes de Sauer et al. 2014), pas des valeurs mesurées"
+groups = "Groupes : {groups}"
+critical_temperature = "Température critique"
+critical_pressure = "Pression critique"
+critical_density = "Masse volumique critique"
+boiling_point = "Température d’ébullition normale"
+vapor_pressure = "Pression de vapeur à 25 °C"
+liquid_density = "Masse volumique du liquide à 25 °C"
+enthalpy_of_vaporization = "Enthalpie de vaporisation à 25 °C"
+supercritical = "supercritique"
+not_converged = "n’a pas convergé"
+
+[thermo.error]
+several_molecules = "Sélectionnez une seule molécule"
+charged = "Les atomes chargés ne sont pas pris en charge"
+radical = "Les radicaux ne sont pas pris en charge"
+elements = "La méthode n’a pas de groupe pour {elements}"
+uncovered = "Aucun groupe de la méthode ne convient à certains atomes {elements}"
+overlap = "Les groupes se chevauchent"
+too_small = "Trop petite pour la méthode de contribution de groupes"
+list_separator = ", "
+internal = "Erreur interne pendant le calcul"
+
 [properties]
 collapse = "Réduire le panneau"
 expand = "Ouvrir le panneau {title}"

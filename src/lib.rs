@@ -22,6 +22,7 @@ pub mod scan;
 pub mod smiles;
 pub mod softcore;
 pub mod theme;
+pub mod thermo;
 pub mod three_d;
 pub mod ui;
 pub mod update;
