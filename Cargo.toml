@@ -49,8 +49,8 @@ acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9
 # Molecular mechanics (see `src/three_d/engine.rs` and `src/scan/energy.rs`): UFF and
 # MMFF94/94s energies and minimisation, and the ETKDG embedding that builds 3D models from the
 # drawing; also reading 3D files and laying a read structure out in 2D (`src/three_d/read.rs`).
-# Pure Rust (ports of RDKit's, BSD-3-Clause). Pinned to a commit (0.4.0, not tagged yet): not on crates.io.
-molecule_optimizer_rs = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", rev = "d5ed8784f09897f9aac6beace9faa5967f963570" }
+# Pure Rust (ports of RDKit's, BSD-3-Clause). Pinned to a tag: not on crates.io.
+molecule_optimizer_rs = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", tag = "v0.4.0" }
 
 # Only used to decode the embedded window icon, so the heavy default codecs are off.
 image = { version = "0.25.10", default-features = false, features = ["png"] }
