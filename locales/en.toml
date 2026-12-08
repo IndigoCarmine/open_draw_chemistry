@@ -1446,6 +1446,12 @@ relax = "Relax the other degrees of freedom"
 relax_tip = "At every point, hold the scanned parameters (and the restraints set in the 3D view) and optimize everything else, then take the energy of the optimized structure. Each point starts from its neighbor's optimized structure. Much slower than a single-point scan"
 # The checkbox's hover text in the assembly view: each molecule's centroid and orientation are held while all its atoms relax.
 relax_assembly_tip = "At every point, keep each molecule's centroid and orientation where the scanned parameters place it while all of its atoms relax (bond lengths, angles and the whole shape), then take the energy of the optimized structure. Each point starts from its neighbor's optimized shapes, and from the rigid structure too if that ends no lower. Clicking a point sets its parameters in the design; the optimized shapes are not kept. Much slower than a single-point scan"
+# Next to the relax checkbox: the most minimiser iterations per point of a relaxed scan.
+max_iterations = "Max iterations per point"
+# Hover text of max_iterations.
+max_iterations_tip = "The most optimization steps each point may take. Raise it when points of a large structure do not converge (ringed in the plot); the scan takes longer"
+# Button putting max_iterations back to its default.
+max_iterations_reset = "Default"
 # Replaces "summary" when relaxing; {total}: number of grid points; {atoms}: number of atoms; {unit}: energy unit.
 summary_relaxed = "Points: {total} · atoms: {atoms} · optimized at each point with the scanned parameters held ({unit})"
 # Shown when some relaxed points ran out of optimization steps before converging.

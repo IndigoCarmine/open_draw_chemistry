@@ -18,6 +18,7 @@ use crate::scan::run::format_duration;
 use crate::scan::source::{Point, Source};
 use crate::scan::{self, Axis, Param, Reduce, Run, Scan};
 use crate::theme;
+use crate::three_d::RESTRAINED_OPTIMIZE_STEPS;
 use crate::three_d::{ForceField, Solvation, edit};
 
 /// What a scan varies, following the view it is opened from.
@@ -97,6 +98,9 @@ pub struct ScanWindow {
     solvation: Option<Solvation>,
     /// Minimise everything but the scanned parameters at every point (the 3D model only).
     relax: bool,
+    /// The most minimiser iterations per point of a relaxed scan; [`RESTRAINED_OPTIMIZE_STEPS`]
+    /// until changed. Large structures can need more to converge.
+    max_steps: Option<u32>,
     /// Show the energy relative to the lowest point (ΔE).
     relative: bool,
     colors: ColorRange,
@@ -106,6 +110,17 @@ pub struct ScanWindow {
     view: ViewForm,
     /// The section last plotted of such a scan.
     sections: SectionCache,
+}
+
+/// The fewest and the most minimiser iterations per point the window lets a relaxed scan take.
+const MIN_RELAX_STEPS: u32 = 100;
+const MAX_RELAX_STEPS: u32 = 1_000_000;
+
+impl ScanWindow {
+    /// The most minimiser iterations per point of a relaxed scan.
+    fn steps(&self) -> u32 {
+        self.max_steps.unwrap_or(RESTRAINED_OPTIMIZE_STEPS)
+    }
 }
 
 /// Which axes of a scan of three or more are plotted, and how each other one is reduced.
@@ -584,6 +599,30 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanWindow, doc: &mut Document, target: Ta
     {
         win.relax = relax;
     }
+    if relax {
+        let mut steps = win.steps();
+        ui.horizontal(|ui| {
+            ui.label(t!("scan.window.max_iterations"));
+            let changed = ui
+                .add(
+                    egui::DragValue::new(&mut steps)
+                        .range(MIN_RELAX_STEPS..=MAX_RELAX_STEPS)
+                        .speed(50.0),
+                )
+                .on_hover_text(t!("scan.window.max_iterations_tip"))
+                .changed();
+            if changed {
+                win.max_steps = Some(steps);
+            }
+            if win.max_steps.is_some()
+                && ui
+                    .small_button(t!("scan.window.max_iterations_reset"))
+                    .clicked()
+            {
+                win.max_steps = None;
+            }
+        });
+    }
 
     let axes: Vec<Axis> = win.axes.iter().filter_map(AxisForm::axis).collect();
     let all_set = axes.len() == win.axes.len();
@@ -616,7 +655,7 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanWindow, doc: &mut Document, target: Ta
     if let Some(why) = &refused {
         ui.label(RichText::new(why).color(warn_color(ui)));
     } else if relax && all_set {
-        ui.label(relax_estimate(ui, atoms, total));
+        ui.label(relax_estimate(ui, atoms, total, win.steps()));
     }
 
     ui.horizontal(|ui| {
@@ -714,8 +753,8 @@ fn axis_row(
 
 /// How long a relaxed scan of `atoms` atoms and `points` points should take, before it starts:
 /// a warning, saying how long Cancel takes, from [`scan::LONG_RELAX`] on.
-fn relax_estimate(ui: &egui::Ui, atoms: usize, points: usize) -> RichText {
-    let [low, high] = scan::relax_estimate(atoms, points);
+fn relax_estimate(ui: &egui::Ui, atoms: usize, points: usize, steps: u32) -> RichText {
+    let [low, high] = scan::relax_estimate(atoms, points, steps);
     let (low_text, high_text) = (format_duration(low), format_duration(high));
     if high >= scan::LONG_RELAX {
         let cancel = format_duration(scan::relax_cancel_latency(atoms));
@@ -761,7 +800,11 @@ fn start(
         }
     };
     let started = if relax {
-        Run::start_relaxed(source, axes, ff, solvation, Relax::new(restraints))
+        let relax = Relax {
+            steps: win.steps(),
+            ..Relax::new(restraints)
+        };
+        Run::start_relaxed(source, axes, ff, solvation, relax)
     } else {
         Run::start(source, axes, ff, solvation)
     };
@@ -1940,7 +1983,18 @@ mod tests {
             );
             assert!(text.contains("optimized at each point"), "{text}");
             assert!(text.contains("1 point did not converge"), "{text}");
+            assert!(text.contains("Max iterations per point"), "{text}");
         }
+        // The iteration budget is the restrained default until set, and set for large structures.
+        assert_eq!(win.steps(), RESTRAINED_OPTIMIZE_STEPS);
+        win.max_steps = Some(40_000);
+        assert_eq!(win.steps(), 40_000);
+        let text = frame(&mut win, &mut doc, ViewMode::ThreeD, false);
+        assert!(text.contains("Default"), "a reset is offered: {text}");
+        win.relax = false;
+        let text = frame(&mut win, &mut doc, ViewMode::ThreeD, false);
+        assert!(!text.contains("Max iterations per point"), "{text}");
+        win.relax = true;
         // From the assembly view too: the molecules' shapes relax at each point.
         let text = frame(&mut win, &mut doc, ViewMode::Assembly, false);
         assert!(
