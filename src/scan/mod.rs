@@ -99,11 +99,20 @@ pub const RELAX_SEGMENT_SECONDS_PER_ATOM2: f64 = 1.0e-6;
 /// starts.
 pub const LONG_RELAX: Duration = Duration::from_secs(10 * 60);
 
-/// How long a relaxed scan of `atoms` atoms and `points` points should take: at the fastest
-/// and at the slowest rate of [`RELAX_SECONDS_PER_ATOM2`].
-pub fn relax_estimate(atoms: usize, points: usize) -> [Duration; 2] {
+/// How long a relaxed scan of `atoms` atoms and `points` points, each given at most `steps`
+/// minimiser iterations, should take: at the fastest and at the slowest rate of
+/// [`RELAX_SECONDS_PER_ATOM2`]. Those rates were measured with the default budget
+/// ([`crate::three_d::RESTRAINED_OPTIMIZE_STEPS`]); a larger budget lets points that would have
+/// stopped unconverged run on, so the slowest end grows with it (the fastest does not: points
+/// that converge early take no longer).
+pub fn relax_estimate(atoms: usize, points: usize, steps: u32) -> [Duration; 2] {
     let work = relax_work(atoms, points);
-    RELAX_SECONDS_PER_ATOM2.map(|rate| Duration::from_secs_f64(work * rate))
+    let longer = (f64::from(steps) / f64::from(crate::three_d::RESTRAINED_OPTIMIZE_STEPS)).max(1.0);
+    let [fast, slow] = RELAX_SECONDS_PER_ATOM2;
+    [
+        Duration::from_secs_f64(work * fast),
+        Duration::from_secs_f64(work * slow * longer),
+    ]
 }
 
 /// How long Cancel can take to stop a relaxed scan of `atoms` atoms: one minimiser segment.
@@ -837,18 +846,31 @@ mod tests {
     /// The estimate warns of a long run (and how long Cancel takes) before it starts.
     #[test]
     fn the_relaxed_estimate_grows_as_atoms_squared_times_points() {
-        let [low, high] = relax_estimate(100, 10);
-        let [low4, high4] = relax_estimate(200, 10);
+        const D: u32 = crate::three_d::RESTRAINED_OPTIMIZE_STEPS;
+        let [low, high] = relax_estimate(100, 10, D);
+        let [low4, high4] = relax_estimate(200, 10, D);
         assert!((low4.as_secs_f64() / low.as_secs_f64() - 4.0).abs() < 1e-9);
         assert!((high4.as_secs_f64() / high.as_secs_f64() - 4.0).abs() < 1e-9);
-        let [_, double] = relax_estimate(100, 20);
+        let [_, double] = relax_estimate(100, 20, D);
         assert!((double.as_secs_f64() / high.as_secs_f64() - 2.0).abs() < 1e-9);
         assert!(
-            relax_estimate(32, 13)[1] < LONG_RELAX,
+            relax_estimate(32, 13, D)[1] < LONG_RELAX,
             "butane-sized: short"
         );
-        assert!(relax_estimate(500, 100)[1] > LONG_RELAX, "warned");
+        assert!(relax_estimate(500, 100, D)[1] > LONG_RELAX, "warned");
         assert!(relax_cancel_latency(500) < Duration::from_secs(30));
         assert!(relax_cancel_latency(500) > relax_cancel_latency(100));
+    }
+
+    /// A larger iteration budget lengthens the slowest estimate in proportion; a smaller one
+    /// leaves the estimate as it is.
+    #[test]
+    fn the_relaxed_estimate_grows_with_the_iteration_budget() {
+        const D: u32 = crate::three_d::RESTRAINED_OPTIMIZE_STEPS;
+        let [low, high] = relax_estimate(100, 10, D);
+        let [low3, high3] = relax_estimate(100, 10, 3 * D);
+        assert_eq!(low, low3);
+        assert!((high3.as_secs_f64() / high.as_secs_f64() - 3.0).abs() < 1e-9);
+        assert_eq!(relax_estimate(100, 10, D / 2), [low, high]);
     }
 }
