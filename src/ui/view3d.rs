@@ -58,6 +58,8 @@ const LABEL_BACK: Color32 = Color32::from_rgba_premultiplied(0x14, 0x12, 0x10, 0
 #[serde(default)]
 pub struct View3d {
     pub style: Style3d,
+    /// A thin dark rim around every atom (not in wireframe, which draws none).
+    pub outline: bool,
     /// Show atom numbers on every atom, not only the picked ones.
     pub numbers: bool,
     /// Which hydrogen bonds and π-stacks are drawn.
@@ -283,6 +285,10 @@ pub fn edit_panel(
                     ui.selectable_value(&mut view.style, style, style.label());
                 }
             });
+        ui.add_enabled(
+            view.style != Style3d::Wireframe,
+            egui::Checkbox::new(&mut view.outline, t!("three_d.view.outline")),
+        );
         ui.toggle_value(&mut view.numbers, t!("three_d.view.atom_numbers"))
             .on_hover_text(t!("three_d.view.atom_numbers_tip"));
     });
@@ -407,6 +413,7 @@ fn viewer(ui: &mut egui::Ui, doc: &mut Document, view: &mut View3d, render_state
     };
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
     viewport.set_style(view.style);
+    viewport.set_outline(view.outline);
     viewport.set_background(theme::DARK_SURFACE);
     viewport.sync(Some(model));
     // With Ctrl held a drag draws the selection rectangle instead of turning the view; with

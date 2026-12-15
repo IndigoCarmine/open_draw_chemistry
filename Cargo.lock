@@ -2355,7 +2355,7 @@ dependencies = [
 [[package]]
 name = "moleucle_3dview_rs"
 version = "0.14.0"
-source = "git+https://github.com/IndigoCarmine/moleucle_3dview_rs?rev=bfded930e4afcd69122bde95e946b04691a0090a#bfded930e4afcd69122bde95e946b04691a0090a"
+source = "git+https://github.com/IndigoCarmine/moleucle_3dview_rs?rev=d887a73036f1d145c00f938622b3ae8bf88ef4cd#d887a73036f1d145c00f938622b3ae8bf88ef4cd"
 dependencies = [
  "bytemuck",
  "eframe",
