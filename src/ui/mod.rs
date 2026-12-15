@@ -87,12 +87,37 @@ impl ViewMode {
         self == ViewMode::TwoD
     }
 
-    /// Whether `command` acts on what this view shows. The drawing's own commands (cleanup)
-    /// would change the hidden drawing from the 3D or assembly view, so they do not apply there.
+    /// Whether `command` acts on what this view shows. The drawing's own commands (paste, and
+    /// the 構造, 書式 and 反応 menus' items, tools included) would change the hidden drawing
+    /// from the 3D or assembly view, so they do not apply there: the menus grey them out and
+    /// [`crate::app`] ignores them. Copy copies the 3D view in the 3D view, but the hidden
+    /// drawing in the assembly view.
     pub fn applies(self, command: &Command) -> bool {
         match command {
-            Command::ToggleCleanup => self.is_drawing(),
-            Command::SetStyle3d(_) => !self.is_drawing(),
+            Command::SetStyle3d(_) | Command::SetOutline(_) => !self.is_drawing(),
+            Command::Copy => !self.is_assembly(),
+            Command::Paste
+            | Command::ToggleCleanup
+            | Command::CopyIupacName
+            | Command::InsertIupacName
+            | Command::RotateSelection
+            | Command::FlipSelection
+            | Command::Rotate3dTool
+            | Command::Bracket(_)
+            | Command::BracketShape(_)
+            | Command::ArrowTool(_)
+            | Command::TextTool
+            | Command::CurlyTool(_)
+            | Command::FlipCurlyArrows
+            | Command::ResetCurlyArrows
+            | Command::InsertReactionTable
+            | Command::FillRing(_)
+            | Command::ClearRingFill
+            | Command::LineColor(_)
+            | Command::LineWidth(_)
+            | Command::TextColor(_)
+            | Command::Shadow(_)
+            | Command::TextFormat(_) => self.is_drawing(),
             _ => true,
         }
     }
@@ -103,6 +128,8 @@ pub enum Command {
     New,
     Open,
     OpenPath(PathBuf),
+    /// Save the active document; in the assembly view, its assembly, as
+    /// [`Command::AssemblySave`] does.
     Save,
     SaveAs,
     Export(Export),
@@ -122,6 +149,9 @@ pub enum Command {
     ToggleCleanup,
     /// Show the 3D model (in the 3D view) or the assembly (in the assembly view) in this style.
     SetStyle3d(viewport3d::Style3d),
+    /// Rim the atoms of the 3D model (in the 3D view) or of the assembly (in the assembly
+    /// view), or not.
+    SetOutline(bool),
     /// IUPAC 名をコピー: copy the name of the selected structures (or the whole drawing).
     CopyIupacName,
     /// IUPAC 名をテキストとして挿入: put that name on the page under the structures.

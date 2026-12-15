@@ -51,6 +51,7 @@ assembly_created = "已以“{name}”（{n} 个原子）为单体创建组装�
 monomer_added = "已添加单体“{name}”（{n} 个原子）"
 load_failed = "无法读取 {path}：{error}"
 no_assembly_to_export = "没有可导出的组装体"
+no_assembly_to_save = "没有可保存的组装体"
 write_failed = "无法导出：{error}"
 assembly_exported = "已导出到 {path}（分子：{molecules}，原子：{atoms}）"
 assembly_saved = "已将组装体保存到 {path}"

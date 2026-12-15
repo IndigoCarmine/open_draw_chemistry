@@ -631,13 +631,21 @@ fn conformation_to_2d_button(
         refusal.is_none(),
         egui::Button::new(t!("three_d.to_2d.menu")),
     );
-    let button = match refusal {
-        Some(why) => button.on_disabled_hover_text(why.to_string()),
-        None => button.on_hover_text(t!("three_d.to_2d.tip")),
-    };
-    if button.clicked() {
+    if conformation_to_2d_tip(button, refusal).clicked() {
         out.push(Command::ConformationTo2d);
         ui.close();
+    }
+}
+
+/// A 配座を保ったまま2Dへ button's tip: why it cannot be done when it is greyed out
+/// (`refusal`), what it does otherwise. The panel's button and the toolbar's both show it.
+pub fn conformation_to_2d_tip(
+    button: egui::Response,
+    refusal: Option<three_d::to_2d::Refusal>,
+) -> egui::Response {
+    match refusal {
+        Some(why) => button.on_disabled_hover_text(why.to_string()),
+        None => button.on_hover_text(t!("three_d.to_2d.tip")),
     }
 }
 

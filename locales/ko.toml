@@ -54,6 +54,7 @@ assembly_created = "‘{name}’(원자 {n}개)을(를) 단량체로 집합체�
 monomer_added = "단량체 ‘{name}’(원자 {n}개)을(를) 추가했습니다"
 load_failed = "읽을 수 없습니다: {path} ({error})"
 no_assembly_to_export = "내보낼 집합체가 없습니다"
+no_assembly_to_save = "저장할 집합체가 없습니다"
 write_failed = "내보낼 수 없습니다: {error}"
 assembly_exported = "내보냈습니다: {path} (분자 {molecules}개, 원자 {atoms}개)"
 assembly_saved = "집합체를 저장했습니다: {path}"

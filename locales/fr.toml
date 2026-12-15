@@ -45,6 +45,7 @@ assembly_created = { one = "Assemblage créé avec « {name} » ({n} atome) co
 monomer_added = { one = "Monomère « {name} » ajouté ({n} atome)", many = "Monomère « {name} » ajouté ({n} d'atomes)", other = "Monomère « {name} » ajouté ({n} atomes)" }
 load_failed = "Impossible de lire {path} : {error}"
 no_assembly_to_export = "Aucun assemblage à exporter"
+no_assembly_to_save = "Aucun assemblage à enregistrer"
 write_failed = "Impossible d'exporter : {error}"
 assembly_exported = "Exporté vers {path} (molécules : {molecules}, atomes : {atoms})"
 assembly_saved = "Assemblage enregistré dans {path}"
