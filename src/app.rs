@@ -650,6 +650,9 @@ impl OpenDrawApp {
             Command::New => self.new_document(),
             Command::Open => self.open_dialog(),
             Command::OpenPath(path) => self.open_path(&path),
+            // In the assembly view, Save (the toolbar's, the menu's and Ctrl+S) saves what the
+            // view shows, the assembly, not the hidden drawing.
+            Command::Save if self.view.is_assembly() => self.save_assembly(),
             Command::Save => {
                 if !self.docs.is_empty() {
                     self.save_doc(self.active);
@@ -819,6 +822,10 @@ impl OpenDrawApp {
             Command::SetStyle3d(style) => match self.view {
                 ViewMode::Assembly => self.assembly_view.style = style,
                 _ => self.view3d.style = style,
+            },
+            Command::SetOutline(outline) => match self.view {
+                ViewMode::Assembly => self.assembly_view.outline = outline,
+                _ => self.view3d.outline = outline,
             },
             Command::OpenScan => self.scan_window.open = true,
             Command::OpenConformers => self.conformer_window.open = true,
@@ -1033,8 +1040,13 @@ impl OpenDrawApp {
         };
     }
 
+    /// 集合体を保存: ask where to save the active document's assembly, then save it there.
     fn save_assembly(&mut self) {
         let Some(doc) = self.active_doc() else { return };
+        if doc.assembly.is_empty() {
+            self.status = t!("app.status.no_assembly_to_save").to_owned();
+            return;
+        }
         let Some(path) = rfd::FileDialog::new()
             .add_filter(t!("dialog.filter.assembly"), &[assembly::file::EXTENSION])
             .set_file_name(format!(
@@ -1046,7 +1058,13 @@ impl OpenDrawApp {
         else {
             return;
         };
-        self.status = match assembly::file::save(&path, &doc.assembly.design) {
+        self.save_assembly_to(&path);
+    }
+
+    /// Save the active document's assembly as the `.odasm` file at `path`.
+    fn save_assembly_to(&mut self, path: &Path) {
+        let Some(doc) = self.active_doc() else { return };
+        self.status = match assembly::file::save(path, &doc.assembly.design) {
             Ok(()) => t!("app.status.assembly_saved", path = path.display()),
             Err(e) => t!("app.status.assembly_save_failed", error = e),
         };
@@ -1186,14 +1204,24 @@ impl OpenDrawApp {
                         })
                 }),
             can_export_3d: has_model,
-            can_conformation_to_2d: self.active_doc().is_some_and(|d| {
-                three_d::to_2d::availability(&d.three_d, &d.editor.molecule).is_ok()
-            }),
+            // Without a document there is no model, as the right panel says.
+            to_2d_refusal: match self.active_doc() {
+                Some(d) => three_d::to_2d::availability(&d.three_d, &d.editor.molecule).err(),
+                None => Some(three_d::to_2d::Refusal::NoModel),
+            },
             can_fit: self.view_has_content(),
             can_save_image: !self.view.is_drawing() && self.view_has_content(),
             style_3d: match self.view {
                 ViewMode::Assembly => self.assembly_view.style,
                 _ => self.view3d.style,
+            },
+            outline_3d: match self.view {
+                ViewMode::Assembly => self.assembly_view.outline,
+                _ => self.view3d.outline,
+            },
+            can_save: match self.active_doc() {
+                Some(doc) if self.view.is_assembly() => !doc.assembly.is_empty(),
+                doc => doc.is_some(),
             },
             can_create_assembly: editor.is_some(),
             language: crate::i18n::language(),
@@ -2418,13 +2446,13 @@ mod tests {
             mol.add_bond(w[0], w[1], chembuider_rs::BondOrder::Single);
         }
         let drawn = app.docs[0].editor.molecule.clone();
-        assert!(!app.menu_state().can_conformation_to_2d, "no model yet");
+        assert!(!app.menu_state().can_conformation_to_2d(), "no model yet");
         app.run(&ctx, Command::Generate3d);
         while app.docs[0].three_d.is_running() {
             std::thread::sleep(std::time::Duration::from_millis(20));
             app.poll_3d(&ctx);
         }
-        assert!(app.menu_state().can_conformation_to_2d, "{}", app.status);
+        assert!(app.menu_state().can_conformation_to_2d(), "{}", app.status);
         let undo = app.docs[0].editor.undo_stack.len();
         app.run(&ctx, Command::ConformationTo2d);
         assert_eq!(app.view, ViewMode::TwoD);
@@ -2438,7 +2466,7 @@ mod tests {
         assert!(doc.editor.molecule.atoms.iter().all(|a| a.z.is_some()));
         assert_ne!(doc.editor.molecule, drawn);
         assert!(!doc.three_d.is_stale(&doc.editor.molecule));
-        assert!(app.menu_state().can_conformation_to_2d);
+        assert!(app.menu_state().can_conformation_to_2d());
 
         let n = app.docs[0]
             .editor
@@ -2449,7 +2477,7 @@ mod tests {
             .molecule
             .add_bond(ids[3], n, chembuider_rs::BondOrder::Single);
         assert!(
-            !app.menu_state().can_conformation_to_2d,
+            !app.menu_state().can_conformation_to_2d(),
             "the drawing changed"
         );
         app.run(&ctx, Command::ConformationTo2d);
@@ -3387,6 +3415,339 @@ mod tests {
         });
         assert_eq!(app.assembly_view.style, Style3d::Spheres);
         assert_eq!(app.view3d.style, Style3d::Wireframe);
+    }
+
+    /// The 3D and assembly toolbars' 輪郭線 sets the outline of what the view shows (the other
+    /// view's stays as it was), as the right panel's does, and is greyed out in wireframe,
+    /// which draws no atoms to outline.
+    #[test]
+    fn the_toolbar_s_outline_follows_the_view_and_the_style() {
+        use crate::ui::viewport3d::Style3d;
+        use egui::accesskit::Toggled;
+
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        let outline = t!("three_d.view.outline");
+
+        app.view = ViewMode::TwoD;
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert!(!h.labels().iter().any(|l| l == outline), "not in 2D");
+
+        app.view = ViewMode::ThreeD;
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert_eq!(h.toggled(outline), Some(Toggled::False));
+            h.click(outline, show);
+        });
+        assert!(app.view3d.outline);
+        assert!(!app.assembly_view.outline);
+
+        app.view = ViewMode::Assembly;
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert_eq!(h.toggled(outline), Some(Toggled::False));
+            h.click(outline, show);
+        });
+        assert!(app.assembly_view.outline);
+        assert!(app.view3d.outline);
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert_eq!(h.toggled(outline), Some(Toggled::True));
+            h.click(outline, show);
+        });
+        assert!(!app.assembly_view.outline);
+        assert!(app.view3d.outline, "the 3D view's stays");
+
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            app.view = view;
+            app.run(&ctx, Command::SetStyle3d(Style3d::Wireframe));
+            let before = (app.view3d.outline, app.assembly_view.outline);
+            on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+                assert!(!h.enabled(outline), "{view:?}");
+                h.click(outline, show);
+            });
+            assert_eq!((app.view3d.outline, app.assembly_view.outline), before);
+        }
+        // The command does nothing to the drawing's view.
+        app.view = ViewMode::TwoD;
+        let before = (app.view3d.outline, app.assembly_view.outline);
+        app.run(&ctx, Command::SetOutline(!before.0));
+        assert_eq!((app.view3d.outline, app.assembly_view.outline), before);
+    }
+
+    /// The 3D toolbar's 配座を保ったまま2Dへ: greyed out with the reason as its tip, as the right
+    /// panel's is (no model, a model not generated from the drawing); offered with what it does
+    /// once the model was generated from the drawing, and it then writes the drawing.
+    #[test]
+    fn the_3d_toolbar_s_to_2d_says_why_it_is_greyed_out() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let mut h = ui::appearance::tests::Harness::new();
+        h.ctx
+            .all_styles_mut(|style| style.interaction.tooltip_delay = 0.0);
+        let mut bars = Bars::default();
+        let to_2d = t!("three_d.to_2d.menu");
+        let has =
+            |h: &ui::appearance::tests::Harness, label: &str| h.labels().iter().any(|l| l == label);
+        app.view = ViewMode::ThreeD;
+
+        // No model; then a model not drawn here.
+        let mol = &mut app.docs[0].editor.molecule;
+        let ids: Vec<u32> = (0..4)
+            .map(|k| mol.add_atom("C".to_owned(), [k as f32 * 1.3, (k % 2) as f32 * 0.75], 0))
+            .collect();
+        for w in ids.windows(2) {
+            mol.add_bond(w[0], w[1], chembuider_rs::BondOrder::Single);
+        }
+        for model in [None, Some(water_model())] {
+            if let Some(model) = model {
+                let drawing = app.docs[0].editor.molecule.clone();
+                app.docs[0].three_d = three_d::Job::with_model(model, &drawing);
+            }
+            let doc = &app.docs[0];
+            let why = three_d::to_2d::availability(&doc.three_d, &doc.editor.molecule)
+                .expect_err("not available")
+                .to_string();
+            assert_eq!(
+                app.menu_state().to_2d_refusal.map(|r| r.to_string()),
+                Some(why.clone())
+            );
+            on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+                assert!(!h.enabled(to_2d));
+                h.hover(to_2d, &mut *show);
+                h.frame(Vec::new(), show);
+                assert!(has(h, &why), "{why} in {:?}", h.labels());
+                assert!(!has(h, t!("three_d.to_2d.tip")));
+            });
+        }
+
+        app.run(&ctx, Command::Generate3d);
+        while app.docs[0].three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.poll_3d(&ctx);
+        }
+        assert_eq!(app.view, ViewMode::ThreeD);
+        assert_eq!(app.menu_state().to_2d_refusal, None, "{}", app.status);
+        let undo = app.docs[0].editor.undo_stack.len();
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert!(h.enabled(to_2d));
+            h.hover(to_2d, &mut *show);
+            h.frame(Vec::new(), &mut *show);
+            assert!(has(h, t!("three_d.to_2d.tip")), "{:?}", h.labels());
+            h.click(to_2d, show);
+        });
+        assert_eq!(app.view, ViewMode::TwoD);
+        assert_eq!(app.docs[0].editor.undo_stack.len(), undo + 1);
+    }
+
+    /// `check` the menu bar, drawn as `app` is, with the menu titled `title` open.
+    fn with_menu_open(
+        app: &OpenDrawApp,
+        title: &str,
+        check: impl FnOnce(&ui::appearance::tests::Harness),
+    ) {
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut appearance = ui::appearance::Appearance::default();
+        let state = app.menu_state();
+        let mut out = Vec::new();
+        let mut show =
+            |ui: &mut egui::Ui| ui::menu::menu_bar(ui, &state, &mut appearance, &mut out);
+        h.frame(Vec::new(), &mut show);
+        h.click(title, &mut show);
+        check(&h);
+    }
+
+    /// Whether the menu item labelled `label` (followed by its shortcut, if it has one) is
+    /// enabled.
+    fn item_enabled(h: &ui::appearance::tests::Harness, label: &str) -> bool {
+        let labels = h.labels();
+        let full = labels
+            .iter()
+            .find(|l| *l == label || l.strip_prefix(label).is_some_and(|s| s.starts_with(' ')))
+            .unwrap_or_else(|| panic!("no item {label:?} in {labels:?}"));
+        h.enabled(full)
+    }
+
+    /// In the assembly view, Save (the toolbar's, the File menu's and Ctrl+S's) saves what the
+    /// view shows, the assembly, as 集合体を保存 does, and says so; it is greyed out with no
+    /// assembly, and never writes the hidden drawing. The other views' save the document.
+    #[test]
+    fn save_in_the_assembly_view_saves_the_assembly() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let dir = std::env::temp_dir().join(format!("odc-assembly-save-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let drawing_file = dir.join("drawing.cdxml");
+        app.docs[0].path = Some(drawing_file.clone());
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        let save_assembly = t!("assembly.export.save");
+        let bar_save = format!("{save_assembly} (Ctrl+S)");
+
+        // No assembly yet: greyed out, and Ctrl+S (Save) says there is nothing to save.
+        app.view = ViewMode::Assembly;
+        assert!(!app.menu_state().can_save);
+        on_toolbar(&mut h, &mut app, &mut bars, |h, _| {
+            // A greyed-out icon button is not in the accessibility tree.
+            assert!(!h.labels().contains(&bar_save));
+        });
+        with_menu_open(&app, t!("menu.file.title"), |h| {
+            assert!(!item_enabled(h, save_assembly));
+            let document_save = format!("{} Ctrl+S", t!("menu.file.save"));
+            assert!(!h.labels().contains(&document_save));
+        });
+        app.run(&ctx, Command::Save);
+        assert_eq!(app.status, t!("app.status.no_assembly_to_save"));
+        assert!(!drawing_file.exists(), "the drawing is not saved");
+
+        // With an assembly: offered, and what it writes is the assembly.
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&ctx, Command::CreateAssembly);
+        assert_eq!(app.view, ViewMode::Assembly);
+        on_toolbar(&mut h, &mut app, &mut bars, |h, _| {
+            assert!(h.enabled(&bar_save));
+        });
+        with_menu_open(&app, t!("menu.file.title"), |h| {
+            assert!(item_enabled(h, save_assembly));
+        });
+        let odasm = dir.join("drawing_assembly.odasm");
+        app.save_assembly_to(&odasm);
+        let saved = assembly::file::open(&odasm).unwrap();
+        assert_eq!(saved, app.docs[0].assembly.design);
+        assert!(!drawing_file.exists(), "the drawing is not saved");
+
+        // The 3D view's and the drawing's Save saves the document, under its own label.
+        for view in [ViewMode::ThreeD, ViewMode::TwoD] {
+            app.view = view;
+            let bar_save = format!("{} (Ctrl+S)", t!("toolbar.save"));
+            on_toolbar(&mut h, &mut app, &mut bars, |h, _| {
+                assert!(h.enabled(&bar_save));
+            });
+            with_menu_open(&app, t!("menu.file.title"), |h| {
+                assert!(item_enabled(h, t!("menu.file.save")));
+            });
+        }
+        app.run(&ctx, Command::Save);
+        assert!(drawing_file.exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The menu items that act on the drawing (Paste, the 構造, 書式 and 反応 menus' items and
+    /// the tools they pick) are greyed out in the 3D and assembly views, where each one is a
+    /// no-op: the hidden drawing, its selection, history and tool stay as they were. Copy
+    /// copies the 3D view in the 3D view, and is greyed out in the assembly view; the 3D menu,
+    /// files and export stay.
+    #[test]
+    fn the_drawing_s_menu_items_are_greyed_out_and_ignored_outside_it() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let [c1, c2, ..] = draw_two_molecules(&mut app);
+        // Two atoms with one bond leaving them: something to turn and to flip.
+        app.docs[0].editor.selected_atoms.extend([c1, c2]);
+        let drawing_items = [
+            (t!("menu.edit.title"), vec![t!("menu.edit.paste")]),
+            (
+                t!("menu.structure.title"),
+                vec![
+                    t!("menu.structure.cleanup"),
+                    t!("menu.structure.copy_iupac"),
+                    t!("menu.structure.insert_iupac"),
+                    t!("menu.structure.rotate"),
+                    t!("menu.structure.flip"),
+                    t!("menu.structure.rotate_3d"),
+                    t!("menu.structure.bracket_sru"),
+                    t!("menu.structure.bracket_kind"),
+                ],
+            ),
+            (
+                t!("menu.format.title"),
+                vec![
+                    t!("format.line_color"),
+                    t!("format.line_width"),
+                    t!("format.text_color"),
+                    t!("format.shadow"),
+                ],
+            ),
+            (
+                t!("menu.reaction.title"),
+                vec![
+                    t!("menu.reaction.add_arrow"),
+                    t!("menu.reaction.add_equilibrium_arrow"),
+                    t!("menu.reaction.conditions_text"),
+                    t!("menu.reaction.add_curly_arrow"),
+                    t!("menu.reaction.add_fishhook_arrow"),
+                    t!("menu.reaction.flip_curly_arrow"),
+                    t!("menu.reaction.reset_curly_arrow"),
+                    t!("menu.reaction.insert_table"),
+                ],
+            ),
+        ];
+        let kept = [
+            (
+                t!("menu.file.title"),
+                vec![
+                    t!("menu.file.new"),
+                    t!("menu.file.save_as"),
+                    t!("menu.file.export"),
+                ],
+            ),
+            (
+                "3D",
+                vec![
+                    t!("menu.three_d.generate"),
+                    t!("menu.three_d.parameter_scan"),
+                    t!("menu.three_d.conformer_search"),
+                    t!("menu.three_d.create_assembly"),
+                ],
+            ),
+        ];
+        for view in ViewMode::ALL {
+            app.view = view;
+            for (menu, items) in &drawing_items {
+                with_menu_open(&app, menu, |h| {
+                    for item in items {
+                        assert_eq!(
+                            item_enabled(h, item),
+                            view.is_drawing(),
+                            "{item} in {view:?}"
+                        );
+                    }
+                });
+            }
+            for (menu, items) in &kept {
+                with_menu_open(&app, menu, |h| {
+                    for item in items {
+                        assert!(item_enabled(h, item), "{item} in {view:?}");
+                    }
+                });
+            }
+            with_menu_open(&app, t!("menu.edit.title"), |h| {
+                let copy = t!("menu.edit.copy");
+                assert_eq!(item_enabled(h, copy), !view.is_assembly(), "{view:?}");
+            });
+        }
+
+        let snapshot = |app: &OpenDrawApp| {
+            let editor = &app.docs[0].editor;
+            (
+                editor.molecule.clone(),
+                editor.selected_atoms.clone(),
+                editor.undo_stack.len(),
+                editor.tool.clone(),
+                editor.is_cleaning(),
+                app.status.clone(),
+            )
+        };
+        let before = snapshot(&app);
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            app.view = view;
+            for command in ui::menu::tests::drawing_commands() {
+                app.run(&ctx, command.clone());
+                assert!(snapshot(&app) == before, "{command:?} in {view:?}");
+                assert_eq!(app.view, view);
+            }
+        }
     }
 
     /// The drawing's shortcuts and commands do not reach the hidden drawing from the 3D or

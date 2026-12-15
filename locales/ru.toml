@@ -45,6 +45,7 @@ assembly_created = { one = "Создан ансамбль с мономером 
 monomer_added = { one = "Добавлен мономер «{name}» ({n} атом)", few = "Добавлен мономер «{name}» ({n} атома)", many = "Добавлен мономер «{name}» ({n} атомов)", other = "Добавлен мономер «{name}» ({n} атома)" }
 load_failed = "Не удалось прочитать {path}: {error}"
 no_assembly_to_export = "Нет ансамбля для экспорта"
+no_assembly_to_save = "Нет ансамбля для сохранения"
 write_failed = "Не удалось экспортировать: {error}"
 assembly_exported = "Экспортировано в {path} (молекул: {molecules}, атомов: {atoms})"
 assembly_saved = "Ансамбль сохранён в {path}"

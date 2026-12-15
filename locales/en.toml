@@ -83,6 +83,7 @@ assembly_created = { one = "Created an assembly with “{name}” ({n} atom) as 
 monomer_added = { one = "Added monomer “{name}” ({n} atom)", other = "Added monomer “{name}” ({n} atoms)" }
 load_failed = "Could not read {path}: {error}"
 no_assembly_to_export = "There is no assembly to export"
+no_assembly_to_save = "There is no assembly to save"
 write_failed = "Could not export: {error}"
 # {molecules} and {atoms} are counts of the exported assembly.
 assembly_exported = "Exported to {path} (molecules: {molecules}, atoms: {atoms})"

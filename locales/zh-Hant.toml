@@ -54,6 +54,7 @@ assembly_created = "已以「{name}」（{n} 個原子）為單體建立組裝�
 monomer_added = "已新增單體「{name}」（{n} 個原子）"
 load_failed = "無法讀取 {path}：{error}"
 no_assembly_to_export = "沒有可匯出的組裝體"
+no_assembly_to_save = "沒有可儲存的組裝體"
 write_failed = "無法匯出：{error}"
 assembly_exported = "已匯出至 {path}（分子：{molecules}，原子：{atoms}）"
 assembly_saved = "已將組裝體儲存至 {path}"

@@ -49,6 +49,7 @@ assembly_created = { one = "Montagem criada com “{name}” ({n} átomo) como m
 monomer_added = { one = "Monômero “{name}” adicionado ({n} átomo)", other = "Monômero “{name}” adicionado ({n} átomos)" }
 load_failed = "Não foi possível ler {path}: {error}"
 no_assembly_to_export = "Não há montagem para exportar"
+no_assembly_to_save = "Não há montagem para salvar"
 write_failed = "Não foi possível exportar: {error}"
 assembly_exported = "Exportado para {path} (moléculas: {molecules}, átomos: {atoms})"
 assembly_saved = "Montagem salva em {path}"

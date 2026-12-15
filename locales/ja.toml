@@ -49,6 +49,7 @@ assembly_created = "「{name}」（{n} 原子）を単量体にして集合体�
 monomer_added = "単量体「{name}」（{n} 原子）を追加しました"
 load_failed = "{path} を読み込めませんでした: {error}"
 no_assembly_to_export = "書き出す集合体がありません"
+no_assembly_to_save = "保存する集合体がありません"
 write_failed = "書き出せませんでした: {error}"
 assembly_exported = "{path} に書き出しました（{molecules} 分子、{atoms} 原子）"
 assembly_saved = "集合体を {path} に保存しました"

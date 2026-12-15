@@ -45,6 +45,7 @@ assembly_created = { one = "Aggregat mit „{name}“ ({n} Atom) als Monomer ers
 monomer_added = { one = "Monomer „{name}“ hinzugefügt ({n} Atom)", other = "Monomer „{name}“ hinzugefügt ({n} Atome)" }
 load_failed = "{path} konnte nicht gelesen werden: {error}"
 no_assembly_to_export = "Kein Aggregat zum Exportieren vorhanden"
+no_assembly_to_save = "Kein Aggregat zum Speichern vorhanden"
 write_failed = "Export fehlgeschlagen: {error}"
 assembly_exported = "Exportiert nach {path} (Moleküle: {molecules}, Atome: {atoms})"
 assembly_saved = "Aggregat gespeichert unter {path}"
