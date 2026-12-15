@@ -211,6 +211,14 @@ impl Loaded {
             }
             out.push_str(&tn!("io.summary.kept", self.other_objects));
         }
+        // A structure ChemDraw turned in 3D: its atoms' depths are kept (and saved), so it can
+        // be turned on with the 3D rotation tool.
+        if self.molecule.has_depth() {
+            if !out.is_empty() {
+                out.push_str(t!("io.summary.sentence_separator"));
+            }
+            out.push_str(t!("io.summary.turned_3d"));
+        }
         out
     }
 }

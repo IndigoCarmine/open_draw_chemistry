@@ -180,6 +180,7 @@ copy_iupac = "IUPAC 名をコピー"
 insert_iupac = "IUPAC 名をテキストとして挿入"
 rotate = "回転…"
 flip = "結合を軸に反転"
+rotate_3d = "3D 回転"
 bracket_sru = "括弧で囲む（繰り返し単位）"
 bracket_kind = "括弧の種類と形"
 
@@ -295,6 +296,7 @@ list_separator = "・"
 list_last_separator = "・"
 sentence_separator = "。"
 kept = "表示されないオブジェクト {n} 個は保存時に保持されます"
+turned_3d = "3D 回転された構造は 3D 回転ツールで続けて回せます"
 
 [smiles.row]
 computing = "計算中…"
@@ -508,6 +510,7 @@ curly_arrow = "巻き矢印"
 fishhook_arrow = "片羽矢印"
 bracket = "ブラケット"
 insert_reaction_table = "反応表を挿入"
+rotate_3d = "3D 回転"
 # Bond tool with a bond style that has no palette button.
 bond = "結合"
 
@@ -1356,3 +1359,12 @@ failed = "ソフトコア最適化に失敗しました: {error}"
 assembly_built = "ソフトコア最適化で集合体を構築しました（E = {energy} {unit}）。新しい文書として開きました"
 model_built = "ソフトコア最適化が完了しました（E = {energy} {unit}）"
 model_changed = "ソフトコア最適化の結果は適用しませんでした: 開始後に 3D モデルが変わっています"
+
+[three_d.to_2d]
+menu = "配座を保ったまま2Dへ"
+tip = "いま見えている配座を図に書き戻します。構造は投影図になり奥行きを保つので、3D 回転ツール（や ChemDraw）で続けて回せます"
+no_model = "3D モデルがありません"
+running = "3D モデルの計算が終わるまでお待ちください"
+not_from_drawing = "この 3D モデルは図から生成されたものではありません（または原子が削除されています）。先に図から生成してください"
+stale = "3D モデルの生成後に図が変更されています。先に再生成してください"
+done = "3D の配座（原子 {atoms} 個）を図に反映しました。3D 回転ツールで続けて回せます"

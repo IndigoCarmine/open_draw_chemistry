@@ -255,6 +255,9 @@ rotate = "Rotate…"
 # Mirrors the selected part of a structure in the line of the one bond that joins it to
 # the rest (available when exactly one bond leaves the selection).
 flip = "Flip over the connecting bond"
+# Switches to the tool with which a drag turns a structure in space (as ChemDraw's 3D
+# rotation tool does); the structure stays a drawing, its projection.
+rotate_3d = "3D rotate"
 # Puts the selection in polymer brackets as a structural repeating unit.
 bracket_sru = "Enclose in brackets (repeating unit)"
 # Submenu: bracket type and shape.
@@ -402,6 +405,9 @@ list_last_separator = " and "
 # Between the two sentences of the summary (note the trailing space)
 sentence_separator = ". "
 kept = { one = "{n} hidden object will be kept when saving", other = "{n} hidden objects will be kept when saving" }
+# A sentence of the summary when the file has structures ChemDraw turned in 3D: their
+# atoms' depth is kept and saved, so they can be turned on with the 3D rotate tool.
+turned_3d = "structures turned in 3D can be turned further with the 3D rotate tool"
 
 [smiles.row]
 computing = "Computing…"
@@ -636,6 +642,8 @@ curly_arrow = "Curly arrow"
 fishhook_arrow = "Fish-hook arrow"
 bracket = "Bracket"
 insert_reaction_table = "Insert reaction table"
+# Tool: drag to turn the selection (or the structure dragged) in 3D, as in ChemDraw.
+rotate_3d = "3D rotate"
 # Bond tool with a bond style that has no palette button.
 bond = "Bond"
 
@@ -1770,3 +1778,16 @@ failed = "Soft-core optimization failed: {error}"
 assembly_built = "Built the assembly by soft-core optimization (E = {energy} {unit}); it opened as a new document"
 model_built = "Soft-core optimization done (E = {energy} {unit})"
 model_changed = "Soft-core optimization not applied: the 3D model has changed since it started"
+
+[three_d.to_2d]
+# 3D view (right-click on the background, the 3D menu, the panel): write the model's conformation,
+# as seen now, into the drawing as a structure turned in 3D (it keeps its depth).
+menu = "To 2D (keep conformation)"
+tip = "Write this conformation, as seen now, into the drawing: the structure becomes its projection and keeps its depth, so the 3D rotate tool (and ChemDraw) can turn it further"
+# Why it cannot be done now (tooltip of the greyed item, or the status bar).
+no_model = "There is no 3D model"
+running = "Wait until the 3D model is finished"
+not_from_drawing = "The 3D model was not generated from this drawing (or atoms were deleted from it): generate it from the drawing first"
+stale = "The drawing has changed since the 3D model was generated: regenerate it first"
+# Status bar after it. {atoms}: how many atoms of the drawing were placed.
+done = "The 3D conformation ({atoms} atoms) is now the drawing; turn it further with the 3D rotate tool"

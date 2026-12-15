@@ -226,3 +226,43 @@ fn a_curly_arrow_drawn_on_a_chemdraw_structure_is_saved_and_read_back() {
         );
     }
 }
+
+/// A structure ChemDraw turned in 3D (diphenylmethane, each node with `xyz` besides `p`):
+/// opened, its atoms have their depth; saved in either format and opened again, they still
+/// have it, so ChemDraw can turn it on. Turned in 3D here before saving, the new depths are
+/// what is saved.
+#[test]
+fn a_structure_turned_in_3d_keeps_its_depth() {
+    use chembuider_rs::ChemStructEditor;
+    use chembuider_rs::molecule::depth;
+    let _lang = open_draw_chemistry::i18n::ScopedLanguage::new(open_draw_chemistry::i18n::Lang::En);
+    let loaded = io::load(&data("chemdraw26_3d_rotated.cdxml")).unwrap();
+    assert_eq!(loaded.molecule.atoms.len(), 13);
+    assert!(loaded.molecule.atoms.iter().all(|a| a.z.is_some()));
+    assert_eq!(
+        loaded.summary(),
+        "structures turned in 3D can be turned further with the 3D rotate tool"
+    );
+
+    let mut editor = ChemStructEditor::default();
+    editor.molecule = loaded.molecule.clone();
+    assert!(editor.rotate_selection_3d(depth::axis_angle([0.0, 1.0, 0.0], 30f32.to_radians())));
+    for mol in [&loaded.molecule, &editor.molecule] {
+        for format in Format::ALL {
+            let bytes = io::encode(format, mol, Some(&loaded.original)).unwrap();
+            if format == Format::Cdxml {
+                let xml = String::from_utf8(bytes.clone()).unwrap();
+                assert_eq!(xml.matches(" xyz=\"").count(), 13, "{format:?}");
+            }
+            let back = io::decode(format, &bytes).unwrap().molecule;
+            assert_eq!(back.atoms.len(), mol.atoms.len(), "{format:?}");
+            for (a, b) in back.atoms.iter().zip(&mol.atoms) {
+                assert!((a.pos[0] - b.pos[0]).abs() < 1e-4 && (a.pos[1] - b.pos[1]).abs() < 1e-4);
+                assert!(
+                    (a.z.unwrap() - b.z.unwrap()).abs() < 1e-4,
+                    "{format:?}: {a:?} vs {b:?}"
+                );
+            }
+        }
+    }
+}

@@ -143,6 +143,7 @@ copy_iupac = "IUPAC-Namen kopieren"
 insert_iupac = "IUPAC-Namen als Text einfügen"
 rotate = "Drehen…"
 flip = "An der Verbindungsbindung spiegeln"
+rotate_3d = "3D-Drehung"
 bracket_sru = "In Klammern setzen (Wiederholeinheit)"
 bracket_kind = "Klammertyp und -form"
 
@@ -257,6 +258,7 @@ list_separator = ", "
 list_last_separator = " und "
 sentence_separator = ". "
 kept = { one = "{n} verborgenes Objekt bleibt beim Speichern erhalten", other = "{n} verborgene Objekte bleiben beim Speichern erhalten" }
+turned_3d = "in 3D gedrehte Strukturen lassen sich mit dem Werkzeug 3D-Drehung weiterdrehen"
 
 [smiles.row]
 computing = "Wird berechnet…"
@@ -461,6 +463,7 @@ curly_arrow = "Gebogener Pfeil"
 fishhook_arrow = "Halbpfeil"
 bracket = "Klammer"
 insert_reaction_table = "Reaktionstabelle einfügen"
+rotate_3d = "3D-Drehung"
 bond = "Bindung"
 
 [palette.heading]
@@ -1258,3 +1261,12 @@ failed = "Soft-Core-Optimierung fehlgeschlagen: {error}"
 assembly_built = "Aggregat per Soft-Core-Optimierung aufgebaut (E = {energy} {unit}); als neues Dokument geöffnet"
 model_built = "Soft-Core-Optimierung fertig (E = {energy} {unit})"
 model_changed = "Soft-Core-Optimierung nicht übernommen: Das 3D-Modell hat sich seit dem Start geändert"
+
+[three_d.to_2d]
+menu = "In 2D (Konformation beibehalten)"
+tip = "Diese Konformation, wie sie jetzt zu sehen ist, in die Zeichnung übernehmen: die Struktur wird ihre Projektion und behält ihre Tiefe, sodass das Werkzeug 3D-Drehung (und ChemDraw) sie weiterdrehen kann"
+no_model = "Es gibt kein 3D-Modell"
+running = "Warten Sie, bis das 3D-Modell fertig ist"
+not_from_drawing = "Das 3D-Modell wurde nicht aus dieser Zeichnung erzeugt (oder Atome wurden daraus gelöscht): erzeugen Sie es zuerst aus der Zeichnung"
+stale = "Die Zeichnung wurde seit der Erzeugung des 3D-Modells geändert: erzeugen Sie es zuerst neu"
+done = "Die 3D-Konformation ({atoms} Atome) ist jetzt die Zeichnung; mit dem Werkzeug 3D-Drehung lässt sie sich weiterdrehen"

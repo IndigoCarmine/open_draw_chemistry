@@ -143,6 +143,7 @@ copy_iupac = "Copier le nom IUPAC"
 insert_iupac = "Insérer le nom IUPAC comme texte"
 rotate = "Faire pivoter…"
 flip = "Retourner autour de la liaison de jonction"
+rotate_3d = "Rotation 3D"
 bracket_sru = "Mettre entre crochets (motif de répétition)"
 bracket_kind = "Type et forme des crochets"
 
@@ -257,6 +258,7 @@ list_separator = ", "
 list_last_separator = " et "
 sentence_separator = ". "
 kept = { one = "{n} objet masqué sera conservé à l'enregistrement", many = "{n} d'objets masqués seront conservés à l'enregistrement", other = "{n} objets masqués seront conservés à l'enregistrement" }
+turned_3d = "les structures pivotées en 3D peuvent encore pivoter avec l’outil Rotation 3D"
 
 [smiles.row]
 computing = "Calcul…"
@@ -461,6 +463,7 @@ curly_arrow = "Flèche courbe"
 fishhook_arrow = "Flèche en hameçon"
 bracket = "Crochet"
 insert_reaction_table = "Insérer un tableau de réaction"
+rotate_3d = "Rotation 3D"
 bond = "Liaison"
 
 [palette.heading]
@@ -1258,3 +1261,12 @@ failed = "Échec de l'optimisation soft-core : {error}"
 assembly_built = "Assemblage construit par optimisation soft-core (E = {energy} {unit}) ; ouvert comme nouveau document"
 model_built = "Optimisation soft-core terminée (E = {energy} {unit})"
 model_changed = "Optimisation soft-core non appliquée : le modèle 3D a changé depuis son lancement"
+
+[three_d.to_2d]
+menu = "Vers la 2D (garder la conformation)"
+tip = "Reporter cette conformation, telle qu’on la voit, dans le dessin : la structure devient sa projection et garde sa profondeur, l’outil Rotation 3D (et ChemDraw) peut donc encore la faire pivoter"
+no_model = "Il n’y a pas de modèle 3D"
+running = "Attendez que le modèle 3D soit terminé"
+not_from_drawing = "Le modèle 3D n’a pas été généré à partir de ce dessin (ou des atomes en ont été supprimés) : générez-le d’abord à partir du dessin"
+stale = "Le dessin a changé depuis la génération du modèle 3D : régénérez-le d’abord"
+done = "La conformation 3D ({atoms} atomes) est maintenant le dessin ; faites-la encore pivoter avec l’outil Rotation 3D"

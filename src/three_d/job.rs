@@ -63,12 +63,36 @@ pub struct Job {
     /// The part of the drawing the model is of: the molecules holding these atoms, or the
     /// whole drawing for `None`.
     scope: Option<Scope>,
+    /// The drawing atom each of the generated model's first atoms is (see
+    /// [`super::molfile::atom_sources`]); `None` for a model not generated from the drawing
+    /// (read from a file, say).
+    atom_sources: Option<Vec<Option<u32>>>,
+    /// The generated model's atoms and bonds as it came: [`Self::atom_sources`] holds while the
+    /// model still has them (an optimisation moves atoms; deleting some renumbers the rest).
+    generated: Option<Topology>,
     /// Where the running work's result arrives.
     result: Option<Receiver<Result<Model3d, Error>>>,
     /// The model being optimised, still shown (and restored if the optimisation fails).
     previous: Option<Model3d>,
     /// The energy being computed for an edited geometry, with the edit revision it is for.
     energy: Option<(u64, Receiver<Result<f64, Error>>)>,
+}
+
+/// A model's elements and bonds (each atom pair, lower index first, sorted): what stays the
+/// same while only its geometry changes.
+type Topology = (Vec<String>, Vec<(usize, usize)>);
+
+fn topology(model: &Model3d) -> Topology {
+    let mut bonds: Vec<(usize, usize)> = model
+        .bonds
+        .iter()
+        .map(|b| (b.begin.min(b.end), b.begin.max(b.end)))
+        .collect();
+    bonds.sort_unstable();
+    (
+        model.atoms.iter().map(|a| a.element.clone()).collect(),
+        bonds,
+    )
 }
 
 impl Job {
@@ -131,6 +155,25 @@ impl Job {
         }
     }
 
+    /// The drawing atom each atom of the model is, by index (`None` for a hydrogen the model
+    /// added, or an atom of an abbreviation written out): while there is a model generated
+    /// from the drawing whose atoms and bonds are still the ones it was generated with.
+    /// Whether the drawing has changed since is [`Job::is_stale`]'s to say.
+    pub fn drawing_atoms(&self) -> Option<&[Option<u32>]> {
+        let model = self.model()?;
+        let sources = self.atom_sources.as_deref()?;
+        (self.generated.as_ref() == Some(&topology(model)) && sources.len() <= model.atoms.len())
+            .then_some(sources)
+    }
+
+    /// Take `drawing` as what the model is of now: after its own geometry was written into the
+    /// drawing (配座を保ったまま2Dへ), the model is still the drawing's, not stale.
+    pub fn rebase(&mut self, drawing: &Molecule) {
+        if self.source.is_some() {
+            self.source = Some(part::scoped(drawing, self.scope.as_deref()));
+        }
+    }
+
     /// The part of the drawing the model is of (`None`: all of it).
     pub fn scope(&self) -> Option<&[u32]> {
         self.scope.as_deref()
@@ -156,6 +199,8 @@ impl Job {
         }
         let source = part::scoped(drawing, scope.as_deref());
         let molfile = super::molfile::to_molfile(&source, config);
+        self.atom_sources = super::molfile::atom_sources(&source, config).ok();
+        self.generated = None;
         self.source = Some(source);
         self.scope = scope;
         let molfile = match molfile {
@@ -277,6 +322,7 @@ impl Job {
             }
             (Ok(model), _, _) => {
                 self.edit.reset();
+                self.generated = Some(topology(&model));
                 JobState::Done(model)
             }
             // A failed optimisation leaves the model as it was.

@@ -147,6 +147,7 @@ copy_iupac = "Copiar nome IUPAC"
 insert_iupac = "Inserir nome IUPAC como texto"
 rotate = "Girar…"
 flip = "Inverter sobre a ligação de junção"
+rotate_3d = "Rotação 3D"
 bracket_sru = "Colocar entre colchetes (unidade repetitiva)"
 bracket_kind = "Tipo e forma dos colchetes"
 
@@ -261,6 +262,7 @@ list_separator = ", "
 list_last_separator = " e "
 sentence_separator = ". "
 kept = { one = "{n} objeto oculto será mantido ao salvar", other = "{n} objetos ocultos serão mantidos ao salvar" }
+turned_3d = "as estruturas giradas em 3D podem continuar a ser giradas com a ferramenta Rotação 3D"
 
 [smiles.row]
 computing = "Calculando…"
@@ -465,6 +467,7 @@ curly_arrow = "Seta curva"
 fishhook_arrow = "Seta de anzol"
 bracket = "Colchete"
 insert_reaction_table = "Inserir tabela de reação"
+rotate_3d = "Rotação 3D"
 bond = "Ligação"
 
 [palette.heading]
@@ -1262,3 +1265,12 @@ failed = "A otimização soft-core falhou: {error}"
 assembly_built = "Agregado construído por otimização soft-core (E = {energy} {unit}); aberto como novo documento"
 model_built = "Otimização soft-core concluída (E = {energy} {unit})"
 model_changed = "Otimização soft-core não aplicada: o modelo 3D mudou desde o início"
+
+[three_d.to_2d]
+menu = "Para 2D (manter a conformação)"
+tip = "Grava esta conformação, como vista agora, no desenho: a estrutura passa a ser sua projeção e mantém a profundidade, então a ferramenta Rotação 3D (e o ChemDraw) pode continuar a girá-la"
+no_model = "Não há modelo 3D"
+running = "Aguarde o modelo 3D terminar"
+not_from_drawing = "O modelo 3D não foi gerado a partir deste desenho (ou átomos foram excluídos dele): gere-o primeiro a partir do desenho"
+stale = "O desenho mudou desde que o modelo 3D foi gerado: gere-o novamente primeiro"
+done = "A conformação 3D ({atoms} átomos) agora é o desenho; continue a girá-la com a ferramenta Rotação 3D"

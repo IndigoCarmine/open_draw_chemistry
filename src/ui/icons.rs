@@ -38,6 +38,8 @@ pub enum Icon {
     Bracket,
     /// A small grid: the reaction (stoichiometry) table.
     Table,
+    /// An orbit arrow round an upright ellipse: turning a structure in 3D.
+    Rotate3D,
     /// "»": collapse a panel towards the right edge.
     ChevronsRight,
     /// "«": expand a panel collapsed on the right edge.
@@ -284,6 +286,33 @@ pub fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             c.line(&[(8.0, 4.0), (8.0, 16.0)]);
             c.line(&[(3.0, 8.0), (17.0, 8.0)]);
             c.line(&[(3.0, 12.0), (17.0, 12.0)]);
+        }
+        Icon::Rotate3D => {
+            use std::f32::consts::TAU;
+            // The axis it turns about, seen edge-on as an upright ellipse.
+            let upright: Vec<(f32, f32)> = (0..=24)
+                .map(|i| {
+                    let a = TAU * i as f32 / 24.0;
+                    (10.0 + 3.0 * a.cos(), 10.0 + 7.5 * a.sin())
+                })
+                .collect();
+            c.closed(&upright);
+            // The orbit, open at the front right, with its head where it ends.
+            let (rx, ry) = (8.0, 3.4);
+            let (start, end) = (0.45_f32, TAU - 0.5);
+            let orbit: Vec<(f32, f32)> = (0..=28)
+                .map(|i| {
+                    let a = start + (end - start) * i as f32 / 28.0;
+                    (10.0 + rx * a.cos(), 10.0 + ry * a.sin())
+                })
+                .collect();
+            c.line(&orbit);
+            let tip = vec2(10.0 + rx * end.cos(), 10.0 + ry * end.sin());
+            let along = vec2(-rx * end.sin(), ry * end.cos()).normalized();
+            let across = vec2(-along.y, along.x);
+            let head = tip + along * 3.0;
+            let (l, r) = (tip + across * 2.0, tip - across * 2.0);
+            c.filled(&[(head.x, head.y), (l.x, l.y), (r.x, r.y)]);
         }
         Icon::ChevronsRight => {
             for chevron in CHEVRONS_RIGHT {

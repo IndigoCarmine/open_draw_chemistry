@@ -37,6 +37,9 @@ pub struct MenuState<'a> {
     /// nothing running.
     pub can_softcore_3d: bool,
     pub can_export_3d: bool,
+    /// The 3D model can be written into the drawing (配座を保ったまま2Dへ): it was generated from
+    /// the drawing, which has not changed since.
+    pub can_conformation_to_2d: bool,
     /// There is a document whose assembly can be started or shown.
     pub can_create_assembly: bool,
     /// The UI language, ticked in the language menu.
@@ -264,6 +267,15 @@ pub fn menu_bar(
                 Command::FlipSelection,
                 out,
             );
+            // A tool, not a one-off command: Ctrl+4 is the editor's own shortcut for it.
+            item(
+                ui,
+                t!("menu.structure.rotate_3d"),
+                "Ctrl+4",
+                state.has_document,
+                Command::Rotate3dTool,
+                out,
+            );
             ui.separator();
             item(
                 ui,
@@ -358,6 +370,14 @@ pub fn menu_bar(
                 "",
                 state.can_softcore_3d,
                 Command::SoftCore3d,
+                out,
+            );
+            item(
+                ui,
+                t!("three_d.to_2d.menu"),
+                "",
+                state.can_conformation_to_2d,
+                Command::ConformationTo2d,
                 out,
             );
             ui.add_enabled_ui(state.can_export_3d, |ui| {
