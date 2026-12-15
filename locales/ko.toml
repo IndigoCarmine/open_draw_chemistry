@@ -1122,6 +1122,7 @@ italic = "기울임꼴"
 subscript = "아래 첨자"
 superscript = "위 첨자"
 symbol_tip = "Symbol 글꼴(ChemDraw의 그리스 문자): p → π, D → Δ, m → μ\n선택한 문자가 있으면 선택한 문자에, 없으면 다음에 입력할 문자에 적용(Ctrl+G)"
+not_for_labels = "텍스트에만 적용됩니다. 원자 레이블은 화학식의 위첨자·아래첨자를 유지합니다"
 
 [text_format.target]
 new_text = "새 텍스트"

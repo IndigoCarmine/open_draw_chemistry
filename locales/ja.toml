@@ -1194,6 +1194,7 @@ italic = "斜体"
 subscript = "下付き"
 superscript = "上付き"
 symbol_tip = "Symbol フォント（ChemDraw のギリシャ文字）：p → π、D → Δ、m → μ\n文字を選択していれば選択に、なければこれから入力する文字に適用（Ctrl+G）"
+not_for_labels = "テキストにのみ適用されます。原子ラベルは化学式の上付き・下付きのままです"
 
 [text_format.target]
 new_text = "新しいテキスト"

@@ -1100,6 +1100,7 @@ italic = "Corsivo"
 subscript = "Pedice"
 superscript = "Apice"
 symbol_tip = "Carattere Symbol (lettere greche di ChemDraw): p → π, D → Δ, m → μ\nSi applica ai caratteri selezionati, se presenti; altrimenti ai caratteri digitati dopo (Ctrl+G)"
+not_for_labels = "Si applica solo ai testi: le etichette degli atomi mantengono pedici e apici della loro formula"
 
 [text_format.target]
 new_text = "Nuovo testo"

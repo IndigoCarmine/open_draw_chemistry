@@ -5,8 +5,14 @@
 //! as a [`Command::TextFormat`](super::Command::TextFormat) for [`apply`] to carry out. What a
 //! change applies to is the editor's business (`chembuider_rs::widget::text_format`): the
 //! selected characters of the open text box (or its whole text), else the selected texts, and
-//! in any case new texts. The controls show the format of that text ([`TextSummary`]), mixed
-//! where it differs.
+//! in any case new texts. Bold and italic also go to the whole labels of the selected atoms
+//! (OH, NH₂, Ph), the other controls not: a label's font and size are the document's, its
+//! scripts its formula's. The controls show the format of that text ([`TextSummary`]), mixed
+//! where it differs; bold and italic of the labels' too.
+//!
+//! Bold and italic toggle as in a word processor, from the buttons and from Ctrl+B and Ctrl+I
+//! alike ([`toggle_bold`], [`toggle_italic`], [`shortcut`]): off when all of the text is in
+//! the style, else on for all of it.
 
 use chembuider_rs::widget::fonts::{self, FontName};
 use chembuider_rs::widget::text_format::{FormatChange, FormatTarget, text_range};
@@ -59,15 +65,25 @@ pub struct TextSummary {
     pub sup: Value<bool>,
     /// In Symbol; for the open text box with nothing selected, whether Symbol typing is on.
     pub symbol: Value<bool>,
+    /// How many selected atoms' labels bold and italic go to as well.
+    pub labels: usize,
 }
 
 impl TextSummary {
     pub fn of(editor: &ChemStructEditor) -> Self {
         let format = editor.text_format();
         let mut styles = styles(editor);
+        let labels = editor.selected_label_styles();
+        // Bold and italic are over the labels too; with only labels selected, over them alone.
+        let only_labels = styles.is_empty() && !labels.is_empty();
         if styles.is_empty() {
             styles.push(format.style);
         }
+        let emphasis: Vec<SpanStyle> = if only_labels {
+            labels
+        } else {
+            styles.iter().copied().chain(labels).collect()
+        };
         let font = Value::of(styles.iter().filter(|s| !s.is_symbol()).map(|s| s.font))
             .unwrap_or(Value::Same(Some(FontName::symbol())));
         let symbol = match format.target {
@@ -78,12 +94,53 @@ impl TextSummary {
             target: format.target,
             font,
             size: over(&styles, |s| s.size),
-            bold: over(&styles, |s| s.bold),
-            italic: over(&styles, |s| s.italic),
+            bold: over(&emphasis, |s| s.bold),
+            italic: over(&emphasis, |s| s.italic),
             sub: over(&styles, |s| s.script == Script::Sub),
             sup: over(&styles, |s| s.script == Script::Super),
             symbol,
+            labels: format.labels,
         }
+    }
+
+    /// Only atoms' labels are selected: nothing sub- and superscript or Symbol could change.
+    pub fn only_labels(&self) -> bool {
+        self.labels > 0 && self.target == FormatTarget::NewText
+    }
+}
+
+/// What the bold toggle does (its button or Ctrl+B): bold off when all of the text and labels
+/// it applies to are bold, else bold on for all of them.
+pub fn toggle_bold(summary: &TextSummary) -> FormatChange {
+    FormatChange::Bold(summary.bold != Value::Same(true))
+}
+
+/// What the italic toggle does (its button or Ctrl+I); see [`toggle_bold`].
+pub fn toggle_italic(summary: &TextSummary) -> FormatChange {
+    FormatChange::Italic(summary.italic != Value::Same(true))
+}
+
+/// This frame's Ctrl+B or Ctrl+I in the drawing of `editor`, taken, as the toggle's change.
+/// Not while an atom label is typed or another field than the text box has the keyboard (where
+/// it is that field's).
+pub fn shortcut(ctx: &egui::Context, editor: &ChemStructEditor) -> Option<FormatChange> {
+    use egui::{Key, KeyboardShortcut, Modifiers};
+    if editor.label_edit.is_some() || (editor.text_edit.is_none() && ctx.text_edit_focused()) {
+        return None;
+    }
+    let (bold, italic) = ctx.input_mut(|i| {
+        (
+            i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::B)),
+            i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::I)),
+        )
+    });
+    let summary = || TextSummary::of(editor);
+    if bold {
+        Some(toggle_bold(&summary()))
+    } else if italic {
+        Some(toggle_italic(&summary()))
+    } else {
+        None
     }
 }
 
@@ -256,16 +313,23 @@ fn size_list(
 }
 
 /// A toggle for `value`: pressed when all of the text has it, half-lit when some has, and
-/// named (for screen readers and the tests) `name`, with its state. Returns whether it was
-/// clicked.
-fn toggle(ui: &mut egui::Ui, value: Value<bool>, text: egui::RichText, name: &str) -> bool {
+/// named (for screen readers and the tests) `name`, with its state; its tooltip adds its
+/// `shortcut`. Greyed out with the reason `unavailable`. Returns whether it was clicked.
+fn toggle(
+    ui: &mut egui::Ui,
+    value: Value<bool>,
+    text: egui::RichText,
+    name: &str,
+    shortcut: Option<&str>,
+    unavailable: Option<&str>,
+) -> bool {
     let on = value == Value::Same(true);
     let mut button = egui::Button::selectable(on, text).min_size(egui::vec2(24.0, 0.0));
     if value == Value::Mixed {
         button = button.fill(ui.visuals().selection.bg_fill.gamma_multiply(0.4));
     }
-    let response = ui.add(button);
-    let enabled = ui.is_enabled();
+    let response = ui.add_enabled(unavailable.is_none(), button);
+    let enabled = response.enabled();
     response.widget_info(|| {
         let mut info = egui::WidgetInfo::new(egui::Role::CheckBox);
         info.enabled = enabled;
@@ -277,31 +341,47 @@ fn toggle(ui: &mut egui::Ui, value: Value<bool>, text: egui::RichText, name: &st
         };
         info
     });
-    let hover = match value {
+    let mut hover = match value {
         Value::Mixed => format!("{name} — {}", t!("format_bar.mixed")),
         Value::Same(_) => name.to_owned(),
     };
-    response.on_hover_text(hover).clicked()
+    if let Some(keys) = shortcut {
+        hover = format!("{hover} ({keys})");
+    }
+    let response = response.on_hover_text(hover);
+    match unavailable {
+        Some(reason) => response.on_disabled_hover_text(format!("{name}\n{reason}")),
+        None => response,
+    }
+    .clicked()
 }
 
-/// Bold, italic, sub- and superscript, and Symbol.
+/// Bold, italic, sub- and superscript, and Symbol. The last three are greyed out with only
+/// atoms' labels selected: they never change a label.
 pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec<FormatChange>) {
     if toggle(
         ui,
         summary.bold,
         egui::RichText::new("B").strong(),
         t!("text_format.bold"),
+        Some("Ctrl+B"),
+        None,
     ) {
-        changes.push(FormatChange::Bold(summary.bold != Value::Same(true)));
+        changes.push(toggle_bold(summary));
     }
     if toggle(
         ui,
         summary.italic,
         egui::RichText::new("I").italics(),
         t!("text_format.italic"),
+        Some("Ctrl+I"),
+        None,
     ) {
-        changes.push(FormatChange::Italic(summary.italic != Value::Same(true)));
+        changes.push(toggle_italic(summary));
     }
+    let unavailable = summary
+        .only_labels()
+        .then(|| t!("text_format.not_for_labels"));
     for (script, value, text, name) in [
         (Script::Sub, summary.sub, "x₂", t!("text_format.subscript")),
         (
@@ -311,7 +391,14 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
             t!("text_format.superscript"),
         ),
     ] {
-        if toggle(ui, value, egui::RichText::new(text), name) {
+        if toggle(
+            ui,
+            value,
+            egui::RichText::new(text),
+            name,
+            None,
+            unavailable,
+        ) {
             let on = value == Value::Same(true);
             changes.push(FormatChange::Script(if on {
                 Script::Normal
@@ -325,6 +412,8 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
         summary.symbol,
         egui::RichText::new("Σ"),
         t!("text_format.symbol_tip"),
+        None,
+        unavailable,
     ) {
         changes.push(FormatChange::Symbol(summary.symbol != Value::Same(true)));
     }

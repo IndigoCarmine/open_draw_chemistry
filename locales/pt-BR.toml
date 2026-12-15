@@ -1101,6 +1101,7 @@ italic = "Itálico"
 subscript = "Subscrito"
 superscript = "Sobrescrito"
 symbol_tip = "Fonte Symbol (letras gregas do ChemDraw): p → π, D → Δ, m → μ\nAplica-se aos caracteres selecionados, se houver; caso contrário, aos próximos caracteres digitados (Ctrl+G)"
+not_for_labels = "Aplica-se apenas a textos: os rótulos de átomos mantêm os subscritos e sobrescritos da fórmula"
 
 [text_format.target]
 new_text = "Novo texto"

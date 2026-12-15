@@ -1097,6 +1097,7 @@ italic = "Kursiv"
 subscript = "Tiefgestellt"
 superscript = "Hochgestellt"
 symbol_tip = "Symbol-Schrift (griechische Buchstaben von ChemDraw): p → π, D → Δ, m → μ\nGilt für die ausgewählten Zeichen, sonst für die als Nächstes getippten Zeichen (Ctrl+G)"
+not_for_labels = "Gilt nur für Texte: Atombeschriftungen behalten die Hoch- und Tiefstellung ihrer Formel"
 
 [text_format.target]
 new_text = "Neuer Text"
