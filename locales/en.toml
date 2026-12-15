@@ -709,6 +709,7 @@ section_export = "Export"
 style_ball_and_stick = "Ball-and-stick"
 style_spheres = "Spheres"
 style_wireframe = "Wireframe"
+outline = "Outline"
 # Toggle button: show a number label on each atom.
 atom_numbers = "Atom numbers"
 atom_numbers_tip = "Show a number on every atom"

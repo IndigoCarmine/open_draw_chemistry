@@ -1922,25 +1922,35 @@ mod tests {
                 .unwrap_or_else(|| panic!("{saved}: the saved state did not load"));
             assert_eq!(app.view3d.style, expected, "{saved}");
             assert!(app.view3d.numbers, "{saved}");
+            // Saved before the outline existed: it loads off.
+            assert!(!app.view3d.outline, "{saved}");
+            assert!(!app.assembly_view.outline, "{saved}");
             assert!(!app.show_properties, "{saved}");
         }
         // The default looks as it did before: ball-and-stick.
         assert_eq!(Style3d::default(), Style3d::BallAndStick);
     }
 
-    /// Each 3D style, in the 3D view and the assembly view, is saved and restored as chosen.
+    /// Each 3D style and outline setting, in the 3D view and the assembly view, is saved and
+    /// restored as chosen, the two views apart.
     #[test]
     fn the_3d_style_round_trips() {
         use crate::ui::viewport3d::Style3d;
         for style in Style3d::ALL {
-            let mut storage = SavedState(String::new());
-            let mut app = OpenDrawApp::default();
-            app.view3d.style = style;
-            app.assembly_view.style = style;
-            eframe::set_value(&mut storage, eframe::APP_KEY, &app);
-            let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
-            assert_eq!(back.view3d.style, style);
-            assert_eq!(back.assembly_view.style, style);
+            for outline in [false, true] {
+                let mut storage = SavedState(String::new());
+                let mut app = OpenDrawApp::default();
+                app.view3d.style = style;
+                app.view3d.outline = outline;
+                app.assembly_view.style = style;
+                app.assembly_view.outline = !outline;
+                eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+                let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+                assert_eq!(back.view3d.style, style);
+                assert_eq!(back.view3d.outline, outline);
+                assert_eq!(back.assembly_view.style, style);
+                assert_eq!(back.assembly_view.outline, !outline);
+            }
         }
     }
 
