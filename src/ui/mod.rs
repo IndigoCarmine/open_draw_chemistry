@@ -99,6 +99,8 @@ impl ViewMode {
     pub fn applies(self, command: &Command) -> bool {
         match command {
             Command::SetStyle3d(_) | Command::SetOutline(_) => !self.is_drawing(),
+            // A 書式 command made in the middle of a gesture applies where the command does.
+            Command::Live(_, command) => self.applies(command),
             Command::Copy => !self.is_assembly(),
             Command::Paste
             | Command::ToggleCleanup
