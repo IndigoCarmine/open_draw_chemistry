@@ -86,6 +86,16 @@ impl ViewMode {
     pub fn is_drawing(self) -> bool {
         self == ViewMode::TwoD
     }
+
+    /// Whether `command` acts on what this view shows. The drawing's own commands (cleanup)
+    /// would change the hidden drawing from the 3D or assembly view, so they do not apply there.
+    pub fn applies(self, command: &Command) -> bool {
+        match command {
+            Command::ToggleCleanup => self.is_drawing(),
+            Command::SetStyle3d(_) => !self.is_drawing(),
+            _ => true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -105,8 +115,13 @@ pub enum Command {
     Redo,
     Copy,
     Paste,
+    /// 全体表示: fit the drawing to the canvas, or in the 3D and assembly views frame the whole
+    /// model (the camera's reset).
     FitView,
+    /// Start or stop the drawing's cleanup; only in the drawing (ignored in the other views).
     ToggleCleanup,
+    /// Show the 3D model (in the 3D view) or the assembly (in the assembly view) in this style.
+    SetStyle3d(viewport3d::Style3d),
     /// IUPAC 名をコピー: copy the name of the selected structures (or the whole drawing).
     CopyIupacName,
     /// IUPAC 名をテキストとして挿入: put that name on the page under the structures.

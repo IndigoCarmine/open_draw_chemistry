@@ -176,6 +176,13 @@ impl AssemblyView {
         }
     }
 
+    /// Frame the whole assembly, as 視点をリセット does (nothing before the viewer has shown it).
+    pub fn reset_view(&mut self) {
+        if let Some(viewport) = &mut self.viewport {
+            viewport.reset_view();
+        }
+    }
+
     /// The view as last drawn, as a PNG with a transparent background (see
     /// [`Viewport3d::render_png`]).
     pub fn render_png(&mut self, render_state: &RenderState) -> Result<Vec<u8>, String> {

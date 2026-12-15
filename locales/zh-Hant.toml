@@ -200,6 +200,9 @@ redo = "取消復原"
 fit = "符合視窗大小"
 cleanup = "整理"
 stop_cleanup = "停止整理"
+fit_model_tip = "縮放以顯示整個模型"
+style_tip = "顯示樣式"
+save_image = "儲存影像"
 
 [fragments.source]
 builtin = "內建"

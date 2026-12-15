@@ -189,6 +189,9 @@ redo = "Rétablir"
 fit = "Ajuster"
 cleanup = "Nettoyer"
 stop_cleanup = "Arrêter le nettoyage"
+fit_model_tip = "Cadrer tout le modèle"
+style_tip = "Style d’affichage"
+save_image = "Enregistrer l’image"
 
 [fragments.source]
 builtin = "Intégré"

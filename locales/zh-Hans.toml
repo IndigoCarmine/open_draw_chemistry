@@ -197,6 +197,9 @@ redo = "重做"
 fit = "适合窗口"
 cleanup = "整理"
 stop_cleanup = "停止整理"
+fit_model_tip = "缩放以显示整个模型"
+style_tip = "显示样式"
+save_image = "保存图像"
 
 [fragments.source]
 builtin = "内置"
