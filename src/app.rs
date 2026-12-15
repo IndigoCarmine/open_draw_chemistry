@@ -4153,6 +4153,29 @@ mod tests {
         assert!(!bars.appearance.picking());
     }
 
+    /// The toolbar's colour list opens on the selected bonds' colour.
+    #[test]
+    fn the_toolbar_s_colour_list_opens_on_the_selection_s_colour() {
+        let mut app = app_with_one_untitled();
+        let (ring, ..) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        let green = [22, 163, 74, 255];
+        for bond in app.docs[0].editor.molecule.bonds.iter_mut() {
+            bond.color = Some(green);
+        }
+        app.docs[0].editor.selected_atoms = ring.iter().copied().collect();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        on_window(&mut h, &mut app, &mut bars, |h, show| {
+            h.click(t!("format.line_color"), &mut *show);
+            h.frame(Vec::new(), &mut *show);
+        });
+        assert_eq!(bars.appearance.line.rgba, green);
+        assert!(
+            app.docs[0].editor.undo_stack.is_empty(),
+            "opening changes nothing"
+        );
+    }
+
     /// A drag on the shadow's opacity changes the shadow of the selected structure as it goes,
     /// as one undo step.
     #[test]

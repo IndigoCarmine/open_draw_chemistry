@@ -1173,6 +1173,7 @@ saturation_value = "Sättigung und Helligkeit"
 opacity = "Deckkraft"
 width = "Stärke"
 slider_tip = "Ziehen zum Einstellen, klicken zum Eingeben eines Werts"
+mixed_hint = "Die Auswahl hat verschiedene Werte: der zuletzt gewählte wird angezeigt"
 
 [format_bar]
 font = "Schrift: {font}"

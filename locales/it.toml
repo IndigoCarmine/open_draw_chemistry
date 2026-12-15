@@ -1176,6 +1176,7 @@ saturation_value = "Saturazione e luminosità"
 opacity = "Opacità"
 width = "Spessore"
 slider_tip = "Trascina per regolare, fai clic per digitare un valore"
+mixed_hint = "La selezione ha valori diversi: è mostrato l'ultimo scelto"
 
 [format_bar]
 font = "Carattere: {font}"

@@ -1195,6 +1195,7 @@ saturation_value = "饱和度和亮度"
 opacity = "不透明度"
 width = "粗细"
 slider_tip = "拖动以调整，点击以输入数值"
+mixed_hint = "所选内容的值不一致（显示上次选择的值）"
 
 [format_bar]
 font = "字体：{font}"

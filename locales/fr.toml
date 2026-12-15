@@ -1173,6 +1173,7 @@ saturation_value = "Saturation et luminosité"
 opacity = "Opacité"
 width = "Épaisseur"
 slider_tip = "Faites glisser pour ajuster, cliquez pour saisir une valeur"
+mixed_hint = "La sélection a des valeurs différentes : la dernière choisie est affichée"
 
 [format_bar]
 font = "Police : {font}"

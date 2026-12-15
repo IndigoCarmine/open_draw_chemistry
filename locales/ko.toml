@@ -1198,6 +1198,7 @@ saturation_value = "채도와 밝기"
 opacity = "불투명도"
 width = "굵기"
 slider_tip = "드래그하여 조정, 클릭하여 값 입력"
+mixed_hint = "선택 영역의 값이 서로 다릅니다 (마지막으로 고른 값을 표시)"
 
 [format_bar]
 font = "글꼴: {font}"

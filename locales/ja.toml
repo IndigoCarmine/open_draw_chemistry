@@ -1270,6 +1270,7 @@ saturation_value = "彩度と明るさ"
 opacity = "不透明度"
 width = "太さ"
 slider_tip = "ドラッグで調整、クリックで数値を入力"
+mixed_hint = "選択範囲の値が混在しています（前回の値を表示しています）"
 
 [format_bar]
 font = "フォント: {font}"

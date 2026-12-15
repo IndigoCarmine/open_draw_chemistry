@@ -1176,6 +1176,7 @@ saturation_value = "Saturación y brillo"
 opacity = "Opacidad"
 width = "Grosor"
 slider_tip = "Arrastre para ajustar, haga clic para escribir un valor"
+mixed_hint = "La selección tiene valores distintos: se muestra el último elegido"
 
 [format_bar]
 font = "Fuente: {font}"

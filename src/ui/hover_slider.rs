@@ -8,6 +8,9 @@
 //! Typed values are kept within the range and rounded to the shown decimals, the unit may be
 //! typed or left out, and a decimal comma or full-width digits are read too.
 //!
+//! The slider may span less than the range ([`HoverSlider::slider_range`]): the values that
+//! matter most, finely, with the rest of the range left to typing.
+//!
 //! [`HoverSlider::show`] reports the [`Gesture`] each change belongs to, so a whole drag or a
 //! whole visit to the box can make one undo step ([`super::live`]).
 
@@ -131,6 +134,7 @@ pub struct HoverSlider<'a> {
     suffix: &'a str,
     width: f32,
     tip: Option<&'a str>,
+    slider: Option<RangeInclusive<f32>>,
 }
 
 impl<'a> HoverSlider<'a> {
@@ -144,6 +148,7 @@ impl<'a> HoverSlider<'a> {
             suffix: "",
             width: 96.0,
             tip: None,
+            slider: None,
         }
     }
 
@@ -164,6 +169,13 @@ impl<'a> HoverSlider<'a> {
         self
     }
 
+    /// Let the slider span only `slider` (within the range), for finer steps over the values
+    /// that matter; a value outside it can still be typed. The whole range unless set.
+    pub fn slider_range(mut self, slider: RangeInclusive<f32>) -> Self {
+        self.slider = Some(slider);
+        self
+    }
+
     /// What the value is, shown on hover above how the field is used.
     pub fn tip(mut self, tip: &'a str) -> Self {
         self.tip = Some(tip);
@@ -181,7 +193,9 @@ impl<'a> HoverSlider<'a> {
             suffix,
             width,
             tip,
+            slider,
         } = self;
+        let slide = slider.unwrap_or_else(|| range.clone());
         let id = ui.make_persistent_id(("odc_hover_slider", label));
         let typing_id = id.with("typing");
         let text_id = id.with("text");
@@ -213,11 +227,11 @@ impl<'a> HoverSlider<'a> {
                 {
                     let fine = ui.input(|i| i.modifiers.shift);
                     let new = if fine {
-                        let per_point = (range.end() - range.start()) / rect.width().max(1.0);
+                        let per_point = (slide.end() - slide.start()) / rect.width().max(1.0);
                         let moved = *value + response.drag_delta().x * per_point * 0.1;
                         clamp(round(moved, decimals), &range)
                     } else {
-                        value_at(pos.x, rect.x_range().into(), &range, decimals)
+                        value_at(pos.x, rect.x_range().into(), &slide, decimals)
                     };
                     set(value, new, Gesture::of_press(ui));
                 } else if response.clicked() {
@@ -244,7 +258,7 @@ impl<'a> HoverSlider<'a> {
                         rect,
                         &response,
                         *value,
-                        &range,
+                        &slide,
                         &format(*value, decimals, suffix),
                     );
                 }
@@ -411,6 +425,49 @@ mod tests {
         assert_eq!(parse("", "", &percent, 0), None);
         assert_eq!(parse("inf", "", &percent, 0), None);
         assert_eq!(parse("NaN", "", &percent, 0), None);
+    }
+
+    /// A slider narrower than the range: a drag reaches only its ends, finely, while typing
+    /// still reaches the whole range.
+    #[test]
+    fn a_narrower_slider_is_finer_and_typing_reaches_the_range() {
+        let range = 0.1..=10.0;
+        let slide = 0.3..=3.0;
+        // Across 110 points, a step of the pointer is about 0.025 pt.
+        let step = value_at(56.0, 0.0..=110.0, &slide, 2) - value_at(55.0, 0.0..=110.0, &slide, 2);
+        assert!(step > 0.0 && step <= 0.03, "{step}");
+        assert_eq!(value_at(500.0, 0.0..=110.0, &slide, 2), 3.0);
+        assert_eq!(value_at(-50.0, 0.0..=110.0, &slide, 2), 0.3);
+
+        let mut value = 1.0f32;
+        let mut h = Harness::new();
+        let mut show = |ui: &mut Ui| {
+            HoverSlider::new("width", &mut value, range.clone())
+                .slider_range(slide.clone())
+                .width(110.0)
+                .show(ui);
+        };
+        h.frame(Vec::new(), &mut show);
+        let at = h.pos("width");
+        let right = pos2(at.x + 200.0, at.y);
+        h.frame(vec![egui::Event::PointerMoved(at)], &mut show);
+        h.frame(vec![pointer(at, true)], &mut show);
+        h.frame(vec![egui::Event::PointerMoved(right)], &mut show);
+        h.frame(vec![pointer(right, false)], &mut show);
+        h.frame(Vec::new(), &mut show);
+        h.click_at(at, egui::PointerButton::Primary, &mut show);
+        h.frame(Vec::new(), &mut show);
+        drop(show);
+        assert_eq!(value, 3.0, "a drag stops at the slider's end");
+        let mut show = |ui: &mut Ui| {
+            HoverSlider::new("width", &mut value, range.clone())
+                .slider_range(slide.clone())
+                .width(110.0)
+                .show(ui);
+        };
+        h.type_text("8", &mut show);
+        drop(show);
+        assert_eq!(value, 8.0, "typing reaches the whole range");
     }
 
     fn pointer(pos: Pos2, pressed: bool) -> egui::Event {

@@ -1677,6 +1677,8 @@ opacity = "Opacity"
 width = "Width"
 # Tooltip of a number field that turns into a slider under the pointer.
 slider_tip = "Drag to adjust, click to type a value"
+# Under a color or width whose selection has several values ("mixed").
+mixed_hint = "The selection's values differ: showing the one last chosen"
 
 [format_bar]
 # The font list in the "…" menu. {font}: the current font, or "Mixed".
