@@ -1100,6 +1100,7 @@ italic = "Cursiva"
 subscript = "Subíndice"
 superscript = "Superíndice"
 symbol_tip = "Fuente Symbol (letras griegas de ChemDraw): p → π, D → Δ, m → μ\nSe aplica a los caracteres seleccionados, si los hay; si no, a los que escribas a continuación (Ctrl+G)"
+not_for_labels = "Solo se aplica a textos: las etiquetas de átomos conservan los subíndices y superíndices de su fórmula"
 
 [text_format.target]
 new_text = "Texto nuevo"

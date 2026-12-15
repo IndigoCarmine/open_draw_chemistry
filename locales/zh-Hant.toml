@@ -1122,6 +1122,7 @@ italic = "斜體"
 subscript = "下標"
 superscript = "上標"
 symbol_tip = "Symbol 字型（ChemDraw 的希臘字母）：p → π，D → Δ，m → μ\n若已選取字元則套用於所選字元，否則套用於接下來輸入的字元（Ctrl+G）"
+not_for_labels = "僅適用於文字：原子標籤保留其化學式的上下標"
 
 [text_format.target]
 new_text = "新文字"

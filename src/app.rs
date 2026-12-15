@@ -1175,6 +1175,17 @@ impl OpenDrawApp {
         })
     }
 
+    /// Ctrl+B and Ctrl+I in the drawing: what the bold and italic buttons do, for the same
+    /// text and labels ([`ui::text_format::shortcut`]).
+    fn format_shortcuts(&self, ctx: &egui::Context, out: &mut Vec<Command>) {
+        if self.view.is_drawing()
+            && let Some(doc) = self.active_doc()
+            && let Some(change) = ui::text_format::shortcut(ctx, &doc.editor)
+        {
+            out.push(Command::TextFormat(change));
+        }
+    }
+
     fn menu_state(&self) -> MenuState<'_> {
         let editor = self.active_doc().map(|d| &d.editor);
         let job = self.active_doc().map(|d| &d.three_d);
@@ -1744,6 +1755,7 @@ impl eframe::App for OpenDrawApp {
             self.fonts_for = Some(lang);
         }
         Self::shortcuts(&ctx, self.view, &mut commands);
+        self.format_shortcuts(&ctx, &mut commands);
         // Ctrl+C in the 3D view copies the view (the drawing's canvas takes its own).
         if self.view.is_3d() && !self.docs.is_empty() && crate::ole::take_view_copy_shortcut(&ctx) {
             commands.push(Command::Copy3d);
@@ -3351,6 +3363,223 @@ mod tests {
         assert!(h.enabled(t!("format.fill_ring")));
         // No text selected: the style of new texts, here the default.
         assert_eq!(h.toggled(t!("text_format.bold")), Some(Toggled::False));
+    }
+
+    /// Bold and italic from the toolbar go to the selected atoms' labels whole (phenol's OH) and
+    /// to the selected texts, each press one undo step, toggling off once all of it has the
+    /// style; the labels mean what they meant. Sub- and superscript and Symbol, which never
+    /// change a label, are greyed out with only labels selected.
+    #[test]
+    fn bold_and_italic_style_the_selected_labels_and_texts() {
+        use chembuider_rs::LabelStyle;
+        use chembuider_rs::molecule::smiles::to_smiles;
+        use egui::accesskit::Toggled;
+
+        let mut app = app_with_one_untitled();
+        let (ring, o, text) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        let before = app.docs[0].editor.molecule.clone();
+        let smiles = to_smiles(&before);
+        app.docs[0].editor.selected_atoms = ring.iter().copied().chain([o]).collect();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        let bold = t!("text_format.bold");
+        let style_of_o = |app: &OpenDrawApp| {
+            app.docs[0]
+                .editor
+                .molecule
+                .atom_by_id(o)
+                .unwrap()
+                .label_style
+        };
+
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert_eq!(h.toggled(bold), Some(Toggled::False));
+        assert!(h.enabled(bold) && h.enabled(t!("text_format.italic")));
+        assert!(!h.enabled(t!("text_format.subscript")));
+        assert!(!h.enabled(t!("text_format.superscript")));
+        assert!(!h.enabled(t!("text_format.symbol_tip")));
+
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| h.click(bold, show));
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: true,
+                italic: false
+            }
+        );
+        assert_eq!(app.docs[0].editor.undo_stack.len(), 1);
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert_eq!(h.toggled(bold), Some(Toggled::True));
+
+        // With the caption too: some of it is bold, so bold goes on for all of it.
+        app.docs[0].editor.selected_objects = [text].into();
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert_eq!(h.toggled(bold), Some(Toggled::Mixed));
+        assert!(
+            h.enabled(t!("text_format.subscript")),
+            "the caption can take it"
+        );
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| h.click(bold, show));
+        assert_eq!(page_text(&app, text), "**phenol**");
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert_eq!(h.toggled(bold), Some(Toggled::True));
+        // All of it bold: off for all of it.
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| h.click(bold, show));
+        assert_eq!(page_text(&app, text), "phenol");
+        assert!(style_of_o(&app).is_plain());
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            h.click(t!("text_format.italic"), show)
+        });
+        assert_eq!(page_text(&app, text), "//phenol//");
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: false,
+                italic: true
+            }
+        );
+        assert_eq!(to_smiles(&app.docs[0].editor.molecule), smiles);
+
+        let ctx = egui::Context::default();
+        assert_eq!(app.docs[0].editor.undo_stack.len(), 4, "one step a press");
+        for _ in 0..4 {
+            app.run(&ctx, Command::Undo);
+        }
+        assert_eq!(app.docs[0].editor.molecule, before);
+    }
+
+    /// Bold and italic on atoms' labels alone leave the style of new texts. Italic off on a
+    /// tBu keeps its italic t (the abbreviation's own markup): it shows mixed again, and the
+    /// next press is italic on, never stuck.
+    #[test]
+    fn labels_alone_keep_new_texts_style_and_tbu_keeps_its_italic_t() {
+        use egui::{Key, Modifiers};
+        use ui::format_bar::Value;
+
+        let mut app = app_with_one_untitled();
+        let (_, o, _) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        let editor = &mut app.docs[0].editor;
+        let tbu = editor.molecule.add_atom("//t//Bu".into(), [6.0, 0.0], 0);
+        editor.selected_atoms = [o, tbu].into();
+        let italic_of_tbu = |app: &OpenDrawApp| {
+            app.docs[0]
+                .editor
+                .molecule
+                .atom_by_id(tbu)
+                .unwrap()
+                .label_style
+        };
+
+        assert_eq!(text_summary(&app).italic, Value::Mixed);
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).italic);
+        assert_eq!(text_summary(&app).italic, Value::Same(true));
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).is_plain());
+        let element = &app.docs[0].editor.molecule.atom_by_id(tbu).unwrap().element;
+        assert_eq!(element, "//t//Bu", "the italic t stays");
+        assert_eq!(text_summary(&app).italic, Value::Mixed);
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).italic, "the next press is on again");
+        format_key(&mut app, Key::B, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).bold);
+        assert_eq!(app.docs[0].editor.undo_stack.len(), 4);
+        assert_eq!(
+            app.docs[0].editor.new_text_style,
+            chembuider_rs::SpanStyle::default(),
+            "new texts keep their style"
+        );
+    }
+
+    /// This frame's `modifiers`+`key` through the app's format shortcuts, and the commands
+    /// they give run.
+    fn format_key(app: &mut OpenDrawApp, key: egui::Key, modifiers: egui::Modifiers) {
+        let ctx = egui::Context::default();
+        let event = egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        let input = egui::RawInput {
+            events: vec![event],
+            ..Default::default()
+        };
+        let mut out = Vec::new();
+        let mut output = ctx.run_ui(input, |ui| app.format_shortcuts(ui.ctx(), &mut out));
+        output.textures_delta.clear();
+        for command in out {
+            app.run(&ctx, command);
+        }
+    }
+
+    /// Ctrl+B and Ctrl+I do what the bold and italic buttons do: on the selection's labels and
+    /// texts, toggling, one undo step each; in the open text box, on its text. Not outside the
+    /// drawing.
+    #[test]
+    fn ctrl_b_and_ctrl_i_toggle_as_the_buttons_do() {
+        use chembuider_rs::LabelStyle;
+        use egui::{Key, Modifiers};
+
+        let mut app = app_with_one_untitled();
+        let (_, o, text) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        app.docs[0].editor.selected_atoms = [o].into();
+        app.docs[0].editor.selected_objects = [text].into();
+        let style_of_o = |app: &OpenDrawApp| {
+            app.docs[0]
+                .editor
+                .molecule
+                .atom_by_id(o)
+                .unwrap()
+                .label_style
+        };
+
+        format_key(&mut app, Key::B, Modifiers::COMMAND);
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: true,
+                italic: false
+            }
+        );
+        assert_eq!(page_text(&app, text), "**phenol**");
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: true,
+                italic: true
+            }
+        );
+        format_key(&mut app, Key::B, Modifiers::COMMAND);
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: false,
+                italic: true
+            }
+        );
+        assert_eq!(page_text(&app, text), "//phenol//");
+        assert_eq!(app.docs[0].editor.undo_stack.len(), 3);
+        // A plain b is the editor's (a Br on the atom under the pointer), not bold.
+        format_key(&mut app, Key::B, Modifiers::NONE);
+        assert_eq!(app.docs[0].editor.undo_stack.len(), 3);
+
+        app.view = ViewMode::ThreeD;
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: false,
+                italic: true
+            }
+        );
+        app.view = ViewMode::TwoD;
+
+        type_into(&mut app, text, "Typed");
+        format_key(&mut app, Key::B, Modifiers::COMMAND);
+        assert_eq!(open_box(&app), Some("**Typed**"), "the box stays open");
     }
 
     /// The format section is part of the drawing: the 3D and assembly views have none.

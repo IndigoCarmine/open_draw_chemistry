@@ -1571,6 +1571,8 @@ italic = "Italic"
 subscript = "Subscript"
 superscript = "Superscript"
 symbol_tip = "Symbol font (ChemDraw's Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+# Why sub-, superscript and Symbol are greyed out with only atoms' labels selected.
+not_for_labels = "Applies to texts only: atom labels keep the scripts of their formula"
 
 [text_format.target]
 # What the format bar applies to: texts created next.
