@@ -192,6 +192,9 @@ redo = "Rehacer"
 fit = "Ajustar a la ventana"
 cleanup = "Limpiar"
 stop_cleanup = "Detener limpieza"
+fit_model_tip = "Encuadrar todo el modelo"
+style_tip = "Estilo de visualización"
+save_image = "Guardar imagen"
 
 [fragments.source]
 builtin = "Integrado"

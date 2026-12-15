@@ -189,6 +189,9 @@ redo = "Wiederholen"
 fit = "Einpassen"
 cleanup = "Bereinigen"
 stop_cleanup = "Stopp"
+fit_model_tip = "Das ganze Modell einpassen"
+style_tip = "Darstellungsstil"
+save_image = "Bild speichern"
 
 [fragments.source]
 builtin = "Integriert"

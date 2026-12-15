@@ -313,6 +313,11 @@ redo = "Redo"
 fit = "Fit to window"
 cleanup = "Clean up"
 stop_cleanup = "Stop cleanup"
+# In the 3D and assembly views: the tooltip of "fit", and the toolbar's style list and
+# picture button.
+fit_model_tip = "Frame the whole model"
+style_tip = "Display style"
+save_image = "Save image"
 
 [fragments.source]
 # Where a listed fragment comes from (shown after its atom count)

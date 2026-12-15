@@ -624,6 +624,11 @@ impl OpenDrawApp {
     }
 
     fn run(&mut self, ctx: &egui::Context, command: Command) {
+        // The drawing's own commands do not reach a hidden drawing from the other views (a menu
+        // item or a toolbar button of the drawing's that is still on screen).
+        if !self.view.applies(&command) {
+            return;
+        }
         // Anything but formatting ends an open text box the way a click elsewhere on the canvas
         // does, keeping what was typed: saving or closing includes it, and undo takes back
         // exactly that text (redo brings it back) rather than dropping it and an earlier step.
@@ -794,6 +799,27 @@ impl OpenDrawApp {
                 }
                 .to_owned();
             }
+            // In the 3D view, undo and redo act on the model's hand edits, as Ctrl+Z there does.
+            Command::Undo | Command::Redo if self.view.is_3d() => {
+                let Some((model, edit3d)) = self
+                    .docs
+                    .get_mut(self.active)
+                    .and_then(|d| d.three_d.model_and_edit())
+                else {
+                    return;
+                };
+                let report = ui::view3d::history(model, edit3d, command == Command::Redo);
+                self.status = report;
+            }
+            // 全体表示 in the 3D and assembly views frames the whole model.
+            Command::FitView if !self.view.is_drawing() => match self.view {
+                ViewMode::Assembly => self.assembly_view.reset_view(),
+                _ => self.view3d.reset_view(),
+            },
+            Command::SetStyle3d(style) => match self.view {
+                ViewMode::Assembly => self.assembly_view.style = style,
+                _ => self.view3d.style = style,
+            },
             Command::OpenScan => self.scan_window.open = true,
             Command::OpenConformers => self.conformer_window.open = true,
             Command::InsertReactionTable => {
@@ -1068,8 +1094,11 @@ impl OpenDrawApp {
         }
     }
 
-    /// The app's own shortcuts. The editor handles the rest (undo, copy, paste, drawing keys).
-    fn shortcuts(ctx: &egui::Context, out: &mut Vec<Command>) {
+    /// The app's own shortcuts. The editor handles the rest (undo, copy, paste, fit, cleanup,
+    /// drawing keys) on its canvas, which only the drawing shows: in the 3D and assembly views
+    /// its keys do nothing (their viewers take undo and redo), except Ctrl+0, which frames the
+    /// model there as 全体表示 does.
+    fn shortcuts(ctx: &egui::Context, view: ViewMode, out: &mut Vec<Command>) {
         use egui::{Key, KeyboardShortcut, Modifiers};
         // Ctrl+Shift+S before Ctrl+S: a shortcut without Shift also matches with it held.
         let table = [
@@ -1090,6 +1119,29 @@ impl OpenDrawApp {
                 }
             }
         });
+        // Read, not taken, as the editor does in the drawing: egui's own Ctrl+0 (the UI's
+        // zoom back to 100 %) still sees it. Not while a field is being typed in.
+        let fit = !view.is_drawing()
+            && !ctx.text_edit_focused()
+            && ctx.input(|i| {
+                i.events.iter().any(|e| {
+                    matches!(e, egui::Event::Key { key: Key::Num0, pressed: true, modifiers, .. }
+                        if modifiers.command && !modifiers.shift && !modifiers.alt)
+                })
+            });
+        if fit {
+            out.push(Command::FitView);
+        }
+    }
+
+    /// Whether the view shows something: the drawing of a document, its 3D model, or its
+    /// assembly.
+    fn view_has_content(&self) -> bool {
+        self.active_doc().is_some_and(|doc| match self.view {
+            ViewMode::TwoD => true,
+            ViewMode::ThreeD => doc.three_d.shown_model().is_some(),
+            ViewMode::Assembly => !doc.assembly.is_empty(),
+        })
     }
 
     fn menu_state(&self) -> MenuState<'_> {
@@ -1097,10 +1149,16 @@ impl OpenDrawApp {
         let job = self.active_doc().map(|d| &d.three_d);
         let running = job.is_some_and(|j| j.is_running());
         let has_model = job.is_some_and(|j| j.model().is_some());
-        // In the assembly view, undo and redo act on the assembly.
+        // In the assembly view, undo and redo act on the assembly; in the 3D view, on the
+        // model's hand edits (not while it is being worked on).
         let (can_undo, can_redo) = match self.active_doc() {
             Some(doc) if self.view.is_assembly() => {
                 (doc.assembly.can_undo(), doc.assembly.can_redo())
+            }
+            Some(doc) if self.view.is_3d() => {
+                let edit = &doc.three_d.edit;
+                let editable = doc.three_d.model().is_some();
+                (editable && edit.can_undo(), editable && edit.can_redo())
             }
             _ => (
                 editor.is_some_and(|e| !e.undo_stack.is_empty()),
@@ -1131,6 +1189,12 @@ impl OpenDrawApp {
             can_conformation_to_2d: self.active_doc().is_some_and(|d| {
                 three_d::to_2d::availability(&d.three_d, &d.editor.molecule).is_ok()
             }),
+            can_fit: self.view_has_content(),
+            can_save_image: !self.view.is_drawing() && self.view_has_content(),
+            style_3d: match self.view {
+                ViewMode::Assembly => self.assembly_view.style,
+                _ => self.view3d.style,
+            },
             can_create_assembly: editor.is_some(),
             language: crate::i18n::language(),
             selection: editor.map(ui::appearance::Selection::of),
@@ -1636,7 +1700,7 @@ impl eframe::App for OpenDrawApp {
             crate::i18n::fonts::install(&ctx, lang);
             self.fonts_for = Some(lang);
         }
-        Self::shortcuts(&ctx, &mut commands);
+        Self::shortcuts(&ctx, self.view, &mut commands);
         // Ctrl+C in the 3D view copies the view (the drawing's canvas takes its own).
         if self.view.is_3d() && !self.docs.is_empty() && crate::ole::take_view_copy_shortcut(&ctx) {
             commands.push(Command::Copy3d);
@@ -3263,6 +3327,151 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Each view's toolbar: the drawing's cleanup only in the drawing; in the 3D and assembly
+    /// views 全体表示, the style list and the picture button for what they show (greyed out
+    /// with nothing to show), and 構造最適化 in the 3D view.
+    #[test]
+    fn each_view_has_its_own_toolbar() {
+        use crate::ui::viewport3d::Style3d;
+
+        let mut app = app_with_one_untitled();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        let has =
+            |h: &ui::appearance::tests::Harness, label: &str| h.labels().iter().any(|l| l == label);
+        let (fit, cleanup, optimize, image) = (
+            t!("toolbar.fit"),
+            t!("toolbar.cleanup"),
+            t!("three_d.view.optimize"),
+            t!("toolbar.save_image"),
+        );
+
+        app.view = ViewMode::TwoD;
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert!(has(&h, fit) && has(&h, cleanup));
+        assert!(!has(&h, optimize) && !has(&h, image));
+
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            app.view = view;
+            on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+            assert!(!has(&h, cleanup), "{view:?}");
+            assert_eq!(has(&h, optimize), view.is_3d(), "{view:?}");
+            // Nothing to frame or save yet.
+            assert!(!h.enabled(fit) && !h.enabled(image), "{view:?}");
+        }
+
+        // With a model, the 3D view's controls are on, and its style list sets the 3D style
+        // (the assembly's stays as it was).
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.view = ViewMode::ThreeD;
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert!(h.enabled(fit) && h.enabled(image) && h.enabled(optimize));
+            let style = h.value_pos(Style3d::BallAndStick.label());
+            h.click_at(style, egui::PointerButton::Primary, &mut *show);
+            h.click(Style3d::Wireframe.label(), show);
+        });
+        assert_eq!(app.view3d.style, Style3d::Wireframe);
+        assert_eq!(app.assembly_view.style, Style3d::BallAndStick);
+
+        // The assembly view's list sets the assembly's.
+        app.run(&egui::Context::default(), Command::CreateAssembly);
+        assert_eq!(app.view, ViewMode::Assembly);
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert!(h.enabled(fit) && h.enabled(image));
+            let style = h.value_pos(Style3d::BallAndStick.label());
+            h.click_at(style, egui::PointerButton::Primary, &mut *show);
+            h.click(Style3d::Spheres.label(), show);
+        });
+        assert_eq!(app.assembly_view.style, Style3d::Spheres);
+        assert_eq!(app.view3d.style, Style3d::Wireframe);
+    }
+
+    /// The drawing's shortcuts and commands do not reach the hidden drawing from the 3D or
+    /// assembly view: Ctrl+K (cleanup) is the editor's, read on its canvas, which only the
+    /// drawing shows, and a cleanup command from there is ignored; Ctrl+0 frames the model
+    /// there instead of fitting the drawing.
+    #[test]
+    fn drawing_shortcuts_do_not_act_outside_the_drawing() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let key = |key| egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        for view in ViewMode::ALL {
+            let mut out = Vec::new();
+            let input = egui::RawInput {
+                events: vec![key(egui::Key::K), key(egui::Key::Num0)],
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |_| OpenDrawApp::shortcuts(&ctx, view, &mut out));
+            output.textures_delta.clear();
+            let expected = if view.is_drawing() {
+                // The editor's own, on its canvas.
+                vec![]
+            } else {
+                vec![Command::FitView]
+            };
+            assert_eq!(out, expected, "{view:?}");
+        }
+
+        let before = app.docs[0].editor.molecule.clone();
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            app.view = view;
+            app.run(&ctx, Command::ToggleCleanup);
+            app.run(&ctx, Command::FitView);
+            assert!(!app.docs[0].editor.is_cleaning(), "{view:?}");
+            assert!(!app.menu_state().can_fit, "nothing shown in {view:?}");
+        }
+        assert_eq!(app.docs[0].editor.molecule, before);
+        app.view = ViewMode::TwoD;
+        app.run(&ctx, Command::ToggleCleanup);
+        assert!(app.docs[0].editor.is_cleaning());
+        app.run(&ctx, Command::ToggleCleanup);
+    }
+
+    /// Undo and redo in the 3D view act on the model's hand edits, not on the drawing behind it.
+    #[test]
+    fn undo_in_the_3d_view_undoes_the_model_s_edit() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        app.docs[0].editor.push_undo();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.view = ViewMode::ThreeD;
+        assert!(
+            !app.menu_state().can_undo,
+            "the drawing's undo is not the 3D view's"
+        );
+
+        // Move the oxygen, as a drag in the viewer does.
+        let (model, edit3d) = app.docs[0].three_d.model_and_edit().unwrap();
+        let mut coords = three_d::edit::coords(model);
+        coords[0] = [0.0, 0.0, 1.0];
+        edit3d.apply(model, coords, "move");
+        let oxygen = |app: &OpenDrawApp| app.docs[0].three_d.model().unwrap().atoms[0].pos;
+        assert_eq!(oxygen(&app), [0.0, 0.0, 1.0]);
+        assert!(app.menu_state().can_undo);
+
+        app.run(&ctx, Command::Undo);
+        assert_eq!(oxygen(&app), [0.0, 0.0, 0.0]);
+        assert_eq!(app.docs[0].editor.molecule, drawing);
+        assert_eq!(
+            app.docs[0].editor.undo_stack.len(),
+            1,
+            "the drawing's history"
+        );
+        assert!(app.menu_state().can_redo);
+        app.run(&ctx, Command::Redo);
+        assert_eq!(oxygen(&app), [0.0, 0.0, 1.0]);
     }
 
     /// In a narrow window the groups that do not fit go into "…", and work from there.

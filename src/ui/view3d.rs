@@ -164,6 +164,13 @@ impl View3d {
         Some((viewport.camera_state(), viewport.shown_points()?))
     }
 
+    /// Frame the whole model, as 視点をリセット does (nothing before the viewer has shown one).
+    pub fn reset_view(&mut self) {
+        if let Some(viewport) = &mut self.viewport {
+            viewport.reset_view();
+        }
+    }
+
     /// When the viewer next loads a model, put the camera at `state` instead of framing the
     /// model (see [`Viewport3d::prefer_camera`]).
     pub fn prefer_camera(&mut self, state: Option<CameraState>) {
@@ -871,7 +878,9 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
     }
 }
 
-fn history(model: &mut Model3d, edit3d: &mut three_d::Edit3d, redo: bool) {
+/// Undo (or redo) a hand edit of the 3D model, saying what was undone in the panel's report.
+/// Returns that report.
+pub fn history(model: &mut Model3d, edit3d: &mut three_d::Edit3d, redo: bool) -> String {
     let label = if redo {
         edit3d
             .redo(model)
@@ -881,10 +890,9 @@ fn history(model: &mut Model3d, edit3d: &mut three_d::Edit3d, redo: bool) {
             .undo(model)
             .map(|l| t!("three_d.view.undone", label = l))
     };
-    edit3d.report = Some((
-        label.unwrap_or_else(|| t!("three_d.view.no_history").to_owned()),
-        false,
-    ));
+    let report = label.unwrap_or_else(|| t!("three_d.view.no_history").to_owned());
+    edit3d.report = Some((report.clone(), false));
+    report
 }
 
 /// The tools for editing the model by hand, in the right panel.
