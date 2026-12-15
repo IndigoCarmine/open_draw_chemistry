@@ -151,6 +151,7 @@ copy_iupac = "复制 IUPAC 名称"
 insert_iupac = "将 IUPAC 名称插入为文本"
 rotate = "旋转…"
 flip = "以连接键为轴翻转"
+rotate_3d = "3D 旋转"
 bracket_sru = "加括号（重复单元）"
 bracket_kind = "括号类型和形状"
 
@@ -267,6 +268,7 @@ list_separator = "、"
 list_last_separator = "和"
 sentence_separator = "。"
 kept = "保存时将保留 {n} 个隐藏对象"
+turned_3d = "3D 旋转过的结构可用 3D 旋转工具继续旋转"
 
 [smiles.row]
 computing = "计算中…"
@@ -476,6 +478,7 @@ curly_arrow = "弯箭头"
 fishhook_arrow = "鱼钩箭头"
 bracket = "括号"
 insert_reaction_table = "插入反应表"
+rotate_3d = "3D 旋转"
 bond = "键"
 
 [palette.heading]
@@ -1280,3 +1283,12 @@ failed = "软核优化失败：{error}"
 assembly_built = "已用软核优化构建聚集体（E = {energy} {unit}），并作为新文档打开"
 model_built = "软核优化完成（E = {energy} {unit}）"
 model_changed = "未应用软核优化结果：开始后 3D 模型已更改"
+
+[three_d.to_2d]
+menu = "保持构象转为 2D"
+tip = "将当前看到的构象写回结构图：结构成为其投影并保留深度，可用 3D 旋转工具（及 ChemDraw）继续旋转"
+no_model = "没有 3D 模型"
+running = "请等待 3D 模型计算完成"
+not_from_drawing = "该 3D 模型不是由此结构图生成的（或已删除原子）：请先由结构图生成"
+stale = "生成 3D 模型后结构图已更改：请先重新生成"
+done = "已将 3D 构象（{atoms} 个原子）写入结构图；可用 3D 旋转工具继续旋转"

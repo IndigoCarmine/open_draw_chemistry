@@ -117,6 +117,9 @@ pub enum Command {
     SetView(ViewMode),
     /// Show the UI in this language (and remember the choice).
     SetLanguage(crate::i18n::Lang),
+    /// 配座を保ったまま2Dへ: write the active document's 3D model, as the 3D view shows it, into
+    /// its drawing as a structure turned in 3D, and show the drawing.
+    ConformationTo2d,
     /// Generate the active document's 3D model from its drawing (again: the same molecule
     /// as the current model when that is part of the drawing).
     Generate3d,
@@ -144,6 +147,9 @@ pub enum Command {
     RotateSelection,
     /// 結合を軸に反転: mirror the selection in the one bond that joins it to the rest.
     FlipSelection,
+    /// 3D 回転: switch the active document's editor to the 3D rotation tool, with which a
+    /// drag turns the selection (or the structure dragged) in space, as in ChemDraw.
+    Rotate3dTool,
     /// Switch the active document's editor to the arrow tool of this kind.
     ArrowTool(chembuider_rs::molecule::ArrowKind),
     /// Switch the active document's editor to the text tool (reaction conditions).

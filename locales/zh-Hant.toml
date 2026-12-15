@@ -154,6 +154,7 @@ copy_iupac = "複製 IUPAC 名稱"
 insert_iupac = "將 IUPAC 名稱插入為文字"
 rotate = "旋轉…"
 flip = "以連接鍵為軸翻轉"
+rotate_3d = "3D 旋轉"
 bracket_sru = "加上括號（重複單元）"
 bracket_kind = "括號類型與形狀"
 
@@ -270,6 +271,7 @@ list_separator = "、"
 list_last_separator = "和"
 sentence_separator = "。"
 kept = "儲存時將保留 {n} 個隱藏物件"
+turned_3d = "3D 旋轉過的結構可用 3D 旋轉工具繼續旋轉"
 
 [smiles.row]
 computing = "計算中…"
@@ -479,6 +481,7 @@ curly_arrow = "彎箭頭"
 fishhook_arrow = "魚鉤箭頭"
 bracket = "括號"
 insert_reaction_table = "插入反應表"
+rotate_3d = "3D 旋轉"
 bond = "鍵"
 
 [palette.heading]
@@ -1283,3 +1286,12 @@ failed = "軟核最佳化失敗：{error}"
 assembly_built = "已以軟核最佳化建構聚集體（E = {energy} {unit}），並開啟為新文件"
 model_built = "軟核最佳化完成（E = {energy} {unit}）"
 model_changed = "未套用軟核最佳化結果：開始後 3D 模型已變更"
+
+[three_d.to_2d]
+menu = "保持構象轉為 2D"
+tip = "將目前看到的構象寫回結構圖：結構成為其投影並保留深度，可用 3D 旋轉工具（及 ChemDraw）繼續旋轉"
+no_model = "沒有 3D 模型"
+running = "請等待 3D 模型計算完成"
+not_from_drawing = "此 3D 模型不是由此結構圖產生的（或已刪除原子）：請先由結構圖產生"
+stale = "產生 3D 模型後結構圖已變更：請先重新產生"
+done = "已將 3D 構象（{atoms} 個原子）寫入結構圖；可用 3D 旋轉工具繼續旋轉"

@@ -64,6 +64,34 @@ pub fn polymer_note(mol: &Molecule) -> Option<&'static str> {
     }
 }
 
+/// What [`to_molfile`] writes of `mol`, atoms in file order: its numbered brackets written
+/// out ([`built_structure`]) and its abbreviations expanded ([`expand_labels`]). The atoms of
+/// `mol` keep their ids; those the expansion adds get ids none of them has.
+fn expanded(mol: &Molecule, config: &Config) -> Result<Molecule, Error> {
+    // A part cut from a drawing (`part::extract`) starts its id allocator afresh: through serde
+    // it is set past the part's own ids (as a file read is), so the atoms the expansion adds
+    // cannot take the id of one of the part's own, which would join the wrong atoms in the
+    // molfile's bond block.
+    let fresh = serde_json::to_value(mol)
+        .and_then(serde_json::from_value::<Molecule>)
+        .unwrap_or_else(|_| mol.clone());
+    expand_labels(&built_structure(&fresh)?, config)
+}
+
+/// The atom of `mol` each atom of [`to_molfile`]`(mol)` stands for, in file order: its id, or
+/// `None` for an atom the expansion added (an abbreviation's other atoms, a repeat unit's
+/// copies). A model generated from the file has the file's atoms first, in this order, and
+/// the hydrogens it adds after them, so this is also which drawing atom each of the model's
+/// first atoms is. An abbreviation's own atom stands for the atom it is attached by.
+pub fn atom_sources(mol: &Molecule, config: &Config) -> Result<Vec<Option<u32>>, Error> {
+    let ids: std::collections::HashSet<u32> = mol.atoms.iter().map(|a| a.id).collect();
+    Ok(expanded(mol, config)?
+        .atoms
+        .iter()
+        .map(|a| ids.contains(&a.id).then_some(a.id))
+        .collect())
+}
+
 /// `mol` as a V2000 molfile (V3000 when it has more atoms or bonds than V2000 holds),
 /// abbreviations expanded (see the module docs).
 ///
@@ -75,7 +103,7 @@ pub fn to_molfile(mol: &Molecule, config: &Config) -> Result<String, Error> {
     if mol.atoms.is_empty() {
         return Err(Error::Empty);
     }
-    let mol = expand_labels(&built_structure(mol)?, config)?;
+    let mol = expanded(mol, config)?;
     if mol.bonds.iter().any(|b| b.order == BondOrder::Quadruple) {
         return Err(Error::QuadrupleBond);
     }

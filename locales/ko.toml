@@ -154,6 +154,7 @@ copy_iupac = "IUPAC 이름 복사"
 insert_iupac = "IUPAC 이름을 텍스트로 삽입"
 rotate = "회전…"
 flip = "연결 결합을 축으로 뒤집기"
+rotate_3d = "3D 회전"
 bracket_sru = "괄호로 묶기(반복 단위)"
 bracket_kind = "괄호 종류와 모양"
 
@@ -270,6 +271,7 @@ list_separator = ", "
 list_last_separator = ", "
 sentence_separator = ". "
 kept = "숨겨진 개체 {n}개는 저장할 때 유지됩니다"
+turned_3d = "3D로 회전된 구조는 3D 회전 도구로 계속 회전할 수 있습니다"
 
 [smiles.row]
 computing = "계산 중…"
@@ -479,6 +481,7 @@ curly_arrow = "굽은 화살표"
 fishhook_arrow = "낚싯바늘 화살표"
 bracket = "괄호"
 insert_reaction_table = "반응표 삽입"
+rotate_3d = "3D 회전"
 bond = "결합"
 
 [palette.heading]
@@ -1283,3 +1286,12 @@ failed = "소프트코어 최적화에 실패했습니다: {error}"
 assembly_built = "소프트코어 최적화로 집합체를 구축했습니다 (E = {energy} {unit}). 새 문서로 열었습니다"
 model_built = "소프트코어 최적화가 끝났습니다 (E = {energy} {unit})"
 model_changed = "소프트코어 최적화 결과를 적용하지 않았습니다: 시작 후 3D 모델이 바뀌었습니다"
+
+[three_d.to_2d]
+menu = "형태를 유지한 채 2D로"
+tip = "지금 보이는 형태를 그림에 기록합니다. 구조는 투영도가 되고 깊이를 유지하므로 3D 회전 도구(및 ChemDraw)로 계속 회전할 수 있습니다"
+no_model = "3D 모델이 없습니다"
+running = "3D 모델 계산이 끝날 때까지 기다려 주세요"
+not_from_drawing = "이 3D 모델은 그림에서 생성되지 않았습니다(또는 원자가 삭제됨). 먼저 그림에서 생성하세요"
+stale = "3D 모델 생성 후 그림이 변경되었습니다. 먼저 다시 생성하세요"
+done = "3D 형태(원자 {atoms}개)를 그림에 반영했습니다. 3D 회전 도구로 계속 회전할 수 있습니다"

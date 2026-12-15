@@ -404,6 +404,21 @@ impl Viewport3d {
         }
     }
 
+    /// The screen's directions in the scene as the camera now looks at it: what 配座を保ったまま
+    /// 2Dへ draws the model as seen through.
+    pub fn view_axes(&self) -> crate::three_d::to_2d::ViewAxes {
+        let rotation = self.camera.camera_rotation();
+        let axis = |v: Vec3| {
+            let w = rotation.rotate_vec(v);
+            [f64::from(w.x), f64::from(w.y), f64::from(w.z)]
+        };
+        // Camera space: +x right, +y up (see `project`).
+        crate::three_d::to_2d::ViewAxes {
+            right: axis(Vec3::new(1.0, 0.0, 0.0)),
+            up: axis(Vec3::new(0.0, 1.0, 0.0)),
+        }
+    }
+
     pub fn set_style(&mut self, style: Style3d) {
         if style != self.style {
             self.style = style;

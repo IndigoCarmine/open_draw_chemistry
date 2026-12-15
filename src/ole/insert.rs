@@ -34,6 +34,8 @@ pub fn paste_drawing(editor: &mut ChemStructEditor, pasted: &Molecule) -> bool {
         );
         if let Some(atom) = mol.atom_by_id_mut(id) {
             atom.group_h = a.group_h;
+            // The depth of a structure ChemDraw turned in 3D, so it can be turned on here.
+            atom.z = a.z;
             atom.color = a.color;
             atom.shadow = a.shadow;
         }
@@ -279,6 +281,50 @@ mod tests {
         );
         let text = mol.objects.iter().find_map(|o| o.as_text()).unwrap();
         assert_eq!(text.color, Some([0, 128, 0, 255]));
+    }
+
+    /// A structure ChemDraw turned in 3D keeps its depths, and a curly arrow its ends, on the
+    /// new ids.
+    #[test]
+    fn pastes_depths_and_curly_arrows() {
+        use chembuider_rs::molecule::{CurlyArrow, CurlyKind};
+        let mut pasted = scheme();
+        for (k, a) in pasted.atoms.iter_mut().enumerate() {
+            a.z = Some(k as f32 - 1.0);
+        }
+        let (c2, o) = (pasted.atoms[1].id, pasted.atoms[2].id);
+        let bond = pasted.bond_between(c2, o).unwrap().id;
+        pasted.add_curly_arrow(CurlyArrow::new(
+            CurlyEnd::Atom(o),
+            CurlyEnd::Bond { bond, onto: c2 },
+            CurlyKind::Pair,
+        ));
+
+        let mut editor = ChemStructEditor::default();
+        let n = editor.molecule.add_atom("N".into(), [9.0, 9.0], 0);
+        assert!(paste_drawing(&mut editor, &pasted));
+        let mol = &editor.molecule;
+        let depths: Vec<Option<f32>> = mol
+            .atoms
+            .iter()
+            .filter(|a| a.id != n)
+            .map(|a| a.z)
+            .collect();
+        assert_eq!(depths, [Some(-1.0), Some(0.0), Some(1.0)]);
+        let curly = mol
+            .curly_arrows()
+            .next()
+            .expect("the curly arrow is pasted");
+        let CurlyEnd::Atom(from) = curly.from else {
+            panic!("{:?}", curly.from)
+        };
+        assert_eq!(mol.atom_by_id(from).unwrap().element, "O");
+        let CurlyEnd::Bond { bond, onto } = curly.to else {
+            panic!("{:?}", curly.to)
+        };
+        let b = mol.bond_by_id(bond).unwrap();
+        assert!([b.begin, b.end].contains(&from) && [b.begin, b.end].contains(&onto));
+        assert_eq!(curly.source, None);
     }
 
     #[test]

@@ -685,6 +685,7 @@ impl OpenDrawApp {
                 }
             }
             Command::Make3d(scope) => self.make_3d(scope),
+            Command::ConformationTo2d => self.conformation_to_2d(),
             Command::Optimize3d => {
                 if let Some(doc) = self.active_doc_mut() {
                     doc.three_d.optimize();
@@ -747,6 +748,11 @@ impl OpenDrawApp {
                     .is_some_and(|doc| doc.editor.flip_selected_curly_arrows());
                 if !flipped {
                     self.status = t!("app.status.no_curly_arrow_selected").to_string();
+                }
+            }
+            Command::Rotate3dTool => {
+                if let Some(doc) = self.active_doc_mut() {
+                    crate::ui::palette::select_rotate_3d_tool(&mut doc.editor);
                 }
             }
             Command::CopyIupacName | Command::InsertIupacName => {
@@ -1020,6 +1026,22 @@ impl OpenDrawApp {
         };
     }
 
+    /// 配座を保ったまま2Dへ: the active document's 3D model, as the 3D view shows it, written into
+    /// its drawing (one undo step), and the drawing shown; or why not, in the status bar.
+    fn conformation_to_2d(&mut self) {
+        let axes = self.view3d.view_axes().unwrap_or_default();
+        let Some(doc) = self.docs.get_mut(self.active) else {
+            return;
+        };
+        match three_d::to_2d::apply(&mut doc.editor, &mut doc.three_d, &axes) {
+            Ok(atoms) => {
+                self.view = ViewMode::TwoD;
+                self.status = t!("three_d.to_2d.done", atoms = atoms);
+            }
+            Err(why) => self.status = why.to_string(),
+        }
+    }
+
     fn open_assembly(&mut self) {
         let Some(path) = rfd::FileDialog::new()
             .add_filter(t!("dialog.filter.assembly"), &[assembly::file::EXTENSION])
@@ -1106,6 +1128,9 @@ impl OpenDrawApp {
                         })
                 }),
             can_export_3d: has_model,
+            can_conformation_to_2d: self.active_doc().is_some_and(|d| {
+                three_d::to_2d::availability(&d.three_d, &d.editor.molecule).is_ok()
+            }),
             can_create_assembly: editor.is_some(),
             language: crate::i18n::language(),
             selection: editor.map(ui::appearance::Selection::of),
@@ -1796,9 +1821,14 @@ impl eframe::App for OpenDrawApp {
         };
         egui::CentralPanel::default().frame(central).show(ui, |ui| {
             match self.docs.get_mut(self.active) {
-                Some(doc) if view.is_3d() => {
-                    ui::view3d::viewer_area(ui, &title, Some(doc), &mut self.view3d, render_state)
-                }
+                Some(doc) if view.is_3d() => ui::view3d::viewer_area(
+                    ui,
+                    &title,
+                    Some(doc),
+                    &mut self.view3d,
+                    render_state,
+                    &mut commands,
+                ),
                 Some(doc) if view.is_assembly() => ui::assembly::viewer_area(
                     ui,
                     &title,
@@ -2308,6 +2338,60 @@ mod tests {
         assert_eq!(model.solvation, water);
     }
 
+    /// 配座を保ったまま2Dへ from the 3D menu: offered once the model is generated (and after an
+    /// optimisation), it writes the conformation into the drawing as one undo step, shows the
+    /// drawing, and says so; the model stays current. Not offered once the drawing changes.
+    #[test]
+    fn the_conformation_goes_back_into_the_drawing() {
+        let _lang = crate::i18n::ScopedLanguage::new(Lang::En);
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let mol = &mut app.docs[0].editor.molecule;
+        let ids: Vec<u32> = (0..4)
+            .map(|k| mol.add_atom("C".to_owned(), [k as f32 * 1.3, (k % 2) as f32 * 0.75], 0))
+            .collect();
+        for w in ids.windows(2) {
+            mol.add_bond(w[0], w[1], chembuider_rs::BondOrder::Single);
+        }
+        let drawn = app.docs[0].editor.molecule.clone();
+        assert!(!app.menu_state().can_conformation_to_2d, "no model yet");
+        app.run(&ctx, Command::Generate3d);
+        while app.docs[0].three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.poll_3d(&ctx);
+        }
+        assert!(app.menu_state().can_conformation_to_2d, "{}", app.status);
+        let undo = app.docs[0].editor.undo_stack.len();
+        app.run(&ctx, Command::ConformationTo2d);
+        assert_eq!(app.view, ViewMode::TwoD);
+        assert!(
+            app.status.starts_with("The 3D conformation (4 atoms)"),
+            "{}",
+            app.status
+        );
+        let doc = &app.docs[0];
+        assert_eq!(doc.editor.undo_stack.len(), undo + 1);
+        assert!(doc.editor.molecule.atoms.iter().all(|a| a.z.is_some()));
+        assert_ne!(doc.editor.molecule, drawn);
+        assert!(!doc.three_d.is_stale(&doc.editor.molecule));
+        assert!(app.menu_state().can_conformation_to_2d);
+
+        let n = app.docs[0]
+            .editor
+            .molecule
+            .add_atom("N".to_owned(), [9.0, 9.0], 0);
+        app.docs[0]
+            .editor
+            .molecule
+            .add_bond(ids[3], n, chembuider_rs::BondOrder::Single);
+        assert!(
+            !app.menu_state().can_conformation_to_2d,
+            "the drawing changed"
+        );
+        app.run(&ctx, Command::ConformationTo2d);
+        assert!(app.status.contains("has changed"), "{}", app.status);
+    }
+
     /// The 3D menu's generate → (poll) → optimise path, and the panel drawing the result.
     #[test]
     fn the_3d_menu_generates_and_optimises_in_the_background() {
@@ -2346,7 +2430,14 @@ mod tests {
         let mut view = ui::view3d::View3d::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             ui::view3d::edit_panel(ui, app.docs.first_mut(), &mut view, &mut commands);
-            ui::view3d::viewer_area(ui, "test", app.docs.first_mut(), &mut view, None);
+            ui::view3d::viewer_area(
+                ui,
+                "test",
+                app.docs.first_mut(),
+                &mut view,
+                None,
+                &mut commands,
+            );
         });
         output.textures_delta.clear();
         assert!(commands.is_empty());
@@ -2427,7 +2518,14 @@ mod tests {
         let mut commands = Vec::new();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             ui::view3d::edit_panel(ui, app.docs.first_mut(), &mut app.view3d, &mut commands);
-            ui::view3d::viewer_area(ui, "test", app.docs.first_mut(), &mut app.view3d, None);
+            ui::view3d::viewer_area(
+                ui,
+                "test",
+                app.docs.first_mut(),
+                &mut app.view3d,
+                None,
+                &mut commands,
+            );
         });
         output.textures_delta.clear();
         assert!(commands.is_empty());
