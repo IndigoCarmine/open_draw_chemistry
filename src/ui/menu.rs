@@ -926,6 +926,10 @@ pub(crate) mod tests {
             Command::TextColor(Some([1, 2, 3, 255])),
             Command::Shadow(None),
             Command::TextFormat(FormatChange::Bold(true)),
+            Command::Live(
+                crate::ui::live::Gesture::of_field(egui::Id::unique("width"), 0.0),
+                Box::new(Command::LineWidth(Some(2.0))),
+            ),
         ]
     }
 

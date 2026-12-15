@@ -13,11 +13,15 @@ use crate::three_d::{Export3d, ForceField, Solvation};
 pub mod appearance;
 pub mod assembly;
 pub mod canvas_tools;
+pub mod color_edit;
 pub mod conformer;
+pub mod eyedropper;
 pub mod format_bar;
 pub mod fragments;
+pub mod hover_slider;
 pub mod icons;
 pub mod interactions;
+pub mod live;
 pub mod menu;
 pub mod palette;
 pub mod periodic_table;
@@ -95,6 +99,8 @@ impl ViewMode {
     pub fn applies(self, command: &Command) -> bool {
         match command {
             Command::SetStyle3d(_) | Command::SetOutline(_) => !self.is_drawing(),
+            // A 書式 command made in the middle of a gesture applies where the command does.
+            Command::Live(_, command) => self.applies(command),
             Command::Copy => !self.is_assembly(),
             Command::Paste
             | Command::ToggleCleanup
@@ -249,6 +255,9 @@ pub enum Command {
     Shadow(Option<chembuider_rs::molecule::Shadow>),
     /// Format what the text controls apply to (see [`text_format`]).
     TextFormat(chembuider_rs::widget::text_format::FormatChange),
+    /// A 書式 command made in the middle of a gesture (a drag, typing in a field): the
+    /// commands of one gesture make one undo step together (see [`live`]).
+    Live(live::Gesture, Box<Command>),
 }
 
 #[cfg(test)]
