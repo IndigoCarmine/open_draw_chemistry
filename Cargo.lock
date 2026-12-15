@@ -2926,6 +2926,7 @@ dependencies = [
  "lin_alg",
  "molecule_optimizer_rs",
  "moleucle_3dview_rs",
+ "raw-window-handle",
  "rfd",
  "semver",
  "serde",

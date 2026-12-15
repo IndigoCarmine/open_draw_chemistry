@@ -24,6 +24,8 @@ use crate::update::flow::{Event, UpdateFlow};
 use crate::update::{self, http, install, signature::PublicKey};
 
 mod ole;
+#[cfg(windows)]
+mod window_size;
 
 /// How many files "Open Recent" remembers.
 const MAX_RECENT: usize = 10;
@@ -1744,6 +1746,11 @@ impl eframe::App for OpenDrawApp {
         // Cloning a Context is cheap (it is an Arc) and frees up `ui` for the panels below.
         let ctx = ui.ctx().clone();
         self.render_state = frame.wgpu_render_state().cloned();
+        // The window must not grow past what the GPU can draw (see `window_size`).
+        #[cfg(windows)]
+        if let Some(render_state) = &self.render_state {
+            window_size::limit(frame, render_state.device.limits().max_texture_dimension_2d);
+        }
         // Remember the UI scale the user set with Ctrl + / Ctrl - for the next launch. (Read
         // here, inside a pass: before the first one it is still what egui itself remembered.)
         self.ui_zoom = ctx.zoom_factor();

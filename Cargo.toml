@@ -98,6 +98,9 @@ windows = { version = "0.62.2", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-core = "0.62.2"
+# The main window's handle, to hold its size within what the GPU can draw (see
+# `src/app/window_size.rs`). Same version eframe/winit already pull in.
+raw-window-handle = "0.6.2"
 
 # Upstream winit/egui-winit do not implement native drag-and-drop on Wayland.
 # These forks do; without them DnD silently does nothing under a Wayland session.
@@ -111,6 +114,10 @@ winresource = "0.1.34"
 # The manifest feature: the tests prove the sample manifest finds ChemDraw's objects.
 [dev-dependencies]
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80" }
+
+# The window-size test makes a window of its own (see `src/app/window_size.rs`).
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62.2", features = ["Win32_System_LibraryLoader"] }
 
 # --- cargo-bundle: drives the macOS .app built by .github/workflows/release.yml ---
 # `cargo bundle` generates Info.plist from these keys, so there is no plist to
