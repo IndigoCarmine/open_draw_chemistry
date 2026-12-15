@@ -4,12 +4,14 @@
 //! 3D化 on the canvas turns one molecule of a drawing into a model — the molecules holding the
 //! selected atoms, or the one under the pointer. The [`super::Job`] remembers that part by the
 //! atom ids it started from ([`Scope`]) and tells whether it is stale by extracting the same part
-//! of the current drawing again, so editing another molecule of the drawing leaves the model
-//! current while growing, shrinking or changing its own molecule makes it stale.
+//! of the current drawing again ([`structure`]), so editing another molecule of the drawing, or
+//! restyling its own, leaves the model current while growing, shrinking or changing its own
+//! molecule makes it stale.
 
 use std::collections::{BTreeSet, HashMap};
 
-use chembuider_rs::Molecule;
+use chembuider_rs::molecule::{Bracket, BracketShape, PageObject};
+use chembuider_rs::{Atom, Bond, DoublePosition, Molecule};
 
 /// The part of a drawing a model is made from: the molecules holding these atoms (every atom
 /// of those molecules when the model was made, sorted). Kept as atom ids rather than as the
@@ -92,6 +94,76 @@ pub fn scoped(drawing: &Molecule, scope: Option<&[u32]>) -> Molecule {
         None => drawing.clone(),
         Some(seeds) => extract(drawing, &components(drawing, seeds)),
     }
+}
+
+/// What the model of `scope` of `drawing` is built from ([`scoped`]), as chemistry and
+/// geometry only: each atom's id, label, position, depth, charge and whether it is a group's
+/// hydrogen; each bond's atoms, order and stereo; and the brackets' meaning (atoms, usage,
+/// label, how the units join). How it is drawn is left out: colours, line widths, shadows,
+/// ring shading, the side of a double bond's second line, the bracket marks' shape, and the
+/// texts, arrows and tables on the page. [`super::Job`] compares this to tell whether its model
+/// is stale, so restyling the drawing leaves the model current while any change to what the
+/// model is of makes it stale.
+///
+/// Atoms, bonds and brackets are built field by field rather than cloned, so a field the library
+/// adds to one of them does not compile until it is sorted into one side or the other.
+pub fn structure(drawing: &Molecule, scope: Option<&[u32]>) -> Molecule {
+    let part;
+    let part = match scope {
+        None => drawing,
+        Some(_) => {
+            part = scoped(drawing, scope);
+            &part
+        }
+    };
+    let mut built = Molecule::default();
+    built.name = part.name.clone();
+    built.atoms = part
+        .atoms
+        .iter()
+        .map(|a| Atom {
+            id: a.id,
+            element: a.element.clone(),
+            pos: a.pos,
+            z: a.z,
+            charge: a.charge,
+            group_h: a.group_h,
+            // How it is drawn.
+            color: None,
+            shadow: None,
+        })
+        .collect();
+    built.bonds = part
+        .bonds
+        .iter()
+        .map(|b| Bond {
+            id: b.id,
+            begin: b.begin,
+            end: b.end,
+            order: b.order.clone(),
+            stereo: b.stereo.clone(),
+            // How it is drawn.
+            double_position: DoublePosition::default(),
+            color: None,
+            width: None,
+        })
+        .collect();
+    built.objects = part
+        .brackets()
+        .map(|b| {
+            PageObject::Bracket(Bracket {
+                id: b.id,
+                atoms: b.atoms.clone(),
+                usage: b.usage,
+                label: b.label.clone(),
+                repeat_pattern: b.repeat_pattern,
+                source: b.source,
+                // How it is drawn.
+                shape: BracketShape::default(),
+            })
+        })
+        .collect();
+    built
 }
 
 /// What 3D化 turns into a model, given the canvas's selection and the atom right-clicked on:
@@ -220,5 +292,38 @@ mod tests {
         let rest = scoped(&gone, Some(&scope));
         assert_eq!(rest.atoms.len(), 2);
         assert_ne!(rest, before);
+    }
+
+    /// The structure leaves out how the drawing looks and keeps what it is: a double bond's
+    /// side, the bracket marks' shape and a text on the page make no difference; the bracket's
+    /// label (its repeat count) does.
+    #[test]
+    fn the_structure_is_what_the_drawing_is_not_how_it_looks() {
+        use chembuider_rs::molecule::BracketUsage;
+        let (mut mol, [c1, c2, o, ..]) = two_molecules();
+        let bracket = mol
+            .add_bracket(&[c1, c2].into(), BracketUsage::MultipleGroup)
+            .unwrap();
+        let before = structure(&mol, None);
+        fn bracket_mut(m: &mut Molecule, id: u32) -> &mut Bracket {
+            match m.object_by_id_mut(id) {
+                Some(PageObject::Bracket(b)) => b,
+                _ => panic!("no bracket"),
+            }
+        }
+
+        let mut restyled = mol.clone();
+        restyled.bonds[0].double_position = DoublePosition::Left;
+        bracket_mut(&mut restyled, bracket).shape = BracketShape::Round;
+        restyled.add_text([0.0, 5.0], "ethanol");
+        assert_eq!(structure(&restyled, None), before);
+        assert_eq!(
+            structure(&restyled, Some(&[o])),
+            structure(&mol, Some(&[o]))
+        );
+
+        let mut counted = mol.clone();
+        bracket_mut(&mut counted, bracket).label = "3".to_owned();
+        assert_ne!(structure(&counted, None), before);
     }
 }

@@ -57,8 +57,8 @@ pub struct Job {
     pub solvation: Solvation,
     /// Hand edits of the model: selection, restraints and the undo history.
     pub edit: Edit3d,
-    /// The drawing (or the part of it, see [`Job::scope`]) the model was generated from, to
-    /// tell when it has since changed.
+    /// The drawing (or the part of it, see [`Job::scope`]) the model was generated from, as
+    /// chemistry and geometry ([`part::structure`]), to tell when that has since changed.
     source: Option<Molecule>,
     /// The part of the drawing the model is of: the molecules holding these atoms, or the
     /// whole drawing for `None`.
@@ -97,13 +97,13 @@ fn topology(model: &Model3d) -> Topology {
 
 impl Job {
     /// A job already holding `model` (read from a file rather than generated) as the model of
-    /// `drawing`, so it is not stale until the drawing is edited.
+    /// `drawing`, so it is not stale until the drawing's structure is edited.
     pub fn with_model(model: Model3d, drawing: &Molecule) -> Self {
         Self {
             force_field: model.force_field,
             solvation: model.solvation,
             state: JobState::Done(model),
-            source: Some(drawing.clone()),
+            source: Some(part::structure(drawing, None)),
             ..Self::default()
         }
     }
@@ -141,7 +141,9 @@ impl Job {
 
     /// Whether there is a model and its part of the drawing has changed since it was
     /// generated. A model of some molecules of the drawing is compared with those molecules
-    /// as they are now, so edits to the drawing's other molecules leave it current.
+    /// as they are now, so edits to the drawing's other molecules leave it current. Only what
+    /// the model is built from counts ([`part::structure`]): restyling the drawing (colours,
+    /// line widths, shadows, ring shading, text formatting) leaves it current.
     pub fn is_stale(&self, drawing: &Molecule) -> bool {
         if self.model().is_none() {
             return false;
@@ -149,10 +151,7 @@ impl Job {
         let Some(source) = &self.source else {
             return true;
         };
-        match &self.scope {
-            None => source != drawing,
-            Some(scope) => *source != part::scoped(drawing, Some(scope)),
-        }
+        *source != part::structure(drawing, self.scope.as_deref())
     }
 
     /// The drawing atom each atom of the model is, by index (`None` for a hydrogen the model
@@ -170,7 +169,7 @@ impl Job {
     /// drawing (配座を保ったまま2Dへ), the model is still the drawing's, not stale.
     pub fn rebase(&mut self, drawing: &Molecule) {
         if self.source.is_some() {
-            self.source = Some(part::scoped(drawing, self.scope.as_deref()));
+            self.source = Some(part::structure(drawing, self.scope.as_deref()));
         }
     }
 
@@ -201,7 +200,7 @@ impl Job {
         let molfile = super::molfile::to_molfile(&source, config);
         self.atom_sources = super::molfile::atom_sources(&source, config).ok();
         self.generated = None;
-        self.source = Some(source);
+        self.source = Some(part::structure(&source, None));
         self.scope = scope;
         let molfile = match molfile {
             Ok(molfile) => molfile,

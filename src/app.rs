@@ -2588,6 +2588,155 @@ mod tests {
         [c1, c2, o, c3, n]
     }
 
+    /// Phenol and a text beside it, with methylamine apart from them when `apart`, and its model
+    /// generated: of the phenol only (3D化 on it) when `part`, else of the whole drawing.
+    /// Returns the phenol's ring, its oxygen and the text.
+    fn phenol_in_3d(ctx: &egui::Context, part: bool) -> (OpenDrawApp, Vec<u32>, u32, u32) {
+        let mut app = app_with_one_untitled();
+        let (ring, o, text) = crate::ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        if part {
+            let mol = &mut app.docs[0].editor.molecule;
+            let c = mol.add_atom("C".to_owned(), [10.0, 0.0], 0);
+            let n = mol.add_atom("N".to_owned(), [11.3, 0.0], 0);
+            mol.add_bond(c, n, chembuider_rs::BondOrder::Single);
+            let scope = three_d::part::target(&app.docs[0].editor.molecule, [], Some(ring[0]))
+                .expect("something is drawn");
+            assert!(scope.is_some(), "a part of the drawing");
+            app.run(ctx, Command::Make3d(scope));
+        } else {
+            app.run(ctx, Command::Generate3d);
+        }
+        while app.docs[0].three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.poll_3d(ctx);
+        }
+        assert!(app.menu_state().can_conformation_to_2d(), "{}", app.status);
+        (app, ring, o, text)
+    }
+
+    /// Restyling the drawing — line colour and width (also live, from a 書式 popover), text
+    /// colour, a shadow, ring shading, bold and italic on a text — changes how it looks, not what its model is of: the model stays
+    /// current, 配座を保ったまま2Dへ stays offered, and writing the conformation in keeps every
+    /// style. For a model of the whole drawing and of one molecule of it alike.
+    #[test]
+    fn restyling_the_drawing_keeps_its_3d_model_current() {
+        use chembuider_rs::widget::text_format::FormatChange;
+        let ctx = egui::Context::default();
+        for part in [false, true] {
+            let (mut app, ring, o, text) = phenol_in_3d(&ctx, part);
+            // A drag in the 書式 popovers: its changes reach the drawing as they are made.
+            let drag = ui::live::Gesture::of_field(egui::Id::unique("restyle"), 0.0);
+            let live = |command| Command::Live(drag, Box::new(command));
+            let restyles = [
+                live(Command::LineWidth(Some(1.2))),
+                live(Command::LineWidth(Some(1.6))),
+                Command::LineColor(Some([200, 0, 0, 255])),
+                Command::LineWidth(Some(2.0)),
+                Command::TextColor(Some([0, 0, 200, 255])),
+                Command::Shadow(Some(chembuider_rs::Shadow::default())),
+                Command::FillRing([255, 230, 0, 255]),
+                Command::ClearRingFill,
+                Command::FillRing([0, 200, 255, 255]),
+                Command::TextFormat(FormatChange::Bold(true)),
+                Command::TextFormat(FormatChange::Italic(true)),
+            ];
+            for command in restyles {
+                app.view = ViewMode::TwoD;
+                let editor = &mut app.docs[0].editor;
+                editor.selected_atoms = ring.iter().copied().chain([o]).collect();
+                editor.selected_objects = [text].into();
+                let before = editor.molecule.clone();
+                let name = format!("{command:?} (part: {part})");
+                app.run(&ctx, command);
+                let doc = &app.docs[0];
+                assert_ne!(doc.editor.molecule, before, "{name} changed nothing");
+                assert!(!doc.three_d.is_stale(&doc.editor.molecule), "{name}");
+                app.view = ViewMode::ThreeD;
+                assert!(app.menu_state().can_conformation_to_2d(), "{name}");
+            }
+
+            let styled = app.docs[0].editor.molecule.clone();
+            app.run(&ctx, Command::ConformationTo2d);
+            assert_eq!(app.view, ViewMode::TwoD, "{}", app.status);
+            let mol = &app.docs[0].editor.molecule;
+            assert!(
+                ring.iter()
+                    .all(|&id| mol.atom_by_id(id).unwrap().z.is_some())
+            );
+            // Only the atoms moved: put them back and it is the drawing as styled.
+            let mut back = mol.clone();
+            for atom in &mut back.atoms {
+                let was = styled.atom_by_id(atom.id).unwrap();
+                (atom.pos, atom.z) = (was.pos, was.z);
+            }
+            assert_eq!(back, styled, "part: {part}");
+            let bond = mol.bonds.iter().find(|b| b.begin == ring[0]).unwrap();
+            assert_eq!(bond.color, Some([200, 0, 0, 255]));
+            assert_eq!(bond.width, Some(2.0));
+            let oxygen = mol.atom_by_id(o).unwrap();
+            assert_eq!(oxygen.color, Some([0, 0, 200, 255]));
+            assert!(oxygen.shadow.is_some());
+            assert_eq!(mol.ring_fills.len(), 1);
+            assert!(!app.docs[0].three_d.is_stale(mol));
+        }
+    }
+
+    /// Any change to what the model is built from makes it stale: an atom moved, an element,
+    /// a charge, a bond's order or stereo changed, a bond added, an atom deleted. Undoing the
+    /// change makes it current again.
+    #[test]
+    fn editing_the_structure_makes_its_3d_model_stale() {
+        use chembuider_rs::{BondOrder, BondStereo};
+        type Edit = fn(&mut chembuider_rs::Molecule, &[u32], u32);
+        let edits: [(&str, Edit); 8] = [
+            ("move an atom", |m, ring, _| {
+                m.atom_by_id_mut(ring[2]).unwrap().pos[0] += 0.3
+            }),
+            ("change an element", |m, ring, _| {
+                m.atom_by_id_mut(ring[3]).unwrap().element = "N".to_owned()
+            }),
+            ("charge an atom", |m, _, o| {
+                m.atom_by_id_mut(o).unwrap().charge = -1
+            }),
+            ("change a bond's order", |m, ring, _| {
+                let b = m.bonds.iter_mut().find(|b| b.begin == ring[0]).unwrap();
+                b.order = BondOrder::Single;
+            }),
+            ("wedge a bond", |m, _, o| {
+                let b = m.bonds.iter_mut().find(|b| b.end == o).unwrap();
+                b.stereo = BondStereo::WedgeUp;
+            }),
+            ("add a bond", |m, ring, _| {
+                m.add_bond(ring[1], ring[4], BondOrder::Single);
+            }),
+            ("add an atom", |m, _, o| {
+                let n = m.add_atom("N".to_owned(), [4.5, 0.0], 0);
+                m.add_bond(o, n, BondOrder::Single);
+            }),
+            ("delete an atom", |m, _, o| {
+                m.remove_atom(o);
+            }),
+        ];
+        let ctx = egui::Context::default();
+        for part in [false, true] {
+            let (mut app, ring, o, _) = phenol_in_3d(&ctx, part);
+            let drawn = app.docs[0].editor.molecule.clone();
+            for (name, edit) in edits {
+                let mut edited = drawn.clone();
+                edit(&mut edited, &ring, o);
+                app.docs[0].editor.molecule = edited;
+                let doc = &app.docs[0];
+                assert!(
+                    doc.three_d.is_stale(&doc.editor.molecule),
+                    "{name} (part: {part})"
+                );
+                assert!(!app.menu_state().can_conformation_to_2d(), "{name}");
+                app.docs[0].editor.molecule = drawn.clone();
+                assert!(app.menu_state().can_conformation_to_2d(), "{name} undone");
+            }
+        }
+    }
+
     /// 3D化 on one molecule of the drawing: the view switches to 3D, and the model is of that
     /// molecule only. Editing the other molecule leaves the model current; editing its own makes
     /// it stale.
