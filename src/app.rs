@@ -118,6 +118,9 @@ pub struct OpenDrawApp {
     /// The atom the canvas was last right-clicked on, for the context menu's 3D化.
     #[serde(skip)]
     context_atom: Option<u32>,
+    /// The undo step the 書式 popovers' gesture under way is making (see [`ui::live`]).
+    #[serde(skip)]
+    live_step: Option<ui::live::LiveStep>,
     /// Set when the process is the OLE server: the link to its COM objects (see [`ole`]).
     #[serde(skip)]
     ole: Option<crate::ole_server::AppBridge>,
@@ -169,6 +172,7 @@ impl Default for OpenDrawApp {
             fragment_entries: Vec::new(),
             fragment_manager: FragmentManager::default(),
             context_atom: None,
+            live_step: None,
             ole: None,
             scan_window: Default::default(),
             conformer_window: Default::default(),
@@ -642,6 +646,7 @@ impl OpenDrawApp {
                 | Command::LineWidth(_)
                 | Command::TextColor(_)
                 | Command::Shadow(_)
+                | Command::Live(..)
         );
         if !formats && let Some(doc) = self.docs.get_mut(self.active) {
             doc.editor.commit_text_edit();
@@ -867,6 +872,14 @@ impl OpenDrawApp {
             | Command::Shadow(_) => {
                 if let Some(doc) = self.active_doc_mut()
                     && let Some(message) = ui::appearance::run(&mut doc.editor, &command)
+                {
+                    self.status = message.to_owned();
+                }
+            }
+            Command::Live(gesture, command) => {
+                if let Some(doc) = self.docs.get_mut(self.active)
+                    && let Some(message) =
+                        ui::live::run(&mut doc.editor, &mut self.live_step, gesture, &command)
                 {
                     self.status = message.to_owned();
                 }
@@ -1592,6 +1605,8 @@ fn editor_canvas(
         out.push(Command::Paste);
     }
     let editor = &mut doc.editor;
+    // The eyedropper takes the canvas's clicks while a colour is being picked.
+    ui::eyedropper::canvas(ui, response.rect, editor, appearance, out);
     // The pointer is over the menu while it is open, so the atom under it is taken now, the
     // way the editor keeps the bond (see `context_bond`).
     if response.secondary_clicked() {
@@ -1760,6 +1775,9 @@ impl eframe::App for OpenDrawApp {
         {
             doc.assembly.settle();
         }
+        // Escape gives up picking a colour from the canvas before a popover or the drawing
+        // sees it.
+        self.appearance.begin_frame(&ctx);
         // Whether a popup (a menu, a toolbar list) had the keyboard as the frame began.
         let popup_was_open = egui::Popup::is_any_open(&ctx);
         // The menu bar and the toolbar edit the 書式 colours and the text format controls while
@@ -2942,8 +2960,9 @@ mod tests {
         assert!(app.docs[0].editor.molecule.ring_fills.is_empty());
     }
 
-    /// Line and text colours remembered with an opacity are applied opaque, and so come back
-    /// unchanged from CDX and CDXML (which keep no opacity for them).
+    /// Line and text colours remembered with an opacity are applied opaque (a common colour
+    /// keeps the opacity chosen elsewhere), and so come back unchanged from CDX and CDXML (which
+    /// keep no opacity for them).
     #[test]
     fn translucent_line_and_text_colours_are_saved_opaque() {
         use Step::{Click, Hover};
@@ -2960,17 +2979,16 @@ mod tests {
         let format = t!("menu.format.title");
         app.docs[0].editor.selected_atoms = ring.iter().copied().chain([o]).collect();
         app.docs[0].editor.selected_objects = [text].into();
-        for submenu in [t!("format.line_color"), t!("format.text_color")] {
-            let steps = [
-                Click(format),
-                Hover(submenu),
-                Click(t!("format.apply_color")),
-            ];
+        for (submenu, swatch) in [
+            (t!("format.line_color"), "#DC2626"),
+            (t!("format.text_color"), "#2563EB"),
+        ] {
+            let steps = [Click(format), Hover(submenu), Click(swatch)];
             for command in through_menu(&mut h, &app, &mut appearance, &steps) {
                 app.run(&ctx, command);
             }
         }
-        let (line, label) = ([200, 10, 10, 255], [10, 10, 200, 255]);
+        let (line, label) = ([220, 38, 38, 255], [37, 99, 235, 255]);
         let check = |mol: &chembuider_rs::Molecule, what: &str| {
             let bonds: Vec<_> = mol.bonds.iter().map(|b| b.color).collect();
             assert!(bonds.iter().all(|c| *c == Some(line)), "{what}: {bonds:?}");
@@ -3045,7 +3063,6 @@ mod tests {
                 Click(format),
                 Hover(t!("format.fill_ring")),
                 Click("#16A34A"),
-                Click(t!("format.fill")),
             ],
         );
         assert_eq!(fill, [Command::FillRing(green)]);
@@ -3056,7 +3073,7 @@ mod tests {
             &[
                 Click(format),
                 Hover(t!("format.line_color")),
-                Click(t!("format.apply_color")),
+                Click("#DC2626"),
             ],
         );
         // Nothing selected: the shadow goes to every structure.
@@ -3079,7 +3096,7 @@ mod tests {
             &[
                 Click(format),
                 Hover(t!("format.text_color")),
-                Click(t!("format.apply_color")),
+                Click("#2563EB"),
             ],
         );
         assert_eq!(app.docs[0].editor.undo_stack.len(), 4);
@@ -3270,8 +3287,7 @@ mod tests {
 
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
             h.click(t!("format.text_color"), &mut *show);
-            h.click("#16A34A", &mut *show);
-            h.click(t!("format.apply_color"), show);
+            h.click("#16A34A", show);
         });
         let mol = &app.docs[0].editor.molecule;
         let color = mol.objects.iter().find_map(|o| o.as_text()).unwrap().color;
@@ -3281,7 +3297,7 @@ mod tests {
         app.docs[0].editor.selected_atoms = ring.iter().copied().collect();
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
             h.click(t!("format.line_color"), &mut *show);
-            h.click(t!("format.apply_color"), show);
+            h.click("#DC2626", show);
         });
         let red = Some(ui::appearance::Appearance::default().line.rgba);
         let mol = &app.docs[0].editor.molecule;
@@ -3878,7 +3894,7 @@ mod tests {
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
             h.click(t!("format_bar.more"), &mut *show);
             h.hover(t!("format.text_color"), &mut *show);
-            h.click(t!("format.apply_color"), show);
+            h.click("#2563EB", show);
         });
         let mol = &app.docs[0].editor.molecule;
         let color = mol.objects.iter().find_map(|o| o.as_text()).unwrap().color;
@@ -4096,6 +4112,86 @@ mod tests {
         assert_eq!(text_summary(&app).size, Value::Same(Some(13.5)));
     }
 
+    /// The eyedropper in the line colour list: the next click on the canvas takes the colour of
+    /// the label under it for the selected bonds, as one undo step, and neither draws nor
+    /// selects anything; the list stays open and the eyedropper is done.
+    #[test]
+    fn the_eyedropper_picks_a_colour_from_the_canvas() {
+        let mut app = app_with_one_untitled();
+        let (ring, o, _) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        let purple = [147, 51, 234, 255];
+        app.docs[0].editor.molecule.atom_by_id_mut(o).unwrap().color = Some(purple);
+        app.docs[0].editor.selected_atoms = ring.iter().copied().collect();
+        let atoms = app.docs[0].editor.molecule.atoms.len();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        on_window(&mut h, &mut app, &mut bars, |_, _| {});
+        let label = app.docs[0].editor.label_rects()[&o].center();
+        on_window(&mut h, &mut app, &mut bars, |h, show| {
+            h.click(t!("format.line_color"), &mut *show);
+            h.click(t!("format.eyedropper"), &mut *show);
+            h.click_at(label, egui::PointerButton::Primary, &mut *show);
+            // Still open.
+            h.pos(t!("format.eyedropper"));
+        });
+        let editor = &app.docs[0].editor;
+        let ring_bonds: Vec<_> = editor
+            .molecule
+            .bonds
+            .iter()
+            .filter(|b| ring.contains(&b.begin) && ring.contains(&b.end))
+            .map(|b| b.color)
+            .collect();
+        assert!(
+            ring_bonds.iter().all(|c| *c == Some(purple)),
+            "{ring_bonds:?}"
+        );
+        assert_eq!(editor.undo_stack.len(), 1);
+        assert_eq!(editor.molecule.atoms.len(), atoms, "nothing drawn");
+        assert_eq!(editor.selected_atoms.len(), ring.len(), "nothing selected");
+        assert_eq!(bars.appearance.line.rgba, purple);
+        assert!(!bars.appearance.picking());
+    }
+
+    /// A drag on the shadow's opacity changes the shadow of the selected structure as it goes,
+    /// as one undo step.
+    #[test]
+    fn a_drag_in_the_shadow_list_is_one_undo_step() {
+        let mut app = app_with_one_untitled();
+        let (ring, ..) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        app.docs[0].editor.selected_atoms = ring.iter().copied().collect();
+        let before = app.docs[0].editor.molecule.clone();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        on_window(&mut h, &mut app, &mut bars, |h, show| {
+            h.click(t!("format.shadow"), &mut *show);
+            let at = h.pos(t!("format.shadow_opacity"));
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            h.frame(vec![egui::Event::PointerMoved(at)], &mut *show);
+            h.frame(vec![button(at, true)], &mut *show);
+            for dx in [-20.0, -30.0, -40.0, -45.0] {
+                let to = at + egui::vec2(dx, 0.0);
+                h.frame(vec![egui::Event::PointerMoved(to)], &mut *show);
+            }
+            h.frame(vec![button(at + egui::vec2(-45.0, 0.0), false)], &mut *show);
+            h.frame(Vec::new(), &mut *show);
+        });
+        let editor = &mut app.docs[0].editor;
+        let shadow = editor.molecule.shadow_of(ring[0]).expect("a shadow");
+        assert!(
+            shadow.color[3] < chembuider_rs::molecule::Shadow::default().color[3],
+            "{shadow:?}"
+        );
+        assert_eq!(editor.undo_stack.len(), 1, "one drag, one undo step");
+        assert!(editor.undo());
+        assert_eq!(editor.molecule, before);
+    }
+
     /// Escape in a colour list, the shadow list and the "…" menu closes it, not the text box.
     #[test]
     fn escape_in_the_toolbar_s_menus_keeps_the_text_box() {
@@ -4105,7 +4201,7 @@ mod tests {
         // The caption selected too, so that it has a colour to change.
         app.docs[0].editor.selected_objects = [text].into();
         for (button, inside) in [
-            (t!("format.text_color"), t!("format.apply_color")),
+            (t!("format.text_color"), t!("format.default_color")),
             (t!("format.shadow"), t!("format.shadow_on")),
         ] {
             on_window(&mut h, &mut app, &mut bars, |h, show| {

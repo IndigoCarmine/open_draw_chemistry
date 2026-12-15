@@ -192,6 +192,8 @@ fn group_ui(
     changes: &mut Vec<FormatChange>,
     out: &mut Vec<Command>,
 ) {
+    // While a colour is picked from the canvas, the click there leaves the popover open.
+    let picking = appearance.picking();
     let separate = |ui: &mut Ui| {
         if !in_menu {
             ui.separator();
@@ -212,7 +214,7 @@ fn group_ui(
             let colors = state.colors;
             dropdown(
                 ui,
-                in_menu,
+                (in_menu, picking),
                 t!("format.text_color"),
                 colors.text.map(Shown::Color),
                 (colors.text.is_none()).then(|| t!("format_bar.text_color_needs")),
@@ -221,7 +223,7 @@ fn group_ui(
             );
             dropdown(
                 ui,
-                in_menu,
+                (in_menu, picking),
                 t!("format.line_color"),
                 colors.line.map(Shown::Color),
                 (colors.line.is_none()).then(|| t!("format_bar.line_color_needs")),
@@ -230,7 +232,7 @@ fn group_ui(
             );
             dropdown(
                 ui,
-                in_menu,
+                (in_menu, picking),
                 t!("format.line_width"),
                 colors.width.map(Shown::Width),
                 (colors.width.is_none()).then(|| t!("format_bar.line_width_needs")),
@@ -242,7 +244,7 @@ fn group_ui(
             let selection = state.selection;
             dropdown(
                 ui,
-                in_menu,
+                (in_menu, picking),
                 t!("format.fill_ring"),
                 None,
                 (!selection.structure).then(|| t!("format.ring_needs_selection")),
@@ -254,7 +256,7 @@ fn group_ui(
             );
             dropdown(
                 ui,
-                in_menu,
+                (in_menu, picking),
                 t!("format.shadow"),
                 None,
                 None,
@@ -287,7 +289,7 @@ enum Shown {
 /// with `disabled` as the reason.
 fn dropdown(
     ui: &mut Ui,
-    in_menu: bool,
+    (in_menu, picking): (bool, bool),
     label: &str,
     value: Option<Shown>,
     disabled: Option<&str>,
@@ -297,7 +299,9 @@ fn dropdown(
     let enabled = disabled.is_none() && ui.is_enabled();
     if in_menu {
         let response = ui
-            .add_enabled_ui(enabled, |ui| appearance::submenu(ui, label, content))
+            .add_enabled_ui(enabled, |ui| {
+                appearance::submenu_picking(ui, label, picking, content)
+            })
             .response;
         if let Some(reason) = disabled {
             response.on_disabled_hover_text(reason);
@@ -356,7 +360,7 @@ fn dropdown(
         None => response.on_hover_text(shown),
     };
     egui::Popup::menu(&response)
-        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .close_behavior(appearance::close_behavior(picking))
         .show(content);
 }
 

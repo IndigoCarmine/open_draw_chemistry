@@ -1641,11 +1641,9 @@ line_color = "Line color"
 line_color_hint = "For the selected bonds"
 text_color = "Text color"
 text_color_hint = "For the selected atom labels and texts"
-apply_color = "Apply color"
 default_color = "Default color"
 line_width = "Line width"
 line_width_hint = "For the selected bonds, in points (ChemDraw's standard is 0.6 pt)"
-apply_width = "Apply width"
 default_width = "Default width"
 shadow = "Shadow"
 # What a shadow applies to, shown at the top of the shadow submenu.
@@ -1661,7 +1659,24 @@ shadow_offset_y = "Offset Y"
 shadow_blur = "Blur"
 # Tooltip of the offset and blur fields.
 shadow_length_tip = "In drawing units: a bond is 1.5"
-shadow_apply = "Apply shadow"
+# The eyedropper button beside a color's code, and its tooltip.
+eyedropper = "Eyedropper"
+eyedropper_tip = "Pick a color from the drawing"
+# Shown under the color controls while the eyedropper waits for a click on the drawing.
+eyedropper_active = "Click the drawing to pick its color (Esc to cancel)"
+# Tooltip of the color code field; then what it says when the code does not read.
+hex = "Color code (#RRGGBB)"
+hex_invalid = "Enter a color code: #RRGGBB or #RGB"
+hex_invalid_alpha = "Enter a color code: #RRGGBB, #RGB or #RRGGBBAA"
+# Names of the hue bar and the saturation/brightness square, for screen readers.
+hue = "Hue"
+saturation_value = "Saturation and brightness"
+# The opacity of a ring fill, in percent.
+opacity = "Opacity"
+# The line width field, in points.
+width = "Width"
+# Tooltip of a number field that turns into a slider under the pointer.
+slider_tip = "Drag to adjust, click to type a value"
 
 [format_bar]
 # The font list in the "…" menu. {font}: the current font, or "Mixed".

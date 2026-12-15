@@ -62,6 +62,8 @@ pub enum Icon {
     ToggleOff,
     /// A globe (meridians and parallels): the UI language.
     Globe,
+    /// A pipette: pick a colour from the drawing.
+    Eyedropper,
 }
 
 /// Maps the 20 × 20 design space into `rect`.
@@ -357,6 +359,13 @@ pub fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             c.dot(10.0, 10.0, 3.6);
         }
         Icon::ToggleOff => c.ring(10.0, 10.0, 7.0),
+        Icon::Eyedropper => {
+            // The bulb, the collar and the tube, down to the tip at the lower left.
+            c.ring(14.2, 5.8, 2.6);
+            c.line(&[(9.6, 6.6), (13.4, 10.4)]);
+            c.closed(&[(3.6, 14.6), (10.6, 7.6), (12.4, 9.4), (5.4, 16.4)]);
+            c.line(&[(4.5, 15.5), (2.5, 17.5)]);
+        }
         Icon::Globe => {
             c.ring(10.0, 10.0, 7.5);
             // The central meridian, and an ellipse for the meridians either side of it.
@@ -578,6 +587,7 @@ mod tests {
                 Icon::ToggleOn,
                 Icon::ToggleOff,
                 Icon::Globe,
+                Icon::Eyedropper,
             ] {
                 let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(14.0));
                 paint(ui.painter(), rect, icon, Color32::WHITE);
