@@ -46,7 +46,7 @@ Only the most used operations. The conditions are in the sections below.
 | `Ctrl`+`C` / `Ctrl`+`V` | Copy / Paste |
 | `Ctrl`+`K` | Start or stop Clean Up |
 | `Delete` | Bond tool: delete the atom or bond under the pointer. Select tool: delete the selection |
-| A letter key over an atom (Bond tool) | `o` OH, `n` NH₂, `a` benzene ring, `6` six-membered ring, `1` one more carbon, and so on ([table](#atom-keys)) |
+| A letter key over an atom (Bond tool) | `o` OH, `n` NH₂, `a` or `3` benzene ring, `6` six-membered ring, `1` one more carbon, and so on ([table](#atom-keys)) |
 | `1` / `2` / `3` over a bond (Bond tool) | Single / double / triple bond |
 | `` ` `` over an atom (Bond tool) | Open the label box. Type a fragment name, then `x` expands it into the structure |
 | Right-click a bond | Menu of bond types |
@@ -76,7 +76,7 @@ Only the most used operations. The conditions are in the sections below.
 
 ## 2. 2D editor
 
-The drawing canvas. The same operation means different things depending on the tool chosen in the palette on the left. There are five tools: the Bond tool (the single, double, triple, wedge, hashed wedge and wavy buttons are all the Bond tool, differing only in the bond they draw), the Select tool, the Eraser, the Arrow tool (reaction arrow, equilibrium arrow) and the Text tool.
+The drawing canvas. The same operation means different things depending on the tool chosen in the palette on the left. There are six tools: the Bond tool (the single, double, triple, wedge, hashed wedge, wavy and dative buttons are all the Bond tool, differing only in the bond they draw), the Select tool, the Eraser, the Arrow tool (reaction arrow, equilibrium arrow), the Curly arrow tool (curly arrow, fish-hook arrow) and the Text tool.
 
 ### 2.1 Terms
 
@@ -117,7 +117,7 @@ The "While typing" column says what happens while the cursor is in the label, te
 | `Ctrl`+`R` | Open the angle box ([2.6](#26-input-boxes)). Only with two or more atoms selected | Off |
 | `Ctrl`+`Shift`+`F` | Flip the selection. Only with two or more atoms selected and exactly one bond joining the selection to the rest. Solid and hashed wedges are swapped so the configuration is kept | Off |
 
-There is no key for the Arrow and Text tools (use the palette or the Reaction menu).
+There is no key for the Arrow, Curly arrow and Text tools (use the palette or the Reaction menu).
 
 ### 2.3 Bond tool
 
@@ -128,11 +128,11 @@ There is no key for the Arrow and Text tools (use the palette or the Reaction me
 | Click | Empty space | Place an atom (the element chosen in the palette) |
 | Click | On an atom | Grow one bond from it. If an atom is already where it lands, bond to that one; if they are already bonded, change the order |
 | Click | On a bond, with the single, double or triple button chosen | Cycle the order: single → double → triple → single |
-| Click | On a single bond, with the wedge, hashed wedge or wavy button chosen | Replace it with that kind. A wedge's narrow end is the atom nearer the click |
-| Click | On a bond already of the chosen kind | A wedge or hashed wedge is turned round. A wavy bond goes back to a plain single bond |
-| Click | On a double or triple bond, with the wedge, hashed wedge or wavy button chosen | Cycle the order (the kind is not applied) |
-| Drag | From an atom | Draw a bond. It joins the atom where it is released, or places a new one |
-| Drag | From an atom to a neighbour it is already bonded to | Does to that bond what a click does. A wedge's narrow end is the atom the drag began on |
+| Click | On a single bond, with the wedge, hashed wedge, wavy or dative button chosen | Replace it with that kind. A wedge's narrow end, and a dative bond's tail, is the atom nearer the click |
+| Click | On a bond already of the chosen kind | A wedge, hashed wedge or dative bond is turned round. A wavy bond goes back to a plain single bond |
+| Click | On a double or triple bond, with the wedge, hashed wedge, wavy or dative button chosen | Cycle the order (the kind is not applied) |
+| Drag | From an atom | Draw a bond. It joins the atom where it is released, or places a new one. A dative bond (a coordinate bond) points from the atom the drag began on: drag from the ligand's donor atom to the metal |
+| Drag | From an atom to a neighbour it is already bonded to | Does to that bond what a click does. A wedge's narrow end, and a dative bond's tail, is the atom the drag began on |
 | Drag | From empty space | Lasso (as in the Select tool) |
 | Drag | From a bond | Nothing |
 
@@ -170,12 +170,11 @@ Capitals are typed with `Shift`. ● marks the keys that are also element keys (
 | Key | On an atom | ● |
 | --- | --- | --- |
 | `0`, `1` | Add one carbon | |
-| `3` | Add three carbons | |
 | `z` / `Z` | Add a zigzag chain of 2 / 4 carbons | |
 | `v` | Three-membered ring | |
 | `4`, `u` | Four-membered ring | |
 | `5` / `6` / `7` / `8` | Five- / six- / seven- / eight-membered ring | |
-| `a`, `P` | Benzene ring | |
+| `a`, `3`, `P` | Benzene ring | |
 | `2` | Oxo (=O) | |
 | `c`, `m` | Me (one carbon) | ● |
 | `e` | Et | |
@@ -208,6 +207,7 @@ Capitals are typed with `Shift`. ● marks the keys that are also element keys (
 - A group that begins with a heteroatom (`o`, `n`, …) replaces the element of the atom it is pressed on (`o` on a carbon makes that carbon the O of OH).
 - A skeleton that begins with carbon (rings, `e`, `A`, `Q`, …) leaves the atom's element alone (`a` on an N gives pyridine).
 - Pressing a ring key again draws the next ring on from the one just drawn.
+- `3` on an atom draws the same benzene ring as `a`; on a bond it still makes a triple bond ([bond keys](#bond-keys)). A `chembuilder_config.json` saved while `3` added three carbons is read with `3` as the benzene ring too.
 
 #### Bond keys
 
@@ -270,7 +270,7 @@ The key assignments can be changed with a `chembuilder_config.json` in the folde
 
 These do not work in the Select tool: the [bond keys](#bond-keys), `x` (expand a label), `` ` `` (label box), the bond target by `Shift`+arrow, and element keys over empty space.
 
-### 2.5 Eraser, Arrow tool, Text tool
+### 2.5 Eraser, Arrow tool, Curly arrow tool, Text tool
 
 | Tool | Operation | Condition | Effect |
 | --- | --- | --- | --- |
@@ -279,6 +279,14 @@ These do not work in the Select tool: the [bond keys](#bond-keys), `x` (expand a
 | Arrow | `Shift`+drag | | Draw an arrow in any direction |
 | Arrow | Click | | Place an arrow of the default length pointing right |
 | Arrow | `Delete` / `Backspace` | Something is hovered or targeted by the keyboard | Delete it (as in the Bond tool) |
+| Curly arrow | Drag from an atom | | A curly arrow from that atom's lone pair (drawn as two dots) to the atom or bond where the drag ends (to empty space: a free end). The arrow records what it means — its source and its target — and is drawn automatically from that, clear of the atoms, labels and bonds around it, following them when they move. It is left selected; the status bar shows its roles, e.g. `O: → C` |
+| Curly arrow | Drag from a bond | | The same, from the bond's electrons, moving onto the atom of the bond nearer the press. Pressed on C=O near O and released on H, it records C=O, O and H (`C=O → (O) → H`) and is drawn as an S: off the bond, round O on the outside, into H along the O···H bond being made |
+| Curly arrow | `Shift` held at the release | Ending on an atom | The target is the gap between that atom and the source's atom (the bond being formed) |
+| Curly arrow | Click | On a curly arrow | Select it alone, showing its handles |
+| Any tool | Drag a small ring handle (a Bézier control point, on a thin line from its end of the curve) | One curly arrow selected | Shape it by hand: an S, a long U or L round other atoms. The shape is kept relative to the arrow's ends, so it follows the atoms. Reaction > Back to automatic shape gives the automatic shape back |
+| Any tool | Double-click the curve of a curly arrow | | Add a knot there (a square handle), splitting the curve into two pieces with handles of their own. Drag the knot to route the arrow |
+| Any tool | Double-click a knot / a control point | One curly arrow selected | Take the knot out / back to the automatic shape |
+| Any tool | Drag the diamond handle at either end | One curly arrow selected | Re-point that end, which changes what the arrow means: the source onto an atom (its lone pair) or a bond (onto the atom of it nearer the pointer), the target onto an atom, a bond or empty space (a free end). `Shift` at the release on an atom: the target is the gap between that atom and the source's. An automatic arrow is drawn anew |
 | Text | Click | On a text | Open that text's box |
 | Text | Click | Elsewhere | Open a new text box there |
 
@@ -359,6 +367,7 @@ While `Ctrl` is held a drag is always the delete-selection rectangle, even with 
 | `Ctrl`+`Y`, `Ctrl`+`Shift`+`Z` | Redo the 3D edit |
 | `Delete` / `Backspace` | Delete the atoms in the delete selection; if there are none, the picked atoms |
 | `Esc` | Clear both the pick and the delete selection |
+| `Ctrl`+`C` (`Ctrl`+`X`) | Copy the view as shown (the panel's Copy button, and Edit ▸ Copy, do the same). On Windows it pastes into Word, PowerPoint and Excel as an object with a transparent background holding the model as MOL2; double-click it there to edit it here again. Elsewhere it copies the picture. Nothing is cut |
 
 ### 3.5 Right panel
 
@@ -448,7 +457,7 @@ Apart from the click on a point, the plot's operations are the defaults of the p
 | `Ctrl`+`Shift`+`S` | Save As | Same |
 | `Ctrl`+`W` | Close tab | Same |
 | `Ctrl`+`Z` / `Ctrl`+`Y` / `Ctrl`+`Shift`+`Z` | Undo / Redo | Each screen has its own history ([2.2](#22-operations-that-work-in-every-tool), [3.4](#34-keys), [4.2](#42-keys)) |
-| `Ctrl`+`C` / `Ctrl`+`V` | Copy / Paste | The 2D editor's canvas ([2.2](#22-operations-that-work-in-every-tool)). In a text field they act on its text |
+| `Ctrl`+`C` / `Ctrl`+`V` | Copy / Paste | The 2D editor's canvas ([2.2](#22-operations-that-work-in-every-tool)); `Ctrl`+`C` also in the 3D view, which copies the view ([3.4](#34-keys)). In a text field they act on its text |
 
 Undo and Redo in the Edit menu and on the toolbar act on the assembly in the assembly view, and on the 2D drawing everywhere else, the 3D view included. In the 3D view the `Ctrl`+`Z` key undoes the 3D edit.
 
@@ -524,7 +533,7 @@ Facts only.
 | `Esc` | 2D: cancel an input box, abandon a lasso (it does not clear the selection). 3D: clear the pick and the delete selection. Assembly: stop orienting, else measuring, else clear the selection |
 | `Enter` | 2D canvas: make the hovered atom the hotspot. Input boxes: commit |
 | `Tab` | 2D canvas: clear the hotspot |
-| `Ctrl`+`X` | 2D canvas: copy (nothing is cut). Text fields: cut |
+| `Ctrl`+`X` | 2D canvas: copy (nothing is cut). 3D view: copy the view. Text fields: cut |
 
 ### 8.2 The same function has different operations by screen
 
@@ -549,7 +558,7 @@ Facts only.
 | [Atom keys](#atom-keys), `Enter`, `Space`, `Tab`, moving the hotspot with the arrows | Bond tool and Select tool |
 | `Ctrl`+`R`, `Ctrl`+`Shift`+`F` (given a selection) | Every tool |
 | Lasso | Select tool and Bond tool (a selection lassoed in the Bond tool is not deleted by `Delete` in the Bond tool) |
-| Switching tools by key | Select, Bond and Eraser only (the Arrow and Text tools have no key) |
+| Switching tools by key | Select, Bond and Eraser only (the Arrow, Curly arrow and Text tools have no key) |
 
 ### 8.4 What the menu shows, and where the key is read
 

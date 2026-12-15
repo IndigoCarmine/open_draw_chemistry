@@ -32,6 +32,10 @@ menu = "Language"
 tooltip = "Language"
 
 [app.status]
+# Reaction > Flip curly arrow with no curly arrow selected.
+no_curly_arrow_selected = "Select a curly arrow to flip"
+# Reaction > Back to automatic shape with no hand-shaped curly arrow selected.
+no_shaped_curly_arrow = "Select a curly arrow shaped by hand"
 # Status bar messages. {path} is a file path, {error} the reason it failed.
 open_failed = "Could not open {path}: {error}"
 # {name} is the opened document's title (usually its file name).
@@ -59,6 +63,8 @@ assembly_redone = "Redid the assembly edit"
 nothing_to_undo = "Nothing to undo"
 nothing_to_redo = "Nothing to redo"
 nothing_to_copy = "Nothing to copy"
+# {error}: why the 3D view could not be copied
+copy_failed = "Could not copy: {error}"
 pasted = "Pasted"
 no_structure_on_clipboard = "There is no structure on the clipboard"
 label_not_expanded = "No structure for the label “{label}”: it was not expanded"
@@ -181,6 +187,8 @@ load_failed = "Could not read the embedded object: {error}"
 # {app} is the container application, such as Word or PowerPoint.
 editing = "Editing an object embedded in {app}. Save or close the tab to update the {app} document"
 committed = "Updated the {app} document"
+# {app} is the container application, such as Word or PowerPoint.
+editing_3d = "Editing a 3D model embedded in {app}. Save or close the tab to update the {app} document"
 
 [document]
 # Tab title of a new document; {number} counts them (1, 2, 3, …).
@@ -195,6 +203,8 @@ embedded_named = "Embedded in {app} — {name}"
 assembly = "Assembly"
 
 [status_bar]
+# Before the roles of the selected curly arrow, e.g. "C=O → (O) → H".
+curly_arrow = "Curly arrow: "
 # Label before the current drawing tool's name.
 tool = "Tool: "
 # Label before the current element symbol.
@@ -257,6 +267,12 @@ title = "Format"
 title = "Reaction"
 add_arrow = "Add reaction arrow"
 add_equilibrium_arrow = "Add equilibrium arrow"
+add_curly_arrow = "Add curly arrow (electron pair)"
+add_fishhook_arrow = "Add fish-hook arrow (one electron)"
+# Makes the selected curly arrows bend to the other side.
+flip_curly_arrow = "Flip curly arrow"
+# Lets the selected curly arrows be drawn automatically again, dropping a shape set by hand.
+reset_curly_arrow = "Back to automatic shape"
 # Text tool for the reaction conditions written over/under an arrow.
 conditions_text = "Reaction conditions text"
 insert_table = "Insert reaction table"
@@ -374,6 +390,7 @@ brackets = "{format} cannot represent brackets (repeat units, multiple groups), 
 # Status bar after opening a file. {items}: a list such as "2 arrows and 1 text"
 editable = "{items} can be edited"
 arrows = { one = "{n} arrow", other = "{n} arrows" }
+curly_arrows = { one = "{n} curly arrow", other = "{n} curly arrows" }
 # Text objects on the page
 texts = { one = "{n} text", other = "{n} texts" }
 tables = { one = "{n} reaction table", other = "{n} reaction tables" }
@@ -460,6 +477,10 @@ unsupported = "IUPAC names for this structure are not supported yet ({reason})"
 copied_for_office = "Copied (pastes into Word and PowerPoint as a ChemDraw object, and into ChemDraw as a structure)"
 # Status bar after copying, on other systems
 copied = "Copied"
+# Status bar after copying the 3D view, on Windows
+copied_3d_for_office = "Copied the 3D view (pastes into Word, PowerPoint and Excel as an object with a transparent background; double-click it there to edit it here again)"
+# Status bar after copying the 3D view as a picture (other systems)
+copied_3d_image = "Copied the 3D view as a picture"
 
 [ole.paste]
 cdx_unreadable = "Could not read the ChemDraw data on the clipboard"
@@ -476,6 +497,10 @@ user_type_short = "Structure"
 # Verb in Office's object context menu; & marks the access key
 verb_edit = "&Edit"
 verb_open = "&Open"
+# Object type of the embedded 3D view, in Office's Insert Object dialog
+user_type_3d = "Open DrawChemistry 3D Model"
+# Short object type of the embedded 3D view, in Office's object menu
+user_type_3d_short = "3D Model"
 
 [periodic_table]
 # Hover text of a periodic-table cell. {symbol}: element symbol, {name}: element name,
@@ -629,6 +654,7 @@ wedge_bond = "Wedge bond"
 # Stereo bond drawn as a hashed (dashed) wedge.
 hashed_wedge = "Hashed wedge"
 wavy_bond = "Wavy bond"
+dative_bond = "Dative bond"
 # Tool that draws a carbon chain.
 chain = "Chain"
 benzene = "Benzene ring"
@@ -638,12 +664,14 @@ cyclohexane = "Cyclohexane"
 text = "Text"
 reaction_arrow = "Reaction arrow"
 equilibrium_arrow = "Equilibrium arrow"
+# Draws electron-pushing arrows of a mechanism: from a lone pair or a bond to an atom or bond.
+curly_arrow = "Curly arrow"
+# A curly arrow with half a head: one electron moving (radical steps).
+fishhook_arrow = "Fish-hook arrow"
 bracket = "Bracket"
 insert_reaction_table = "Insert reaction table"
 # Bond tool with a bond style that has no palette button.
 bond = "Bond"
-# Tooltip of a tool not available yet. {name}: the tool's name.
-planned = "{name} (coming soon)"
 
 # Section headings of the palette.
 [palette.heading]
@@ -805,6 +833,14 @@ no_clashes = "No atom clashes"
 # {a} and {b} are atom names such as "C3", {distance} a number in Å.
 clashes = { one = "{n} atom clash (closest {a}···{b} {distance} Å) — structure optimization can resolve it", other = "{n} atom clashes (closest {a}···{b} {distance} Å) — structure optimization can resolve them" }
 force_field = "Force field"
+# The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
+solvent = "Solvent"
+solvent_tip = "Screen the charges by the solvent's dielectric constant ε (MMFF only): a continuum's screening, without cavity or solvation energy terms"
+# Check box: the dielectric grows with the distance between the charges (ε·r).
+distance_dependent = "Distance-dependent (ε·r)"
+distance_dependent_tip = "Use a distance-dependent dielectric ε·r instead of a constant ε, so charges far apart are screened more"
+# Shown on the greyed-out solvent controls while UFF is chosen.
+solvent_uff_hint = "UFF has no electrostatics, so the solvent has no effect; choose MMFF94 or MMFF94s"
 # Button: build the 3D model again from the 2D drawing.
 regenerate = "Regenerate from 2D"
 regenerate_tip = "Rebuild the 3D model from the 2D structure"
@@ -837,6 +873,30 @@ stale_long = "The 2D structure has changed. Update it with “Regenerate from 2D
 no_wgpu = "The 3D view needs the wgpu renderer (not available here)"
 # Tooltip of the 3D panel's ".png" export button.
 export_image_tip = "Save the view as a PNG image with a transparent background"
+# Button in the 3D panel's export section: copies the view to the clipboard.
+copy_object = "Copy"
+# Its tooltip on Windows.
+copy_object_tip = "Copy the view (Ctrl+C): pastes into Word, PowerPoint and Excel as an object with a transparent background that opens here again for editing"
+# Its tooltip on other systems.
+copy_image_tip = "Copy the view as a picture with a transparent background (Ctrl+C)"
+
+# The solvents MMFF's charges can be screened by (shown with their dielectric constant ε).
+[three_d.solvent]
+vacuum = "Vacuum"
+hexane = "Hexane"
+toluene = "Toluene"
+diethyl_ether = "Diethyl ether"
+chloroform = "Chloroform"
+ethyl_acetate = "Ethyl acetate"
+thf = "THF"
+dichloromethane = "Dichloromethane"
+acetone = "Acetone"
+ethanol = "Ethanol"
+methanol = "Methanol"
+acetonitrile = "Acetonitrile"
+dmf = "DMF"
+dmso = "DMSO"
+water = "Water"
 
 [three_d.edit]
 # Kinds of optimization constraint, shown before the atoms they apply to.
@@ -888,6 +948,8 @@ generated = { one = "Generated the 3D model ({formula}, {n} atom)", other = "Gen
 optimized = "Optimized the structure (E = {energy} {unit})"
 # Name of the step in the undo history.
 undo_optimize = "Structure optimization"
+# {requested} and {used} are force field names (MMFF94, UFF).
+fell_back = "{requested} has no parameters for an atom of this structure (a metal, say), so {used} was used"
 
 [three_d.molfile]
 # Status bar notes when making a drawing with brackets 3D.
@@ -1389,6 +1451,7 @@ slice_at_minimum_tip = "Move every slice to the values of the lowest point"
 # Tooltip line of a plotted point that is the lowest over some parameters; {axes}: their names.
 projected = "Lowest over {axes}"
 force_field = "Force field"
+solvent = "Solvent"
 # {total}: number of grid points; {atoms}: number of atoms; {unit}: energy unit such as kcal/mol.
 summary = "Points: {total} · atoms: {atoms} · single-point energy at each point, no optimization ({unit})"
 crystal_note = "Crystals are computed without periodic boundaries (the force fields do not support periodic systems, so this is the energy of the finite supercell that was built)"
@@ -1417,6 +1480,12 @@ relax = "Relax the other degrees of freedom"
 relax_tip = "At every point, hold the scanned parameters (and the restraints set in the 3D view) and optimize everything else, then take the energy of the optimized structure. Each point starts from its neighbor's optimized structure. Much slower than a single-point scan"
 # The checkbox's hover text in the assembly view: each molecule's centroid and orientation are held while all its atoms relax.
 relax_assembly_tip = "At every point, keep each molecule's centroid and orientation where the scanned parameters place it while all of its atoms relax (bond lengths, angles and the whole shape), then take the energy of the optimized structure. Each point starts from its neighbor's optimized shapes, and from the rigid structure too if that ends no lower. Clicking a point sets its parameters in the design; the optimized shapes are not kept. Much slower than a single-point scan"
+# Next to the relax checkbox: the most minimiser iterations per point of a relaxed scan.
+max_iterations = "Max iterations per point"
+# Hover text of max_iterations.
+max_iterations_tip = "The most optimization steps each point may take. Raise it when points of a large structure do not converge (ringed in the plot); the scan takes longer"
+# Button putting max_iterations back to its default.
+max_iterations_reset = "Default"
 # Replaces "summary" when relaxing; {total}: number of grid points; {atoms}: number of atoms; {unit}: energy unit.
 summary_relaxed = "Points: {total} · atoms: {atoms} · optimized at each point with the scanned parameters held ({unit})"
 # Shown when some relaxed points ran out of optimization steps before converging.
@@ -1593,6 +1662,10 @@ text_color = "Text color"
 text_color_hint = "For the selected atom labels and texts"
 apply_color = "Apply color"
 default_color = "Default color"
+line_width = "Line width"
+line_width_hint = "For the selected bonds, in points (ChemDraw's standard is 0.6 pt)"
+apply_width = "Apply width"
+default_width = "Default width"
 shadow = "Shadow"
 # What a shadow applies to, shown at the top of the shadow submenu.
 shadow_scope_all = "For every structure (nothing is selected)"
@@ -1626,6 +1699,7 @@ size_input = "Type a size, Enter"
 text_color_needs = "Select atom labels or texts to color them"
 # Why the toolbar's line color button is greyed out.
 line_color_needs = "Select bonds to color their lines"
+line_width_needs = "Select bonds to change their line width"
 # Why the toolbar's format section is greyed out.
 no_document = "Create or open a document to format it"
 
@@ -1636,6 +1710,8 @@ fill_cleared = "Cleared the ring fill"
 no_fill = "No filled ring in the selection"
 line_color_set = "Changed the line color"
 no_bonds = "Select bonds to change their line color"
+line_width_set = "Changed the line width"
+no_bonds_width = "Select bonds to change their line width"
 text_color_set = "Changed the text color"
 no_texts = "Select atom labels or texts to change their color"
 shadow_set = "Set the shadow"
@@ -1661,6 +1737,7 @@ rmsd_tip = "Conformers whose heavy atoms superpose within this are counted as on
 energy_window = "Energy window"
 energy_window_tip = "Keep conformers at most this far above the lowest (0: keep all)"
 force_field = "Force field"
+solvent = "Solvent"
 seed = "Random seed"
 seed_tip = "The same seed gives the same search"
 no_model = "Generate a 3D model first"

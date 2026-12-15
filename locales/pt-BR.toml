@@ -14,6 +14,8 @@ menu = "Idioma (Language)"
 tooltip = "Idioma (Language)"
 
 [app.status]
+no_curly_arrow_selected = "Selecione uma seta curva para inverter"
+no_shaped_curly_arrow = "Selecione uma seta curva moldada à mão"
 open_failed = "Não foi possível abrir {path}: {error}"
 opened = "Aberto: {name}"
 opened_summary = "Aberto: {name} ({summary})"
@@ -33,6 +35,7 @@ assembly_redone = "Edição da montagem refeita"
 nothing_to_undo = "Nada para desfazer"
 nothing_to_redo = "Nada para refazer"
 nothing_to_copy = "Nada para copiar"
+copy_failed = "Não foi possível copiar: {error}"
 pasted = "Colado"
 no_structure_on_clipboard = "Não há estrutura na área de transferência"
 label_not_expanded = "Não há estrutura para o rótulo “{label}”: ele não foi expandido"
@@ -91,6 +94,7 @@ title = "Sobre"
 load_failed = "Não foi possível ler o objeto incorporado: {error}"
 editing = "Editando um objeto incorporado no {app}. Salve ou feche a guia para atualizar o documento do {app}"
 committed = "Documento do {app} atualizado"
+editing_3d = "Editando um modelo 3D incorporado no {app}. Salve ou feche a aba para atualizar o documento do {app}"
 
 [document]
 untitled = "Sem título {number}"
@@ -101,6 +105,7 @@ embedded_named = "Incorporado no {app} — {name}"
 assembly = "Montagem"
 
 [status_bar]
+curly_arrow = "Seta curva: "
 tool = "Ferramenta: "
 element = "Elemento: "
 counts = "Átomos {atoms} · Ligações {bonds}"
@@ -152,6 +157,10 @@ title = "Formatar"
 title = "Reação"
 add_arrow = "Adicionar seta de reação"
 add_equilibrium_arrow = "Adicionar seta de equilíbrio"
+add_curly_arrow = "Adicionar seta curva (par de elétrons)"
+add_fishhook_arrow = "Adicionar seta de anzol (um elétron)"
+flip_curly_arrow = "Inverter a curvatura da seta"
+reset_curly_arrow = "Voltar à forma automática"
 conditions_text = "Texto de condições de reação"
 insert_table = "Inserir tabela de reação"
 
@@ -244,6 +253,7 @@ brackets = "{format} não consegue representar colchetes (unidades repetitivas, 
 [io.summary]
 editable = "Editáveis: {items}"
 arrows = { one = "{n} seta", other = "{n} setas" }
+curly_arrows = { one = "{n} seta curva", other = "{n} setas curvas" }
 texts = { one = "{n} texto", other = "{n} textos" }
 tables = { one = "{n} tabela de reação", other = "{n} tabelas de reação" }
 brackets = { one = "{n} colchete", other = "{n} colchetes" }
@@ -310,6 +320,8 @@ unsupported = "Nomes IUPAC para esta estrutura ainda não são compatíveis ({re
 [ole.clipboard]
 copied_for_office = "Copiado (cola no Word e no PowerPoint como objeto do ChemDraw e no ChemDraw como estrutura)"
 copied = "Copiado"
+copied_3d_for_office = "Vista 3D copiada (cola no Word, PowerPoint e Excel como um objeto com fundo transparente; clique duas vezes nele para editá-lo aqui de novo)"
+copied_3d_image = "Vista 3D copiada como imagem"
 
 [ole.paste]
 cdx_unreadable = "Não foi possível ler os dados do ChemDraw na área de transferência"
@@ -322,6 +334,8 @@ user_type = "Estrutura do Open DrawChemistry"
 user_type_short = "Estrutura"
 verb_edit = "&Editar"
 verb_open = "&Abrir"
+user_type_3d = "Modelo 3D do Open DrawChemistry"
+user_type_3d_short = "Modelo 3D"
 
 [periodic_table]
 tooltip = "{symbol}  {name}\nNúmero atômico {z}\nMassa atômica {weight}\n{category}"
@@ -468,6 +482,7 @@ triple_bond = "Ligação tripla"
 wedge_bond = "Ligação em cunha"
 hashed_wedge = "Cunha tracejada"
 wavy_bond = "Ligação ondulada"
+dative_bond = "Ligação dativa"
 chain = "Cadeia"
 benzene = "Anel benzênico"
 cyclopentane = "Ciclopentano"
@@ -475,10 +490,11 @@ cyclohexane = "Ciclo-hexano"
 text = "Texto"
 reaction_arrow = "Seta de reação"
 equilibrium_arrow = "Seta de equilíbrio"
+curly_arrow = "Seta curva"
+fishhook_arrow = "Seta de anzol"
 bracket = "Colchete"
 insert_reaction_table = "Inserir tabela de reação"
 bond = "Ligação"
-planned = "{name} (em breve)"
 
 [palette.heading]
 draw = "Desenhar"
@@ -609,6 +625,9 @@ energy = "Energia"
 stale_long = "A estrutura 2D foi alterada. Atualize com “Regenerar a partir do 2D”"
 no_wgpu = "A visualização 3D requer o renderizador wgpu (indisponível aqui)"
 export_image_tip = "Salvar a vista como imagem PNG com fundo transparente"
+copy_object = "Copiar"
+copy_object_tip = "Copiar a vista (Ctrl+C): cola no Word, PowerPoint e Excel como um objeto com fundo transparente que reabre aqui para edição"
+copy_image_tip = "Copiar a vista como imagem com fundo transparente (Ctrl+C)"
 
 [three_d.edit]
 constraint_fix = "Fixo"
@@ -639,6 +658,7 @@ start_failed = "Não foi possível iniciar: {error}"
 generated = { one = "Modelo 3D gerado ({formula}, {n} átomo)", other = "Modelo 3D gerado ({formula}, {n} átomos)" }
 optimized = "Estrutura otimizada (E = {energy} {unit})"
 undo_optimize = "Otimização da estrutura"
+fell_back = "{requested} não tem parâmetros para um átomo desta estrutura (um metal, por exemplo), então foi usado {used}"
 
 [three_d.molfile]
 note_polymer_unit = "Gerando em 3D uma unidade repetitiva (n = 1, com os grupos terminais)"
@@ -1029,6 +1049,9 @@ values_separator = ", "
 relax = "Relaxar os demais graus de liberdade"
 relax_tip = "Em cada ponto, manter os parâmetros varridos (e as restrições definidas na visualização 3D), otimizar todo o resto e usar a energia da estrutura otimizada. Cada ponto parte da estrutura otimizada do vizinho. Bem mais lento que uma varredura de ponto único"
 relax_assembly_tip = "Em cada ponto, manter o centroide e a orientação de cada molécula onde os parâmetros varridos a colocam enquanto todos os seus átomos relaxam (comprimentos de ligação, ângulos e toda a forma), e usar a energia da estrutura otimizada. Cada ponto parte das formas otimizadas do vizinho e, se assim não terminar mais baixo, também da estrutura rígida. Clicar em um ponto aplica seus parâmetros ao projeto; as formas otimizadas não são mantidas. Bem mais lento que uma varredura de ponto único"
+max_iterations = "Máx. de iterações por ponto"
+max_iterations_tip = "O máximo de passos de otimização por ponto. Aumente quando pontos de uma estrutura grande não convergirem (circulados no gráfico); a varredura levará mais tempo"
+max_iterations_reset = "Padrão"
 summary_relaxed = "Pontos: {total} · átomos: {atoms} · otimizado em cada ponto com os parâmetros varridos fixos ({unit})"
 unconverged_points = { one = "{n} ponto não convergiu dentro dos passos de otimização (circulado no gráfico)", other = "{n} pontos não convergiram dentro dos passos de otimização (circulados no gráfico)" }
 unconverged = "Não convergiu (passos de otimização esgotados)"
@@ -1152,6 +1175,10 @@ text_color = "Cor do texto"
 text_color_hint = "Para os rótulos de átomos e textos selecionados"
 apply_color = "Aplicar cor"
 default_color = "Cor padrão"
+line_width = "Espessura da linha"
+line_width_hint = "Para as ligações selecionadas, em pontos (o padrão do ChemDraw é 0,6 pt)"
+apply_width = "Aplicar espessura"
+default_width = "Espessura padrão"
 shadow = "Sombra"
 shadow_scope_all = "Para todas as estruturas (nada selecionado)"
 shadow_scope_selection = "Para as estruturas da seleção"
@@ -1173,6 +1200,7 @@ applies_to = "Aplica-se a: {target}"
 size_input = "Digite um tamanho, Enter"
 text_color_needs = "Selecione rótulos de átomos ou textos para colori-los"
 line_color_needs = "Selecione ligações para colorir suas linhas"
+line_width_needs = "Selecione ligações para mudar a espessura da linha"
 no_document = "Crie ou abra um documento para formatá-lo"
 
 [format.status]
@@ -1182,6 +1210,8 @@ fill_cleared = "Preenchimento do anel removido"
 no_fill = "Nenhum anel preenchido na seleção"
 line_color_set = "Cor da linha alterada"
 no_bonds = "Selecione ligações para alterar a cor da linha"
+line_width_set = "Espessura da linha alterada"
+no_bonds_width = "Selecione ligações para mudar a espessura da linha"
 text_color_set = "Cor do texto alterada"
 no_texts = "Selecione rótulos de átomos ou textos para alterar a cor"
 shadow_set = "Sombra aplicada"

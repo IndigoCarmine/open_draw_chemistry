@@ -37,7 +37,11 @@ pub fn status_bar(ui: &mut egui::Ui, doc: Option<&Document>, message: &str) {
 
         if let Some(doc) = doc {
             let editor = &doc.editor;
-            pair(ui, t!("status_bar.tool"), tool_name(editor));
+            pair(
+                ui,
+                t!("status_bar.tool"),
+                tool_name(editor, doc.canvas_tools.active()),
+            );
             pair(ui, t!("status_bar.element"), &editor.current_element);
             ui.label(small(t!(
                 "status_bar.counts",
@@ -47,6 +51,11 @@ pub fn status_bar(ui: &mut egui::Ui, doc: Option<&Document>, message: &str) {
             let formula = MolecularFormula::of(&editor.molecule);
             if !formula.is_empty() {
                 ui.label(small(formula.plain()));
+            }
+            // What the selected curly arrow says: its source, the atom carrying the electrons,
+            // and its target ("C=O → (O) → H").
+            if let Some(roles) = editor.selected_curly_description() {
+                pair(ui, t!("status_bar.curly_arrow"), &roles);
             }
         }
         // No message yet (or an empty one): the bar says it is ready.

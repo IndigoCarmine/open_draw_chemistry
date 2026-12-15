@@ -13,6 +13,8 @@ menu = "Idioma (Language)"
 tooltip = "Idioma (Language)"
 
 [app.status]
+no_curly_arrow_selected = "Seleccione una flecha curva para invertir"
+no_shaped_curly_arrow = "Seleccione una flecha curva con forma manual"
 open_failed = "No se pudo abrir {path}: {error}"
 opened = "Abierto: {name}"
 opened_summary = "Abierto: {name} ({summary})"
@@ -32,6 +34,7 @@ assembly_redone = "Edición del ensamblaje rehecha"
 nothing_to_undo = "No hay nada que deshacer"
 nothing_to_redo = "No hay nada que rehacer"
 nothing_to_copy = "No hay nada que copiar"
+copy_failed = "No se pudo copiar: {error}"
 pasted = "Pegado"
 no_structure_on_clipboard = "No hay ninguna estructura en el portapapeles"
 label_not_expanded = "No hay estructura para la etiqueta «{label}»: no se ha expandido"
@@ -90,6 +93,7 @@ title = "Acerca de"
 load_failed = "No se pudo leer el objeto incrustado: {error}"
 editing = "Editando un objeto incrustado en {app}. Guarda o cierra la pestaña para actualizar el documento de {app}"
 committed = "Documento de {app} actualizado"
+editing_3d = "Editando un modelo 3D incrustado en {app}. Guarde o cierre la pestaña para actualizar el documento de {app}"
 
 [document]
 untitled = "Sin título {number}"
@@ -100,6 +104,7 @@ embedded_named = "Incrustado en {app} — {name}"
 assembly = "Ensamblaje"
 
 [status_bar]
+curly_arrow = "Flecha curva: "
 tool = "Herramienta: "
 element = "Elemento: "
 counts = "Átomos {atoms} · Enlaces {bonds}"
@@ -151,6 +156,10 @@ title = "Formato"
 title = "Reacción"
 add_arrow = "Añadir flecha de reacción"
 add_equilibrium_arrow = "Añadir flecha de equilibrio"
+add_curly_arrow = "Añadir flecha curva (par de electrones)"
+add_fishhook_arrow = "Añadir flecha de anzuelo (un electrón)"
+flip_curly_arrow = "Invertir la curvatura de la flecha"
+reset_curly_arrow = "Volver a la forma automática"
 conditions_text = "Texto de condiciones de reacción"
 insert_table = "Insertar tabla de reacción"
 
@@ -243,6 +252,7 @@ brackets = "{format} no puede representar corchetes (unidades repetitivas, grupo
 [io.summary]
 editable = "Se pueden editar: {items}"
 arrows = { one = "{n} flecha", other = "{n} flechas" }
+curly_arrows = { one = "{n} flecha curva", other = "{n} flechas curvas" }
 texts = { one = "{n} texto", other = "{n} textos" }
 tables = { one = "{n} tabla de reacción", other = "{n} tablas de reacción" }
 brackets = { one = "{n} corchete", other = "{n} corchetes" }
@@ -309,6 +319,8 @@ unsupported = "Todavía no se admiten nombres IUPAC para esta estructura ({reaso
 [ole.clipboard]
 copied_for_office = "Copiado (se pega en Word y PowerPoint como objeto de ChemDraw y en ChemDraw como estructura)"
 copied = "Copiado"
+copied_3d_for_office = "Vista 3D copiada (se pega en Word, PowerPoint y Excel como un objeto con fondo transparente; haga doble clic allí para volver a editarlo aquí)"
+copied_3d_image = "Vista 3D copiada como imagen"
 
 [ole.paste]
 cdx_unreadable = "No se pudieron leer los datos de ChemDraw del portapapeles"
@@ -321,6 +333,8 @@ user_type = "Estructura de Open DrawChemistry"
 user_type_short = "Estructura"
 verb_edit = "&Editar"
 verb_open = "&Abrir"
+user_type_3d = "Modelo 3D de Open DrawChemistry"
+user_type_3d_short = "Modelo 3D"
 
 [periodic_table]
 tooltip = "{symbol}  {name}\nNúmero atómico {z}\nMasa atómica {weight}\n{category}"
@@ -467,6 +481,7 @@ triple_bond = "Enlace triple"
 wedge_bond = "Enlace en cuña"
 hashed_wedge = "Cuña rayada"
 wavy_bond = "Enlace ondulado"
+dative_bond = "Enlace dativo"
 chain = "Cadena"
 benzene = "Anillo de benceno"
 cyclopentane = "Ciclopentano"
@@ -474,10 +489,11 @@ cyclohexane = "Ciclohexano"
 text = "Texto"
 reaction_arrow = "Flecha de reacción"
 equilibrium_arrow = "Flecha de equilibrio"
+curly_arrow = "Flecha curva"
+fishhook_arrow = "Flecha de anzuelo"
 bracket = "Corchete"
 insert_reaction_table = "Insertar tabla de reacción"
 bond = "Enlace"
-planned = "{name} (próximamente)"
 
 [palette.heading]
 draw = "Dibujar"
@@ -608,6 +624,9 @@ energy = "Energía"
 stale_long = "La estructura 2D ha cambiado. Actualízala con “Regenerar desde 2D”"
 no_wgpu = "La vista 3D necesita el renderizador wgpu (no disponible aquí)"
 export_image_tip = "Guardar la vista como imagen PNG con fondo transparente"
+copy_object = "Copiar"
+copy_object_tip = "Copiar la vista (Ctrl+C): se pega en Word, PowerPoint y Excel como un objeto con fondo transparente que se vuelve a editar aquí"
+copy_image_tip = "Copiar la vista como imagen con fondo transparente (Ctrl+C)"
 
 [three_d.edit]
 constraint_fix = "Fijo"
@@ -638,6 +657,7 @@ start_failed = "No se pudo iniciar: {error}"
 generated = { one = "Modelo 3D generado ({formula}, {n} átomo)", other = "Modelo 3D generado ({formula}, {n} átomos)" }
 optimized = "Estructura optimizada (E = {energy} {unit})"
 undo_optimize = "Optimización de la estructura"
+fell_back = "{requested} no tiene parámetros para un átomo de esta estructura (un metal, por ejemplo), así que se usó {used}"
 
 [three_d.molfile]
 note_polymer_unit = "Se genera en 3D una unidad repetitiva (n = 1, con los grupos terminales)"
@@ -1028,6 +1048,9 @@ values_separator = ", "
 relax = "Relajar los demás grados de libertad"
 relax_tip = "En cada punto, mantener los parámetros escaneados (y las restricciones definidas en la vista 3D), optimizar todo lo demás y tomar la energía de la estructura optimizada. Cada punto parte de la estructura optimizada de su vecino. Mucho más lento que un escaneo de punto único"
 relax_assembly_tip = "En cada punto, mantener el centroide y la orientación de cada molécula donde la colocan los parámetros escaneados mientras todos sus átomos se relajan (longitudes de enlace, ángulos y toda la forma), y tomar la energía de la estructura optimizada. Cada punto parte de las formas optimizadas de su vecino y, si así no termina más bajo, también de la estructura rígida. Al hacer clic en un punto se aplican sus parámetros al diseño; las formas optimizadas no se conservan. Mucho más lento que un escaneo de punto único"
+max_iterations = "Iteraciones máx. por punto"
+max_iterations_tip = "El máximo de pasos de optimización por punto. Auméntelo cuando puntos de una estructura grande no converjan (marcados con un círculo en el gráfico); el escaneo tardará más"
+max_iterations_reset = "Predeterminado"
 summary_relaxed = "Puntos: {total} · átomos: {atoms} · optimizado en cada punto con los parámetros escaneados fijos ({unit})"
 unconverged_points = { one = "{n} punto no convergió dentro de los pasos de optimización (marcado con un círculo en el gráfico)", other = "{n} puntos no convergieron dentro de los pasos de optimización (marcados con un círculo en el gráfico)" }
 unconverged = "No convergido (se agotaron los pasos de optimización)"
@@ -1151,6 +1174,10 @@ text_color = "Color de texto"
 text_color_hint = "Para las etiquetas de átomos y los textos seleccionados"
 apply_color = "Aplicar color"
 default_color = "Color predeterminado"
+line_width = "Grosor de línea"
+line_width_hint = "Para los enlaces seleccionados, en puntos (el estándar de ChemDraw es 0,6 pt)"
+apply_width = "Aplicar grosor"
+default_width = "Grosor predeterminado"
 shadow = "Sombra"
 shadow_scope_all = "Para todas las estructuras (no hay nada seleccionado)"
 shadow_scope_selection = "Para las estructuras de la selección"
@@ -1172,6 +1199,7 @@ applies_to = "Se aplica a: {target}"
 size_input = "Escriba un tamaño, Intro"
 text_color_needs = "Seleccione etiquetas de átomos o textos para colorearlos"
 line_color_needs = "Seleccione enlaces para colorear sus líneas"
+line_width_needs = "Selecciona enlaces para cambiar su grosor de línea"
 no_document = "Cree o abra un documento para darle formato"
 
 [format.status]
@@ -1181,6 +1209,8 @@ fill_cleared = "Relleno del anillo quitado"
 no_fill = "No hay ningún anillo rellenado en la selección"
 line_color_set = "Color de línea cambiado"
 no_bonds = "Seleccione enlaces para cambiar su color de línea"
+line_width_set = "Se cambió el grosor de línea"
+no_bonds_width = "Selecciona enlaces para cambiar su grosor de línea"
 text_color_set = "Color de texto cambiado"
 no_texts = "Seleccione etiquetas de átomos o textos para cambiar su color"
 shadow_set = "Sombra aplicada"

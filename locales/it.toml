@@ -13,6 +13,8 @@ menu = "Lingua (Language)"
 tooltip = "Lingua (Language)"
 
 [app.status]
+no_curly_arrow_selected = "Seleziona una freccia curva da invertire"
+no_shaped_curly_arrow = "Seleziona una freccia curva modellata a mano"
 open_failed = "Impossibile aprire {path}: {error}"
 opened = "Aperto: {name}"
 opened_summary = "Aperto: {name} ({summary})"
@@ -32,6 +34,7 @@ assembly_redone = "Modifica dell’assemblaggio ripristinata"
 nothing_to_undo = "Niente da annullare"
 nothing_to_redo = "Niente da ripetere"
 nothing_to_copy = "Niente da copiare"
+copy_failed = "Impossibile copiare: {error}"
 pasted = "Incollato"
 no_structure_on_clipboard = "Negli appunti non c’è alcuna struttura"
 label_not_expanded = "Nessuna struttura per l’etichetta «{label}»: non è stata espansa"
@@ -90,6 +93,7 @@ title = "Informazioni"
 load_failed = "Impossibile leggere l’oggetto incorporato: {error}"
 editing = "Modifica di un oggetto incorporato in {app}. Salva o chiudi la scheda per aggiornare il documento di {app}"
 committed = "Documento di {app} aggiornato"
+editing_3d = "Modifica di un modello 3D incorporato in {app}. Salva o chiudi la scheda per aggiornare il documento di {app}"
 
 [document]
 untitled = "Senza titolo {number}"
@@ -100,6 +104,7 @@ embedded_named = "Incorporato in {app} — {name}"
 assembly = "Assemblaggio"
 
 [status_bar]
+curly_arrow = "Freccia curva: "
 tool = "Strumento: "
 element = "Elemento: "
 counts = "Atomi {atoms} · Legami {bonds}"
@@ -151,6 +156,10 @@ title = "Formato"
 title = "Reazione"
 add_arrow = "Aggiungi freccia di reazione"
 add_equilibrium_arrow = "Aggiungi freccia di equilibrio"
+add_curly_arrow = "Aggiungi freccia curva (coppia di elettroni)"
+add_fishhook_arrow = "Aggiungi freccia ad amo (un elettrone)"
+flip_curly_arrow = "Inverti la curvatura della freccia"
+reset_curly_arrow = "Torna alla forma automatica"
 conditions_text = "Testo delle condizioni di reazione"
 insert_table = "Inserisci tabella di reazione"
 
@@ -243,6 +252,7 @@ brackets = "{format} non può rappresentare le parentesi (unità ripetitive, gru
 [io.summary]
 editable = "Modificabili: {items}"
 arrows = { one = "{n} freccia", other = "{n} frecce" }
+curly_arrows = { one = "{n} freccia curva", other = "{n} frecce curve" }
 texts = { one = "{n} testo", other = "{n} testi" }
 tables = { one = "{n} tabella di reazione", other = "{n} tabelle di reazione" }
 brackets = { one = "{n} parentesi", other = "{n} parentesi" }
@@ -309,6 +319,8 @@ unsupported = "I nomi IUPAC per questa struttura non sono ancora supportati ({re
 [ole.clipboard]
 copied_for_office = "Copiato (si incolla in Word e PowerPoint come oggetto ChemDraw e in ChemDraw come struttura)"
 copied = "Copiato"
+copied_3d_for_office = "Vista 3D copiata (si incolla in Word, PowerPoint ed Excel come oggetto con sfondo trasparente; fai doppio clic per modificarlo di nuovo qui)"
+copied_3d_image = "Vista 3D copiata come immagine"
 
 [ole.paste]
 cdx_unreadable = "Impossibile leggere i dati ChemDraw negli appunti"
@@ -321,6 +333,8 @@ user_type = "Struttura Open DrawChemistry"
 user_type_short = "Struttura"
 verb_edit = "&Modifica"
 verb_open = "&Apri"
+user_type_3d = "Modello 3D di Open DrawChemistry"
+user_type_3d_short = "Modello 3D"
 
 [periodic_table]
 tooltip = "{symbol}  {name}\nNumero atomico {z}\nMassa atomica {weight}\n{category}"
@@ -467,6 +481,7 @@ triple_bond = "Legame triplo"
 wedge_bond = "Legame a cuneo"
 hashed_wedge = "Cuneo tratteggiato"
 wavy_bond = "Legame ondulato"
+dative_bond = "Legame dativo"
 chain = "Catena"
 benzene = "Anello benzenico"
 cyclopentane = "Ciclopentano"
@@ -474,10 +489,11 @@ cyclohexane = "Cicloesano"
 text = "Testo"
 reaction_arrow = "Freccia di reazione"
 equilibrium_arrow = "Freccia di equilibrio"
+curly_arrow = "Freccia curva"
+fishhook_arrow = "Freccia ad amo"
 bracket = "Parentesi"
 insert_reaction_table = "Inserisci tabella di reazione"
 bond = "Legame"
-planned = "{name} (prossimamente)"
 
 [palette.heading]
 draw = "Disegna"
@@ -608,6 +624,9 @@ energy = "Energia"
 stale_long = "La struttura 2D è cambiata. Aggiornala con “Rigenera da 2D”"
 no_wgpu = "La vista 3D richiede il renderer wgpu (non disponibile qui)"
 export_image_tip = "Salva la vista come immagine PNG con sfondo trasparente"
+copy_object = "Copia"
+copy_object_tip = "Copia la vista (Ctrl+C): si incolla in Word, PowerPoint ed Excel come oggetto con sfondo trasparente che si riapre qui per la modifica"
+copy_image_tip = "Copia la vista come immagine con sfondo trasparente (Ctrl+C)"
 
 [three_d.edit]
 constraint_fix = "Fisso"
@@ -638,6 +657,7 @@ start_failed = "Impossibile avviare: {error}"
 generated = { one = "Modello 3D generato ({formula}, {n} atomo)", other = "Modello 3D generato ({formula}, {n} atomi)" }
 optimized = "Struttura ottimizzata (E = {energy} {unit})"
 undo_optimize = "Ottimizzazione della struttura"
+fell_back = "{requested} non ha parametri per un atomo di questa struttura (un metallo, ad esempio), quindi è stato usato {used}"
 
 [three_d.molfile]
 note_polymer_unit = "Generazione 3D di una unità ripetitiva (n = 1, con i gruppi terminali)"
@@ -1028,6 +1048,9 @@ values_separator = ", "
 relax = "Rilassa gli altri gradi di libertà"
 relax_tip = "In ogni punto, mantieni i parametri scansionati (e i vincoli impostati nella vista 3D), ottimizza tutto il resto e prendi l'energia della struttura ottimizzata. Ogni punto parte dalla struttura ottimizzata del vicino. Molto più lento di una scansione single point"
 relax_assembly_tip = "In ogni punto, mantieni il baricentro e l'orientamento di ogni molecola dove la collocano i parametri scansionati mentre tutti i suoi atomi si rilassano (lunghezze di legame, angoli e l'intera forma), e prendi l'energia della struttura ottimizzata. Ogni punto parte dalle forme ottimizzate del vicino e, se così non finisce più in basso, anche dalla struttura rigida. Fare clic su un punto applica i suoi parametri al progetto; le forme ottimizzate non vengono conservate. Molto più lento di una scansione single point"
+max_iterations = "Iterazioni max per punto"
+max_iterations_tip = "Il numero massimo di passi di ottimizzazione per punto. Aumentalo quando punti di una struttura grande non convergono (cerchiati nel grafico); la scansione richiede più tempo"
+max_iterations_reset = "Predefinito"
 summary_relaxed = "Punti: {total} · atomi: {atoms} · ottimizzato in ogni punto con i parametri scansionati fissi ({unit})"
 unconverged_points = { one = "{n} punto non è andato a convergenza entro i passi di ottimizzazione (cerchiato nel grafico)", other = "{n} punti non sono andati a convergenza entro i passi di ottimizzazione (cerchiati nel grafico)" }
 unconverged = "Non convergente (passi di ottimizzazione esauriti)"
@@ -1151,6 +1174,10 @@ text_color = "Colore del testo"
 text_color_hint = "Per le etichette degli atomi e i testi selezionati"
 apply_color = "Applica colore"
 default_color = "Colore predefinito"
+line_width = "Spessore linea"
+line_width_hint = "Per i legami selezionati, in punti (lo standard di ChemDraw è 0,6 pt)"
+apply_width = "Applica spessore"
+default_width = "Spessore predefinito"
 shadow = "Ombra"
 shadow_scope_all = "Per tutte le strutture (nessuna selezione)"
 shadow_scope_selection = "Per le strutture della selezione"
@@ -1172,6 +1199,7 @@ applies_to = "Si applica a: {target}"
 size_input = "Digita una dimensione, Invio"
 text_color_needs = "Seleziona etichette di atomi o testi per colorarli"
 line_color_needs = "Seleziona legami per colorarne le linee"
+line_width_needs = "Seleziona i legami per cambiarne lo spessore"
 no_document = "Crea o apri un documento per formattarlo"
 
 [format.status]
@@ -1181,6 +1209,8 @@ fill_cleared = "Riempimento rimosso"
 no_fill = "Nessun anello riempito nella selezione"
 line_color_set = "Colore della linea modificato"
 no_bonds = "Seleziona dei legami per cambiarne il colore della linea"
+line_width_set = "Spessore della linea modificato"
+no_bonds_width = "Seleziona i legami per cambiarne lo spessore"
 text_color_set = "Colore del testo modificato"
 no_texts = "Seleziona etichette di atomi o testi per cambiarne il colore"
 shadow_set = "Ombra applicata"

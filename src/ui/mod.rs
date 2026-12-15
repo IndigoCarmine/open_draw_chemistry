@@ -8,10 +8,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::assembly::AssemblyExport;
 use crate::io::Export;
-use crate::three_d::{Export3d, ForceField};
+use crate::three_d::{Export3d, ForceField, Solvation};
 
 pub mod appearance;
 pub mod assembly;
+pub mod canvas_tools;
 pub mod conformer;
 pub mod format_bar;
 pub mod fragments;
@@ -128,8 +129,15 @@ pub enum Command {
     Export3d(Export3d),
     /// Save the 3D view as a picture with a transparent background (PNG).
     Export3dImage,
+    /// Copy the 3D view: on Windows an OLE object (its picture with a transparent background,
+    /// the model as MOL2) that Office embeds and that opens here again for editing; elsewhere
+    /// the picture.
+    Copy3d,
     /// The force field the active document's next generation or optimisation uses.
     SetForceField(ForceField),
+    /// The solvent the active document's next generation or optimisation screens MMFF's
+    /// charges by.
+    SetSolvation(Solvation),
     About,
     /// Open the 断片の管理 window.
     ManageFragments,
@@ -141,6 +149,12 @@ pub enum Command {
     ArrowTool(chembuider_rs::molecule::ArrowKind),
     /// Switch the active document's editor to the text tool (reaction conditions).
     TextTool,
+    /// Switch the active document's editor to the curly arrow tool of this kind.
+    CurlyTool(chembuider_rs::molecule::CurlyKind),
+    /// 巻き矢印を反転: make the selected curly arrows bend the other way.
+    FlipCurlyArrows,
+    /// 自動の形に戻す: give the selected curly arrows back their automatic shape.
+    ResetCurlyArrows,
     /// 分子集合体を作成: start the active document's assembly from its 3D model (when it has
     /// no monomer yet) and show the assembly view.
     CreateAssembly,
@@ -176,6 +190,8 @@ pub enum Command {
     ClearRingFill,
     /// Give the selected bonds this line colour (`None`: the style's).
     LineColor(Option<[u8; 4]>),
+    /// Give the selected bonds lines this wide, in points (`None`: the style's width).
+    LineWidth(Option<f32>),
     /// Give the selected atom labels and texts this colour (`None`: the style's).
     TextColor(Option<[u8; 4]>),
     /// Give the structures the selection touches (or every structure) this drop shadow, or

@@ -18,7 +18,8 @@ use crate::scan::run::format_duration;
 use crate::scan::source::{Point, Source};
 use crate::scan::{self, Axis, Param, Reduce, Run, Scan};
 use crate::theme;
-use crate::three_d::{ForceField, edit};
+use crate::three_d::RESTRAINED_OPTIMIZE_STEPS;
+use crate::three_d::{ForceField, Solvation, edit};
 
 /// What a scan varies, following the view it is opened from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -93,8 +94,13 @@ pub struct ScanWindow {
     axes: Vec<AxisForm>,
     /// The force field chosen here; the document's own until changed.
     force_field: Option<ForceField>,
+    /// The solvent chosen here; the document's own until changed.
+    solvation: Option<Solvation>,
     /// Minimise everything but the scanned parameters at every point (the 3D model only).
     relax: bool,
+    /// The most minimiser iterations per point of a relaxed scan; [`RESTRAINED_OPTIMIZE_STEPS`]
+    /// until changed. Large structures can need more to converge.
+    max_steps: Option<u32>,
     /// Show the energy relative to the lowest point (ΔE).
     relative: bool,
     colors: ColorRange,
@@ -104,6 +110,17 @@ pub struct ScanWindow {
     view: ViewForm,
     /// The section last plotted of such a scan.
     sections: SectionCache,
+}
+
+/// The fewest and the most minimiser iterations per point the window lets a relaxed scan take.
+const MIN_RELAX_STEPS: u32 = 100;
+const MAX_RELAX_STEPS: u32 = 1_000_000;
+
+impl ScanWindow {
+    /// The most minimiser iterations per point of a relaxed scan.
+    fn steps(&self) -> u32 {
+        self.max_steps.unwrap_or(RESTRAINED_OPTIMIZE_STEPS)
+    }
 }
 
 /// Which axes of a scan of three or more are plotted, and how each other one is reduced.
@@ -432,6 +449,7 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanWindow, doc: &mut Document, target: Ta
     }
     let running = doc.scan.as_ref().is_some_and(Run::is_running);
     let force_field = *win.force_field.get_or_insert(doc.three_d.force_field);
+    let mut solvation = *win.solvation.get_or_insert(doc.three_d.solvation);
 
     let heading = match target {
         Target::Assembly => t!("scan.window.target_assembly"),
@@ -561,6 +579,13 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanWindow, doc: &mut Document, target: Ta
                 }
             });
     });
+    ui.horizontal_wrapped(|ui| {
+        ui.label(t!("scan.window.solvent"));
+        let mmff = force_field != ForceField::Uff;
+        if super::view3d::solvation_picker(ui, "scan_solvent", &mut solvation, mmff) {
+            win.solvation = Some(solvation);
+        }
+    });
 
     let mut relax = win.relax;
     let relax_tip = match target {
@@ -573,6 +598,30 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanWindow, doc: &mut Document, target: Ta
         .changed()
     {
         win.relax = relax;
+    }
+    if relax {
+        let mut steps = win.steps();
+        ui.horizontal(|ui| {
+            ui.label(t!("scan.window.max_iterations"));
+            let changed = ui
+                .add(
+                    egui::DragValue::new(&mut steps)
+                        .range(MIN_RELAX_STEPS..=MAX_RELAX_STEPS)
+                        .speed(50.0),
+                )
+                .on_hover_text(t!("scan.window.max_iterations_tip"))
+                .changed();
+            if changed {
+                win.max_steps = Some(steps);
+            }
+            if win.max_steps.is_some()
+                && ui
+                    .small_button(t!("scan.window.max_iterations_reset"))
+                    .clicked()
+            {
+                win.max_steps = None;
+            }
+        });
     }
 
     let axes: Vec<Axis> = win.axes.iter().filter_map(AxisForm::axis).collect();
@@ -606,7 +655,7 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanWindow, doc: &mut Document, target: Ta
     if let Some(why) = &refused {
         ui.label(RichText::new(why).color(warn_color(ui)));
     } else if relax && all_set {
-        ui.label(relax_estimate(ui, atoms, total));
+        ui.label(relax_estimate(ui, atoms, total, win.steps()));
     }
 
     ui.horizontal(|ui| {
@@ -622,7 +671,7 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanWindow, doc: &mut Document, target: Ta
             .on_disabled_hover_text(t!("scan.window.start_disabled_tip"))
             .clicked()
         {
-            start(win, doc, target, &axes, force_field, relax);
+            start(win, doc, target, &axes, force_field, solvation, relax);
         }
     });
 }
@@ -704,8 +753,8 @@ fn axis_row(
 
 /// How long a relaxed scan of `atoms` atoms and `points` points should take, before it starts:
 /// a warning, saying how long Cancel takes, from [`scan::LONG_RELAX`] on.
-fn relax_estimate(ui: &egui::Ui, atoms: usize, points: usize) -> RichText {
-    let [low, high] = scan::relax_estimate(atoms, points);
+fn relax_estimate(ui: &egui::Ui, atoms: usize, points: usize, steps: u32) -> RichText {
+    let [low, high] = scan::relax_estimate(atoms, points, steps);
     let (low_text, high_text) = (format_duration(low), format_duration(high));
     if high >= scan::LONG_RELAX {
         let cancel = format_duration(scan::relax_cancel_latency(atoms));
@@ -734,6 +783,7 @@ fn start(
     target: Target,
     axes: &[Axis],
     ff: ForceField,
+    solvation: Solvation,
     relax: bool,
 ) {
     let params: Vec<Param> = axes.iter().map(|a| a.param.clone()).collect();
@@ -750,9 +800,13 @@ fn start(
         }
     };
     let started = if relax {
-        Run::start_relaxed(source, axes, ff, Relax::new(restraints))
+        let relax = Relax {
+            steps: win.steps(),
+            ..Relax::new(restraints)
+        };
+        Run::start_relaxed(source, axes, ff, solvation, relax)
     } else {
-        Run::start(source, axes, ff)
+        Run::start(source, axes, ff, solvation)
     };
     match started {
         Ok(run) => {
@@ -1051,7 +1105,7 @@ fn plot(
     let y_title = format!(
         "{}E [{}] ({})",
         if relative { "Δ" } else { "" },
-        scan.force_field,
+        scan.method(),
         scan.unit
     );
     let whole;
@@ -1291,6 +1345,17 @@ fn curve(
     finish_interaction(&response.response, energies, section, hovered)
 }
 
+/// Take this frame's wheel scrolling for the plot of `response` when the pointer is over it, as
+/// the plot reads it (it moves its view by it), so that the scroll area round the plot does not
+/// scroll the window by it too.
+fn keep_wheel(response: &egui::Response) {
+    if response.contains_pointer() {
+        response
+            .ctx
+            .input_mut(|i| i.smooth_scroll_delta = egui::Vec2::ZERO);
+    }
+}
+
 /// A two-parameter scan (or a section of two axes): a heatmap (the first parameter across, the
 /// second up), a colour bar, and the lowest cell marked.
 fn heatmap(
@@ -1419,13 +1484,15 @@ fn heatmap(
 }
 
 /// The tooltip of the hovered point (all its values: of a projection, the point found lowest),
-/// and the point clicked.
+/// and the point clicked. The wheel over the plot is the plot's (it moves the view): it does not
+/// go on to scroll the window as well.
 fn finish_interaction(
     response: &egui::Response,
     energies: &Energies,
     section: &Section,
     hovered: Option<usize>,
 ) -> Option<usize> {
+    keep_wheel(response);
     let (scan, relative) = (energies.scan, energies.relative);
     let index = hovered?;
     let energy = match energies.shown(index) {
@@ -1596,6 +1663,7 @@ mod tests {
                 })
                 .collect(),
             force_field: ForceField::Uff,
+            solvation: crate::three_d::Solvation::default(),
             energy: 0.0,
             energy_unit: "kJ/mol".into(),
             formula: "C4".into(),
@@ -1613,6 +1681,7 @@ mod tests {
                 })
                 .collect(),
             ForceField::Uff,
+            crate::three_d::Solvation::default(),
             "kJ/mol".into(),
         );
         for i in 0..scan.total() {
@@ -1710,6 +1779,101 @@ mod tests {
             assert!(text.contains("9 / 12 points"), "{text}");
             assert!(text.contains("Minimum"), "{text}");
         }
+    }
+
+    /// Where a text holding `needle` is drawn in `output`.
+    fn text_at(output: &egui::FullOutput, needle: &str) -> Option<egui::Pos2> {
+        fn find(shape: &egui::Shape, needle: &str) -> Option<egui::Pos2> {
+            match shape {
+                egui::Shape::Text(t) if t.galley.text().contains(needle) => Some(t.pos),
+                egui::Shape::Vec(v) => v.iter().find_map(|s| find(s, needle)),
+                _ => None,
+            }
+        }
+        output.shapes.iter().find_map(|c| find(&c.shape, needle))
+    }
+
+    /// The wheel over the curve of a scan moves the plot's view, not the window: the text above
+    /// the plot stays where it is. The same wheel beside the plot scrolls the window.
+    #[test]
+    fn the_wheel_over_a_plot_does_not_scroll_the_window() {
+        let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
+        let model = chain_model();
+        doc.three_d = three_d::Job::with_model(model.clone(), &doc.editor.molecule);
+        let dihedral = Param::Dihedral([0, 1, 2, 3]);
+        let values: Vec<f64> = (0..13).map(|k| -180.0 + 30.0 * k as f64).collect();
+        let scan = scan_of(vec![(dihedral.clone(), values)], |v| {
+            Some(1.0 + v[0].to_radians().cos())
+        });
+        doc.scan = Some(Run::finished(
+            scan,
+            Source::model(&model, None, vec![dihedral]),
+        ));
+        let summary = "13 / 13 points";
+        let plot_label = format!("  {}", t!("scan.plot.minimum"));
+
+        // How far the summary above the plot moves when the wheel turns at what `at` picks.
+        let mut moved = |at: &dyn Fn(&egui::FullOutput) -> egui::Pos2| {
+            let ctx = egui::Context::default();
+            let mut win = ScanWindow {
+                open: true,
+                ..Default::default()
+            };
+            let mut out = Vec::new();
+            let mut run = |events: Vec<egui::Event>| {
+                // A screen shorter than the window's content, so that the window scrolls.
+                let input = egui::RawInput {
+                    events,
+                    screen_rect: Some(egui::Rect::from_min_size(
+                        egui::Pos2::ZERO,
+                        vec2(900.0, 520.0),
+                    )),
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(input, |ui| {
+                    window(
+                        ui.ctx(),
+                        &mut win,
+                        Some(&mut doc),
+                        ViewMode::ThreeD,
+                        &mut out,
+                    );
+                });
+                output.textures_delta.clear();
+                output
+            };
+            run(Vec::new());
+            let laid_out = run(Vec::new());
+            let before = text_at(&laid_out, summary).expect("the summary is drawn");
+            let pointer = at(&laid_out);
+            run(vec![egui::Event::PointerMoved(pointer)]);
+            run(vec![egui::Event::MouseWheel {
+                unit: egui::MouseWheelUnit::Point,
+                delta: vec2(0.0, -120.0),
+                phase: egui::TouchPhase::Move,
+                source: egui::MouseWheelSource::Unknown,
+                modifiers: egui::Modifiers::NONE,
+            }]);
+            let mut last = laid_out;
+            for _ in 0..30 {
+                last = run(Vec::new());
+            }
+            let after = text_at(&last, summary).expect("the summary is still drawn");
+            (after.y - before.y).abs()
+        };
+
+        // The minimum is labelled near the bottom of the 320-point-high plot: a little above it
+        // is inside the plot and on the screen.
+        let over_plot = moved(&|o: &egui::FullOutput| {
+            text_at(o, &plot_label).expect("the minimum is labelled on the plot")
+                + vec2(4.0, -120.0)
+        });
+        assert!(over_plot < 0.5, "the window scrolled by {over_plot}");
+        let beside = moved(&|o: &egui::FullOutput| text_at(o, summary).unwrap() + vec2(4.0, 4.0));
+        assert!(
+            beside > 10.0,
+            "the window scrolls elsewhere (moved {beside})"
+        );
     }
 
     #[test]
@@ -1819,7 +1983,18 @@ mod tests {
             );
             assert!(text.contains("optimized at each point"), "{text}");
             assert!(text.contains("1 point did not converge"), "{text}");
+            assert!(text.contains("Max iterations per point"), "{text}");
         }
+        // The iteration budget is the restrained default until set, and set for large structures.
+        assert_eq!(win.steps(), RESTRAINED_OPTIMIZE_STEPS);
+        win.max_steps = Some(40_000);
+        assert_eq!(win.steps(), 40_000);
+        let text = frame(&mut win, &mut doc, ViewMode::ThreeD, false);
+        assert!(text.contains("Default"), "a reset is offered: {text}");
+        win.relax = false;
+        let text = frame(&mut win, &mut doc, ViewMode::ThreeD, false);
+        assert!(!text.contains("Max iterations per point"), "{text}");
+        win.relax = true;
         // From the assembly view too: the molecules' shapes relax at each point.
         let text = frame(&mut win, &mut doc, ViewMode::Assembly, false);
         assert!(
