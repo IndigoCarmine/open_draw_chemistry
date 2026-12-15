@@ -24,7 +24,11 @@ jobs:
 
       - name: Install build dependencies
         run: |
-          sudo apt-get update
+          # The runner image's Microsoft package repository sometimes answers 403,
+          # which fails `apt-get update`; nothing here needs it, so drop it, and
+          # retry the update in case another mirror hiccups.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          for attempt in 1 2 3; do sudo apt-get update && break; sleep 15; done
           sudo apt-get install -y --no-install-recommends \
             libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
             libxkbcommon-dev libwayland-dev libegl1-mesa-dev \
@@ -50,7 +54,11 @@ jobs:
       - name: Install build dependencies
         if: runner.os == 'Linux'
         run: |
-          sudo apt-get update
+          # The runner image's Microsoft package repository sometimes answers 403,
+          # which fails `apt-get update`; nothing here needs it, so drop it, and
+          # retry the update in case another mirror hiccups.
+          sudo rm -f /etc/apt/sources.list.d/microsoft-prod.*
+          for attempt in 1 2 3; do sudo apt-get update && break; sleep 15; done
           sudo apt-get install -y --no-install-recommends \
             libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
             libxkbcommon-dev libwayland-dev libegl1-mesa-dev \
