@@ -3448,6 +3448,49 @@ mod tests {
         assert_eq!(app.docs[0].editor.molecule, before);
     }
 
+    /// Bold and italic on atoms' labels alone leave the style of new texts. Italic off on a
+    /// tBu keeps its italic t (the abbreviation's own markup): it shows mixed again, and the
+    /// next press is italic on, never stuck.
+    #[test]
+    fn labels_alone_keep_new_texts_style_and_tbu_keeps_its_italic_t() {
+        use egui::{Key, Modifiers};
+        use ui::format_bar::Value;
+
+        let mut app = app_with_one_untitled();
+        let (_, o, _) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        let editor = &mut app.docs[0].editor;
+        let tbu = editor.molecule.add_atom("//t//Bu".into(), [6.0, 0.0], 0);
+        editor.selected_atoms = [o, tbu].into();
+        let italic_of_tbu = |app: &OpenDrawApp| {
+            app.docs[0]
+                .editor
+                .molecule
+                .atom_by_id(tbu)
+                .unwrap()
+                .label_style
+        };
+
+        assert_eq!(text_summary(&app).italic, Value::Mixed);
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).italic);
+        assert_eq!(text_summary(&app).italic, Value::Same(true));
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).is_plain());
+        let element = &app.docs[0].editor.molecule.atom_by_id(tbu).unwrap().element;
+        assert_eq!(element, "//t//Bu", "the italic t stays");
+        assert_eq!(text_summary(&app).italic, Value::Mixed);
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).italic, "the next press is on again");
+        format_key(&mut app, Key::B, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).bold);
+        assert_eq!(app.docs[0].editor.undo_stack.len(), 4);
+        assert_eq!(
+            app.docs[0].editor.new_text_style,
+            chembuider_rs::SpanStyle::default(),
+            "new texts keep their style"
+        );
+    }
+
     /// This frame's `modifiers`+`key` through the app's format shortcuts, and the commands
     /// they give run.
     fn format_key(app: &mut OpenDrawApp, key: egui::Key, modifiers: egui::Modifiers) {

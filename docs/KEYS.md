@@ -117,7 +117,7 @@ The "While typing" column says what happens while the cursor is in the label, te
 | `Ctrl`+`Shift`+`K` | Clean up the reaction scheme (arrows stay, structures are tidied and re-spaced) | On |
 | `Ctrl`+`R` | Open the angle box ([2.6](#26-input-boxes)). Only with two or more atoms selected | Off |
 | `Ctrl`+`Shift`+`F` | Flip the selection. Only with two or more atoms selected and exactly one bond joining the selection to the rest. Solid and hashed wedges are swapped so the configuration is kept | Off |
-| `Ctrl`+`B` / `Ctrl`+`I` | Bold / italic, as the toolbar's B and I buttons: for the selected characters of the open text box (or its whole text), else for the selected texts and the whole labels of the selected atoms (OH, NH₂, Ph with their hydrogens and charge), and for new texts. Off when all of it already is, else on for all of it. One undo step | In the text box: on. In the label box and other fields: off |
+| `Ctrl`+`B` / `Ctrl`+`I` | Bold / italic, as the toolbar's B and I buttons: for the selected characters of the open text box (or its whole text), else for the selected texts and the whole labels of the selected atoms (OH, NH₂, Ph with their hydrogens and charge), and for new texts unless only atom labels are selected. Off when all of it already is, else on for all of it; off keeps an abbreviation's own partial style (the italic t of tBu). One undo step | In the text box: on. In the label box and other fields: off |
 
 There is no key for the Arrow, Curly arrow and Text tools (use the palette or the Reaction menu).
 

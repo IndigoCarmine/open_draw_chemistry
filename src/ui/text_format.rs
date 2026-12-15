@@ -5,14 +5,15 @@
 //! as a [`Command::TextFormat`](super::Command::TextFormat) for [`apply`] to carry out. What a
 //! change applies to is the editor's business (`chembuider_rs::widget::text_format`): the
 //! selected characters of the open text box (or its whole text), else the selected texts, and
-//! in any case new texts. Bold and italic also go to the whole labels of the selected atoms
-//! (OH, NH₂, Ph), the other controls not: a label's font and size are the document's, its
-//! scripts its formula's. The controls show the format of that text ([`TextSummary`]), mixed
-//! where it differs; bold and italic of the labels' too.
+//! new texts (bold and italic not, with only atoms' labels selected). Bold and italic also go to
+//! the whole labels of the selected atoms (OH, NH₂, Ph), the other controls not: a label's font
+//! and size are the document's, its scripts its formula's. The controls show the format of that
+//! text ([`TextSummary`]), mixed where it differs; bold and italic of the labels' too.
 //!
 //! Bold and italic toggle as in a word processor, from the buttons and from Ctrl+B and Ctrl+I
 //! alike ([`toggle_bold`], [`toggle_italic`], [`shortcut`]): off when all of the text is in
-//! the style, else on for all of it.
+//! the style, else on for all of it. Off keeps the style an abbreviation's own markup gives
+//! part of it (the italic t of tBu), which then shows mixed again.
 
 use chembuider_rs::widget::fonts::{self, FontName};
 use chembuider_rs::widget::text_format::{FormatChange, FormatTarget, text_range};
