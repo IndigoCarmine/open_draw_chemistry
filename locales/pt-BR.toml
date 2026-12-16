@@ -255,6 +255,20 @@ empty = "Nenhuma estrutura desenhada"
 export_failed = "Não foi possível exportar para {format}"
 brackets = "{format} não consegue representar colchetes (unidades repetitivas, grupos múltiplos), por isso o desenho não pode ser exportado. Remova os colchetes ou salve como CDX/CDXML"
 
+[io.format]
+package = "Documento do Open DrawChemistry"
+
+[io.package]
+not_zip = "Não é um documento do Open DrawChemistry (não é um arquivo ZIP)"
+damaged = "O arquivo está danificado ({detail})"
+no_manifest = "Este arquivo ZIP não é um documento do Open DrawChemistry (não tem manifest.json)"
+bad_manifest = "Não foi possível ler o manifest.json do arquivo ({detail})"
+other_format = "é para “{format}”, não para o Open DrawChemistry"
+newer = "Este arquivo foi salvo por uma versão mais recente do aplicativo ({app}, formato {version}; esta versão lê até {supported}). Atualize o aplicativo para abri-lo"
+missing_part = "Falta {part} no arquivo"
+bad_part = "Não foi possível ler {part} no arquivo ({detail})"
+too_large = "{part} no arquivo é grande demais para ser lido"
+
 [io.summary]
 editable = "Editáveis: {items}"
 arrows = { one = "{n} seta", other = "{n} setas" }

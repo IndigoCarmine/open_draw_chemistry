@@ -254,6 +254,20 @@ empty = "Nessuna struttura disegnata"
 export_failed = "Impossibile esportare in {format}"
 brackets = "{format} non può rappresentare le parentesi (unità ripetitive, gruppi multipli), quindi il disegno non può essere esportato. Rimuovi le parentesi o salva come CDX/CDXML"
 
+[io.format]
+package = "Documento Open DrawChemistry"
+
+[io.package]
+not_zip = "Non è un documento Open DrawChemistry (non è un archivio ZIP)"
+damaged = "Il file è danneggiato ({detail})"
+no_manifest = "Questo file ZIP non è un documento Open DrawChemistry (manca manifest.json)"
+bad_manifest = "Impossibile leggere il manifest.json del file ({detail})"
+other_format = "è per “{format}”, non per Open DrawChemistry"
+newer = "Questo file è stato salvato da una versione più recente dell’app ({app}, formato {version}; questa versione legge fino a {supported}). Aggiorna l’app per aprirlo"
+missing_part = "Nel file manca {part}"
+bad_part = "Impossibile leggere {part} nel file ({detail})"
+too_large = "{part} nel file è troppo grande per essere letto"
+
 [io.summary]
 editable = "Modificabili: {items}"
 arrows = { one = "{n} freccia", other = "{n} frecce" }

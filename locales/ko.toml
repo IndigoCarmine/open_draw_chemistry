@@ -263,6 +263,20 @@ empty = "그려진 구조가 없습니다"
 export_failed = "{format} 형식으로 내보낼 수 없습니다"
 brackets = "{format} 형식은 괄호(반복 단위, 다중 그룹)를 표현할 수 없어 내보낼 수 없습니다. 괄호를 제거하거나 CDX/CDXML로 저장하세요"
 
+[io.format]
+package = "Open DrawChemistry 문서"
+
+[io.package]
+not_zip = "Open DrawChemistry 문서가 아닙니다(ZIP 파일이 아님)"
+damaged = "파일이 손상되었습니다({detail})"
+no_manifest = "이 ZIP 파일은 Open DrawChemistry 문서가 아닙니다(manifest.json 없음)"
+bad_manifest = "파일의 manifest.json을 읽을 수 없습니다({detail})"
+other_format = "Open DrawChemistry가 아닌 “{format}”용입니다"
+newer = "더 새로운 버전의 앱에서 저장한 파일입니다({app}, 형식 {version}, 이 버전은 {supported}까지 읽음). 열려면 앱을 업데이트하세요"
+missing_part = "파일에 {part}이(가) 없습니다"
+bad_part = "파일의 {part}을(를) 읽을 수 없습니다({detail})"
+too_large = "파일의 {part}이(가) 너무 커서 읽을 수 없습니다"
+
 [io.summary]
 # {items}: e.g. "화살표 2개, 텍스트 1개"
 editable = "편집 가능: {items}"

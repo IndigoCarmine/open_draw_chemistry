@@ -289,6 +289,20 @@ empty = "構造が描かれていません"
 export_failed = "{format} を書き出せませんでした"
 brackets = "{format} は括弧（繰り返し単位・多重基）を表せないため書き出せません。括弧を外すか、CDX/CDXML で保存してください"
 
+[io.format]
+package = "Open DrawChemistry 文書"
+
+[io.package]
+not_zip = "Open DrawChemistry の文書ではありません（ZIP 形式ではありません）"
+damaged = "ファイルが壊れています（{detail}）"
+no_manifest = "この ZIP ファイルは Open DrawChemistry の文書ではありません（manifest.json がありません）"
+bad_manifest = "ファイルの manifest.json を読み込めません（{detail}）"
+other_format = "「{format}」用のもので、Open DrawChemistry 用ではありません"
+newer = "新しい版のアプリで保存されたファイルです（{app}、形式 {version}。この版は {supported} まで）。開くにはアプリを更新してください"
+missing_part = "ファイルに {part} がありません"
+bad_part = "ファイルの {part} を読み込めません（{detail}）"
+too_large = "ファイルの {part} が大きすぎて読み込めません"
+
 [io.summary]
 editable = "{items}を編集できます"
 arrows = "矢印 {n} 本"

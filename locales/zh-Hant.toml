@@ -263,6 +263,20 @@ empty = "尚未繪製任何結構"
 export_failed = "無法匯出 {format}"
 brackets = "{format} 無法表示括號（重複單元、多重基團），因此無法匯出此繪圖。請移除括號，或儲存為 CDX/CDXML"
 
+[io.format]
+package = "Open DrawChemistry 文件"
+
+[io.package]
+not_zip = "這不是 Open DrawChemistry 文件（不是 ZIP 檔案）"
+damaged = "檔案已損壞（{detail}）"
+no_manifest = "此 ZIP 檔案不是 Open DrawChemistry 文件（沒有 manifest.json）"
+bad_manifest = "無法讀取檔案的 manifest.json（{detail}）"
+other_format = "它屬於「{format}」，而不是 Open DrawChemistry"
+newer = "此檔案由較新版本的應用程式儲存（{app}，格式 {version}；此版本最多讀取 {supported}）。請更新應用程式後再開啟"
+missing_part = "檔案中缺少 {part}"
+bad_part = "無法讀取檔案中的 {part}（{detail}）"
+too_large = "檔案中的 {part} 太大，無法讀取"
+
 [io.summary]
 # {items}: e.g. "2 個箭頭和 1 個文字"
 editable = "{items}可編輯"

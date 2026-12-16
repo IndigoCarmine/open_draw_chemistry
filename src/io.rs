@@ -10,6 +10,9 @@
 //! 3D structure files (MOL2, PDB, XYZ, MOL, SDF) open too ([`Kind::Structure3d`], read by
 //! [`load_3d`]), but only as a starting point: they are not saved back to (see
 //! [`crate::three_d::read`]).
+//!
+//! The app's own format, `.odchem` ([`Format::Package`], see [`package`]), keeps the whole
+//! document: the drawing as CDXML, the assembly and the view.
 
 use std::fmt;
 use std::path::Path;
@@ -25,6 +28,8 @@ use chembuider_rs::molecule::smiles::to_smiles;
 
 use crate::three_d::read::{self as read_3d, Format3d, Opened3d};
 
+pub mod package;
+
 /// A format a document can be opened from and saved to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Format {
@@ -32,10 +37,14 @@ pub enum Format {
     Cdx,
     /// ChemDraw XML (`.cdxml`).
     Cdxml,
+    /// The app's own document file (`.odchem`, see [`package`]).
+    Package,
 }
 
 impl Format {
-    pub const ALL: [Format; 2] = [Format::Cdx, Format::Cdxml];
+    pub const ALL: [Format; 3] = [Format::Package, Format::Cdx, Format::Cdxml];
+    /// The formats ChemDraw reads.
+    pub const CHEMDRAW: [Format; 2] = [Format::Cdx, Format::Cdxml];
 
     /// The format a path's extension names, ignoring case.
     pub fn from_path(path: &Path) -> Option<Self> {
@@ -43,6 +52,7 @@ impl Format {
         match ext.as_str() {
             "cdx" => Some(Format::Cdx),
             "cdxml" => Some(Format::Cdxml),
+            package::EXTENSION => Some(Format::Package),
             _ => None,
         }
     }
@@ -51,6 +61,7 @@ impl Format {
         match self {
             Format::Cdx => "cdx",
             Format::Cdxml => "cdxml",
+            Format::Package => package::EXTENSION,
         }
     }
 
@@ -58,6 +69,7 @@ impl Format {
         match self {
             Format::Cdx => "ChemDraw (CDX)",
             Format::Cdxml => "ChemDraw XML (CDXML)",
+            Format::Package => t!("io.format.package"),
         }
     }
 }
@@ -133,6 +145,8 @@ pub enum Error {
     /// The format cannot say what the drawing's brackets (a repeat unit, a multiple group)
     /// mean, so writing the atoms as drawn would give the wrong compound.
     Brackets(Export),
+    /// An `.odchem` file could not be read.
+    Package(package::Error),
 }
 
 impl fmt::Display for Error {
@@ -151,6 +165,7 @@ impl fmt::Display for Error {
             Error::Brackets(export) => {
                 f.write_str(&t!("io.error.brackets", format = export.description()))
             }
+            Error::Package(e) => write!(f, "{e}"),
         }
     }
 }
@@ -243,10 +258,12 @@ pub fn load(path: &Path) -> Result<Loaded, Error> {
     decode(format, &std::fs::read(path)?)
 }
 
-/// Read a document from the bytes of a file in `format`.
+/// Read a document from the bytes of a file in `format`. Of a package, only its drawing (see
+/// [`package::decode`] for the rest).
 pub fn decode(format: Format, bytes: &[u8]) -> Result<Loaded, Error> {
     let unreadable = || Error::Unreadable(format);
     let original = match format {
+        Format::Package => return Ok(package::decode(bytes)?.drawing),
         Format::Cdx => bytes.to_vec(),
         Format::Cdxml => {
             let xml = std::str::from_utf8(bytes).map_err(|_| unreadable())?;
@@ -258,6 +275,7 @@ pub fn decode(format: Format, bytes: &[u8]) -> Result<Loaded, Error> {
         // Read from the XML itself rather than the re-encoded CDX: the same tree, but this is
         // the path chembuider-rs tests for CDXML.
         Format::Cdxml => read_cdxml(std::str::from_utf8(bytes).map_err(|_| unreadable())?),
+        Format::Package => unreachable!("read above"),
     }
     .ok_or_else(unreadable)?;
     Ok(Loaded {
@@ -278,9 +296,16 @@ pub fn load_3d(path: &Path) -> Result<Opened3d, Error> {
 }
 
 /// The file bytes of `mol` in `format`, merged into `original` (see [`Loaded::original`]) when
-/// the document came from a file.
+/// the document came from a file. A package holds only the drawing then (see
+/// [`package::encode`] for the rest).
 pub fn encode(format: Format, mol: &Molecule, original: Option<&[u8]>) -> Result<Vec<u8>, Error> {
     match (format, original) {
+        (Format::Package, _) => package::encode(&package::Saving {
+            molecule: mol,
+            original,
+            assembly: None,
+            view: None,
+        }),
         (Format::Cdx, Some(original)) => Ok(merge_into_cdx(original, mol)),
         (Format::Cdx, None) => Ok(molecule_to_cdx_document(mol)),
         (Format::Cdxml, Some(original)) => {
@@ -292,14 +317,15 @@ pub fn encode(format: Format, mol: &Molecule, original: Option<&[u8]>) -> Result
     }
 }
 
-/// Write `mol` to `path` in `format`; see [`encode`].
+/// Write `mol` to `path` in `format`; see [`encode`]. The file is replaced whole or not at all
+/// (see [`package::write_atomically`]).
 pub fn save(
     path: &Path,
     format: Format,
     mol: &Molecule,
     original: Option<&[u8]>,
 ) -> Result<(), Error> {
-    std::fs::write(path, encode(format, mol, original)?)?;
+    package::write_atomically(path, &encode(format, mol, original)?)?;
     Ok(())
 }
 
@@ -359,9 +385,7 @@ mod tests {
             let bytes = encode(format, &mol, None).unwrap();
             let back = match format {
                 Format::Cdx => chembuider_rs::molecule::cdx::read_cdx(&bytes),
-                Format::Cdxml => {
-                    chembuider_rs::molecule::cdx::read_cdxml(std::str::from_utf8(&bytes).unwrap())
-                }
+                _ => chembuider_rs::molecule::cdx::read_cdxml(std::str::from_utf8(&bytes).unwrap()),
             }
             .unwrap();
             assert_eq!(back.molecule.brackets().count(), 1, "{format:?}");
@@ -373,6 +397,10 @@ mod tests {
     fn format_follows_the_extension_in_any_case() {
         assert_eq!(Format::from_path(Path::new("a/b.CDX")), Some(Format::Cdx));
         assert_eq!(Format::from_path(Path::new("b.cdxml")), Some(Format::Cdxml));
+        assert_eq!(
+            Format::from_path(Path::new("b.ODCHEM")),
+            Some(Format::Package)
+        );
         assert_eq!(Format::from_path(Path::new("b.mol")), None);
         assert_eq!(Format::from_path(Path::new("cdx")), None);
     }
@@ -382,6 +410,10 @@ mod tests {
         assert_eq!(
             Kind::from_path(Path::new("a.CDXML")),
             Some(Kind::Document(Format::Cdxml))
+        );
+        assert_eq!(
+            Kind::from_path(Path::new("a.odchem")),
+            Some(Kind::Document(Format::Package))
         );
         assert_eq!(
             Kind::from_path(Path::new("a.pdb")),

@@ -395,6 +395,25 @@ empty = "No structure is drawn"
 export_failed = "Could not export {format}"
 brackets = "{format} cannot represent brackets (repeat units, multiple groups), so the drawing cannot be exported. Remove the brackets, or save as CDX/CDXML"
 
+[io.format]
+# File-dialog filter name and file type of the app's own document file (.odchem)
+package = "Open DrawChemistry document"
+
+[io.package]
+# Why an .odchem file could not be opened. {detail}: what the reader said
+not_zip = "This is not an Open DrawChemistry document (not a ZIP archive)"
+damaged = "The file is damaged ({detail})"
+no_manifest = "This ZIP file is not an Open DrawChemistry document (it has no manifest.json)"
+bad_manifest = "The file’s manifest.json cannot be read ({detail})"
+# The {detail} of bad_manifest when the manifest names another format
+other_format = "it is for “{format}”, not Open DrawChemistry"
+# {app}: the version of the app that saved the file; {version}, {supported}: format numbers
+newer = "This file was saved by a newer version of the app ({app}, format {version}; this version reads up to {supported}). Update the app to open it"
+# {part}: a file name inside the document, such as drawing.cdxml
+missing_part = "{part} is missing from the file"
+bad_part = "{part} in the file cannot be read ({detail})"
+too_large = "{part} in the file is too large to read"
+
 [io.summary]
 # Status bar after opening a file. {items}: a list such as "2 arrows and 1 text"
 editable = "{items} can be edited"

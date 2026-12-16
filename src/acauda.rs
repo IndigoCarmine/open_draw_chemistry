@@ -219,9 +219,11 @@ impl Headless for Requests {
     }
 }
 
-/// The format of a file with this extension, as the host names it (no dot, any case).
+/// The format of a file with this extension, as the host names it (no dot, any case). Only
+/// ChemDraw's: an embedded object is a ChemDraw object, never the app's own document file.
 fn format_of(extension: &str) -> Result<Format, String> {
     Format::from_path(Path::new(&format!("object.{extension}")))
+        .filter(|f| Format::CHEMDRAW.contains(f))
         .ok_or_else(|| io::Error::UnknownFormat.to_string())
 }
 
@@ -484,8 +486,12 @@ mod tests {
         assert!(Requests.import("cdx", b"junk".to_vec()).is_err());
         assert!(Requests.import("mol", Vec::new()).is_err());
         let new = Requests.new_object().unwrap();
-        assert!(Requests.export(new.content, "png").is_err());
+        assert!(Requests.export(new.content.clone(), "png").is_err());
         assert!(Requests.export(OleContent::default(), "cdx").is_err());
+        // The app's own document file is no ChemDraw object, either way.
+        assert!(Requests.export(new.content, "odchem").is_err());
+        let package = io::encode(Format::Package, &ethanol(), None).unwrap();
+        assert!(Requests.import("odchem", package).is_err());
     }
 
     #[test]

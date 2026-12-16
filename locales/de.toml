@@ -251,6 +251,20 @@ empty = "Es ist keine Struktur gezeichnet"
 export_failed = "{format}-Export fehlgeschlagen"
 brackets = "{format} kann keine Klammern (Wiederholeinheiten, Mehrfachgruppen) darstellen; die Zeichnung kann nicht exportiert werden. Entfernen Sie die Klammern oder speichern Sie als CDX/CDXML"
 
+[io.format]
+package = "Open DrawChemistry-Dokument"
+
+[io.package]
+not_zip = "Dies ist kein Open DrawChemistry-Dokument (kein ZIP-Archiv)"
+damaged = "Die Datei ist beschädigt ({detail})"
+no_manifest = "Diese ZIP-Datei ist kein Open DrawChemistry-Dokument (manifest.json fehlt)"
+bad_manifest = "manifest.json der Datei kann nicht gelesen werden ({detail})"
+other_format = "sie ist für „{format}“, nicht für Open DrawChemistry"
+newer = "Diese Datei wurde mit einer neueren Version der App gespeichert ({app}, Format {version}; diese Version liest bis {supported}). Aktualisieren Sie die App, um sie zu öffnen"
+missing_part = "{part} fehlt in der Datei"
+bad_part = "{part} in der Datei kann nicht gelesen werden ({detail})"
+too_large = "{part} in der Datei ist zu groß zum Lesen"
+
 [io.summary]
 editable = "Bearbeitbar: {items}"
 arrows = { one = "{n} Pfeil", other = "{n} Pfeile" }

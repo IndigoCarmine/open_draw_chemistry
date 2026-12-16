@@ -254,6 +254,20 @@ empty = "No hay ninguna estructura dibujada"
 export_failed = "No se pudo exportar a {format}"
 brackets = "{format} no puede representar corchetes (unidades repetitivas, grupos múltiples), así que el dibujo no se puede exportar. Quita los corchetes o guarda como CDX/CDXML"
 
+[io.format]
+package = "Documento de Open DrawChemistry"
+
+[io.package]
+not_zip = "No es un documento de Open DrawChemistry (no es un archivo ZIP)"
+damaged = "El archivo está dañado ({detail})"
+no_manifest = "Este archivo ZIP no es un documento de Open DrawChemistry (no tiene manifest.json)"
+bad_manifest = "No se puede leer el manifest.json del archivo ({detail})"
+other_format = "es para “{format}”, no para Open DrawChemistry"
+newer = "Este archivo se guardó con una versión más reciente de la aplicación ({app}, formato {version}; esta versión lee hasta {supported}). Actualiza la aplicación para abrirlo"
+missing_part = "Falta {part} en el archivo"
+bad_part = "No se puede leer {part} del archivo ({detail})"
+too_large = "{part} del archivo es demasiado grande para leerlo"
+
 [io.summary]
 editable = "Se pueden editar: {items}"
 arrows = { one = "{n} flecha", other = "{n} flechas" }
