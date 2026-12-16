@@ -4,8 +4,8 @@
 //! into a finished run by [`super::Run::from_saved`]. A package writes it as one part,
 //! `scan/scan.json` ([`SavedScan::to_json`]):
 //!
-//! - the axes: each parameter (its step or atoms), its name as the window shows it and its
-//!   values;
+//! - the axes: each parameter (its step or atoms), its name as the window showed it (named
+//!   again in the app's language when read) and its values;
 //! - each grid point's energy (`null` for a point not computed — the scan was cancelled — or
 //!   one that failed: those are listed in `failed`), and the points whose minimisation did not
 //!   converge;
@@ -273,6 +273,19 @@ impl SavedScan {
         {
             return Err(mismatch());
         }
+        // Each axis named again in the app's language (the file's names are those of the
+        // language it was saved in).
+        let (design, model) = match &source {
+            Source::Assembly { design, .. } => (Some(design), None),
+            Source::Model { model, .. } => (None, Some(model)),
+        };
+        let axes = axes
+            .into_iter()
+            .map(|a| ScanAxis {
+                label: a.param.label(design, model),
+                ..a
+            })
+            .collect();
         let mut scan = Scan::new(axes, force_field, solvation, unit);
         scan.energies = energies;
         for i in failed {
