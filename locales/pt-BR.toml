@@ -1105,6 +1105,7 @@ new_text = "Novo texto"
 selection = "Caracteres selecionados"
 whole_text = "Texto inteiro"
 selected_texts = { one = "{n} texto selecionado", other = "{n} textos selecionados" }
+selected_labels = { one = "{n} rótulo de átomo selecionado", other = "{n} rótulos de átomos selecionados" }
 
 [text_format.font]
 default = "Fonte padrão"

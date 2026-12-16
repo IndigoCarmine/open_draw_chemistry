@@ -1101,6 +1101,7 @@ new_text = "Neuer Text"
 selection = "Ausgewählte Zeichen"
 whole_text = "Ganzer Text"
 selected_texts = { one = "{n} ausgewählter Text", other = "{n} ausgewählte Texte" }
+selected_labels = { one = "{n} ausgewählte Atombeschriftung", other = "{n} ausgewählte Atombeschriftungen" }
 
 [text_format.font]
 default = "Standardschrift"
