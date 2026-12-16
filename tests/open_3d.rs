@@ -248,7 +248,7 @@ fn an_opened_3d_file_is_a_document_with_a_current_model_saved_elsewhere() {
     assert_eq!(model.atoms.len(), 9);
     assert!(!doc.three_d.is_stale(&doc.editor.molecule));
     // Saving never writes CDX over the XYZ file: it asks for a new name.
-    assert!(!doc.save().unwrap());
+    assert!(doc.save().unwrap().is_none());
     assert_eq!(
         std::fs::read_to_string(&path).unwrap().lines().next(),
         Some("9")

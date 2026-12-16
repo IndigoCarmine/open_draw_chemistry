@@ -313,6 +313,7 @@ pub fn encode(format: Format, mol: &Molecule, original: Option<&[u8]>) -> Result
             original,
             assembly: None,
             view: None,
+            model3d: None,
         });
     }
     let standard = match original {

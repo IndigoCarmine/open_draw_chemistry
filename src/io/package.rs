@@ -9,9 +9,12 @@
 //! | `manifest.json` | the format's name and version, the app's version, the parts | [`Manifest`] |
 //! | `drawing.cdxml` | the drawing, with the ChemDraw objects the editor cannot show | [`super::encode`] (CDXML) |
 //! | `assembly.odasm` | the assembly, when there is one | [`crate::assembly::file::to_string`] |
-//! | `view.json` | the 2D view's zoom and pan, and the view shown (2D, 3D, 集合体) | [`View`] |
+//! | `view.json` | the 2D view's zoom and pan, the view shown (2D, 3D, 集合体), the 3D camera | [`View`] |
+//! | `model3d/model.mol` | the 3D model, when there is one: its molfile | [`crate::three_d::Model3d::molfile`] |
+//! | `model3d/meta.json` | the rest of the 3D model and what it was made from | [`Saved3d::meta_json`] |
 //!
 //! `drawing.cdxml` is exactly the CDXML that saving as CDXML writes, so ChemDraw opens it.
+//! `model3d/model.mol` is an MDL molfile any chemistry program reads.
 //!
 //! [`Writer`] and [`Reader`] handle the archive and the manifest; [`encode`] and [`decode`]
 //! turn a [`Saving`] into bytes and the bytes into a [`Package`]. A new kind of content is a
@@ -28,7 +31,9 @@ use serde::{Deserialize, Serialize};
 
 use super::{Format, Loaded};
 use crate::assembly::Design;
+use crate::three_d::Saved3d;
 use crate::ui::ViewMode;
+use crate::ui::viewport3d::CameraState;
 
 /// The file extension.
 pub const EXTENSION: &str = "odchem";
@@ -49,6 +54,9 @@ pub mod part {
     pub const DRAWING: &str = "drawing.cdxml";
     pub const ASSEMBLY: &str = "assembly.odasm";
     pub const VIEW: &str = "view.json";
+    /// The 3D model's molfile; written with [`MODEL3D_META`] or not at all.
+    pub const MODEL3D: &str = "model3d/model.mol";
+    pub const MODEL3D_META: &str = "model3d/meta.json";
 }
 
 /// Why a file could not be read as a package.
@@ -133,6 +141,10 @@ pub struct View {
     pub pan: [f32; 2],
     /// The view that was shown: the drawing, the 3D model or the assembly.
     pub mode: ViewMode,
+    /// Where the 3D view's camera was when it last showed the model; `None` frames the model
+    /// as a newly shown one is. One that cannot be read is left out, the rest of the view kept.
+    #[serde(deserialize_with = "or_none")]
+    pub camera3d: Option<CameraState>,
 }
 
 impl Default for View {
@@ -141,11 +153,28 @@ impl Default for View {
             zoom: 1.0,
             pan: [0.0, 0.0],
             mode: ViewMode::TwoD,
+            camera3d: None,
         }
     }
 }
 
+/// The value, or `None` when it is not one (a damaged file's, or a later version's of
+/// another shape).
+fn or_none<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: serde::de::DeserializeOwned,
+{
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(value).ok())
+}
+
 impl View {
+    /// The 3D camera, when it can be used (see [`CameraState::is_usable`]).
+    pub fn camera3d(&self) -> Option<CameraState> {
+        self.camera3d.filter(CameraState::is_usable)
+    }
+
     /// The 2D view's zoom and pan, when they can be used: a damaged file's are left out
     /// (the drawing is then fitted to the canvas as any opened drawing is).
     pub fn zoom_and_pan(&self) -> Option<(f32, egui::Vec2)> {
@@ -158,7 +187,7 @@ impl View {
 }
 
 /// What a document saves into a package (see [`encode`]).
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone)]
 pub struct Saving<'a> {
     /// The drawing.
     pub molecule: &'a Molecule,
@@ -168,6 +197,9 @@ pub struct Saving<'a> {
     /// The assembly; `None` or an empty design writes no `assembly.odasm`.
     pub assembly: Option<&'a Design>,
     pub view: Option<View>,
+    /// The 3D model, made against [`Saving::molecule`] (see [`Saved3d::rebase`]); `None`
+    /// writes no `model3d/` parts.
+    pub model3d: Option<Saved3d>,
 }
 
 /// What a package holds (see [`decode`]).
@@ -179,6 +211,8 @@ pub struct Package {
     pub assembly: Design,
     /// How the document was shown; `None` when the file does not say.
     pub view: Option<View>,
+    /// The 3D model; `None` when the file has none.
+    pub model3d: Option<Saved3d>,
     /// The manifest as read.
     pub manifest: Manifest,
 }
@@ -307,10 +341,19 @@ fn read_part(
 /// The bytes of a package holding `saving`.
 pub fn encode(saving: &Saving) -> Result<Vec<u8>, super::Error> {
     let mut writer = Writer::new();
-    writer.add(
-        part::DRAWING,
-        super::encode(Format::Cdxml, saving.molecule, saving.original)?,
-    );
+    let drawing = super::encode(Format::Cdxml, saving.molecule, saving.original)?;
+    // The model names atoms of the drawing: those of the drawing as it will be read back,
+    // which the extended CDXML makes the drawing itself (see `Saved3d::rebase`).
+    let model3d = match &saving.model3d {
+        Some(saved) => {
+            let reread = super::decode(Format::Cdxml, &drawing)?;
+            let mut saved = saved.clone();
+            saved.rebase(saving.molecule, &reread.molecule);
+            Some(saved)
+        }
+        None => None,
+    };
+    writer.add(part::DRAWING, drawing);
     if let Some(design) = saving.assembly.filter(|d| **d != Design::default()) {
         writer.add(part::ASSEMBLY, crate::assembly::file::to_string(design));
     }
@@ -319,6 +362,10 @@ pub fn encode(saving: &Saving) -> Result<Vec<u8>, super::Error> {
             part::VIEW,
             serde_json::to_vec_pretty(view).expect("a view always serialises"),
         );
+    }
+    if let Some(saved) = &model3d {
+        writer.add(part::MODEL3D, saved.model.molfile.as_str());
+        writer.add(part::MODEL3D_META, saved.meta_json());
     }
     writer.finish()
 }
@@ -347,10 +394,28 @@ pub fn decode(bytes: &[u8]) -> Result<Package, super::Error> {
     let view = reader
         .part(part::VIEW)?
         .and_then(|bytes| serde_json::from_slice::<View>(&bytes).ok());
+    // A 3D model that cannot be read fails the whole file, as the assembly does: opened
+    // without it, the next save would lose it (and its hand edits, which cannot be made
+    // again from the drawing).
+    let model3d = match (
+        reader.text(part::MODEL3D)?,
+        reader.part(part::MODEL3D_META)?,
+    ) {
+        (None, None) => None,
+        (Some(molfile), Some(meta)) => Some(Saved3d::from_parts(molfile, &meta).map_err(
+            |detail| Error::BadPart {
+                part: part::MODEL3D_META,
+                detail,
+            },
+        )?),
+        (None, Some(_)) => return Err(Error::MissingPart(part::MODEL3D).into()),
+        (Some(_), None) => return Err(Error::MissingPart(part::MODEL3D_META).into()),
+    };
     Ok(Package {
         drawing,
         assembly,
         view,
+        model3d,
         manifest: reader.manifest().clone(),
     })
 }
@@ -441,6 +506,7 @@ mod tests {
             original: None,
             assembly: None,
             view: Some(View::default()),
+            model3d: None,
         })
         .unwrap();
         let mut reader = Reader::new(bytes.clone()).unwrap();
@@ -467,6 +533,7 @@ mod tests {
             original: None,
             assembly: None,
             view: Some(View::default()),
+            model3d: None,
         })
         .unwrap();
         assert_eq!(bytes, again);
@@ -548,6 +615,7 @@ mod tests {
         assert_eq!(view.zoom, 2.5);
         assert_eq!(view.pan, [0.0, 0.0]);
         assert_eq!(view.mode, ViewMode::Assembly);
+        assert_eq!(view.camera3d, None, "a camera of another shape is left out");
         assert_eq!(view.zoom_and_pan(), Some((2.5, egui::Vec2::ZERO)));
         for zoom in [0.0, -1.0, 1e9] {
             assert_eq!(View { zoom, ..view }.zoom_and_pan(), None, "{zoom}");
@@ -557,6 +625,165 @@ mod tests {
             ..view
         };
         assert_eq!(bad_pan.zoom_and_pan(), None);
+    }
+
+    #[test]
+    fn the_3d_camera_is_kept_when_it_can_be_used() {
+        let camera = CameraState {
+            center: [0.0, 1.0, -2.0],
+            rotation: [1.0, 0.0, 0.0, 0.0],
+            radius: 3.0,
+        };
+        let view = View {
+            camera3d: Some(camera),
+            ..View::default()
+        };
+        let back: View = serde_json::from_slice(&serde_json::to_vec(&view).unwrap()).unwrap();
+        assert_eq!(back, view);
+        assert_eq!(back.camera3d(), Some(camera));
+        let flat = View {
+            camera3d: Some(CameraState {
+                radius: 0.0,
+                ..camera
+            }),
+            ..View::default()
+        };
+        assert_eq!(flat.camera3d(), None);
+        // Written before there was a camera.
+        let old: View = serde_json::from_str(r#"{"zoom": 1.5, "mode": "ThreeD"}"#).unwrap();
+        assert_eq!(old.camera3d, None);
+    }
+
+    /// A drawing of ethanol's heavy atoms and the 3D model of it, with a restraint.
+    fn with_model() -> (Molecule, Saved3d) {
+        let mol = ethanol();
+        let mut job =
+            crate::three_d::Job::with_model(crate::ole_server::model3d::tests::ethanol(), &mol);
+        job.edit.constrain(&[0, 1, 2, 8], 60.0);
+        (mol, job.to_saved().0.unwrap())
+    }
+
+    fn with_parts(parts: &[(&str, &[u8])]) -> Vec<u8> {
+        let mol = ethanol();
+        let cdxml = super::super::encode(Format::Cdxml, &mol, None).unwrap();
+        let manifest = manifest(VERSION);
+        let mut entries: Vec<(&str, &[u8])> =
+            vec![(part::MANIFEST, &manifest), (part::DRAWING, &cdxml)];
+        entries.extend_from_slice(parts);
+        zip_of(&entries)
+    }
+
+    /// The model is two parts: its molfile as it is, and the rest as JSON; both read back to
+    /// the model saved. Written by this version, they are what an older reader of version 1
+    /// ignores, so the version stays 1.
+    #[test]
+    fn a_3d_model_is_a_molfile_and_its_meta() {
+        let (mol, saved) = with_model();
+        let bytes = encode(&Saving {
+            molecule: &mol,
+            original: None,
+            assembly: None,
+            view: None,
+            model3d: Some(saved.clone()),
+        })
+        .unwrap();
+        let mut reader = Reader::new(bytes.clone()).unwrap();
+        assert_eq!(reader.manifest().version, 1);
+        assert_eq!(
+            reader.manifest().parts,
+            [part::DRAWING, part::MODEL3D, part::MODEL3D_META]
+        );
+        assert_eq!(
+            reader.text(part::MODEL3D).unwrap().unwrap(),
+            saved.model.molfile
+        );
+        let package = decode(&bytes).unwrap();
+        let back = package.model3d.expect("the model");
+        assert_eq!(back.model, saved.model);
+        assert_eq!(back.constraints, saved.constraints);
+        assert_eq!(back.use_constraints, saved.use_constraints);
+        assert_eq!(back.atom_sources, None);
+        assert_eq!(package.drawing.molecule.atoms.len(), 3);
+    }
+
+    /// A model whose parts cannot be read fails the file, saying which part: opened without
+    /// it, the next save would lose it.
+    #[test]
+    fn a_damaged_3d_model_is_refused_and_says_which_part() {
+        let (_, saved) = with_model();
+        let molfile = saved.model.molfile.as_bytes();
+        let meta = saved.meta_json();
+        let refused = |parts: &[(&str, &[u8])]| package_error(&with_parts(parts));
+
+        let e = refused(&[
+            (part::MODEL3D, molfile),
+            (part::MODEL3D_META, b"{\"atoms\": ["),
+        ]);
+        assert!(
+            matches!(
+                e,
+                Error::BadPart {
+                    part: part::MODEL3D_META,
+                    ..
+                }
+            ),
+            "{e}"
+        );
+        assert!(e.to_string().contains(part::MODEL3D_META), "{e}");
+        assert!(matches!(
+            refused(&[(part::MODEL3D_META, &meta)]),
+            Error::MissingPart(part::MODEL3D)
+        ));
+        assert!(matches!(
+            refused(&[(part::MODEL3D, molfile)]),
+            Error::MissingPart(part::MODEL3D_META)
+        ));
+        // The molfile of another structure.
+        let water = "water\n  test\n\n  3  2  0  0  0  0  0  0  0  0999 V2000\n";
+        let e = refused(&[
+            (part::MODEL3D, water.as_bytes()),
+            (part::MODEL3D_META, &meta),
+        ]);
+        assert!(
+            e.to_string().contains(t!("io.package.model3d_mismatch")),
+            "{e}"
+        );
+        // A restraint on an atom the model does not have.
+        let mut json: serde_json::Value = serde_json::from_slice(&meta).unwrap();
+        json["constraints"] = serde_json::json!([{"Distance": [[0, 42], 1.5]}]);
+        let bad = serde_json::to_vec(&json).unwrap();
+        let e = refused(&[(part::MODEL3D, molfile), (part::MODEL3D_META, &bad)]);
+        assert!(
+            e.to_string().contains(t!("io.package.model3d_bad_atom")),
+            "{e}"
+        );
+    }
+
+    /// Meta written by a later version (a field added) or without the fields it may leave out
+    /// still reads; an energy that could not be computed is written `null` and read as NaN.
+    #[test]
+    fn the_3d_meta_reads_what_it_can() {
+        let (_, saved) = with_model();
+        let mut json: serde_json::Value = serde_json::from_slice(&saved.meta_json()).unwrap();
+        json["later_field"] = serde_json::json!({"x": 1});
+        json["energy"] = serde_json::Value::Null;
+        let object = json.as_object_mut().unwrap();
+        for optional in [
+            "next_force_field",
+            "next_solvation",
+            "source",
+            "constraints",
+        ] {
+            object.remove(optional);
+        }
+        let meta = serde_json::to_vec(&json).unwrap();
+        let back = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        assert!(back.model.energy.is_nan());
+        assert_eq!(back.model.atoms, saved.model.atoms);
+        assert_eq!(back.force_field, saved.model.force_field);
+        assert_eq!(back.source, None);
+        assert!(back.constraints.is_empty());
+        assert!(back.use_constraints && back.lock_on_set);
     }
 
     #[test]

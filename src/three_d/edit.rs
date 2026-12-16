@@ -21,7 +21,8 @@ pub const MAX_PICKED: usize = 4;
 const HISTORY: usize = 100;
 
 /// A restraint the next optimisation keeps (atom indices into [`Model3d::atoms`], 0-based).
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Serialised as a package saves it (see [`super::saved`]).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Constraint {
     /// The atom does not move.
     Fix(usize),

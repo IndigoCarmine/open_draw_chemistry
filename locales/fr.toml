@@ -269,6 +269,10 @@ newer = "Ce fichier a été enregistré par une version plus récente de l’app
 missing_part = "{part} est absent du fichier"
 bad_part = "Impossible de lire {part} dans le fichier ({detail})"
 too_large = "{part} dans le fichier est trop volumineux pour être lu"
+saved_without_generating_3d = ". Le modèle 3D en cours de génération n’est pas dans le fichier : enregistrez à nouveau une fois qu’il est prêt"
+saved_before_optimizing_3d = ". Le modèle 3D est enregistré tel qu’il était avant l’optimisation en cours"
+model3d_mismatch = "les atomes du modèle 3D ne correspondent pas à son molfile"
+model3d_bad_atom = "une contrainte ou l’atome fixe désigne un atome que le modèle 3D n’a pas"
 
 [io.summary]
 editable = "Modifiables : {items}"
