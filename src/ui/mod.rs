@@ -13,11 +13,15 @@ use crate::three_d::{Export3d, ForceField, Solvation};
 pub mod appearance;
 pub mod assembly;
 pub mod canvas_tools;
+pub mod color_edit;
 pub mod conformer;
+pub mod eyedropper;
 pub mod format_bar;
 pub mod fragments;
+pub mod hover_slider;
 pub mod icons;
 pub mod interactions;
+pub mod live;
 pub mod menu;
 pub mod palette;
 pub mod periodic_table;
@@ -87,6 +91,43 @@ impl ViewMode {
     pub fn is_drawing(self) -> bool {
         self == ViewMode::TwoD
     }
+
+    /// Whether `command` acts on what this view shows. The drawing's own commands (paste, and
+    /// the 構造, 書式 and 反応 menus' items, tools included) would change the hidden drawing
+    /// from the 3D or assembly view, so they do not apply there: the menus grey them out and
+    /// [`crate::app`] ignores them. Copy copies the 3D view in the 3D view, but the hidden
+    /// drawing in the assembly view.
+    pub fn applies(self, command: &Command) -> bool {
+        match command {
+            Command::SetStyle3d(_) | Command::SetOutline(_) => !self.is_drawing(),
+            // A 書式 command made in the middle of a gesture applies where the command does.
+            Command::Live(_, command) => self.applies(command),
+            Command::Copy => !self.is_assembly(),
+            Command::Paste
+            | Command::ToggleCleanup
+            | Command::CopyIupacName
+            | Command::InsertIupacName
+            | Command::RotateSelection
+            | Command::FlipSelection
+            | Command::Rotate3dTool
+            | Command::Bracket(_)
+            | Command::BracketShape(_)
+            | Command::ArrowTool(_)
+            | Command::TextTool
+            | Command::CurlyTool(_)
+            | Command::FlipCurlyArrows
+            | Command::ResetCurlyArrows
+            | Command::InsertReactionTable
+            | Command::FillRing(_)
+            | Command::ClearRingFill
+            | Command::LineColor(_)
+            | Command::LineWidth(_)
+            | Command::TextColor(_)
+            | Command::Shadow(_)
+            | Command::TextFormat(_) => self.is_drawing(),
+            _ => true,
+        }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -94,6 +135,8 @@ pub enum Command {
     New,
     Open,
     OpenPath(PathBuf),
+    /// Save the active document; in the assembly view, its assembly, as
+    /// [`Command::AssemblySave`] does.
     Save,
     SaveAs,
     Export(Export),
@@ -106,8 +149,16 @@ pub enum Command {
     Redo,
     Copy,
     Paste,
+    /// 全体表示: fit the drawing to the canvas, or in the 3D and assembly views frame the whole
+    /// model (the camera's reset).
     FitView,
+    /// Start or stop the drawing's cleanup; only in the drawing (ignored in the other views).
     ToggleCleanup,
+    /// Show the 3D model (in the 3D view) or the assembly (in the assembly view) in this style.
+    SetStyle3d(viewport3d::Style3d),
+    /// Rim the atoms of the 3D model (in the 3D view) or of the assembly (in the assembly
+    /// view), or not.
+    SetOutline(bool),
     /// IUPAC 名をコピー: copy the name of the selected structures (or the whole drawing).
     CopyIupacName,
     /// IUPAC 名をテキストとして挿入: put that name on the page under the structures.
@@ -118,6 +169,9 @@ pub enum Command {
     SetView(ViewMode),
     /// Show the UI in this language (and remember the choice).
     SetLanguage(crate::i18n::Lang),
+    /// 配座を保ったまま2Dへ: write the active document's 3D model, as the 3D view shows it, into
+    /// its drawing as a structure turned in 3D, and show the drawing.
+    ConformationTo2d,
     /// Generate the active document's 3D model from its drawing (again: the same molecule
     /// as the current model when that is part of the drawing).
     Generate3d,
@@ -145,6 +199,9 @@ pub enum Command {
     RotateSelection,
     /// 結合を軸に反転: mirror the selection in the one bond that joins it to the rest.
     FlipSelection,
+    /// 3D 回転: switch the active document's editor to the 3D rotation tool, with which a
+    /// drag turns the selection (or the structure dragged) in space, as in ChemDraw.
+    Rotate3dTool,
     /// Switch the active document's editor to the arrow tool of this kind.
     ArrowTool(chembuider_rs::molecule::ArrowKind),
     /// Switch the active document's editor to the text tool (reaction conditions).
@@ -199,6 +256,9 @@ pub enum Command {
     Shadow(Option<chembuider_rs::molecule::Shadow>),
     /// Format what the text controls apply to (see [`text_format`]).
     TextFormat(chembuider_rs::widget::text_format::FormatChange),
+    /// A 書式 command made in the middle of a gesture (a drag, typing in a field): the
+    /// commands of one gesture make one undo step together (see [`live`]).
+    Live(live::Gesture, Box<Command>),
 }
 
 #[cfg(test)]

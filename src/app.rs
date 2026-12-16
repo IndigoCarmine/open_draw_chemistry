@@ -24,6 +24,8 @@ use crate::update::flow::{Event, UpdateFlow};
 use crate::update::{self, http, install, signature::PublicKey};
 
 mod ole;
+#[cfg(windows)]
+mod window_size;
 
 /// How many files "Open Recent" remembers.
 const MAX_RECENT: usize = 10;
@@ -118,6 +120,9 @@ pub struct OpenDrawApp {
     /// The atom the canvas was last right-clicked on, for the context menu's 3D化.
     #[serde(skip)]
     context_atom: Option<u32>,
+    /// The undo step the 書式 popovers' gesture under way is making (see [`ui::live`]).
+    #[serde(skip)]
+    live_step: Option<ui::live::LiveStep>,
     /// Set when the process is the OLE server: the link to its COM objects (see [`ole`]).
     #[serde(skip)]
     ole: Option<crate::ole_server::AppBridge>,
@@ -169,6 +174,7 @@ impl Default for OpenDrawApp {
             fragment_entries: Vec::new(),
             fragment_manager: FragmentManager::default(),
             context_atom: None,
+            live_step: None,
             ole: None,
             scan_window: Default::default(),
             conformer_window: Default::default(),
@@ -624,6 +630,11 @@ impl OpenDrawApp {
     }
 
     fn run(&mut self, ctx: &egui::Context, command: Command) {
+        // The drawing's own commands do not reach a hidden drawing from the other views (a menu
+        // item or a toolbar button of the drawing's that is still on screen).
+        if !self.view.applies(&command) {
+            return;
+        }
         // Anything but formatting ends an open text box the way a click elsewhere on the canvas
         // does, keeping what was typed: saving or closing includes it, and undo takes back
         // exactly that text (redo brings it back) rather than dropping it and an earlier step.
@@ -637,6 +648,7 @@ impl OpenDrawApp {
                 | Command::LineWidth(_)
                 | Command::TextColor(_)
                 | Command::Shadow(_)
+                | Command::Live(..)
         );
         if !formats && let Some(doc) = self.docs.get_mut(self.active) {
             doc.editor.commit_text_edit();
@@ -645,6 +657,9 @@ impl OpenDrawApp {
             Command::New => self.new_document(),
             Command::Open => self.open_dialog(),
             Command::OpenPath(path) => self.open_path(&path),
+            // In the assembly view, Save (the toolbar's, the menu's and Ctrl+S) saves what the
+            // view shows, the assembly, not the hidden drawing.
+            Command::Save if self.view.is_assembly() => self.save_assembly(),
             Command::Save => {
                 if !self.docs.is_empty() {
                     self.save_doc(self.active);
@@ -685,6 +700,7 @@ impl OpenDrawApp {
                 }
             }
             Command::Make3d(scope) => self.make_3d(scope),
+            Command::ConformationTo2d => self.conformation_to_2d(),
             Command::Optimize3d => {
                 if let Some(doc) = self.active_doc_mut() {
                     doc.three_d.optimize();
@@ -749,6 +765,11 @@ impl OpenDrawApp {
                     self.status = t!("app.status.no_curly_arrow_selected").to_string();
                 }
             }
+            Command::Rotate3dTool => {
+                if let Some(doc) = self.active_doc_mut() {
+                    crate::ui::palette::select_rotate_3d_tool(&mut doc.editor);
+                }
+            }
             Command::CopyIupacName | Command::InsertIupacName => {
                 let config = &self.config;
                 let Some(doc) = self.docs.get_mut(self.active) else {
@@ -788,6 +809,31 @@ impl OpenDrawApp {
                 }
                 .to_owned();
             }
+            // In the 3D view, undo and redo act on the model's hand edits, as Ctrl+Z there does.
+            Command::Undo | Command::Redo if self.view.is_3d() => {
+                let Some((model, edit3d)) = self
+                    .docs
+                    .get_mut(self.active)
+                    .and_then(|d| d.three_d.model_and_edit())
+                else {
+                    return;
+                };
+                let report = ui::view3d::history(model, edit3d, command == Command::Redo);
+                self.status = report;
+            }
+            // 全体表示 in the 3D and assembly views frames the whole model.
+            Command::FitView if !self.view.is_drawing() => match self.view {
+                ViewMode::Assembly => self.assembly_view.reset_view(),
+                _ => self.view3d.reset_view(),
+            },
+            Command::SetStyle3d(style) => match self.view {
+                ViewMode::Assembly => self.assembly_view.style = style,
+                _ => self.view3d.style = style,
+            },
+            Command::SetOutline(outline) => match self.view {
+                ViewMode::Assembly => self.assembly_view.outline = outline,
+                _ => self.view3d.outline = outline,
+            },
             Command::OpenScan => self.scan_window.open = true,
             Command::OpenConformers => self.conformer_window.open = true,
             Command::InsertReactionTable => {
@@ -828,6 +874,14 @@ impl OpenDrawApp {
             | Command::Shadow(_) => {
                 if let Some(doc) = self.active_doc_mut()
                     && let Some(message) = ui::appearance::run(&mut doc.editor, &command)
+                {
+                    self.status = message.to_owned();
+                }
+            }
+            Command::Live(gesture, command) => {
+                if let Some(doc) = self.docs.get_mut(self.active)
+                    && let Some(message) =
+                        ui::live::run(&mut doc.editor, &mut self.live_step, gesture, &command)
                 {
                     self.status = message.to_owned();
                 }
@@ -1001,8 +1055,13 @@ impl OpenDrawApp {
         };
     }
 
+    /// 集合体を保存: ask where to save the active document's assembly, then save it there.
     fn save_assembly(&mut self) {
         let Some(doc) = self.active_doc() else { return };
+        if doc.assembly.is_empty() {
+            self.status = t!("app.status.no_assembly_to_save").to_owned();
+            return;
+        }
         let Some(path) = rfd::FileDialog::new()
             .add_filter(t!("dialog.filter.assembly"), &[assembly::file::EXTENSION])
             .set_file_name(format!(
@@ -1014,10 +1073,33 @@ impl OpenDrawApp {
         else {
             return;
         };
-        self.status = match assembly::file::save(&path, &doc.assembly.design) {
+        self.save_assembly_to(&path);
+    }
+
+    /// Save the active document's assembly as the `.odasm` file at `path`.
+    fn save_assembly_to(&mut self, path: &Path) {
+        let Some(doc) = self.active_doc() else { return };
+        self.status = match assembly::file::save(path, &doc.assembly.design) {
             Ok(()) => t!("app.status.assembly_saved", path = path.display()),
             Err(e) => t!("app.status.assembly_save_failed", error = e),
         };
+    }
+
+    /// 配座を保ったまま2Dへ: the active document's 3D model, as the 3D view shows it, added to
+    /// its drawing as a new structure beside the original (one undo step), and the drawing shown
+    /// with it selected; or why not, in the status bar.
+    fn conformation_to_2d(&mut self) {
+        let axes = self.view3d.view_axes().unwrap_or_default();
+        let Some(doc) = self.docs.get_mut(self.active) else {
+            return;
+        };
+        match three_d::to_2d::apply(&mut doc.editor, &mut doc.three_d, &axes) {
+            Ok(atoms) => {
+                self.view = ViewMode::TwoD;
+                self.status = t!("three_d.to_2d.done", atoms = atoms);
+            }
+            Err(why) => self.status = why.to_string(),
+        }
     }
 
     fn open_assembly(&mut self) {
@@ -1046,8 +1128,11 @@ impl OpenDrawApp {
         }
     }
 
-    /// The app's own shortcuts. The editor handles the rest (undo, copy, paste, drawing keys).
-    fn shortcuts(ctx: &egui::Context, out: &mut Vec<Command>) {
+    /// The app's own shortcuts. The editor handles the rest (undo, copy, paste, fit, cleanup,
+    /// drawing keys) on its canvas, which only the drawing shows: in the 3D and assembly views
+    /// its keys do nothing (their viewers take undo and redo), except Ctrl+0, which frames the
+    /// model there as 全体表示 does.
+    fn shortcuts(ctx: &egui::Context, view: ViewMode, out: &mut Vec<Command>) {
         use egui::{Key, KeyboardShortcut, Modifiers};
         // Ctrl+Shift+S before Ctrl+S: a shortcut without Shift also matches with it held.
         let table = [
@@ -1068,6 +1153,40 @@ impl OpenDrawApp {
                 }
             }
         });
+        // Read, not taken, as the editor does in the drawing: egui's own Ctrl+0 (the UI's
+        // zoom back to 100 %) still sees it. Not while a field is being typed in.
+        let fit = !view.is_drawing()
+            && !ctx.text_edit_focused()
+            && ctx.input(|i| {
+                i.events.iter().any(|e| {
+                    matches!(e, egui::Event::Key { key: Key::Num0, pressed: true, modifiers, .. }
+                        if modifiers.command && !modifiers.shift && !modifiers.alt)
+                })
+            });
+        if fit {
+            out.push(Command::FitView);
+        }
+    }
+
+    /// Whether the view shows something: the drawing of a document, its 3D model, or its
+    /// assembly.
+    fn view_has_content(&self) -> bool {
+        self.active_doc().is_some_and(|doc| match self.view {
+            ViewMode::TwoD => true,
+            ViewMode::ThreeD => doc.three_d.shown_model().is_some(),
+            ViewMode::Assembly => !doc.assembly.is_empty(),
+        })
+    }
+
+    /// Ctrl+B and Ctrl+I in the drawing: what the bold and italic buttons do, for the same
+    /// text and labels ([`ui::text_format::shortcut`]).
+    fn format_shortcuts(&self, ctx: &egui::Context, out: &mut Vec<Command>) {
+        if self.view.is_drawing()
+            && let Some(doc) = self.active_doc()
+            && let Some(change) = ui::text_format::shortcut(ctx, &doc.editor)
+        {
+            out.push(Command::TextFormat(change));
+        }
     }
 
     fn menu_state(&self) -> MenuState<'_> {
@@ -1075,10 +1194,16 @@ impl OpenDrawApp {
         let job = self.active_doc().map(|d| &d.three_d);
         let running = job.is_some_and(|j| j.is_running());
         let has_model = job.is_some_and(|j| j.model().is_some());
-        // In the assembly view, undo and redo act on the assembly.
+        // In the assembly view, undo and redo act on the assembly; in the 3D view, on the
+        // model's hand edits (not while it is being worked on).
         let (can_undo, can_redo) = match self.active_doc() {
             Some(doc) if self.view.is_assembly() => {
                 (doc.assembly.can_undo(), doc.assembly.can_redo())
+            }
+            Some(doc) if self.view.is_3d() => {
+                let edit = &doc.three_d.edit;
+                let editable = doc.three_d.model().is_some();
+                (editable && edit.can_undo(), editable && edit.can_redo())
             }
             _ => (
                 editor.is_some_and(|e| !e.undo_stack.is_empty()),
@@ -1106,6 +1231,25 @@ impl OpenDrawApp {
                         })
                 }),
             can_export_3d: has_model,
+            // Without a document there is no model, as the right panel says.
+            to_2d_refusal: match self.active_doc() {
+                Some(d) => three_d::to_2d::availability(&d.three_d, &d.editor.molecule).err(),
+                None => Some(three_d::to_2d::Refusal::NoModel),
+            },
+            can_fit: self.view_has_content(),
+            can_save_image: !self.view.is_drawing() && self.view_has_content(),
+            style_3d: match self.view {
+                ViewMode::Assembly => self.assembly_view.style,
+                _ => self.view3d.style,
+            },
+            outline_3d: match self.view {
+                ViewMode::Assembly => self.assembly_view.outline,
+                _ => self.view3d.outline,
+            },
+            can_save: match self.active_doc() {
+                Some(doc) if self.view.is_assembly() => !doc.assembly.is_empty(),
+                doc => doc.is_some(),
+            },
             can_create_assembly: editor.is_some(),
             language: crate::i18n::language(),
             selection: editor.map(ui::appearance::Selection::of),
@@ -1475,6 +1619,8 @@ fn editor_canvas(
         out.push(Command::Paste);
     }
     let editor = &mut doc.editor;
+    // The eyedropper takes the canvas's clicks while a colour is being picked.
+    ui::eyedropper::canvas(ui, response.rect, editor, appearance, out);
     // The pointer is over the menu while it is open, so the atom under it is taken now, the
     // way the editor keeps the bond (see `context_bond`).
     if response.secondary_clicked() {
@@ -1601,6 +1747,11 @@ impl eframe::App for OpenDrawApp {
         // Cloning a Context is cheap (it is an Arc) and frees up `ui` for the panels below.
         let ctx = ui.ctx().clone();
         self.render_state = frame.wgpu_render_state().cloned();
+        // The window must not grow past what the GPU can draw (see `window_size`).
+        #[cfg(windows)]
+        if let Some(render_state) = &self.render_state {
+            window_size::limit(frame, render_state.device.limits().max_texture_dimension_2d);
+        }
         // Remember the UI scale the user set with Ctrl + / Ctrl - for the next launch. (Read
         // here, inside a pass: before the first one it is still what egui itself remembered.)
         self.ui_zoom = ctx.zoom_factor();
@@ -1611,7 +1762,8 @@ impl eframe::App for OpenDrawApp {
             crate::i18n::fonts::install(&ctx, lang);
             self.fonts_for = Some(lang);
         }
-        Self::shortcuts(&ctx, &mut commands);
+        Self::shortcuts(&ctx, self.view, &mut commands);
+        self.format_shortcuts(&ctx, &mut commands);
         // Ctrl+C in the 3D view copies the view (the drawing's canvas takes its own).
         if self.view.is_3d() && !self.docs.is_empty() && crate::ole::take_view_copy_shortcut(&ctx) {
             commands.push(Command::Copy3d);
@@ -1643,6 +1795,9 @@ impl eframe::App for OpenDrawApp {
         {
             doc.assembly.settle();
         }
+        // Escape gives up picking a colour from the canvas before a popover or the drawing
+        // sees it.
+        self.appearance.begin_frame(&ctx);
         // Whether a popup (a menu, a toolbar list) had the keyboard as the frame began.
         let popup_was_open = egui::Popup::is_any_open(&ctx);
         // The menu bar and the toolbar edit the 書式 colours and the text format controls while
@@ -1796,9 +1951,14 @@ impl eframe::App for OpenDrawApp {
         };
         egui::CentralPanel::default().frame(central).show(ui, |ui| {
             match self.docs.get_mut(self.active) {
-                Some(doc) if view.is_3d() => {
-                    ui::view3d::viewer_area(ui, &title, Some(doc), &mut self.view3d, render_state)
-                }
+                Some(doc) if view.is_3d() => ui::view3d::viewer_area(
+                    ui,
+                    &title,
+                    Some(doc),
+                    &mut self.view3d,
+                    render_state,
+                    &mut commands,
+                ),
                 Some(doc) if view.is_assembly() => ui::assembly::viewer_area(
                     ui,
                     &title,
@@ -1922,25 +2082,35 @@ mod tests {
                 .unwrap_or_else(|| panic!("{saved}: the saved state did not load"));
             assert_eq!(app.view3d.style, expected, "{saved}");
             assert!(app.view3d.numbers, "{saved}");
+            // Saved before the outline existed: it loads off.
+            assert!(!app.view3d.outline, "{saved}");
+            assert!(!app.assembly_view.outline, "{saved}");
             assert!(!app.show_properties, "{saved}");
         }
         // The default looks as it did before: ball-and-stick.
         assert_eq!(Style3d::default(), Style3d::BallAndStick);
     }
 
-    /// Each 3D style, in the 3D view and the assembly view, is saved and restored as chosen.
+    /// Each 3D style and outline setting, in the 3D view and the assembly view, is saved and
+    /// restored as chosen, the two views apart.
     #[test]
     fn the_3d_style_round_trips() {
         use crate::ui::viewport3d::Style3d;
         for style in Style3d::ALL {
-            let mut storage = SavedState(String::new());
-            let mut app = OpenDrawApp::default();
-            app.view3d.style = style;
-            app.assembly_view.style = style;
-            eframe::set_value(&mut storage, eframe::APP_KEY, &app);
-            let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
-            assert_eq!(back.view3d.style, style);
-            assert_eq!(back.assembly_view.style, style);
+            for outline in [false, true] {
+                let mut storage = SavedState(String::new());
+                let mut app = OpenDrawApp::default();
+                app.view3d.style = style;
+                app.view3d.outline = outline;
+                app.assembly_view.style = style;
+                app.assembly_view.outline = !outline;
+                eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+                let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+                assert_eq!(back.view3d.style, style);
+                assert_eq!(back.view3d.outline, outline);
+                assert_eq!(back.assembly_view.style, style);
+                assert_eq!(back.assembly_view.outline, !outline);
+            }
         }
     }
 
@@ -2298,6 +2468,75 @@ mod tests {
         assert_eq!(model.solvation, water);
     }
 
+    /// 配座を保ったまま2Dへ from the 3D menu: offered once the model is generated (and after an
+    /// optimisation), it adds the conformation to the drawing as a new structure beside the
+    /// original (one undo step), shows the drawing with the new structure selected, and says
+    /// so; the original is untouched and the model stays current. Not offered once the
+    /// original changes.
+    #[test]
+    fn the_conformation_goes_back_into_the_drawing() {
+        let _lang = crate::i18n::ScopedLanguage::new(Lang::En);
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let mol = &mut app.docs[0].editor.molecule;
+        let ids: Vec<u32> = (0..4)
+            .map(|k| mol.add_atom("C".to_owned(), [k as f32 * 1.3, (k % 2) as f32 * 0.75], 0))
+            .collect();
+        for w in ids.windows(2) {
+            mol.add_bond(w[0], w[1], chembuider_rs::BondOrder::Single);
+        }
+        let drawn = app.docs[0].editor.molecule.clone();
+        assert!(!app.menu_state().can_conformation_to_2d(), "no model yet");
+        app.run(&ctx, Command::Generate3d);
+        while app.docs[0].three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.poll_3d(&ctx);
+        }
+        assert!(app.menu_state().can_conformation_to_2d(), "{}", app.status);
+        let undo = app.docs[0].editor.undo_stack.len();
+        app.run(&ctx, Command::ConformationTo2d);
+        assert_eq!(app.view, ViewMode::TwoD);
+        assert!(
+            app.status.starts_with("The 3D conformation (4 atoms)"),
+            "{}",
+            app.status
+        );
+        let doc = &app.docs[0];
+        assert_eq!(doc.editor.undo_stack.len(), undo + 1);
+        for atom in &drawn.atoms {
+            assert_eq!(doc.editor.molecule.atom_by_id(atom.id), Some(atom));
+        }
+        let new: Vec<u32> = doc
+            .editor
+            .molecule
+            .atoms
+            .iter()
+            .filter(|a| drawn.atom_by_id(a.id).is_none())
+            .inspect(|a| assert!(a.z.is_some() && a.element == "C"))
+            .map(|a| a.id)
+            .collect();
+        assert_eq!(new.len(), 4);
+        assert_eq!(doc.editor.molecule.bonds.len(), 2 * drawn.bonds.len());
+        assert_eq!(doc.editor.selected_atoms, new.iter().copied().collect());
+        assert!(!doc.three_d.is_stale(&doc.editor.molecule));
+        assert!(app.menu_state().can_conformation_to_2d());
+
+        let n = app.docs[0]
+            .editor
+            .molecule
+            .add_atom("N".to_owned(), [9.0, 9.0], 0);
+        app.docs[0]
+            .editor
+            .molecule
+            .add_bond(ids[3], n, chembuider_rs::BondOrder::Single);
+        assert!(
+            !app.menu_state().can_conformation_to_2d(),
+            "the drawing changed"
+        );
+        app.run(&ctx, Command::ConformationTo2d);
+        assert!(app.status.contains("has changed"), "{}", app.status);
+    }
+
     /// The 3D menu's generate → (poll) → optimise path, and the panel drawing the result.
     #[test]
     fn the_3d_menu_generates_and_optimises_in_the_background() {
@@ -2336,7 +2575,14 @@ mod tests {
         let mut view = ui::view3d::View3d::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             ui::view3d::edit_panel(ui, app.docs.first_mut(), &mut view, &mut commands);
-            ui::view3d::viewer_area(ui, "test", app.docs.first_mut(), &mut view, None);
+            ui::view3d::viewer_area(
+                ui,
+                "test",
+                app.docs.first_mut(),
+                &mut view,
+                None,
+                &mut commands,
+            );
         });
         output.textures_delta.clear();
         assert!(commands.is_empty());
@@ -2375,6 +2621,160 @@ mod tests {
         let n = mol.add_atom("N".to_owned(), [11.3, 0.0], 0);
         mol.add_bond(c3, n, BondOrder::Single);
         [c1, c2, o, c3, n]
+    }
+
+    /// Phenol and a text beside it, with methylamine apart from them when `apart`, and its model
+    /// generated: of the phenol only (3D化 on it) when `part`, else of the whole drawing.
+    /// Returns the phenol's ring, its oxygen and the text.
+    fn phenol_in_3d(ctx: &egui::Context, part: bool) -> (OpenDrawApp, Vec<u32>, u32, u32) {
+        let mut app = app_with_one_untitled();
+        let (ring, o, text) = crate::ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        if part {
+            let mol = &mut app.docs[0].editor.molecule;
+            let c = mol.add_atom("C".to_owned(), [10.0, 0.0], 0);
+            let n = mol.add_atom("N".to_owned(), [11.3, 0.0], 0);
+            mol.add_bond(c, n, chembuider_rs::BondOrder::Single);
+            let scope = three_d::part::target(&app.docs[0].editor.molecule, [], Some(ring[0]))
+                .expect("something is drawn");
+            assert!(scope.is_some(), "a part of the drawing");
+            app.run(ctx, Command::Make3d(scope));
+        } else {
+            app.run(ctx, Command::Generate3d);
+        }
+        while app.docs[0].three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.poll_3d(ctx);
+        }
+        assert!(app.menu_state().can_conformation_to_2d(), "{}", app.status);
+        (app, ring, o, text)
+    }
+
+    /// Restyling the drawing — line colour and width (also live, from a 書式 popover), text
+    /// colour, a shadow, ring shading, bold and italic on a text — changes how it looks, not what its model is of: the model stays
+    /// current, 配座を保ったまま2Dへ stays offered, and the structure it adds keeps every
+    /// style. For a model of the whole drawing and of one molecule of it alike.
+    #[test]
+    fn restyling_the_drawing_keeps_its_3d_model_current() {
+        use chembuider_rs::widget::text_format::FormatChange;
+        let ctx = egui::Context::default();
+        for part in [false, true] {
+            let (mut app, ring, o, text) = phenol_in_3d(&ctx, part);
+            // A drag in the 書式 popovers: its changes reach the drawing as they are made.
+            let drag = ui::live::Gesture::of_field(egui::Id::unique("restyle"), 0.0);
+            let live = |command| Command::Live(drag, Box::new(command));
+            let restyles = [
+                live(Command::LineWidth(Some(1.2))),
+                live(Command::LineWidth(Some(1.6))),
+                Command::LineColor(Some([200, 0, 0, 255])),
+                Command::LineWidth(Some(2.0)),
+                Command::TextColor(Some([0, 0, 200, 255])),
+                Command::Shadow(Some(chembuider_rs::Shadow::default())),
+                Command::FillRing([255, 230, 0, 255]),
+                Command::ClearRingFill,
+                Command::FillRing([0, 200, 255, 255]),
+                Command::TextFormat(FormatChange::Bold(true)),
+                Command::TextFormat(FormatChange::Italic(true)),
+            ];
+            for command in restyles {
+                app.view = ViewMode::TwoD;
+                let editor = &mut app.docs[0].editor;
+                editor.selected_atoms = ring.iter().copied().chain([o]).collect();
+                editor.selected_objects = [text].into();
+                let before = editor.molecule.clone();
+                let name = format!("{command:?} (part: {part})");
+                app.run(&ctx, command);
+                let doc = &app.docs[0];
+                assert_ne!(doc.editor.molecule, before, "{name} changed nothing");
+                assert!(!doc.three_d.is_stale(&doc.editor.molecule), "{name}");
+                app.view = ViewMode::ThreeD;
+                assert!(app.menu_state().can_conformation_to_2d(), "{name}");
+            }
+
+            let styled = app.docs[0].editor.molecule.clone();
+            app.run(&ctx, Command::ConformationTo2d);
+            assert_eq!(app.view, ViewMode::TwoD, "{}", app.status);
+            let mol = &app.docs[0].editor.molecule;
+            // The drawing as styled is left as it was, and the conformation is added beside it.
+            for atom in &styled.atoms {
+                assert_eq!(mol.atom_by_id(atom.id), Some(atom), "part: {part}");
+            }
+            for bond in &styled.bonds {
+                assert!(mol.bonds.contains(bond), "part: {part}");
+            }
+            let added: Vec<_> = (mol.atoms.iter())
+                .filter(|a| styled.atom_by_id(a.id).is_none())
+                .collect();
+            assert!(!added.is_empty(), "part: {part}");
+            assert!(added.iter().all(|a| a.z.is_some()), "part: {part}");
+            // The added structure keeps every style.
+            assert!(
+                (mol.bonds.iter())
+                    .filter(|b| !styled.bonds.iter().any(|s| s.id == b.id))
+                    .any(|b| b.color == Some([200, 0, 0, 255]) && b.width == Some(2.0)),
+                "part: {part}"
+            );
+            let oxygen = added.iter().find(|a| a.element == "O").unwrap();
+            assert_eq!(oxygen.color, Some([0, 0, 200, 255]));
+            assert!(oxygen.shadow.is_some());
+            assert_eq!(mol.ring_fills.len(), 2);
+            assert!(!app.docs[0].three_d.is_stale(mol));
+        }
+    }
+
+    /// Any change to what the model is built from makes it stale: an atom moved, an element,
+    /// a charge, a bond's order or stereo changed, a bond added, an atom deleted. Undoing the
+    /// change makes it current again.
+    #[test]
+    fn editing_the_structure_makes_its_3d_model_stale() {
+        use chembuider_rs::{BondOrder, BondStereo};
+        type Edit = fn(&mut chembuider_rs::Molecule, &[u32], u32);
+        let edits: [(&str, Edit); 8] = [
+            ("move an atom", |m, ring, _| {
+                m.atom_by_id_mut(ring[2]).unwrap().pos[0] += 0.3
+            }),
+            ("change an element", |m, ring, _| {
+                m.atom_by_id_mut(ring[3]).unwrap().element = "N".to_owned()
+            }),
+            ("charge an atom", |m, _, o| {
+                m.atom_by_id_mut(o).unwrap().charge = -1
+            }),
+            ("change a bond's order", |m, ring, _| {
+                let b = m.bonds.iter_mut().find(|b| b.begin == ring[0]).unwrap();
+                b.order = BondOrder::Single;
+            }),
+            ("wedge a bond", |m, _, o| {
+                let b = m.bonds.iter_mut().find(|b| b.end == o).unwrap();
+                b.stereo = BondStereo::WedgeUp;
+            }),
+            ("add a bond", |m, ring, _| {
+                m.add_bond(ring[1], ring[4], BondOrder::Single);
+            }),
+            ("add an atom", |m, _, o| {
+                let n = m.add_atom("N".to_owned(), [4.5, 0.0], 0);
+                m.add_bond(o, n, BondOrder::Single);
+            }),
+            ("delete an atom", |m, _, o| {
+                m.remove_atom(o);
+            }),
+        ];
+        let ctx = egui::Context::default();
+        for part in [false, true] {
+            let (mut app, ring, o, _) = phenol_in_3d(&ctx, part);
+            let drawn = app.docs[0].editor.molecule.clone();
+            for (name, edit) in edits {
+                let mut edited = drawn.clone();
+                edit(&mut edited, &ring, o);
+                app.docs[0].editor.molecule = edited;
+                let doc = &app.docs[0];
+                assert!(
+                    doc.three_d.is_stale(&doc.editor.molecule),
+                    "{name} (part: {part})"
+                );
+                assert!(!app.menu_state().can_conformation_to_2d(), "{name}");
+                app.docs[0].editor.molecule = drawn.clone();
+                assert!(app.menu_state().can_conformation_to_2d(), "{name} undone");
+            }
+        }
     }
 
     /// 3D化 on one molecule of the drawing: the view switches to 3D, and the model is of that
@@ -2417,7 +2817,14 @@ mod tests {
         let mut commands = Vec::new();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
             ui::view3d::edit_panel(ui, app.docs.first_mut(), &mut app.view3d, &mut commands);
-            ui::view3d::viewer_area(ui, "test", app.docs.first_mut(), &mut app.view3d, None);
+            ui::view3d::viewer_area(
+                ui,
+                "test",
+                app.docs.first_mut(),
+                &mut app.view3d,
+                None,
+                &mut commands,
+            );
         });
         output.textures_delta.clear();
         assert!(commands.is_empty());
@@ -2742,8 +3149,9 @@ mod tests {
         assert!(app.docs[0].editor.molecule.ring_fills.is_empty());
     }
 
-    /// Line and text colours remembered with an opacity are applied opaque, and so come back
-    /// unchanged from CDX and CDXML (which keep no opacity for them).
+    /// Line and text colours remembered with an opacity are applied opaque (a common colour
+    /// keeps the opacity chosen elsewhere), and so come back unchanged from CDX and CDXML (which
+    /// keep no opacity for them).
     #[test]
     fn translucent_line_and_text_colours_are_saved_opaque() {
         use Step::{Click, Hover};
@@ -2760,17 +3168,16 @@ mod tests {
         let format = t!("menu.format.title");
         app.docs[0].editor.selected_atoms = ring.iter().copied().chain([o]).collect();
         app.docs[0].editor.selected_objects = [text].into();
-        for submenu in [t!("format.line_color"), t!("format.text_color")] {
-            let steps = [
-                Click(format),
-                Hover(submenu),
-                Click(t!("format.apply_color")),
-            ];
+        for (submenu, swatch) in [
+            (t!("format.line_color"), "#DC2626"),
+            (t!("format.text_color"), "#2563EB"),
+        ] {
+            let steps = [Click(format), Hover(submenu), Click(swatch)];
             for command in through_menu(&mut h, &app, &mut appearance, &steps) {
                 app.run(&ctx, command);
             }
         }
-        let (line, label) = ([200, 10, 10, 255], [10, 10, 200, 255]);
+        let (line, label) = ([220, 38, 38, 255], [37, 99, 235, 255]);
         let check = |mol: &chembuider_rs::Molecule, what: &str| {
             let bonds: Vec<_> = mol.bonds.iter().map(|b| b.color).collect();
             assert!(bonds.iter().all(|c| *c == Some(line)), "{what}: {bonds:?}");
@@ -2845,7 +3252,6 @@ mod tests {
                 Click(format),
                 Hover(t!("format.fill_ring")),
                 Click("#16A34A"),
-                Click(t!("format.fill")),
             ],
         );
         assert_eq!(fill, [Command::FillRing(green)]);
@@ -2856,7 +3262,7 @@ mod tests {
             &[
                 Click(format),
                 Hover(t!("format.line_color")),
-                Click(t!("format.apply_color")),
+                Click("#DC2626"),
             ],
         );
         // Nothing selected: the shadow goes to every structure.
@@ -2879,7 +3285,7 @@ mod tests {
             &[
                 Click(format),
                 Hover(t!("format.text_color")),
-                Click(t!("format.apply_color")),
+                Click("#2563EB"),
             ],
         );
         assert_eq!(app.docs[0].editor.undo_stack.len(), 4);
@@ -3070,8 +3476,7 @@ mod tests {
 
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
             h.click(t!("format.text_color"), &mut *show);
-            h.click("#16A34A", &mut *show);
-            h.click(t!("format.apply_color"), show);
+            h.click("#16A34A", show);
         });
         let mol = &app.docs[0].editor.molecule;
         let color = mol.objects.iter().find_map(|o| o.as_text()).unwrap().color;
@@ -3081,7 +3486,7 @@ mod tests {
         app.docs[0].editor.selected_atoms = ring.iter().copied().collect();
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
             h.click(t!("format.line_color"), &mut *show);
-            h.click(t!("format.apply_color"), show);
+            h.click("#DC2626", show);
         });
         let red = Some(ui::appearance::Appearance::default().line.rgba);
         let mol = &app.docs[0].editor.molecule;
@@ -3137,6 +3542,223 @@ mod tests {
         assert_eq!(h.toggled(t!("text_format.bold")), Some(Toggled::False));
     }
 
+    /// Bold and italic from the toolbar go to the selected atoms' labels whole (phenol's OH) and
+    /// to the selected texts, each press one undo step, toggling off once all of it has the
+    /// style; the labels mean what they meant. Sub- and superscript and Symbol, which never
+    /// change a label, are greyed out with only labels selected.
+    #[test]
+    fn bold_and_italic_style_the_selected_labels_and_texts() {
+        use chembuider_rs::LabelStyle;
+        use chembuider_rs::molecule::smiles::to_smiles;
+        use egui::accesskit::Toggled;
+
+        let mut app = app_with_one_untitled();
+        let (ring, o, text) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        let before = app.docs[0].editor.molecule.clone();
+        let smiles = to_smiles(&before);
+        app.docs[0].editor.selected_atoms = ring.iter().copied().chain([o]).collect();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        let bold = t!("text_format.bold");
+        let style_of_o = |app: &OpenDrawApp| {
+            app.docs[0]
+                .editor
+                .molecule
+                .atom_by_id(o)
+                .unwrap()
+                .label_style
+        };
+
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert_eq!(h.toggled(bold), Some(Toggled::False));
+        assert!(h.enabled(bold) && h.enabled(t!("text_format.italic")));
+        assert!(!h.enabled(t!("text_format.subscript")));
+        assert!(!h.enabled(t!("text_format.superscript")));
+        assert!(!h.enabled(t!("text_format.symbol_tip")));
+
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| h.click(bold, show));
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: true,
+                italic: false
+            }
+        );
+        assert_eq!(app.docs[0].editor.undo_stack.len(), 1);
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert_eq!(h.toggled(bold), Some(Toggled::True));
+
+        // With the caption too: some of it is bold, so bold goes on for all of it.
+        app.docs[0].editor.selected_objects = [text].into();
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert_eq!(h.toggled(bold), Some(Toggled::Mixed));
+        assert!(
+            h.enabled(t!("text_format.subscript")),
+            "the caption can take it"
+        );
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| h.click(bold, show));
+        assert_eq!(page_text(&app, text), "**phenol**");
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert_eq!(h.toggled(bold), Some(Toggled::True));
+        // All of it bold: off for all of it.
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| h.click(bold, show));
+        assert_eq!(page_text(&app, text), "phenol");
+        assert!(style_of_o(&app).is_plain());
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            h.click(t!("text_format.italic"), show)
+        });
+        assert_eq!(page_text(&app, text), "//phenol//");
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: false,
+                italic: true
+            }
+        );
+        assert_eq!(to_smiles(&app.docs[0].editor.molecule), smiles);
+
+        let ctx = egui::Context::default();
+        assert_eq!(app.docs[0].editor.undo_stack.len(), 4, "one step a press");
+        for _ in 0..4 {
+            app.run(&ctx, Command::Undo);
+        }
+        assert_eq!(app.docs[0].editor.molecule, before);
+    }
+
+    /// Bold and italic on atoms' labels alone leave the style of new texts. Italic off on a
+    /// tBu keeps its italic t (the abbreviation's own markup): it shows mixed again, and the
+    /// next press is italic on, never stuck.
+    #[test]
+    fn labels_alone_keep_new_texts_style_and_tbu_keeps_its_italic_t() {
+        use egui::{Key, Modifiers};
+        use ui::format_bar::Value;
+
+        let mut app = app_with_one_untitled();
+        let (_, o, _) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        let editor = &mut app.docs[0].editor;
+        let tbu = editor.molecule.add_atom("//t//Bu".into(), [6.0, 0.0], 0);
+        editor.selected_atoms = [o, tbu].into();
+        let italic_of_tbu = |app: &OpenDrawApp| {
+            app.docs[0]
+                .editor
+                .molecule
+                .atom_by_id(tbu)
+                .unwrap()
+                .label_style
+        };
+
+        assert_eq!(text_summary(&app).italic, Value::Mixed);
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).italic);
+        assert_eq!(text_summary(&app).italic, Value::Same(true));
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).is_plain());
+        let element = &app.docs[0].editor.molecule.atom_by_id(tbu).unwrap().element;
+        assert_eq!(element, "//t//Bu", "the italic t stays");
+        assert_eq!(text_summary(&app).italic, Value::Mixed);
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).italic, "the next press is on again");
+        format_key(&mut app, Key::B, Modifiers::COMMAND);
+        assert!(italic_of_tbu(&app).bold);
+        assert_eq!(app.docs[0].editor.undo_stack.len(), 4);
+        assert_eq!(
+            app.docs[0].editor.new_text_style,
+            chembuider_rs::SpanStyle::default(),
+            "new texts keep their style"
+        );
+    }
+
+    /// This frame's `modifiers`+`key` through the app's format shortcuts, and the commands
+    /// they give run.
+    fn format_key(app: &mut OpenDrawApp, key: egui::Key, modifiers: egui::Modifiers) {
+        let ctx = egui::Context::default();
+        let event = egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers,
+        };
+        let input = egui::RawInput {
+            events: vec![event],
+            ..Default::default()
+        };
+        let mut out = Vec::new();
+        let mut output = ctx.run_ui(input, |ui| app.format_shortcuts(ui.ctx(), &mut out));
+        output.textures_delta.clear();
+        for command in out {
+            app.run(&ctx, command);
+        }
+    }
+
+    /// Ctrl+B and Ctrl+I do what the bold and italic buttons do: on the selection's labels and
+    /// texts, toggling, one undo step each; in the open text box, on its text. Not outside the
+    /// drawing.
+    #[test]
+    fn ctrl_b_and_ctrl_i_toggle_as_the_buttons_do() {
+        use chembuider_rs::LabelStyle;
+        use egui::{Key, Modifiers};
+
+        let mut app = app_with_one_untitled();
+        let (_, o, text) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        app.docs[0].editor.selected_atoms = [o].into();
+        app.docs[0].editor.selected_objects = [text].into();
+        let style_of_o = |app: &OpenDrawApp| {
+            app.docs[0]
+                .editor
+                .molecule
+                .atom_by_id(o)
+                .unwrap()
+                .label_style
+        };
+
+        format_key(&mut app, Key::B, Modifiers::COMMAND);
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: true,
+                italic: false
+            }
+        );
+        assert_eq!(page_text(&app, text), "**phenol**");
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: true,
+                italic: true
+            }
+        );
+        format_key(&mut app, Key::B, Modifiers::COMMAND);
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: false,
+                italic: true
+            }
+        );
+        assert_eq!(page_text(&app, text), "//phenol//");
+        assert_eq!(app.docs[0].editor.undo_stack.len(), 3);
+        // A plain b is the editor's (a Br on the atom under the pointer), not bold.
+        format_key(&mut app, Key::B, Modifiers::NONE);
+        assert_eq!(app.docs[0].editor.undo_stack.len(), 3);
+
+        app.view = ViewMode::ThreeD;
+        format_key(&mut app, Key::I, Modifiers::COMMAND);
+        assert_eq!(
+            style_of_o(&app),
+            LabelStyle {
+                bold: false,
+                italic: true
+            }
+        );
+        app.view = ViewMode::TwoD;
+
+        type_into(&mut app, text, "Typed");
+        format_key(&mut app, Key::B, Modifiers::COMMAND);
+        assert_eq!(open_box(&app), Some("**Typed**"), "the box stays open");
+    }
+
     /// The format section is part of the drawing: the 3D and assembly views have none.
     #[test]
     fn the_format_section_is_only_in_the_drawing() {
@@ -3155,6 +3777,484 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Each view's toolbar: the drawing's cleanup only in the drawing; in the 3D and assembly
+    /// views 全体表示, the style list and the picture button for what they show (greyed out
+    /// with nothing to show), and 構造最適化 in the 3D view.
+    #[test]
+    fn each_view_has_its_own_toolbar() {
+        use crate::ui::viewport3d::Style3d;
+
+        let mut app = app_with_one_untitled();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        let has =
+            |h: &ui::appearance::tests::Harness, label: &str| h.labels().iter().any(|l| l == label);
+        let (fit, cleanup, optimize, image) = (
+            t!("toolbar.fit"),
+            t!("toolbar.cleanup"),
+            t!("three_d.view.optimize"),
+            t!("toolbar.save_image"),
+        );
+
+        app.view = ViewMode::TwoD;
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert!(has(&h, fit) && has(&h, cleanup));
+        assert!(!has(&h, optimize) && !has(&h, image));
+
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            app.view = view;
+            on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+            assert!(!has(&h, cleanup), "{view:?}");
+            assert_eq!(has(&h, optimize), view.is_3d(), "{view:?}");
+            // Nothing to frame or save yet.
+            assert!(!h.enabled(fit) && !h.enabled(image), "{view:?}");
+        }
+
+        // With a model, the 3D view's controls are on, and its style list sets the 3D style
+        // (the assembly's stays as it was).
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.view = ViewMode::ThreeD;
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert!(h.enabled(fit) && h.enabled(image) && h.enabled(optimize));
+            let style = h.value_pos(Style3d::BallAndStick.label());
+            h.click_at(style, egui::PointerButton::Primary, &mut *show);
+            h.click(Style3d::Wireframe.label(), show);
+        });
+        assert_eq!(app.view3d.style, Style3d::Wireframe);
+        assert_eq!(app.assembly_view.style, Style3d::BallAndStick);
+
+        // The assembly view's list sets the assembly's.
+        app.run(&egui::Context::default(), Command::CreateAssembly);
+        assert_eq!(app.view, ViewMode::Assembly);
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert!(h.enabled(fit) && h.enabled(image));
+            let style = h.value_pos(Style3d::BallAndStick.label());
+            h.click_at(style, egui::PointerButton::Primary, &mut *show);
+            h.click(Style3d::Spheres.label(), show);
+        });
+        assert_eq!(app.assembly_view.style, Style3d::Spheres);
+        assert_eq!(app.view3d.style, Style3d::Wireframe);
+    }
+
+    /// The 3D and assembly toolbars' 輪郭線 sets the outline of what the view shows (the other
+    /// view's stays as it was), as the right panel's does, and is greyed out in wireframe,
+    /// which draws no atoms to outline.
+    #[test]
+    fn the_toolbar_s_outline_follows_the_view_and_the_style() {
+        use crate::ui::viewport3d::Style3d;
+        use egui::accesskit::Toggled;
+
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        let outline = t!("three_d.view.outline");
+
+        app.view = ViewMode::TwoD;
+        on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
+        assert!(!h.labels().iter().any(|l| l == outline), "not in 2D");
+
+        app.view = ViewMode::ThreeD;
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert_eq!(h.toggled(outline), Some(Toggled::False));
+            h.click(outline, show);
+        });
+        assert!(app.view3d.outline);
+        assert!(!app.assembly_view.outline);
+
+        app.view = ViewMode::Assembly;
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert_eq!(h.toggled(outline), Some(Toggled::False));
+            h.click(outline, show);
+        });
+        assert!(app.assembly_view.outline);
+        assert!(app.view3d.outline);
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert_eq!(h.toggled(outline), Some(Toggled::True));
+            h.click(outline, show);
+        });
+        assert!(!app.assembly_view.outline);
+        assert!(app.view3d.outline, "the 3D view's stays");
+
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            app.view = view;
+            app.run(&ctx, Command::SetStyle3d(Style3d::Wireframe));
+            let before = (app.view3d.outline, app.assembly_view.outline);
+            on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+                assert!(!h.enabled(outline), "{view:?}");
+                h.click(outline, show);
+            });
+            assert_eq!((app.view3d.outline, app.assembly_view.outline), before);
+        }
+        // The command does nothing to the drawing's view.
+        app.view = ViewMode::TwoD;
+        let before = (app.view3d.outline, app.assembly_view.outline);
+        app.run(&ctx, Command::SetOutline(!before.0));
+        assert_eq!((app.view3d.outline, app.assembly_view.outline), before);
+    }
+
+    /// The 3D toolbar's 配座を保ったまま2Dへ: greyed out with the reason as its tip, as the right
+    /// panel's is (no model, a model not generated from the drawing); offered with what it does
+    /// once the model was generated from the drawing, and it then writes the drawing.
+    #[test]
+    fn the_3d_toolbar_s_to_2d_says_why_it_is_greyed_out() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let mut h = ui::appearance::tests::Harness::new();
+        h.ctx
+            .all_styles_mut(|style| style.interaction.tooltip_delay = 0.0);
+        let mut bars = Bars::default();
+        let to_2d = t!("three_d.to_2d.menu");
+        let has =
+            |h: &ui::appearance::tests::Harness, label: &str| h.labels().iter().any(|l| l == label);
+        app.view = ViewMode::ThreeD;
+
+        // No model; then a model not drawn here.
+        let mol = &mut app.docs[0].editor.molecule;
+        let ids: Vec<u32> = (0..4)
+            .map(|k| mol.add_atom("C".to_owned(), [k as f32 * 1.3, (k % 2) as f32 * 0.75], 0))
+            .collect();
+        for w in ids.windows(2) {
+            mol.add_bond(w[0], w[1], chembuider_rs::BondOrder::Single);
+        }
+        for model in [None, Some(water_model())] {
+            if let Some(model) = model {
+                let drawing = app.docs[0].editor.molecule.clone();
+                app.docs[0].three_d = three_d::Job::with_model(model, &drawing);
+            }
+            let doc = &app.docs[0];
+            let why = three_d::to_2d::availability(&doc.three_d, &doc.editor.molecule)
+                .expect_err("not available")
+                .to_string();
+            assert_eq!(
+                app.menu_state().to_2d_refusal.map(|r| r.to_string()),
+                Some(why.clone())
+            );
+            on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+                assert!(!h.enabled(to_2d));
+                h.hover(to_2d, &mut *show);
+                h.frame(Vec::new(), show);
+                assert!(has(h, &why), "{why} in {:?}", h.labels());
+                assert!(!has(h, t!("three_d.to_2d.tip")));
+            });
+        }
+
+        app.run(&ctx, Command::Generate3d);
+        while app.docs[0].three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.poll_3d(&ctx);
+        }
+        assert_eq!(app.view, ViewMode::ThreeD);
+        assert_eq!(app.menu_state().to_2d_refusal, None, "{}", app.status);
+        let undo = app.docs[0].editor.undo_stack.len();
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert!(h.enabled(to_2d));
+            h.hover(to_2d, &mut *show);
+            h.frame(Vec::new(), &mut *show);
+            assert!(has(h, t!("three_d.to_2d.tip")), "{:?}", h.labels());
+            h.click(to_2d, show);
+        });
+        assert_eq!(app.view, ViewMode::TwoD);
+        assert_eq!(app.docs[0].editor.undo_stack.len(), undo + 1);
+    }
+
+    /// `check` the menu bar, drawn as `app` is, with the menu titled `title` open.
+    fn with_menu_open(
+        app: &OpenDrawApp,
+        title: &str,
+        check: impl FnOnce(&ui::appearance::tests::Harness),
+    ) {
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut appearance = ui::appearance::Appearance::default();
+        let state = app.menu_state();
+        let mut out = Vec::new();
+        let mut show =
+            |ui: &mut egui::Ui| ui::menu::menu_bar(ui, &state, &mut appearance, &mut out);
+        h.frame(Vec::new(), &mut show);
+        h.click(title, &mut show);
+        check(&h);
+    }
+
+    /// Whether the menu item labelled `label` (followed by its shortcut, if it has one) is
+    /// enabled.
+    fn item_enabled(h: &ui::appearance::tests::Harness, label: &str) -> bool {
+        let labels = h.labels();
+        let full = labels
+            .iter()
+            .find(|l| *l == label || l.strip_prefix(label).is_some_and(|s| s.starts_with(' ')))
+            .unwrap_or_else(|| panic!("no item {label:?} in {labels:?}"));
+        h.enabled(full)
+    }
+
+    /// In the assembly view, Save (the toolbar's, the File menu's and Ctrl+S's) saves what the
+    /// view shows, the assembly, as 集合体を保存 does, and says so; it is greyed out with no
+    /// assembly, and never writes the hidden drawing. The other views' save the document.
+    #[test]
+    fn save_in_the_assembly_view_saves_the_assembly() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let dir = std::env::temp_dir().join(format!("odc-assembly-save-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let drawing_file = dir.join("drawing.cdxml");
+        app.docs[0].path = Some(drawing_file.clone());
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        let save_assembly = t!("assembly.export.save");
+        let bar_save = format!("{save_assembly} (Ctrl+S)");
+
+        // No assembly yet: greyed out, and Ctrl+S (Save) says there is nothing to save.
+        app.view = ViewMode::Assembly;
+        assert!(!app.menu_state().can_save);
+        on_toolbar(&mut h, &mut app, &mut bars, |h, _| {
+            // A greyed-out icon button is not in the accessibility tree.
+            assert!(!h.labels().contains(&bar_save));
+        });
+        with_menu_open(&app, t!("menu.file.title"), |h| {
+            assert!(!item_enabled(h, save_assembly));
+            let document_save = format!("{} Ctrl+S", t!("menu.file.save"));
+            assert!(!h.labels().contains(&document_save));
+        });
+        app.run(&ctx, Command::Save);
+        assert_eq!(app.status, t!("app.status.no_assembly_to_save"));
+        assert!(!drawing_file.exists(), "the drawing is not saved");
+
+        // With an assembly: offered, and what it writes is the assembly.
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&ctx, Command::CreateAssembly);
+        assert_eq!(app.view, ViewMode::Assembly);
+        on_toolbar(&mut h, &mut app, &mut bars, |h, _| {
+            assert!(h.enabled(&bar_save));
+        });
+        with_menu_open(&app, t!("menu.file.title"), |h| {
+            assert!(item_enabled(h, save_assembly));
+        });
+        let odasm = dir.join("drawing_assembly.odasm");
+        app.save_assembly_to(&odasm);
+        let saved = assembly::file::open(&odasm).unwrap();
+        assert_eq!(saved, app.docs[0].assembly.design);
+        assert!(!drawing_file.exists(), "the drawing is not saved");
+
+        // The 3D view's and the drawing's Save saves the document, under its own label.
+        for view in [ViewMode::ThreeD, ViewMode::TwoD] {
+            app.view = view;
+            let bar_save = format!("{} (Ctrl+S)", t!("toolbar.save"));
+            on_toolbar(&mut h, &mut app, &mut bars, |h, _| {
+                assert!(h.enabled(&bar_save));
+            });
+            with_menu_open(&app, t!("menu.file.title"), |h| {
+                assert!(item_enabled(h, t!("menu.file.save")));
+            });
+        }
+        app.run(&ctx, Command::Save);
+        assert!(drawing_file.exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The menu items that act on the drawing (Paste, the 構造, 書式 and 反応 menus' items and
+    /// the tools they pick) are greyed out in the 3D and assembly views, where each one is a
+    /// no-op: the hidden drawing, its selection, history and tool stay as they were. Copy
+    /// copies the 3D view in the 3D view, and is greyed out in the assembly view; the 3D menu,
+    /// files and export stay.
+    #[test]
+    fn the_drawing_s_menu_items_are_greyed_out_and_ignored_outside_it() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let [c1, c2, ..] = draw_two_molecules(&mut app);
+        // Two atoms with one bond leaving them: something to turn and to flip.
+        app.docs[0].editor.selected_atoms.extend([c1, c2]);
+        let drawing_items = [
+            (t!("menu.edit.title"), vec![t!("menu.edit.paste")]),
+            (
+                t!("menu.structure.title"),
+                vec![
+                    t!("menu.structure.cleanup"),
+                    t!("menu.structure.copy_iupac"),
+                    t!("menu.structure.insert_iupac"),
+                    t!("menu.structure.rotate"),
+                    t!("menu.structure.flip"),
+                    t!("menu.structure.rotate_3d"),
+                    t!("menu.structure.bracket_sru"),
+                    t!("menu.structure.bracket_kind"),
+                ],
+            ),
+            (
+                t!("menu.format.title"),
+                vec![
+                    t!("format.line_color"),
+                    t!("format.line_width"),
+                    t!("format.text_color"),
+                    t!("format.shadow"),
+                ],
+            ),
+            (
+                t!("menu.reaction.title"),
+                vec![
+                    t!("menu.reaction.add_arrow"),
+                    t!("menu.reaction.add_equilibrium_arrow"),
+                    t!("menu.reaction.conditions_text"),
+                    t!("menu.reaction.add_curly_arrow"),
+                    t!("menu.reaction.add_fishhook_arrow"),
+                    t!("menu.reaction.flip_curly_arrow"),
+                    t!("menu.reaction.reset_curly_arrow"),
+                    t!("menu.reaction.insert_table"),
+                ],
+            ),
+        ];
+        let kept = [
+            (
+                t!("menu.file.title"),
+                vec![
+                    t!("menu.file.new"),
+                    t!("menu.file.save_as"),
+                    t!("menu.file.export"),
+                ],
+            ),
+            (
+                "3D",
+                vec![
+                    t!("menu.three_d.generate"),
+                    t!("menu.three_d.parameter_scan"),
+                    t!("menu.three_d.conformer_search"),
+                    t!("menu.three_d.create_assembly"),
+                ],
+            ),
+        ];
+        for view in ViewMode::ALL {
+            app.view = view;
+            for (menu, items) in &drawing_items {
+                with_menu_open(&app, menu, |h| {
+                    for item in items {
+                        assert_eq!(
+                            item_enabled(h, item),
+                            view.is_drawing(),
+                            "{item} in {view:?}"
+                        );
+                    }
+                });
+            }
+            for (menu, items) in &kept {
+                with_menu_open(&app, menu, |h| {
+                    for item in items {
+                        assert!(item_enabled(h, item), "{item} in {view:?}");
+                    }
+                });
+            }
+            with_menu_open(&app, t!("menu.edit.title"), |h| {
+                let copy = t!("menu.edit.copy");
+                assert_eq!(item_enabled(h, copy), !view.is_assembly(), "{view:?}");
+            });
+        }
+
+        let snapshot = |app: &OpenDrawApp| {
+            let editor = &app.docs[0].editor;
+            (
+                editor.molecule.clone(),
+                editor.selected_atoms.clone(),
+                editor.undo_stack.len(),
+                editor.tool.clone(),
+                editor.is_cleaning(),
+                app.status.clone(),
+            )
+        };
+        let before = snapshot(&app);
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            app.view = view;
+            for command in ui::menu::tests::drawing_commands() {
+                app.run(&ctx, command.clone());
+                assert!(snapshot(&app) == before, "{command:?} in {view:?}");
+                assert_eq!(app.view, view);
+            }
+        }
+    }
+
+    /// The drawing's shortcuts and commands do not reach the hidden drawing from the 3D or
+    /// assembly view: Ctrl+K (cleanup) is the editor's, read on its canvas, which only the
+    /// drawing shows, and a cleanup command from there is ignored; Ctrl+0 frames the model
+    /// there instead of fitting the drawing.
+    #[test]
+    fn drawing_shortcuts_do_not_act_outside_the_drawing() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let key = |key| egui::Event::Key {
+            key,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: egui::Modifiers::COMMAND,
+        };
+        for view in ViewMode::ALL {
+            let mut out = Vec::new();
+            let input = egui::RawInput {
+                events: vec![key(egui::Key::K), key(egui::Key::Num0)],
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(input, |_| OpenDrawApp::shortcuts(&ctx, view, &mut out));
+            output.textures_delta.clear();
+            let expected = if view.is_drawing() {
+                // The editor's own, on its canvas.
+                vec![]
+            } else {
+                vec![Command::FitView]
+            };
+            assert_eq!(out, expected, "{view:?}");
+        }
+
+        let before = app.docs[0].editor.molecule.clone();
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            app.view = view;
+            app.run(&ctx, Command::ToggleCleanup);
+            app.run(&ctx, Command::FitView);
+            assert!(!app.docs[0].editor.is_cleaning(), "{view:?}");
+            assert!(!app.menu_state().can_fit, "nothing shown in {view:?}");
+        }
+        assert_eq!(app.docs[0].editor.molecule, before);
+        app.view = ViewMode::TwoD;
+        app.run(&ctx, Command::ToggleCleanup);
+        assert!(app.docs[0].editor.is_cleaning());
+        app.run(&ctx, Command::ToggleCleanup);
+    }
+
+    /// Undo and redo in the 3D view act on the model's hand edits, not on the drawing behind it.
+    #[test]
+    fn undo_in_the_3d_view_undoes_the_model_s_edit() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        app.docs[0].editor.push_undo();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.view = ViewMode::ThreeD;
+        assert!(
+            !app.menu_state().can_undo,
+            "the drawing's undo is not the 3D view's"
+        );
+
+        // Move the oxygen, as a drag in the viewer does.
+        let (model, edit3d) = app.docs[0].three_d.model_and_edit().unwrap();
+        let mut coords = three_d::edit::coords(model);
+        coords[0] = [0.0, 0.0, 1.0];
+        edit3d.apply(model, coords, "move");
+        let oxygen = |app: &OpenDrawApp| app.docs[0].three_d.model().unwrap().atoms[0].pos;
+        assert_eq!(oxygen(&app), [0.0, 0.0, 1.0]);
+        assert!(app.menu_state().can_undo);
+
+        app.run(&ctx, Command::Undo);
+        assert_eq!(oxygen(&app), [0.0, 0.0, 0.0]);
+        assert_eq!(app.docs[0].editor.molecule, drawing);
+        assert_eq!(
+            app.docs[0].editor.undo_stack.len(),
+            1,
+            "the drawing's history"
+        );
+        assert!(app.menu_state().can_redo);
+        app.run(&ctx, Command::Redo);
+        assert_eq!(oxygen(&app), [0.0, 0.0, 1.0]);
     }
 
     /// In a narrow window the groups that do not fit go into "…", and work from there.
@@ -3200,7 +4300,7 @@ mod tests {
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
             h.click(t!("format_bar.more"), &mut *show);
             h.hover(t!("format.text_color"), &mut *show);
-            h.click(t!("format.apply_color"), show);
+            h.click("#2563EB", show);
         });
         let mol = &app.docs[0].editor.molecule;
         let color = mol.objects.iter().find_map(|o| o.as_text()).unwrap().color;
@@ -3418,6 +4518,109 @@ mod tests {
         assert_eq!(text_summary(&app).size, Value::Same(Some(13.5)));
     }
 
+    /// The eyedropper in the line colour list: the next click on the canvas takes the colour of
+    /// the label under it for the selected bonds, as one undo step, and neither draws nor
+    /// selects anything; the list stays open and the eyedropper is done.
+    #[test]
+    fn the_eyedropper_picks_a_colour_from_the_canvas() {
+        let mut app = app_with_one_untitled();
+        let (ring, o, _) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        let purple = [147, 51, 234, 255];
+        app.docs[0].editor.molecule.atom_by_id_mut(o).unwrap().color = Some(purple);
+        app.docs[0].editor.selected_atoms = ring.iter().copied().collect();
+        let atoms = app.docs[0].editor.molecule.atoms.len();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        on_window(&mut h, &mut app, &mut bars, |_, _| {});
+        let label = app.docs[0].editor.label_rects()[&o].center();
+        on_window(&mut h, &mut app, &mut bars, |h, show| {
+            h.click(t!("format.line_color"), &mut *show);
+            h.click(t!("format.eyedropper"), &mut *show);
+            h.click_at(label, egui::PointerButton::Primary, &mut *show);
+            // Still open.
+            h.pos(t!("format.eyedropper"));
+        });
+        let editor = &app.docs[0].editor;
+        let ring_bonds: Vec<_> = editor
+            .molecule
+            .bonds
+            .iter()
+            .filter(|b| ring.contains(&b.begin) && ring.contains(&b.end))
+            .map(|b| b.color)
+            .collect();
+        assert!(
+            ring_bonds.iter().all(|c| *c == Some(purple)),
+            "{ring_bonds:?}"
+        );
+        assert_eq!(editor.undo_stack.len(), 1);
+        assert_eq!(editor.molecule.atoms.len(), atoms, "nothing drawn");
+        assert_eq!(editor.selected_atoms.len(), ring.len(), "nothing selected");
+        assert_eq!(bars.appearance.line.rgba, purple);
+        assert!(!bars.appearance.picking());
+    }
+
+    /// The toolbar's colour list opens on the selected bonds' colour.
+    #[test]
+    fn the_toolbar_s_colour_list_opens_on_the_selection_s_colour() {
+        let mut app = app_with_one_untitled();
+        let (ring, ..) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        let green = [22, 163, 74, 255];
+        for bond in app.docs[0].editor.molecule.bonds.iter_mut() {
+            bond.color = Some(green);
+        }
+        app.docs[0].editor.selected_atoms = ring.iter().copied().collect();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        on_window(&mut h, &mut app, &mut bars, |h, show| {
+            h.click(t!("format.line_color"), &mut *show);
+            h.frame(Vec::new(), &mut *show);
+        });
+        assert_eq!(bars.appearance.line.rgba, green);
+        assert!(
+            app.docs[0].editor.undo_stack.is_empty(),
+            "opening changes nothing"
+        );
+    }
+
+    /// A drag on the shadow's opacity changes the shadow of the selected structure as it goes,
+    /// as one undo step.
+    #[test]
+    fn a_drag_in_the_shadow_list_is_one_undo_step() {
+        let mut app = app_with_one_untitled();
+        let (ring, ..) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        app.docs[0].editor.selected_atoms = ring.iter().copied().collect();
+        let before = app.docs[0].editor.molecule.clone();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        on_window(&mut h, &mut app, &mut bars, |h, show| {
+            h.click(t!("format.shadow"), &mut *show);
+            let at = h.pos(t!("format.shadow_opacity"));
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            h.frame(vec![egui::Event::PointerMoved(at)], &mut *show);
+            h.frame(vec![button(at, true)], &mut *show);
+            for dx in [-20.0, -30.0, -40.0, -45.0] {
+                let to = at + egui::vec2(dx, 0.0);
+                h.frame(vec![egui::Event::PointerMoved(to)], &mut *show);
+            }
+            h.frame(vec![button(at + egui::vec2(-45.0, 0.0), false)], &mut *show);
+            h.frame(Vec::new(), &mut *show);
+        });
+        let editor = &mut app.docs[0].editor;
+        let shadow = editor.molecule.shadow_of(ring[0]).expect("a shadow");
+        assert!(
+            shadow.color[3] < chembuider_rs::molecule::Shadow::default().color[3],
+            "{shadow:?}"
+        );
+        assert_eq!(editor.undo_stack.len(), 1, "one drag, one undo step");
+        assert!(editor.undo());
+        assert_eq!(editor.molecule, before);
+    }
+
     /// Escape in a colour list, the shadow list and the "…" menu closes it, not the text box.
     #[test]
     fn escape_in_the_toolbar_s_menus_keeps_the_text_box() {
@@ -3427,7 +4630,7 @@ mod tests {
         // The caption selected too, so that it has a colour to change.
         app.docs[0].editor.selected_objects = [text].into();
         for (button, inside) in [
-            (t!("format.text_color"), t!("format.apply_color")),
+            (t!("format.text_color"), t!("format.default_color")),
             (t!("format.shadow"), t!("format.shadow_on")),
         ] {
             on_window(&mut h, &mut app, &mut bars, |h, show| {

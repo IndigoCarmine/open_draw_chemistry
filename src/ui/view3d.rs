@@ -58,6 +58,8 @@ const LABEL_BACK: Color32 = Color32::from_rgba_premultiplied(0x14, 0x12, 0x10, 0
 #[serde(default)]
 pub struct View3d {
     pub style: Style3d,
+    /// A thin dark rim around every atom (not in wireframe, which draws none).
+    pub outline: bool,
     /// Show atom numbers on every atom, not only the picked ones.
     pub numbers: bool,
     /// Which hydrogen bonds and π-stacks are drawn.
@@ -84,6 +86,9 @@ pub struct View3d {
     /// The molecule being dragged with Shift or Alt held.
     #[serde(skip)]
     grab: Option<Grab>,
+    /// Where the context menu (a right click on the background) is open.
+    #[serde(skip)]
+    context_at: Option<Pos2>,
 }
 
 /// A molecule taken hold of in the viewer.
@@ -130,6 +135,12 @@ fn drag_motion(basis: &ScreenBasis, delta: egui::Vec2, turn: bool) -> Option<Mot
 }
 
 impl View3d {
+    /// The screen's directions in the model's frame as the viewer last showed it (`None`
+    /// before it has been shown): what 配座を保ったまま2Dへ sees the model through.
+    pub fn view_axes(&self) -> Option<three_d::to_2d::ViewAxes> {
+        self.viewport.as_ref().map(Viewport3d::view_axes)
+    }
+
     /// Free the viewer's GPU texture (at exit).
     pub fn free(&mut self, render_state: &RenderState) {
         if let Some(viewport) = &mut self.viewport {
@@ -151,6 +162,13 @@ impl View3d {
     pub fn camera(&self) -> Option<(CameraState, egui::Vec2)> {
         let viewport = self.viewport.as_ref()?;
         Some((viewport.camera_state(), viewport.shown_points()?))
+    }
+
+    /// Frame the whole model, as 視点をリセット does (nothing before the viewer has shown one).
+    pub fn reset_view(&mut self) {
+        if let Some(viewport) = &mut self.viewport {
+            viewport.reset_view();
+        }
     }
 
     /// When the viewer next loads a model, put the camera at `state` instead of framing the
@@ -191,6 +209,7 @@ pub fn viewer_area(
     doc: Option<&mut Document>,
     view: &mut View3d,
     render_state: Option<&RenderState>,
+    out: &mut Vec<Command>,
 ) {
     // Dark in both themes, as in the design: a 3D model reads best on a dark ground.
     let rect = ui.max_rect();
@@ -213,7 +232,7 @@ pub fn viewer_area(
             if ui.ctx().memory(|m| m.focused().is_none()) {
                 shortcuts(ui, doc);
             }
-            viewer(ui, doc, view, render_state);
+            viewer(ui, doc, view, render_state, out);
         }
         (doc, _) => {
             let doc = doc.as_deref();
@@ -283,6 +302,10 @@ pub fn edit_panel(
                     ui.selectable_value(&mut view.style, style, style.label());
                 }
             });
+        ui.add_enabled(
+            view.style != Style3d::Wireframe,
+            egui::Checkbox::new(&mut view.outline, t!("three_d.view.outline")),
+        );
         ui.toggle_value(&mut view.numbers, t!("three_d.view.atom_numbers"))
             .on_hover_text(t!("three_d.view.atom_numbers_tip"));
     });
@@ -399,7 +422,13 @@ impl Ink {
 }
 
 /// The viewer, with picking, the wheel, and the labels drawn over it.
-fn viewer(ui: &mut egui::Ui, doc: &mut Document, view: &mut View3d, render_state: &RenderState) {
+fn viewer(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    view: &mut View3d,
+    render_state: &RenderState,
+    out: &mut Vec<Command>,
+) {
     let job = &mut doc.three_d;
     let editable = !job.is_running();
     let Some(model) = job.shown_model() else {
@@ -407,6 +436,7 @@ fn viewer(ui: &mut egui::Ui, doc: &mut Document, view: &mut View3d, render_state
     };
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
     viewport.set_style(view.style);
+    viewport.set_outline(view.outline);
     viewport.set_background(theme::DARK_SURFACE);
     viewport.sync(Some(model));
     // With Ctrl held a drag draws the selection rectangle instead of turning the view; with
@@ -553,6 +583,69 @@ fn viewer(ui: &mut egui::Ui, doc: &mut Document, view: &mut View3d, render_state
     if editable {
         carry(doc, view.grab.as_mut(), motion, released);
         react(ui, doc, &frame, rotor, banded);
+    }
+    context_menu(ui, doc, view, &frame, out);
+}
+
+/// The menu a right click on the background opens (a right click on an atom fixes it, see
+/// [`react`]): 配座を保ったまま2Dへ.
+fn context_menu(
+    ui: &egui::Ui,
+    doc: &Document,
+    view: &mut View3d,
+    frame: &Frame3d,
+    out: &mut Vec<Command>,
+) {
+    let opened = frame.secondary == Some(Hit::Nothing);
+    if opened {
+        view.context_at = ui.input(|i| i.pointer.interact_pos());
+    }
+    let Some(at) = view.context_at else {
+        return;
+    };
+    let refusal = three_d::to_2d::availability(&doc.three_d, &doc.editor.molecule).err();
+    let shown = egui::Popup::new(
+        ui.scope_id().with("view3d_context"),
+        ui.ctx().clone(),
+        at,
+        ui.layer_id(),
+    )
+    .kind(egui::PopupKind::Menu)
+    .open_memory(opened.then_some(egui::SetOpenCommand::Bool(true)))
+    .show(|ui| {
+        conformation_to_2d_button(ui, refusal, out);
+    });
+    if shown.is_none() {
+        view.context_at = None;
+    }
+}
+
+/// 配座を保ったまま2Dへ, greyed out with the reason when it cannot be done
+/// ([`three_d::to_2d::availability`]).
+fn conformation_to_2d_button(
+    ui: &mut egui::Ui,
+    refusal: Option<three_d::to_2d::Refusal>,
+    out: &mut Vec<Command>,
+) {
+    let button = ui.add_enabled(
+        refusal.is_none(),
+        egui::Button::new(t!("three_d.to_2d.menu")),
+    );
+    if conformation_to_2d_tip(button, refusal).clicked() {
+        out.push(Command::ConformationTo2d);
+        ui.close();
+    }
+}
+
+/// A 配座を保ったまま2Dへ button's tip: why it cannot be done when it is greyed out
+/// (`refusal`), what it does otherwise. The panel's button and the toolbar's both show it.
+pub fn conformation_to_2d_tip(
+    button: egui::Response,
+    refusal: Option<three_d::to_2d::Refusal>,
+) -> egui::Response {
+    match refusal {
+        Some(why) => button.on_disabled_hover_text(why.to_string()),
+        None => button.on_hover_text(t!("three_d.to_2d.tip")),
     }
 }
 
@@ -793,7 +886,9 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
     }
 }
 
-fn history(model: &mut Model3d, edit3d: &mut three_d::Edit3d, redo: bool) {
+/// Undo (or redo) a hand edit of the 3D model, saying what was undone in the panel's report.
+/// Returns that report.
+pub fn history(model: &mut Model3d, edit3d: &mut three_d::Edit3d, redo: bool) -> String {
     let label = if redo {
         edit3d
             .redo(model)
@@ -803,10 +898,9 @@ fn history(model: &mut Model3d, edit3d: &mut three_d::Edit3d, redo: bool) {
             .undo(model)
             .map(|l| t!("three_d.view.undone", label = l))
     };
-    edit3d.report = Some((
-        label.unwrap_or_else(|| t!("three_d.view.no_history").to_owned()),
-        false,
-    ));
+    let report = label.unwrap_or_else(|| t!("three_d.view.no_history").to_owned());
+    edit3d.report = Some((report.clone(), false));
+    report
 }
 
 /// The tools for editing the model by hand, in the right panel.
@@ -1336,6 +1430,13 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
             if button.clicked() {
                 out.push(Command::SoftCore3d);
             }
+            let refusal = doc
+                .and_then(|d| three_d::to_2d::availability(&d.three_d, &d.editor.molecule).err());
+            conformation_to_2d_button(
+                ui,
+                refusal.or(doc.is_none().then_some(three_d::to_2d::Refusal::NoModel)),
+                out,
+            );
         });
     });
     if let Some(run) = doc
@@ -1667,6 +1768,8 @@ mod tests {
         view: View3d,
         doc: Document,
         time: f64,
+        /// What the viewer asked the app to do.
+        commands: Vec<Command>,
     }
 
     impl Rig {
@@ -1699,6 +1802,7 @@ mod tests {
                 view: View3d::default(),
                 doc,
                 time: 0.0,
+                commands: Vec::new(),
             };
             rig.frame(Vec::new(), egui::Modifiers::NONE);
             Some(rig)
@@ -1716,8 +1820,9 @@ mod tests {
                 ..Default::default()
             };
             let (doc, view, render_state) = (&mut self.doc, &mut self.view, &self.render_state);
+            let commands = &mut self.commands;
             let mut output = self.ctx.run_ui(raw, |ui| {
-                viewer_area(ui, "test", Some(doc), view, Some(render_state));
+                viewer_area(ui, "test", Some(doc), view, Some(render_state), commands);
             });
             output.textures_delta.clear();
             self.doc.three_d.poll();
@@ -1748,6 +1853,20 @@ mod tests {
                 modifiers,
             };
             self.frame(vec![event], modifiers);
+        }
+
+        fn right_click(&mut self, pos: Pos2) {
+            self.point(pos, egui::Modifiers::NONE);
+            for pressed in [true, false] {
+                let event = egui::Event::PointerButton {
+                    pos,
+                    button: egui::PointerButton::Secondary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                };
+                self.frame(vec![event], egui::Modifiers::NONE);
+            }
+            self.frame(Vec::new(), egui::Modifiers::NONE);
         }
 
         fn click(&mut self, atom: usize, modifiers: egui::Modifiers) {
@@ -1846,6 +1965,25 @@ mod tests {
         edit3d.redo(model).expect("redo");
         rig.frame(Vec::new(), Modifiers::NONE);
         assert_eq!(rig.drag(0, Modifiers::SHIFT), half(&rig, 0));
+    }
+
+    /// A right click on an atom fixes it, as before; one on the background opens the menu with
+    /// 配座を保ったまま2Dへ (greyed here: the model was not generated from the drawing).
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn a_right_click_on_the_background_opens_the_context_menu() {
+        let Some(mut rig) = Rig::showing(pentane()) else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let atom = rig.at(0);
+        rig.right_click(atom);
+        assert_eq!(rig.doc.three_d.edit.anchor, Some(0));
+        assert!(rig.view.context_at.is_none(), "no menu on an atom");
+        rig.right_click(Pos2::new(15.0, 15.0));
+        assert_eq!(rig.doc.three_d.edit.anchor, None);
+        assert!(rig.view.context_at.is_some(), "the menu is open");
+        assert!(rig.commands.is_empty());
     }
 
     #[test]

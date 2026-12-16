@@ -83,6 +83,7 @@ assembly_created = { one = "Created an assembly with “{name}” ({n} atom) as 
 monomer_added = { one = "Added monomer “{name}” ({n} atom)", other = "Added monomer “{name}” ({n} atoms)" }
 load_failed = "Could not read {path}: {error}"
 no_assembly_to_export = "There is no assembly to export"
+no_assembly_to_save = "There is no assembly to save"
 write_failed = "Could not export: {error}"
 # {molecules} and {atoms} are counts of the exported assembly.
 assembly_exported = "Exported to {path} (molecules: {molecules}, atoms: {atoms})"
@@ -255,6 +256,9 @@ rotate = "Rotate…"
 # Mirrors the selected part of a structure in the line of the one bond that joins it to
 # the rest (available when exactly one bond leaves the selection).
 flip = "Flip over the connecting bond"
+# Switches to the tool with which a drag turns a structure in space (as ChemDraw's 3D
+# rotation tool does); the structure stays a drawing, its projection.
+rotate_3d = "3D rotate"
 # Puts the selection in polymer brackets as a structural repeating unit.
 bracket_sru = "Enclose in brackets (repeating unit)"
 # Submenu: bracket type and shape.
@@ -310,6 +314,11 @@ redo = "Redo"
 fit = "Fit to window"
 cleanup = "Clean up"
 stop_cleanup = "Stop cleanup"
+# In the 3D and assembly views: the tooltip of "fit", and the toolbar's style list and
+# picture button.
+fit_model_tip = "Frame the whole model"
+style_tip = "Display style"
+save_image = "Save image"
 
 [fragments.source]
 # Where a listed fragment comes from (shown after its atom count)
@@ -402,6 +411,9 @@ list_last_separator = " and "
 # Between the two sentences of the summary (note the trailing space)
 sentence_separator = ". "
 kept = { one = "{n} hidden object will be kept when saving", other = "{n} hidden objects will be kept when saving" }
+# A sentence of the summary when the file has structures ChemDraw turned in 3D: their
+# atoms' depth is kept and saved, so they can be turned on with the 3D rotate tool.
+turned_3d = "structures turned in 3D can be turned further with the 3D rotate tool"
 
 [smiles.row]
 computing = "Computing…"
@@ -670,6 +682,8 @@ curly_arrow = "Curly arrow"
 fishhook_arrow = "Fish-hook arrow"
 bracket = "Bracket"
 insert_reaction_table = "Insert reaction table"
+# Tool: drag to turn the selection (or the structure dragged) in 3D, as in ChemDraw.
+rotate_3d = "3D rotate"
 # Bond tool with a bond style that has no palette button.
 bond = "Bond"
 
@@ -743,6 +757,7 @@ section_export = "Export"
 style_ball_and_stick = "Ball-and-stick"
 style_spheres = "Spheres"
 style_wireframe = "Wireframe"
+outline = "Outline"
 # Toggle button: show a number label on each atom.
 atom_numbers = "Atom numbers"
 atom_numbers_tip = "Show a number on every atom"
@@ -1589,7 +1604,9 @@ bold = "Bold"
 italic = "Italic"
 subscript = "Subscript"
 superscript = "Superscript"
-symbol_tip = "Symbol font (ChemDraw's Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+symbol_tip = "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+# Why sub-, superscript and Symbol are greyed out with only atoms' labels selected.
+not_for_labels = "Applies to texts only: atom labels keep the scripts of their formula"
 
 [text_format.target]
 # What the format bar applies to: texts created next.
@@ -1660,11 +1677,9 @@ line_color = "Line color"
 line_color_hint = "For the selected bonds"
 text_color = "Text color"
 text_color_hint = "For the selected atom labels and texts"
-apply_color = "Apply color"
 default_color = "Default color"
 line_width = "Line width"
-line_width_hint = "For the selected bonds, in points (ChemDraw's standard is 0.6 pt)"
-apply_width = "Apply width"
+line_width_hint = "For the selected bonds, in points (the default is 0.6 pt)"
 default_width = "Default width"
 shadow = "Shadow"
 # What a shadow applies to, shown at the top of the shadow submenu.
@@ -1680,7 +1695,26 @@ shadow_offset_y = "Offset Y"
 shadow_blur = "Blur"
 # Tooltip of the offset and blur fields.
 shadow_length_tip = "In drawing units: a bond is 1.5"
-shadow_apply = "Apply shadow"
+# The eyedropper button beside a color's code, and its tooltip.
+eyedropper = "Eyedropper"
+eyedropper_tip = "Pick a color from the drawing"
+# Shown under the color controls while the eyedropper waits for a click on the drawing.
+eyedropper_active = "Click the drawing to pick its color (Esc to cancel)"
+# Tooltip of the color code field; then what it says when the code does not read.
+hex = "Color code (#RRGGBB)"
+hex_invalid = "Enter a color code: #RRGGBB or #RGB"
+hex_invalid_alpha = "Enter a color code: #RRGGBB, #RGB or #RRGGBBAA"
+# Names of the hue bar and the saturation/brightness square, for screen readers.
+hue = "Hue"
+saturation_value = "Saturation and brightness"
+# The opacity of a ring fill, in percent.
+opacity = "Opacity"
+# The line width field, in points.
+width = "Width"
+# Tooltip of a number field that turns into a slider under the pointer.
+slider_tip = "Drag to adjust, click to type a value"
+# Under a color or width whose selection has several values ("mixed").
+mixed_hint = "The selection's values differ: showing the one last chosen"
 
 [format_bar]
 # The font list in the "…" menu. {font}: the current font, or "Mixed".
@@ -1803,3 +1837,17 @@ failed = "Soft-core optimization failed: {error}"
 assembly_built = "Built the assembly by soft-core optimization (E = {energy} {unit}); it opened as a new document"
 model_built = "Soft-core optimization done (E = {energy} {unit})"
 model_changed = "Soft-core optimization not applied: the 3D model has changed since it started"
+
+[three_d.to_2d]
+# 3D view (right-click on the background, the 3D menu, the panel): add the model's conformation,
+# as seen now, to the drawing as a new structure turned in 3D (it keeps its depth), beside the
+# original, which stays as it was.
+menu = "To 2D (keep conformation)"
+tip = "Add this conformation, as seen now, to the drawing as a new structure beside the original: it is its projection and keeps its depth, so the 3D rotate tool can turn it further"
+# Why it cannot be done now (tooltip of the greyed item, or the status bar).
+no_model = "There is no 3D model"
+running = "Wait until the 3D model is finished"
+not_from_drawing = "The 3D model was not generated from this drawing (or atoms were deleted from it): generate it from the drawing first"
+stale = "The drawing has changed since the 3D model was generated: regenerate it first"
+# Status bar after it. {atoms}: how many atoms the new structure has.
+done = "The 3D conformation ({atoms} atoms) was added beside the original as a new structure; turn it further with the 3D rotate tool"

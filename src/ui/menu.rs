@@ -8,11 +8,13 @@ use super::appearance::{self, Appearance};
 use super::format_bar::{self, FormatState};
 use super::icons::{self, Frame, Icon};
 use super::text_format::TextFormatBar;
+use super::viewport3d::Style3d;
 use super::{Command, ViewMode};
 use crate::i18n::Lang;
 use crate::io::Export;
 use crate::theme;
 use crate::three_d::Export3d;
+use crate::three_d::to_2d::Refusal;
 
 /// What the menus need to know about the app to grey out or tick their items.
 pub struct MenuState<'a> {
@@ -37,6 +39,19 @@ pub struct MenuState<'a> {
     /// nothing running.
     pub can_softcore_3d: bool,
     pub can_export_3d: bool,
+    /// Why the 3D model cannot be written into the drawing now (配座を保ったまま2Dへ), or `None`
+    /// when it can: it was generated from the drawing, which has not changed since.
+    pub to_2d_refusal: Option<Refusal>,
+    /// 全体表示 has something to frame: the drawing, or the model or assembly the view shows.
+    pub can_fit: bool,
+    /// The view shows a model or an assembly that can be saved as a picture.
+    pub can_save_image: bool,
+    /// How the 3D view (or, in the assembly view, the assembly) is drawn.
+    pub style_3d: Style3d,
+    /// Whether the 3D view's atoms (or, in the assembly view, the assembly's) are outlined.
+    pub outline_3d: bool,
+    /// 保存 has something to save: the document, or in the assembly view its assembly.
+    pub can_save: bool,
     /// There is a document whose assembly can be started or shown.
     pub can_create_assembly: bool,
     /// The UI language, ticked in the language menu.
@@ -45,6 +60,22 @@ pub struct MenuState<'a> {
     pub selection: Option<appearance::Selection>,
     /// What the toolbar's format section shows; `None` without a document.
     pub format: Option<FormatState>,
+}
+
+impl MenuState<'_> {
+    /// The 3D model can be written into the drawing now (see [`MenuState::to_2d_refusal`]).
+    pub fn can_conformation_to_2d(&self) -> bool {
+        self.to_2d_refusal.is_none()
+    }
+
+    /// 保存's label: in the assembly view it saves the assembly, and says so.
+    fn save_label(&self) -> &'static str {
+        if self.view.is_assembly() {
+            t!("assembly.export.save")
+        } else {
+            t!("menu.file.save")
+        }
+    }
 }
 
 /// The languages to choose from, each by its own name, the current one ticked: the 表示 menu's
@@ -91,8 +122,24 @@ pub fn menu_bar(
         ui.add_space(10.0);
 
         ui.menu_button(t!("menu.file.title"), |ui| {
-            item(ui, t!("menu.file.new"), "Ctrl+N", true, Command::New, out);
-            item(ui, t!("menu.file.open"), "Ctrl+O", true, Command::Open, out);
+            item(
+                ui,
+                state.view,
+                t!("menu.file.new"),
+                "Ctrl+N",
+                true,
+                Command::New,
+                out,
+            );
+            item(
+                ui,
+                state.view,
+                t!("menu.file.open"),
+                "Ctrl+O",
+                true,
+                Command::Open,
+                out,
+            );
             ui.add_enabled_ui(!state.recent.is_empty(), |ui| {
                 ui.menu_button(t!("menu.file.open_recent"), |ui| {
                     for path in state.recent {
@@ -104,16 +151,19 @@ pub fn menu_bar(
                 });
             });
             ui.separator();
+            // In the assembly view it is 集合体を保存, as the toolbar's Save and Ctrl+S are there.
             item(
                 ui,
-                t!("menu.file.save"),
+                state.view,
+                state.save_label(),
                 "Ctrl+S",
-                state.has_document,
+                state.can_save,
                 Command::Save,
                 out,
             );
             item(
                 ui,
+                state.view,
                 t!("menu.file.save_as"),
                 "Ctrl+Shift+S",
                 state.has_document,
@@ -134,6 +184,7 @@ pub fn menu_bar(
             ui.separator();
             item(
                 ui,
+                state.view,
                 t!("menu.file.close"),
                 "Ctrl+W",
                 state.has_document,
@@ -142,13 +193,22 @@ pub fn menu_bar(
             );
             // Quitting from a menu is desktop-only; on web there is no window to close.
             if !cfg!(target_arch = "wasm32") {
-                item(ui, t!("menu.file.quit"), "", true, Command::Quit, out);
+                item(
+                    ui,
+                    state.view,
+                    t!("menu.file.quit"),
+                    "",
+                    true,
+                    Command::Quit,
+                    out,
+                );
             }
         });
 
         ui.menu_button(t!("menu.edit.title"), |ui| {
             item(
                 ui,
+                state.view,
                 t!("menu.edit.undo"),
                 "Ctrl+Z",
                 state.can_undo,
@@ -157,6 +217,7 @@ pub fn menu_bar(
             );
             item(
                 ui,
+                state.view,
                 t!("menu.edit.redo"),
                 "Ctrl+Y",
                 state.can_redo,
@@ -166,6 +227,7 @@ pub fn menu_bar(
             ui.separator();
             item(
                 ui,
+                state.view,
                 t!("menu.edit.copy"),
                 "Ctrl+C",
                 state.has_document,
@@ -174,6 +236,7 @@ pub fn menu_bar(
             );
             item(
                 ui,
+                state.view,
                 t!("menu.edit.paste"),
                 "Ctrl+V",
                 state.has_document,
@@ -185,9 +248,10 @@ pub fn menu_bar(
         ui.menu_button(t!("menu.view.title"), |ui| {
             item(
                 ui,
+                state.view,
                 t!("menu.view.fit"),
                 "Ctrl+0",
-                state.has_document,
+                state.can_fit,
                 Command::FitView,
                 out,
             );
@@ -221,8 +285,12 @@ pub fn menu_bar(
             } else {
                 t!("menu.structure.cleanup")
             };
+            // This menu's items, the 書式 and 反応 menus' and Paste are the drawing's: `item`
+            // greys them out in the 3D and assembly views, where they would act on the hidden
+            // drawing (`ViewMode::applies`).
             item(
                 ui,
+                state.view,
                 label,
                 "",
                 state.has_document,
@@ -232,6 +300,7 @@ pub fn menu_bar(
             ui.separator();
             item(
                 ui,
+                state.view,
                 t!("menu.structure.copy_iupac"),
                 "",
                 state.has_document,
@@ -240,6 +309,7 @@ pub fn menu_bar(
             );
             item(
                 ui,
+                state.view,
                 t!("menu.structure.insert_iupac"),
                 "",
                 state.has_document,
@@ -250,6 +320,7 @@ pub fn menu_bar(
             // The shortcut is the editor's own (chembuider-rs reads it on the canvas).
             item(
                 ui,
+                state.view,
                 t!("menu.structure.rotate"),
                 "Ctrl+R",
                 state.can_rotate,
@@ -258,22 +329,35 @@ pub fn menu_bar(
             );
             item(
                 ui,
+                state.view,
                 t!("menu.structure.flip"),
                 "Ctrl+Shift+F",
                 state.can_flip,
                 Command::FlipSelection,
                 out,
             );
+            // A tool, not a one-off command: Ctrl+4 is the editor's own shortcut for it.
+            item(
+                ui,
+                state.view,
+                t!("menu.structure.rotate_3d"),
+                "Ctrl+4",
+                state.has_document,
+                Command::Rotate3dTool,
+                out,
+            );
             ui.separator();
             item(
                 ui,
+                state.view,
                 t!("menu.structure.bracket_sru"),
                 "",
                 state.has_document,
                 Command::Bracket(chembuider_rs::molecule::BracketUsage::Sru),
                 out,
             );
-            ui.add_enabled_ui(state.has_document, |ui| {
+            // Brackets and their shapes, which apply only in the drawing.
+            ui.add_enabled_ui(state.has_document && state.view.is_drawing(), |ui| {
                 ui.menu_button(t!("menu.structure.bracket_kind"), |ui| {
                     if super::palette::bracket_menu(ui, out) {
                         ui.close();
@@ -283,7 +367,10 @@ pub fn menu_bar(
         });
 
         ui.menu_button(t!("menu.format.title"), |ui| {
-            appearance::items(ui, appearance, state.selection, out);
+            // The drawing's formatting, which applies only in the drawing.
+            ui.add_enabled_ui(state.view.is_drawing(), |ui| {
+                appearance::items(ui, appearance, state.selection, out);
+            });
         });
 
         ui.menu_button(t!("menu.reaction.title"), |ui| {
@@ -299,7 +386,7 @@ pub fn menu_bar(
                 ),
                 (t!("menu.reaction.conditions_text"), Command::TextTool),
             ] {
-                item(ui, label, "", state.has_document, command, out);
+                item(ui, state.view, label, "", state.has_document, command, out);
             }
             ui.separator();
             {
@@ -322,12 +409,13 @@ pub fn menu_bar(
                         Command::ResetCurlyArrows,
                     ),
                 ] {
-                    item(ui, label, "", state.has_document, command, out);
+                    item(ui, state.view, label, "", state.has_document, command, out);
                 }
             }
             ui.separator();
             item(
                 ui,
+                state.view,
                 t!("menu.reaction.insert_table"),
                 "",
                 state.has_document,
@@ -338,6 +426,7 @@ pub fn menu_bar(
         ui.menu_button("3D", |ui| {
             item(
                 ui,
+                state.view,
                 t!("menu.three_d.generate"),
                 "",
                 state.can_generate_3d,
@@ -346,6 +435,7 @@ pub fn menu_bar(
             );
             item(
                 ui,
+                state.view,
                 t!("menu.three_d.optimize"),
                 "",
                 state.can_optimize_3d,
@@ -354,10 +444,20 @@ pub fn menu_bar(
             );
             item(
                 ui,
+                state.view,
                 t!("menu.three_d.softcore"),
                 "",
                 state.can_softcore_3d,
                 Command::SoftCore3d,
+                out,
+            );
+            item(
+                ui,
+                state.view,
+                t!("three_d.to_2d.menu"),
+                "",
+                state.can_conformation_to_2d(),
+                Command::ConformationTo2d,
                 out,
             );
             ui.add_enabled_ui(state.can_export_3d, |ui| {
@@ -379,6 +479,7 @@ pub fn menu_bar(
             });
             item(
                 ui,
+                state.view,
                 t!("menu.three_d.parameter_scan"),
                 "",
                 state.has_document,
@@ -387,6 +488,7 @@ pub fn menu_bar(
             );
             item(
                 ui,
+                state.view,
                 t!("menu.three_d.conformer_search"),
                 "",
                 state.has_document,
@@ -408,6 +510,7 @@ pub fn menu_bar(
             planned(ui, &[t!("menu.tools.periodic_table")]);
             item(
                 ui,
+                state.view,
                 t!("menu.tools.manage_fragments"),
                 "",
                 true,
@@ -417,7 +520,15 @@ pub fn menu_bar(
         });
 
         ui.menu_button(t!("menu.help.title"), |ui| {
-            item(ui, t!("menu.help.about"), "", true, Command::About, out);
+            item(
+                ui,
+                state.view,
+                t!("menu.help.about"),
+                "",
+                true,
+                Command::About,
+                out,
+            );
             ui.separator();
             let mut check = state.check_updates;
             if ui
@@ -431,9 +542,9 @@ pub fn menu_bar(
     });
 }
 
-/// The toolbar: files, undo, view and cleanup, then with the drawing the format section
-/// ([`format_bar`]), and on the right the view switch and the language. Returns where the
-/// format section is, when it is shown.
+/// The toolbar: files, undo and the view's own controls ([`toolbar_items`]: with the drawing
+/// cleanup and the format section, [`format_bar`]), and on the right the view switch and the
+/// language. Returns where the format section is, when it is shown.
 pub fn toolbar(
     ui: &mut egui::Ui,
     state: &MenuState<'_>,
@@ -457,8 +568,57 @@ pub fn toolbar(
     .inner
 }
 
-/// The toolbar's buttons from 新規 to クリーンアップ, and the format section after them (where
-/// it is returned).
+/// One of the toolbar's controls left of the language and view switch.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ToolItem {
+    New,
+    Open,
+    Save,
+    /// Undo and redo act on what the view shows: the drawing, the 3D model's edits, or the
+    /// assembly.
+    Undo,
+    Redo,
+    /// 全体表示: the drawing fitted to the canvas, or the whole model or assembly framed.
+    Fit,
+    /// The drawing's cleanup.
+    Cleanup,
+    /// How the 3D model or the assembly is drawn.
+    Style,
+    /// The atoms of the 3D model or the assembly outlined, or not.
+    Outline,
+    /// 構造最適化 of the 3D model.
+    Optimize,
+    /// 配座を保ったまま2Dへ: the 3D model written into the drawing.
+    ToTwoD,
+    /// The 3D view or the assembly saved as a PNG.
+    SaveImage,
+    /// The drawing's format section ([`format_bar`]): last, as it folds into the width left.
+    Format,
+    Separator,
+}
+
+/// The toolbar's controls in `view`, in order. The drawing's own (cleanup, the format section)
+/// are only in the drawing: in the other views they would act on the hidden drawing. There the
+/// toolbar has the view's counterparts instead.
+pub fn toolbar_items(view: ViewMode) -> &'static [ToolItem] {
+    use ToolItem::*;
+    match view {
+        ViewMode::TwoD => &[
+            New, Open, Save, Separator, Undo, Redo, Separator, Fit, Cleanup, Format,
+        ],
+        ViewMode::ThreeD => &[
+            New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Outline, Separator,
+            Optimize, ToTwoD, SaveImage,
+        ],
+        ViewMode::Assembly => &[
+            New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Outline, Separator,
+            SaveImage,
+        ],
+    }
+}
+
+/// The toolbar's controls of [`toolbar_items`] for the view, and the format section after them
+/// (where it is returned) in the drawing.
 fn left_tools(
     ui: &mut egui::Ui,
     state: &MenuState<'_>,
@@ -466,71 +626,157 @@ fn left_tools(
     appearance: &mut Appearance,
     out: &mut Vec<Command>,
 ) -> Option<egui::Rect> {
-    // The buttons' closures hold on to `out` until the end of this block.
-    {
-        let size = vec2(32.0, 32.0);
-        let mut tool = |ui: &mut egui::Ui, icon, enabled, command, tip: &str| {
-            if icons::icon_button(ui, icon, size, Frame::Flat, false, enabled, tip).clicked() {
-                out.push(command);
+    let mut format = None;
+    let size = vec2(32.0, 32.0);
+    let tool = |ui: &mut egui::Ui, icon, enabled, tip: &str| {
+        icons::icon_button(ui, icon, size, Frame::Flat, false, enabled, tip).clicked()
+    };
+    let text_button = |ui: &mut egui::Ui, text: &str, enabled: bool, tip: Option<&str>| {
+        let response = ui.add_enabled(enabled, egui::Button::new(text).min_size(vec2(0.0, 32.0)));
+        match tip {
+            Some(tip) => response.on_hover_text(tip),
+            None => response,
+        }
+        .clicked()
+    };
+    let drawing = state.view.is_drawing();
+    for &item in toolbar_items(state.view) {
+        let command = match item {
+            ToolItem::New => tool(
+                ui,
+                Icon::New,
+                true,
+                &format!("{} (Ctrl+N)", t!("toolbar.new")),
+            )
+            .then_some(Command::New),
+            ToolItem::Open => tool(
+                ui,
+                Icon::Open,
+                true,
+                &format!("{} (Ctrl+O)", t!("toolbar.open")),
+            )
+            .then_some(Command::Open),
+            // In the assembly view it saves the assembly, and says so.
+            ToolItem::Save => {
+                let label = if state.view.is_assembly() {
+                    state.save_label()
+                } else {
+                    t!("toolbar.save")
+                };
+                tool(ui, Icon::Save, state.can_save, &format!("{label} (Ctrl+S)"))
+                    .then_some(Command::Save)
+            }
+            ToolItem::Undo => tool(
+                ui,
+                Icon::Undo,
+                state.can_undo,
+                &format!("{} (Ctrl+Z)", t!("toolbar.undo")),
+            )
+            .then_some(Command::Undo),
+            ToolItem::Redo => tool(
+                ui,
+                Icon::Redo,
+                state.can_redo,
+                &format!("{} (Ctrl+Y)", t!("toolbar.redo")),
+            )
+            .then_some(Command::Redo),
+            ToolItem::Fit => {
+                // The drawing's has no tip; the views' say it frames the model.
+                let tip = (!drawing).then(|| format!("{} (Ctrl+0)", t!("toolbar.fit_model_tip")));
+                text_button(ui, t!("toolbar.fit"), state.can_fit, tip.as_deref())
+                    .then_some(Command::FitView)
+            }
+            ToolItem::Cleanup => {
+                let label = if state.cleaning {
+                    t!("toolbar.stop_cleanup")
+                } else {
+                    t!("toolbar.cleanup")
+                };
+                text_button(ui, label, state.has_document, None).then_some(Command::ToggleCleanup)
+            }
+            ToolItem::Style => style_picker(ui, state),
+            ToolItem::Outline => outline_toggle(ui, state),
+            ToolItem::Optimize => text_button(
+                ui,
+                t!("three_d.view.optimize"),
+                state.can_optimize_3d,
+                Some(t!("three_d.view.optimize_tip")),
+            )
+            .then_some(Command::Optimize3d),
+            ToolItem::ToTwoD => {
+                let button = ui.add_enabled(
+                    state.can_conformation_to_2d(),
+                    egui::Button::new(t!("three_d.to_2d.menu")).min_size(vec2(0.0, 32.0)),
+                );
+                super::view3d::conformation_to_2d_tip(button, state.to_2d_refusal)
+                    .clicked()
+                    .then_some(Command::ConformationTo2d)
+            }
+            ToolItem::SaveImage => text_button(
+                ui,
+                t!("toolbar.save_image"),
+                state.can_save_image,
+                Some(t!("three_d.view.export_image_tip")),
+            )
+            .then_some(match state.view {
+                ViewMode::Assembly => Command::AssemblyImage,
+                _ => Command::Export3dImage,
+            }),
+            ToolItem::Format => {
+                format = Some(format_bar::show(
+                    ui,
+                    state.format.as_ref(),
+                    text_bar,
+                    appearance,
+                    out,
+                ));
+                None
+            }
+            ToolItem::Separator => {
+                ui.separator();
+                None
             }
         };
-        tool(
-            ui,
-            Icon::New,
-            true,
-            Command::New,
-            &format!("{} (Ctrl+N)", t!("toolbar.new")),
-        );
-        tool(
-            ui,
-            Icon::Open,
-            true,
-            Command::Open,
-            &format!("{} (Ctrl+O)", t!("toolbar.open")),
-        );
-        tool(
-            ui,
-            Icon::Save,
-            state.has_document,
-            Command::Save,
-            &format!("{} (Ctrl+S)", t!("toolbar.save")),
-        );
-        ui.separator();
-        tool(
-            ui,
-            Icon::Undo,
-            state.can_undo,
-            Command::Undo,
-            &format!("{} (Ctrl+Z)", t!("toolbar.undo")),
-        );
-        tool(
-            ui,
-            Icon::Redo,
-            state.can_redo,
-            Command::Redo,
-            &format!("{} (Ctrl+Y)", t!("toolbar.redo")),
-        );
-        ui.separator();
-        let text_button = |ui: &mut egui::Ui, text: &str, enabled: bool| {
-            ui.add_enabled(enabled, egui::Button::new(text).min_size(vec2(0.0, 32.0)))
-                .clicked()
-        };
-        if text_button(ui, t!("toolbar.fit"), state.has_document) {
-            out.push(Command::FitView);
-        }
-        let cleanup = if state.cleaning {
-            t!("toolbar.stop_cleanup")
-        } else {
-            t!("toolbar.cleanup")
-        };
-        if text_button(ui, cleanup, state.has_document) {
-            out.push(Command::ToggleCleanup);
-        }
+        out.extend(command);
     }
-    state
-        .view
-        .is_drawing()
-        .then(|| format_bar::show(ui, state.format.as_ref(), text_bar, appearance, out))
+    format
+}
+
+/// The style the 3D model or the assembly is drawn in, as the toolbar's list.
+fn style_picker(ui: &mut egui::Ui, state: &MenuState<'_>) -> Option<Command> {
+    let mut chosen = None;
+    ui.add_enabled_ui(state.has_document, |ui| {
+        // As tall as the toolbar's buttons.
+        ui.spacing_mut().interact_size.y = 32.0;
+        egui::ComboBox::from_id_salt("toolbar_style3d")
+            .selected_text(state.style_3d.label())
+            .show_ui(ui, |ui| {
+                for style in Style3d::ALL {
+                    if ui
+                        .selectable_label(style == state.style_3d, style.label())
+                        .clicked()
+                    {
+                        chosen = Some(Command::SetStyle3d(style));
+                    }
+                }
+            })
+            .response
+            .on_hover_text(t!("toolbar.style_tip"));
+    });
+    chosen
+}
+
+/// The 3D view's (or the assembly's) outline, as the toolbar's checkbox: greyed out in
+/// wireframe, which draws no atoms to outline, as the right panel's is.
+fn outline_toggle(ui: &mut egui::Ui, state: &MenuState<'_>) -> Option<Command> {
+    let mut outline = state.outline_3d;
+    let enabled = state.has_document && state.style_3d != Style3d::Wireframe;
+    ui.add_enabled(
+        enabled,
+        egui::Checkbox::new(&mut outline, t!("three_d.view.outline")),
+    )
+    .changed()
+    .then_some(Command::SetOutline(outline))
 }
 
 /// The 2D / 3D / 集合体 segmented control.
@@ -566,8 +812,11 @@ fn view_switch(ui: &mut egui::Ui, current: ViewMode, out: &mut Vec<Command>) {
         });
 }
 
+/// A menu item giving `command`, greyed out unless `enabled` and the command applies in `view`
+/// ([`ViewMode::applies`]: the drawing's own items are greyed out in the other views).
 fn item(
     ui: &mut egui::Ui,
+    view: ViewMode,
     label: &str,
     shortcut: &str,
     enabled: bool,
@@ -575,7 +824,10 @@ fn item(
     out: &mut Vec<Command>,
 ) {
     let button = egui::Button::new(label).shortcut_text(shortcut);
-    if ui.add_enabled(enabled, button).clicked() {
+    if ui
+        .add_enabled(enabled && view.applies(&command), button)
+        .clicked()
+    {
         out.push(command);
         ui.close();
     }
@@ -588,5 +840,141 @@ fn planned(ui: &mut egui::Ui, labels: &[&str]) {
             false,
             egui::Button::new(*label).shortcut_text(t!("common.coming_soon")),
         );
+    }
+}
+
+#[cfg(test)]
+pub(crate) mod tests {
+    use super::*;
+
+    /// The drawing's own controls are only in its toolbar, the 3D and assembly views' only in
+    /// theirs; files, undo and 全体表示 are in every view's.
+    #[test]
+    fn each_view_s_toolbar_has_its_own_controls() {
+        use ToolItem::*;
+        for view in ViewMode::ALL {
+            let items = toolbar_items(view);
+            let has = |item| items.contains(&item);
+            for shared in [New, Open, Save, Undo, Redo, Fit] {
+                assert!(has(shared), "{shared:?} in {view:?}");
+            }
+            assert_eq!(has(Cleanup), view.is_drawing(), "{view:?}");
+            assert_eq!(has(Format), view.is_drawing(), "{view:?}");
+            assert_eq!(has(Style), !view.is_drawing(), "{view:?}");
+            assert_eq!(has(SaveImage), !view.is_drawing(), "{view:?}");
+            assert_eq!(has(Outline), !view.is_drawing(), "{view:?}");
+            assert_eq!(has(Optimize), view.is_3d(), "{view:?}");
+            assert_eq!(has(ToTwoD), view.is_3d(), "{view:?}");
+            // The format section folds into the width left, so it comes last.
+            if has(Format) {
+                assert_eq!(items.last(), Some(&Format));
+            }
+            assert_ne!(items.first(), Some(&Separator));
+            assert_ne!(items.last(), Some(&Separator));
+        }
+        // The drawing's toolbar is as it was.
+        assert_eq!(
+            toolbar_items(ViewMode::TwoD),
+            [
+                New, Open, Save, Separator, Undo, Redo, Separator, Fit, Cleanup, Format
+            ]
+        );
+        // The outline right after the style it goes with; 2D へ after 構造最適化.
+        assert_eq!(
+            toolbar_items(ViewMode::ThreeD),
+            [
+                New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Outline, Separator,
+                Optimize, ToTwoD, SaveImage
+            ]
+        );
+        assert_eq!(
+            toolbar_items(ViewMode::Assembly),
+            [
+                New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Outline, Separator,
+                SaveImage
+            ]
+        );
+    }
+
+    /// Every command that acts on the drawing: paste, and the 構造, 書式 and 反応 menus'
+    /// items, the tools they pick included.
+    pub(crate) fn drawing_commands() -> Vec<Command> {
+        use chembuider_rs::molecule::{ArrowKind, BracketShape, BracketUsage, CurlyKind};
+        use chembuider_rs::widget::text_format::FormatChange;
+        vec![
+            Command::Paste,
+            Command::ToggleCleanup,
+            Command::CopyIupacName,
+            Command::InsertIupacName,
+            Command::RotateSelection,
+            Command::FlipSelection,
+            Command::Rotate3dTool,
+            Command::Bracket(BracketUsage::Sru),
+            Command::BracketShape(BracketShape::Round),
+            Command::ArrowTool(ArrowKind::Reaction),
+            Command::ArrowTool(ArrowKind::Equilibrium),
+            Command::TextTool,
+            Command::CurlyTool(CurlyKind::Pair),
+            Command::CurlyTool(CurlyKind::Single),
+            Command::FlipCurlyArrows,
+            Command::ResetCurlyArrows,
+            Command::InsertReactionTable,
+            Command::FillRing([1, 2, 3, 255]),
+            Command::ClearRingFill,
+            Command::LineColor(Some([1, 2, 3, 255])),
+            Command::LineWidth(Some(2.0)),
+            Command::TextColor(Some([1, 2, 3, 255])),
+            Command::Shadow(None),
+            Command::TextFormat(FormatChange::Bold(true)),
+            Command::Live(
+                crate::ui::live::Gesture::of_field(egui::Id::unique("width"), 0.0),
+                Box::new(Command::LineWidth(Some(2.0))),
+            ),
+        ]
+    }
+
+    /// The drawing's commands do not apply outside it; the 3D style and outline only outside
+    /// it. Copy copies the 3D view in the 3D view, but not the hidden drawing from the assembly
+    /// view. Files, undo, 全体表示 and the 3D menu's work in every view.
+    #[test]
+    fn drawing_commands_apply_only_in_the_drawing() {
+        for view in ViewMode::ALL {
+            for command in drawing_commands() {
+                assert_eq!(
+                    view.applies(&command),
+                    view.is_drawing(),
+                    "{command:?} in {view:?}"
+                );
+            }
+            for command in [
+                Command::SetStyle3d(Style3d::Spheres),
+                Command::SetOutline(true),
+            ] {
+                assert_eq!(
+                    view.applies(&command),
+                    !view.is_drawing(),
+                    "{command:?} in {view:?}"
+                );
+            }
+            assert_eq!(
+                view.applies(&Command::Copy),
+                !view.is_assembly(),
+                "{view:?}"
+            );
+            for shared in [
+                Command::FitView,
+                Command::Undo,
+                Command::Save,
+                Command::SaveAs,
+                Command::Export(Export::all()[0]),
+                Command::Generate3d,
+                Command::ConformationTo2d,
+                Command::Export3dImage,
+                Command::AssemblySave,
+                Command::OpenScan,
+            ] {
+                assert!(view.applies(&shared), "{shared:?} in {view:?}");
+            }
+        }
     }
 }

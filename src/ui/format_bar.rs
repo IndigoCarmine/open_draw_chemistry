@@ -29,6 +29,16 @@ pub enum Value<T> {
     Mixed,
 }
 
+impl<T> Value<T> {
+    /// The value made by `f`, or still mixed.
+    pub fn map<U>(self, f: impl FnOnce(T) -> U) -> Value<U> {
+        match self {
+            Value::Same(value) => Value::Same(f(value)),
+            Value::Mixed => Value::Mixed,
+        }
+    }
+}
+
 impl<T: PartialEq> Value<T> {
     /// The value `values` share (`None` when there are none).
     pub fn of(values: impl IntoIterator<Item = T>) -> Option<Self> {
@@ -192,6 +202,8 @@ fn group_ui(
     changes: &mut Vec<FormatChange>,
     out: &mut Vec<Command>,
 ) {
+    // While a colour is picked from the canvas, the click there leaves the popover open.
+    let picking = appearance.picking();
     let separate = |ui: &mut Ui| {
         if !in_menu {
             ui.separator();
@@ -212,49 +224,49 @@ fn group_ui(
             let colors = state.colors;
             dropdown(
                 ui,
-                in_menu,
+                (in_menu, picking),
                 t!("format.text_color"),
                 colors.text.map(Shown::Color),
                 (colors.text.is_none()).then(|| t!("format_bar.text_color_needs")),
                 Glyph::Text,
-                |ui| appearance::text_color_items(ui, appearance, out),
+                |ui| appearance::text_color_items(ui, appearance, Some(state.selection), out),
             );
             dropdown(
                 ui,
-                in_menu,
+                (in_menu, picking),
                 t!("format.line_color"),
                 colors.line.map(Shown::Color),
                 (colors.line.is_none()).then(|| t!("format_bar.line_color_needs")),
                 Glyph::Line,
-                |ui| appearance::line_color_items(ui, appearance, out),
+                |ui| appearance::line_color_items(ui, appearance, Some(state.selection), out),
             );
             dropdown(
                 ui,
-                in_menu,
+                (in_menu, picking),
                 t!("format.line_width"),
                 colors.width.map(Shown::Width),
                 (colors.width.is_none()).then(|| t!("format_bar.line_width_needs")),
                 Glyph::Width,
-                |ui| appearance::line_width_items(ui, appearance, out),
+                |ui| appearance::line_width_items(ui, appearance, Some(state.selection), out),
             );
         }
         Group::Structure => {
             let selection = state.selection;
             dropdown(
                 ui,
-                in_menu,
+                (in_menu, picking),
                 t!("format.fill_ring"),
                 None,
                 (!selection.structure).then(|| t!("format.ring_needs_selection")),
                 Glyph::Ring,
                 |ui| {
-                    appearance::fill_ring_items(ui, appearance, out);
+                    appearance::fill_ring_items(ui, appearance, Some(state.selection), out);
                     appearance::clear_fill_item(ui, out);
                 },
             );
             dropdown(
                 ui,
-                in_menu,
+                (in_menu, picking),
                 t!("format.shadow"),
                 None,
                 None,
@@ -287,7 +299,7 @@ enum Shown {
 /// with `disabled` as the reason.
 fn dropdown(
     ui: &mut Ui,
-    in_menu: bool,
+    (in_menu, picking): (bool, bool),
     label: &str,
     value: Option<Shown>,
     disabled: Option<&str>,
@@ -297,7 +309,9 @@ fn dropdown(
     let enabled = disabled.is_none() && ui.is_enabled();
     if in_menu {
         let response = ui
-            .add_enabled_ui(enabled, |ui| appearance::submenu(ui, label, content))
+            .add_enabled_ui(enabled, |ui| {
+                appearance::submenu_picking(ui, label, picking, content)
+            })
             .response;
         if let Some(reason) = disabled {
             response.on_disabled_hover_text(reason);
@@ -356,7 +370,7 @@ fn dropdown(
         None => response.on_hover_text(shown),
     };
     egui::Popup::menu(&response)
-        .close_behavior(PopupCloseBehavior::CloseOnClickOutside)
+        .close_behavior(appearance::close_behavior(picking))
         .show(content);
 }
 
@@ -496,6 +510,23 @@ mod tests {
         let colors = Colors::of(&editor);
         assert_eq!(colors.line, None, "a lone atom has no bond selected");
         assert_eq!(colors.text, Some(Value::Mixed));
+    }
+
+    /// The ring fill is that of the rings within the selection, or holding the one atom
+    /// selected; none where the selection is on no filled ring.
+    #[test]
+    fn the_ring_fill_is_the_selection_s() {
+        let mut editor = ChemStructEditor::default();
+        let (ring, o, _) = phenol(&mut editor);
+        let green = [22, 163, 74, 90];
+        editor.molecule.set_ring_fill(ring.clone(), green);
+        assert_eq!(Colors::of(&editor).fill, None, "nothing selected");
+        editor.selected_atoms = ring.iter().copied().collect();
+        assert_eq!(Colors::of(&editor).fill, Some(Value::Same(green)));
+        editor.selected_atoms = [ring[2]].into();
+        assert_eq!(Colors::of(&editor).fill, Some(Value::Same(green)));
+        editor.selected_atoms = [o].into();
+        assert_eq!(Colors::of(&editor).fill, None);
     }
 
     /// The line widths are those of the bonds a line colour would go to.

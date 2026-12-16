@@ -16,7 +16,7 @@ use lin_alg::f32::{Vec2, Vec3};
 use moleucle_3dview_rs::{
     AdditionalRender, Atom, AtomGroup, AtomGroupRender, AtomGroupState, AtomPairRender,
     AtomPairState, Bond, Element, GpuPipeline, LodSettings, Molecule, MoleculeViewer,
-    OffscreenRenderer, PeriodicImages, RenderFrameState, RenderStyle, SharedRenderStates,
+    OffscreenRenderer, Outline, PeriodicImages, RenderFrameState, RenderStyle, SharedRenderStates,
     SimulationCellRender, SimulationCellState,
     camera::{Camera, OrbitalCamera},
     new_shared_states, set_state_by_type, vdw_radius,
@@ -82,6 +82,16 @@ impl Style3d {
         }
     }
 }
+
+/// The rim drawn around each atom when the outline is on ([`Viewport3d::set_outline`]):
+/// 1.5 logical points (egui points on screen) of near-black. It parts touching atoms and edges
+/// light atoms (hydrogen, carbon) on a light background as well as on the dark default
+/// (0.08, 0.10, 0.14), where it reads as the edge of the lit sphere it bounds.
+/// [`Viewport3d::set_outline_scale`] turns the width into pixels of the target drawn into.
+const OUTLINE: Outline = Outline {
+    width_px: 1.5,
+    color: [0.05, 0.05, 0.05],
+};
 
 /// Atom radius in ball-and-stick, as a fraction of the van der Waals radius: carbon 0.43 Å,
 /// hydrogen 0.30 Å, against the library ball-and-stick's 0.3 (0.51 Å for carbon). The sticks
@@ -252,6 +262,11 @@ pub struct Viewport3d {
     /// Frame the model on the next draw, once the view's aspect ratio is known.
     reframe: bool,
     style: Style3d,
+    /// Rim the atoms ([`OUTLINE`]); wireframe, which draws no atoms, never has one.
+    outline: bool,
+    /// The display scale of the last [`Viewport3d::show`]: the view renders at physical
+    /// pixels, so a rim given in points is this many pixels wide on screen.
+    pixels_per_point: f32,
     clear_color: [f32; 4],
     /// The [`Scene`] shown (source, revision) and the key of its colours.
     scene: Option<(u64, u64)>,
@@ -308,6 +323,8 @@ impl Viewport3d {
             shown: None,
             reframe: false,
             style: Style3d::default(),
+            outline: false,
+            pixels_per_point: 1.0,
             clear_color: [0.08, 0.10, 0.14, 1.0],
             scene: None,
             scene_colors: None,
@@ -387,12 +404,53 @@ impl Viewport3d {
         }
     }
 
+    /// The screen's directions in the scene as the camera now looks at it: what 配座を保ったまま
+    /// 2Dへ draws the model as seen through.
+    pub fn view_axes(&self) -> crate::three_d::to_2d::ViewAxes {
+        let rotation = self.camera.camera_rotation();
+        let axis = |v: Vec3| {
+            let w = rotation.rotate_vec(v);
+            [f64::from(w.x), f64::from(w.y), f64::from(w.z)]
+        };
+        // Camera space: +x right, +y up (see `project`).
+        crate::three_d::to_2d::ViewAxes {
+            right: axis(Vec3::new(1.0, 0.0, 0.0)),
+            up: axis(Vec3::new(0.0, 1.0, 0.0)),
+        }
+    }
+
     pub fn set_style(&mut self, style: Style3d) {
         if style != self.style {
             self.style = style;
             self.offscreen.set_render_style(style.render_style());
+            self.set_outline_scale(self.pixels_per_point);
             self.size_atoms();
         }
+    }
+
+    /// Draw a thin dark rim ([`OUTLINE`]) around every atom of the model, or not. Wireframe
+    /// draws no atoms and so has none; the setting is kept for the next style that does.
+    pub fn set_outline(&mut self, outline: bool) {
+        if outline != self.outline {
+            self.outline = outline;
+            self.set_outline_scale(self.pixels_per_point);
+        }
+    }
+
+    /// The rim the current style and setting draw, in logical points.
+    fn outline(&self) -> Option<Outline> {
+        (self.outline && self.style != Style3d::Wireframe).then_some(OUTLINE)
+    }
+
+    /// Hand the renderer the rim at `pixels_per_point` pixels of the render target a logical
+    /// point, so it keeps its width in points whatever the display scale or the export's
+    /// magnification.
+    fn set_outline_scale(&mut self, pixels_per_point: f32) {
+        let outline = self.outline().map(|o| Outline {
+            width_px: o.width_px * pixels_per_point,
+            ..o
+        });
+        self.offscreen.set_outline(outline);
     }
 
     /// Give the shown atoms the radii of the current style.
@@ -631,6 +689,10 @@ impl Viewport3d {
     ) -> Result<Frame3d, String> {
         let available = ui.available_size_before_wrap();
         let ppp = ui.ctx().pixels_per_point();
+        if ppp != self.pixels_per_point {
+            self.pixels_per_point = ppp;
+            self.set_outline_scale(ppp);
+        }
         // Rendered at physical resolution so the model is sharp on a scaled display.
         let width = (available.x * ppp).max(1.0) as u32;
         let height = (available.y * ppp).max(1.0) as u32;
@@ -718,10 +780,16 @@ impl Viewport3d {
         let (render_w, render_h) = (shown_w * scale * supersample, shown_h * scale * supersample);
 
         self.set_highlights(Vec::new(), Vec::new());
+        // The view is shown at physical pixels; the export draws `scale * supersample` pixels
+        // for each, so the rim widens by as much to match the screen once the supersampling is
+        // filtered down (2 × 2 at a display scale of 1.5: 1.5 pt → 9 px drawn, 4.5 px in the
+        // picture, which is twice the size of the 2.25 px rim on screen).
+        self.set_outline_scale(self.pixels_per_point * (scale * supersample) as f32);
         let rendered = self
             .render(render_state, render_w, render_h, false, [0.0; 4])
             .and_then(|()| self.offscreen.read_rgba(render_state));
-        // Back to the on-screen size whatever happened; the next frame redraws it.
+        // Back to the on-screen size and rim whatever happened; the next frame redraws it.
+        self.set_outline_scale(self.pixels_per_point);
         let _ = self
             .offscreen
             .ensure_resources(render_state, shown_w, shown_h);
@@ -1159,6 +1227,39 @@ mod tests {
                 assert_ne!(a.render_style(), b.render_style(), "{a:?} {b:?}");
             }
         }
+    }
+
+    /// The rim is given in points: the renderer gets it in pixels of its target, at the display
+    /// scale on screen and widened by an export's magnification, and only while the outline is
+    /// on and the style draws atoms.
+    #[test]
+    fn the_outline_follows_the_setting_the_style_and_the_pixel_scale() {
+        let rim = |view: &Viewport3d| view.offscreen.outline();
+        let mut view = Viewport3d::new();
+        assert_eq!(rim(&view), None);
+        view.pixels_per_point = 2.0;
+        view.set_outline(true);
+        let shown = Outline {
+            width_px: OUTLINE.width_px * 2.0,
+            ..OUTLINE
+        };
+        assert_eq!(rim(&view), Some(shown));
+        view.set_style(Style3d::Spheres);
+        assert_eq!(rim(&view), Some(shown));
+        // An export at 4 render pixels a screen pixel.
+        view.set_outline_scale(2.0 * 4.0);
+        assert_eq!(rim(&view).unwrap().width_px, OUTLINE.width_px * 8.0);
+        view.set_outline_scale(view.pixels_per_point);
+        assert_eq!(rim(&view), Some(shown));
+        // Wireframe draws no atoms to rim, and the setting comes back with the next style.
+        view.set_style(Style3d::Wireframe);
+        assert_eq!(rim(&view), None);
+        view.set_style(Style3d::BallAndStick);
+        assert_eq!(rim(&view), Some(shown));
+        view.set_outline(false);
+        assert_eq!(rim(&view), None);
+        view.set_style(Style3d::Spheres);
+        assert_eq!(rim(&view), None);
     }
 
     /// Spheres draws each atom at its van der Waals radius and ball-and-stick at the small

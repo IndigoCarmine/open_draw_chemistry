@@ -57,12 +57,19 @@ pub struct Job {
     pub solvation: Solvation,
     /// Hand edits of the model: selection, restraints and the undo history.
     pub edit: Edit3d,
-    /// The drawing (or the part of it, see [`Job::scope`]) the model was generated from, to
-    /// tell when it has since changed.
+    /// The drawing (or the part of it, see [`Job::scope`]) the model was generated from, as
+    /// chemistry and geometry ([`part::structure`]), to tell when that has since changed.
     source: Option<Molecule>,
     /// The part of the drawing the model is of: the molecules holding these atoms, or the
     /// whole drawing for `None`.
     scope: Option<Scope>,
+    /// The drawing atom each of the generated model's first atoms is (see
+    /// [`super::molfile::atom_sources`]); `None` for a model not generated from the drawing
+    /// (read from a file, say).
+    atom_sources: Option<Vec<Option<u32>>>,
+    /// The generated model's atoms and bonds as it came: [`Self::atom_sources`] holds while the
+    /// model still has them (an optimisation moves atoms; deleting some renumbers the rest).
+    generated: Option<Topology>,
     /// Where the running work's result arrives.
     result: Option<Receiver<Result<Model3d, Error>>>,
     /// The model being optimised, still shown (and restored if the optimisation fails).
@@ -71,15 +78,32 @@ pub struct Job {
     energy: Option<(u64, Receiver<Result<f64, Error>>)>,
 }
 
+/// A model's elements and bonds (each atom pair, lower index first, sorted): what stays the
+/// same while only its geometry changes.
+type Topology = (Vec<String>, Vec<(usize, usize)>);
+
+fn topology(model: &Model3d) -> Topology {
+    let mut bonds: Vec<(usize, usize)> = model
+        .bonds
+        .iter()
+        .map(|b| (b.begin.min(b.end), b.begin.max(b.end)))
+        .collect();
+    bonds.sort_unstable();
+    (
+        model.atoms.iter().map(|a| a.element.clone()).collect(),
+        bonds,
+    )
+}
+
 impl Job {
     /// A job already holding `model` (read from a file rather than generated) as the model of
-    /// `drawing`, so it is not stale until the drawing is edited.
+    /// `drawing`, so it is not stale until the drawing's structure is edited.
     pub fn with_model(model: Model3d, drawing: &Molecule) -> Self {
         Self {
             force_field: model.force_field,
             solvation: model.solvation,
             state: JobState::Done(model),
-            source: Some(drawing.clone()),
+            source: Some(part::structure(drawing, None)),
             ..Self::default()
         }
     }
@@ -117,7 +141,9 @@ impl Job {
 
     /// Whether there is a model and its part of the drawing has changed since it was
     /// generated. A model of some molecules of the drawing is compared with those molecules
-    /// as they are now, so edits to the drawing's other molecules leave it current.
+    /// as they are now, so edits to the drawing's other molecules leave it current. Only what
+    /// the model is built from counts ([`part::structure`]): restyling the drawing (colours,
+    /// line widths, shadows, ring shading, text formatting) leaves it current.
     pub fn is_stale(&self, drawing: &Molecule) -> bool {
         if self.model().is_none() {
             return false;
@@ -125,10 +151,35 @@ impl Job {
         let Some(source) = &self.source else {
             return true;
         };
-        match &self.scope {
-            None => source != drawing,
-            Some(scope) => *source != part::scoped(drawing, Some(scope)),
+        *source != part::structure(drawing, self.scope.as_deref())
+    }
+
+    /// The drawing atom each atom of the model is, by index (`None` for a hydrogen the model
+    /// added, or an atom of an abbreviation written out): while there is a model generated
+    /// from the drawing whose atoms and bonds are still the ones it was generated with.
+    /// Whether the drawing has changed since is [`Job::is_stale`]'s to say.
+    pub fn drawing_atoms(&self) -> Option<&[Option<u32>]> {
+        let model = self.model()?;
+        let sources = self.atom_sources.as_deref()?;
+        (self.generated.as_ref() == Some(&topology(model)) && sources.len() <= model.atoms.len())
+            .then_some(sources)
+    }
+
+    /// Keep the model to the molecules it was generated from as `drawing` grows beside them
+    /// (配座を保ったまま2Dへ adds its structure next to the original): a model of the whole
+    /// drawing becomes one of the molecules the drawing had (their atoms are its
+    /// [`Job::scope`]), so molecules added since are not its own and leave it current. Call it
+    /// while the model is current, with nothing added to its own molecules.
+    pub fn keep_scope(&mut self, drawing: &Molecule) {
+        let Some(source) = &self.source else {
+            return;
+        };
+        if self.scope.is_none() {
+            let mut atoms: Scope = source.atoms.iter().map(|a| a.id).collect();
+            atoms.sort_unstable();
+            self.scope = Some(atoms);
         }
+        self.source = Some(part::structure(drawing, self.scope.as_deref()));
     }
 
     /// The part of the drawing the model is of (`None`: all of it).
@@ -156,7 +207,9 @@ impl Job {
         }
         let source = part::scoped(drawing, scope.as_deref());
         let molfile = super::molfile::to_molfile(&source, config);
-        self.source = Some(source);
+        self.atom_sources = super::molfile::atom_sources(&source, config).ok();
+        self.generated = None;
+        self.source = Some(part::structure(&source, None));
         self.scope = scope;
         let molfile = match molfile {
             Ok(molfile) => molfile,
@@ -277,6 +330,7 @@ impl Job {
             }
             (Ok(model), _, _) => {
                 self.edit.reset();
+                self.generated = Some(topology(&model));
                 JobState::Done(model)
             }
             // A failed optimisation leaves the model as it was.

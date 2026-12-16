@@ -18,7 +18,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 
 # The 2D structure editor widget, reaction schemes and CDX/CDXML codecs. Pinned to a rev
 # because it is not on crates.io; it must share this app's egui version.
-chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "d7d83ff2e46be8993c34e053e468a2601d7cf5ad" }
+chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "b0d3595b11cb4788ed223ecd92cefa41cb1d3714" }
 rfd = "0.18.0"
 # The per-user config directory, where the user's own fragments are kept.
 dirs = "7.0.0"
@@ -37,7 +37,7 @@ sys-locale = "0.3.2"
 egui_system_font_provider = "0.37.0"
 
 # The 3D viewer (wgpu; the egui 0.37 port). MIT. Pinned to a rev for the same reason as above.
-moleucle_3dview_rs = { git = "https://github.com/IndigoCarmine/moleucle_3dview_rs", rev = "bfded930e4afcd69122bde95e946b04691a0090a" }
+moleucle_3dview_rs = { git = "https://github.com/IndigoCarmine/moleucle_3dview_rs", rev = "d887a73036f1d145c00f938622b3ae8bf88ef4cd" }
 # The viewer's vector types, needed to drive its camera and renderer directly.
 lin_alg = { version = "1.4.3", features = ["computer_graphics"] }
 
@@ -104,6 +104,9 @@ windows = { version = "0.62.2", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-core = "0.62.2"
+# The main window's handle, to hold its size within what the GPU can draw (see
+# `src/app/window_size.rs`). Same version eframe/winit already pull in.
+raw-window-handle = "0.6.2"
 
 # Upstream winit/egui-winit do not implement native drag-and-drop on Wayland.
 # These forks do; without them DnD silently does nothing under a Wayland session.
@@ -117,6 +120,10 @@ winresource = "0.1.34"
 # The manifest feature: the tests prove the sample manifest finds ChemDraw's objects.
 [dev-dependencies]
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80" }
+
+# The window-size test makes a window of its own (see `src/app/window_size.rs`).
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62.2", features = ["Win32_System_LibraryLoader"] }
 
 # --- cargo-bundle: drives the macOS .app built by .github/workflows/release.yml ---
 # `cargo bundle` generates Info.plist from these keys, so there is no plist to

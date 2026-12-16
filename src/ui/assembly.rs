@@ -135,6 +135,8 @@ pub enum PanelTab {
 #[serde(default)]
 pub struct AssemblyView {
     pub style: Style3d,
+    /// A thin dark rim around every atom (not in wireframe, which draws none).
+    pub outline: bool,
     pub color: ColorMode,
     pub crystal: CrystalDisplay,
     /// Which hydrogen bonds and π-stacks are drawn.
@@ -171,6 +173,13 @@ impl AssemblyView {
     pub fn free(&mut self, render_state: &RenderState) {
         if let Some(viewport) = &mut self.viewport {
             viewport.free(render_state);
+        }
+    }
+
+    /// Frame the whole assembly, as 視点をリセット does (nothing before the viewer has shown it).
+    pub fn reset_view(&mut self) {
+        if let Some(viewport) = &mut self.viewport {
+            viewport.reset_view();
         }
     }
 
@@ -423,6 +432,7 @@ fn viewer(
 ) {
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
     viewport.set_style(view.style);
+    viewport.set_outline(view.outline);
     viewport.set_background(theme::DARK_SURFACE);
 
     if let Some(pick) = view.orient.clone() {
@@ -1086,6 +1096,10 @@ fn display_tab(
                         ui.selectable_value(&mut view.style, style, style.label());
                     }
                 });
+            ui.add_enabled(
+                view.style != Style3d::Wireframe,
+                egui::Checkbox::new(&mut view.outline, t!("three_d.view.outline")),
+            );
         });
         ui.horizontal_wrapped(|ui| {
             ui.label(ink.muted(t!("assembly.view.color")));
