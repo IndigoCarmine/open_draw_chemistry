@@ -51,6 +51,14 @@ opened_projected = ". The 2D layout is a projection of the 3D coordinates (clean
 # Appended last when a 3D file was opened: it is not written back, so saving asks for a new file.
 opened_save_note = ". To save, use “Save as…” to a new file"
 saved = "Saved {name}"
+# After saving to a CDX/CDXML file that leaves parts of the document out. {items}: a list of
+# the left_out_* texts below, e.g. "the 3D model and the assembly". (The assembly is saved to
+# its own .odasm file with “Save assembly…”, so the text says “not in this file”.)
+saved_left_out = "Saved {name}. Not in this file: {items}. Save as .odchem to keep everything"
+left_out_model3d = "the 3D model"
+left_out_assembly = "the assembly"
+left_out_conformers = "the conformer search results"
+left_out_scan = "the parameter scan"
 save_failed = "Could not save: {error}"
 export_failed = "Could not export: {error}"
 exported = "Exported to {path}"

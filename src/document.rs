@@ -67,6 +67,27 @@ pub struct Document {
     pub canvas_tools: crate::ui::canvas_tools::CanvasTools,
 }
 
+/// A part of a document that a CDX/CDXML file does not hold (see [`Document::left_out_of`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LeftOut {
+    Model3d,
+    Assembly,
+    Conformers,
+    Scan,
+}
+
+impl LeftOut {
+    /// The part's name, for a list in the status bar.
+    pub fn label(self) -> &'static str {
+        match self {
+            LeftOut::Model3d => t!("app.status.left_out_model3d"),
+            LeftOut::Assembly => t!("app.status.left_out_assembly"),
+            LeftOut::Conformers => t!("app.status.left_out_conformers"),
+            LeftOut::Scan => t!("app.status.left_out_scan"),
+        }
+    }
+}
+
 /// The OLE object a document edits, and the document it is embedded in.
 #[derive(Debug, Clone, PartialEq)]
 pub struct Embedded {
@@ -392,6 +413,25 @@ impl Document {
                 .is_some_and(|e| e.changed(self.three_d.model()))
     }
 
+    /// What the document has that a file in `format` does not hold, so saving it there leaves
+    /// it out (for the status bar after saving). Nothing for a package, which holds it all. A
+    /// CDX/CDXML document's assembly is saved to an `.odasm` file of its own, but not to the
+    /// drawing's file, so it is listed.
+    pub fn left_out_of(&self, format: Format) -> Vec<LeftOut> {
+        if !Format::CHEMDRAW.contains(&format) {
+            return Vec::new();
+        }
+        [
+            (self.three_d.model().is_some(), LeftOut::Model3d),
+            (!self.assembly.is_empty(), LeftOut::Assembly),
+            (self.conformers.is_some(), LeftOut::Conformers),
+            (self.scan.is_some(), LeftOut::Scan),
+        ]
+        .into_iter()
+        .filter_map(|(has, part)| has.then_some(part))
+        .collect()
+    }
+
     /// Whether a job of this document is running that quitting would end. These results are
     /// not in the drawing, so [`Document::is_dirty`] says nothing about them.
     pub fn has_running_work(&self) -> bool {
@@ -551,6 +591,38 @@ mod tests {
             manual: vec![placed(0.0), placed(3.0)],
             ..Default::default()
         }
+    }
+
+    /// A CDX/CDXML file holds only the drawing: what else the document has is listed as left
+    /// out, in order. A package holds it all.
+    #[test]
+    fn a_chemdraw_file_leaves_out_the_3d_model_assembly_and_results() {
+        let mut doc = Document::new(&Config::default(), 1);
+        for format in Format::ALL {
+            assert!(doc.left_out_of(format).is_empty(), "a drawing alone");
+        }
+
+        let model = crate::conformer::tests::butane(crate::three_d::ForceField::Uff);
+        doc.three_d = Job::with_model(model, &doc.editor.molecule);
+        doc.assembly.replace(small_design());
+        doc.conformers = Some(crate::conformer::Run::running_for_test());
+        doc.scan = Some(crate::scan::Run::running_for_test());
+        let all = vec![
+            LeftOut::Model3d,
+            LeftOut::Assembly,
+            LeftOut::Conformers,
+            LeftOut::Scan,
+        ];
+        assert_eq!(doc.left_out_of(Format::Cdx), all);
+        assert_eq!(doc.left_out_of(Format::Cdxml), all);
+        assert!(doc.left_out_of(Format::Package).is_empty());
+
+        doc.three_d = Job::default();
+        doc.conformers = None;
+        assert_eq!(
+            doc.left_out_of(Format::Cdxml),
+            vec![LeftOut::Assembly, LeftOut::Scan]
+        );
     }
 
     fn temp_dir(name: &str) -> std::path::PathBuf {

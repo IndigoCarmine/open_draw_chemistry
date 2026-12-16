@@ -240,7 +240,7 @@ impl Loaded {
 
 /// `items` as one list in the current language: "a, b and c" in English, 「a・b・c」 in
 /// Japanese.
-fn join_list(items: &[String]) -> String {
+pub(crate) fn join_list(items: &[String]) -> String {
     match items {
         [] => String::new(),
         [only] => only.clone(),

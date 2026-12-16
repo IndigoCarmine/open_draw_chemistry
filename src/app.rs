@@ -408,7 +408,7 @@ impl OpenDrawApp {
             Ok(true) => {
                 let doc = &self.docs[index];
                 let path = doc.path.clone().expect("a saved document has a path");
-                self.status = t!("app.status.saved", name = doc.title());
+                self.status = saved_status(doc, doc.format);
                 self.remember(&path);
                 true
             }
@@ -450,7 +450,7 @@ impl OpenDrawApp {
         });
         match self.docs[index].save_as(&path, format) {
             Ok(()) => {
-                self.status = t!("app.status.saved", name = self.docs[index].title());
+                self.status = saved_status(&self.docs[index], format);
                 self.remember(&path);
                 true
             }
@@ -1633,6 +1633,25 @@ fn read_component(path: &Path) -> Result<Component, String> {
         |s| s.to_string_lossy().into_owned(),
     );
     Ok(Component::from_model(name, &model))
+}
+
+/// The status bar after `doc` was saved as `format`: that it was, and what the file leaves out
+/// (see [`Document::left_out_of`]).
+fn saved_status(doc: &Document, format: Format) -> String {
+    let left_out: Vec<String> = doc
+        .left_out_of(format)
+        .into_iter()
+        .map(|part| part.label().to_owned())
+        .collect();
+    if left_out.is_empty() {
+        t!("app.status.saved", name = doc.title())
+    } else {
+        t!(
+            "app.status.saved_left_out",
+            name = doc.title(),
+            items = io::join_list(&left_out)
+        )
+    }
 }
 
 /// What an open text box needs of the bars drawn before the canvas, after them: a press on the
