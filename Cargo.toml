@@ -108,6 +108,11 @@ raw-window-handle = "0.6.2"
 winit = { git = "https://github.com/IndigoCarmine/winit", branch = "wayland-native-dnd" }
 egui-winit = { git = "https://github.com/IndigoCarmine/egui-winit", branch = "main" }
 
+# TEMP: chembuider-rs's document tags (feat/document-objecttag), not pushed yet. Replace with a
+# rev bump of the dependency above once that branch is merged.
+[patch."https://github.com/IndigoCarmine/chembuider-rs"]
+chembuider-rs = { path = "../cb-doc-tag" }
+
 [build-dependencies]
 winresource = "0.1.34"
 

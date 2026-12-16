@@ -7,6 +7,13 @@
 //! objects the editor cannot show yet survive an open → edit → save round trip. CDXML is the same object tree written as XML, so
 //! both formats share one path.
 //!
+//! That tree cannot say everything a [`Molecule`] holds, so the file also carries the molecule
+//! itself, as JSON in a document-level object tag that ChemDraw keeps and ignores (see
+//! `io/cdx_ext.rs`).
+//! Opened here again, the file gives back exactly what was saved; once its structures, arrows
+//! or texts are edited elsewhere, it is read as any ChemDraw file is. The same goes for an
+//! object embedded in Word or PowerPoint, which is a CDX.
+//!
 //! 3D structure files (MOL2, PDB, XYZ, MOL, SDF) open too ([`Kind::Structure3d`], read by
 //! [`load_3d`]), but only as a starting point: they are not saved back to (see
 //! [`crate::three_d::read`]).
@@ -16,13 +23,14 @@ use std::path::Path;
 
 use chembuider_rs::Molecule;
 use chembuider_rs::molecule::cdx::{
-    cdxml_document, cdxml_of_document, merge_into_cdx, molecule_to_cdx_document, molecule_to_cdxml,
-    read_cdx, read_cdxml,
+    cdxml_document, merge_into_cdx, molecule_to_cdx_document, read_cdx, read_cdxml,
 };
 use chembuider_rs::molecule::cdx_codec;
 use chembuider_rs::molecule::smiles::to_smiles;
 
 use crate::three_d::read::{self as read_3d, Format3d, Opened3d};
+
+mod cdx_ext;
 
 /// A format a document can be opened from and saved to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -238,15 +246,19 @@ pub fn load(path: &Path) -> Result<Loaded, Error> {
     decode(format, &std::fs::read(path)?)
 }
 
-/// Read a document from the bytes of a file in `format`.
+/// Read a document from the bytes of a file in `format`. A file this app wrote gives back the
+/// molecule it was written from, losslessly, unless it was edited elsewhere since (see
+/// `io/cdx_ext.rs`).
 pub fn decode(format: Format, bytes: &[u8]) -> Result<Loaded, Error> {
     let unreadable = || Error::Unreadable(format);
+    let tree = match format {
+        Format::Cdx => cdx_codec::parse(bytes),
+        Format::Cdxml => cdxml_document(std::str::from_utf8(bytes).map_err(|_| unreadable())?),
+    }
+    .ok_or_else(unreadable)?;
     let original = match format {
         Format::Cdx => bytes.to_vec(),
-        Format::Cdxml => {
-            let xml = std::str::from_utf8(bytes).map_err(|_| unreadable())?;
-            cdx_codec::write(&cdxml_document(xml).ok_or_else(unreadable)?)
-        }
+        Format::Cdxml => cdx_codec::write(&tree),
     };
     let import = match format {
         Format::Cdx => read_cdx(&original),
@@ -255,8 +267,9 @@ pub fn decode(format: Format, bytes: &[u8]) -> Result<Loaded, Error> {
         Format::Cdxml => read_cdxml(std::str::from_utf8(bytes).map_err(|_| unreadable())?),
     }
     .ok_or_else(unreadable)?;
+    let molecule = cdx_ext::tagged_molecule(&tree, &import.molecule).unwrap_or(import.molecule);
     Ok(Loaded {
-        molecule: import.molecule,
+        molecule,
         original,
         other_objects: import.other_objects,
     })
@@ -273,18 +286,15 @@ pub fn load_3d(path: &Path) -> Result<Opened3d, Error> {
 }
 
 /// The file bytes of `mol` in `format`, merged into `original` (see [`Loaded::original`]) when
-/// the document came from a file.
+/// the document came from a file, with `mol` itself in the file's `ODC/Molecule` tag (see
+/// `io/cdx_ext.rs`).
 pub fn encode(format: Format, mol: &Molecule, original: Option<&[u8]>) -> Result<Vec<u8>, Error> {
-    match (format, original) {
-        (Format::Cdx, Some(original)) => Ok(merge_into_cdx(original, mol)),
-        (Format::Cdx, None) => Ok(molecule_to_cdx_document(mol)),
-        (Format::Cdxml, Some(original)) => {
-            let merged = merge_into_cdx(original, mol);
-            let doc = cdx_codec::parse(&merged).ok_or(Error::Unreadable(Format::Cdx))?;
-            Ok(cdxml_of_document(&doc).into_bytes())
-        }
-        (Format::Cdxml, None) => Ok(molecule_to_cdxml(mol).into_bytes()),
-    }
+    let standard = match original {
+        Some(original) => merge_into_cdx(original, mol),
+        None => molecule_to_cdx_document(mol),
+    };
+    let mut doc = cdx_codec::parse(&standard).ok_or(Error::Unreadable(Format::Cdx))?;
+    Ok(cdx_ext::write_tagged(format, &mut doc, mol))
 }
 
 /// Write `mol` to `path` in `format`; see [`encode`].
