@@ -20,6 +20,7 @@
 //! move a fixed atom or change a restrained length, angle or dihedral.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use molecule_optimizer_rs::Molecule;
@@ -36,12 +37,16 @@ use molecule_optimizer_rs::tasks::{Engine, JobHandle};
 use crate::three_d::geom::Vec3;
 use crate::three_d::{self, Constraint, ForceField, Model3d, Solvation};
 
+pub mod saved;
+
+pub use saved::SavedConformers;
+
 /// Two conformers closer than the RMSD threshold are the same one only if their energies are
 /// also within this (kcal/mol): minimisations of one conformer end a little apart.
 const ENERGY_TOLERANCE: f64 = 0.5;
 
 /// Where the starting geometries come from.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub enum Method {
     /// Embedded afresh with ETKDG (rings sampled too).
     #[default]
@@ -68,15 +73,19 @@ impl Method {
     }
 }
 
-/// What a search is asked to do.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// What a search is asked to do. Serialised as a package saves it (see [`saved`]); a field
+/// left out is the default's.
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub method: Method,
     /// How many starting geometries (at least 1).
     pub starts: usize,
     /// Conformers whose heavy atoms superpose within this (Å) are one.
     pub rmsd_threshold: f64,
-    /// Keep conformers at most this far (kcal/mol) above the lowest; not finite keeps all.
+    /// Keep conformers at most this far (kcal/mol) above the lowest; not finite keeps all
+    /// (written `null`, as serde_json writes it).
+    #[serde(deserialize_with = "saved::infinite_for_null")]
     pub energy_window: f64,
     pub force_field: ForceField,
     /// The solvent MMFF's charges are screened by while minimising (ignored under UFF).
@@ -130,7 +139,7 @@ impl Settings {
 }
 
 /// One conformer found: its geometry (superposed on the starting model) and energy.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Found {
     /// The starting geometry it came from.
     pub start: usize,
@@ -155,9 +164,15 @@ pub struct Progress {
 
 type Handle = JobHandle<ConformerSearchResult, ConformerSearchSnapshot>;
 
+/// Each run's [`Run::id`], counted from the start of the process.
+static RUNS: AtomicU64 = AtomicU64::new(0);
+
 /// A conformational search of one model, running or done.
 pub struct Run {
+    id: u64,
     handle: Option<Handle>,
+    /// The model's molfile the search read [`Run::mol`] from, kept for a package to save.
+    molfile: String,
     /// The structure searched (the model's, hydrogens explicit, atom order kept).
     mol: Molecule,
     /// The model's elements, to tell whether the model is still that structure.
@@ -172,7 +187,8 @@ pub struct Run {
     cancelled: bool,
     error: Option<String>,
     started: Instant,
-    finished: Option<Instant>,
+    /// How long the search took, once it has ended (the clock stops then).
+    elapsed: Option<Duration>,
     /// The snapshot version last read.
     seen: u64,
 }
@@ -220,7 +236,9 @@ impl Run {
             options,
         );
         Ok(Run {
+            id: RUNS.fetch_add(1, Ordering::Relaxed),
             handle: Some(handle),
+            molfile: model.molfile.clone(),
             mol,
             elements: model.atoms.iter().map(|a| a.element.clone()).collect(),
             settings,
@@ -231,9 +249,15 @@ impl Run {
             cancelled: false,
             error: None,
             started: Instant::now(),
-            finished: None,
+            elapsed: None,
             seen: 0,
         })
+    }
+
+    /// Which run this is: no other in the process has the same (a search opened from a file is
+    /// a run of its own).
+    pub fn id(&self) -> u64 {
+        self.id
     }
 
     pub fn is_running(&self) -> bool {
@@ -263,7 +287,7 @@ impl Run {
         };
         if handle.is_finished() {
             let handle = self.handle.take().expect("running");
-            self.finished = Some(Instant::now());
+            self.elapsed = Some(self.started.elapsed());
             match handle.wait_blocking() {
                 Ok(result) => {
                     self.cancelled = result.cancelled;
@@ -333,7 +357,7 @@ impl Run {
     pub fn progress(&self) -> Progress {
         let total = self.settings.starts.max(1);
         let done = (self.completed + self.failed).min(total);
-        let elapsed = self.finished.unwrap_or_else(Instant::now) - self.started;
+        let elapsed = self.elapsed.unwrap_or_else(|| self.started.elapsed());
         let left = (self.is_running() && done > 0 && done < total)
             .then(|| elapsed.mul_f64((total - done) as f64 / done as f64));
         Progress {
@@ -365,32 +389,33 @@ impl Run {
     /// above the lowest, the force field and the solvent (as it applied: a vacuum under UFF)
     /// as data fields.
     pub fn to_sdf(&self) -> String {
-        let lowest = self.lowest().unwrap_or(0.0);
-        let force_field = self.settings.force_field.id();
-        let solvent = self
-            .settings
-            .solvation
-            .under(self.settings.force_field)
-            .label();
-        self.conformers
-            .iter()
-            .enumerate()
-            .map(|(rank, c)| {
-                three_d::sdf_record(
-                    &self.mol,
-                    &c.coords,
-                    &[
-                        ("Conformer", (rank + 1).to_string()),
-                        ("Energy", format!("{:.4}", c.energy)),
-                        ("RelativeEnergy", format!("{:.4}", c.energy - lowest)),
-                        ("EnergyUnit", three_d::ENERGY_UNIT.to_owned()),
-                        ("ForceField", force_field.to_owned()),
-                        ("Solvent", solvent.clone()),
-                    ],
-                )
-            })
-            .collect()
+        sdf(&self.mol, &self.settings, &self.conformers)
     }
+}
+
+/// `conformers` of `mol`, found under `settings`, as one SD file (see [`Run::to_sdf`]).
+fn sdf(mol: &Molecule, settings: &Settings, conformers: &[Found]) -> String {
+    let lowest = conformers.first().map_or(0.0, |c| c.energy);
+    let force_field = settings.force_field.id();
+    let solvent = settings.solvation.under(settings.force_field).label();
+    conformers
+        .iter()
+        .enumerate()
+        .map(|(rank, c)| {
+            three_d::sdf_record(
+                mol,
+                &c.coords,
+                &[
+                    ("Conformer", (rank + 1).to_string()),
+                    ("Energy", format!("{:.4}", c.energy)),
+                    ("RelativeEnergy", format!("{:.4}", c.energy - lowest)),
+                    ("EnergyUnit", three_d::ENERGY_UNIT.to_owned()),
+                    ("ForceField", force_field.to_owned()),
+                    ("Solvent", solvent.clone()),
+                ],
+            )
+        })
+        .collect()
 }
 
 impl Drop for Run {

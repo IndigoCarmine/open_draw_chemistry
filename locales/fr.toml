@@ -273,6 +273,12 @@ saved_without_generating_3d = ". Le modèle 3D en cours de génération n’est 
 saved_before_optimizing_3d = ". Le modèle 3D est enregistré tel qu’il était avant l’optimisation en cours"
 model3d_mismatch = "les atomes du modèle 3D ne correspondent pas à son molfile"
 model3d_bad_atom = "une contrainte ou l’atome fixe désigne un atome que le modèle 3D n’a pas"
+saved_without_running_conformers = ". La recherche de conformères en cours n’est pas dans le fichier : enregistrez à nouveau une fois qu’elle est terminée"
+saved_without_running_scan = ". Le balayage de paramètres en cours n’est pas dans le fichier : enregistrez à nouveau une fois qu’il est terminé"
+unread_conformers = ". Les résultats de la recherche de conformères du fichier sont illisibles et ont été laissés de côté ({detail})"
+unread_scan = ". Le balayage de paramètres du fichier est illisible et a été laissé de côté ({detail})"
+conformers_mismatch = "les conformères ne correspondent pas à la structure recherchée"
+scan_mismatch = "les points ou les paramètres du balayage ne correspondent pas à ce qui a été balayé"
 
 [io.summary]
 editable = "Modifiables : {items}"

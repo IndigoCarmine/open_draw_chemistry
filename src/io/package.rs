@@ -12,9 +12,18 @@
 //! | `view.json` | the 2D view's zoom and pan, the view shown (2D, 3D, 集合体), the 3D camera | [`View`] |
 //! | `model3d/model.mol` | the 3D model, when there is one: its molfile | [`crate::three_d::Model3d::molfile`] |
 //! | `model3d/meta.json` | the rest of the 3D model and what it was made from | [`Saved3d::meta_json`] |
+//! | `conformers/conformers.sdf` | the last conformer search's conformers, when it has ended | [`SavedConformers::to_sdf`] |
+//! | `conformers/meta.json` | that search, all of it, as the app reads it back | [`SavedConformers::meta_json`] |
+//! | `scan/scan.json` | the last parameter scan, when it has ended: its grid, energies, relaxed structures and what was scanned | [`SavedScan::to_json`] |
 //!
 //! `drawing.cdxml` is exactly the CDXML that saving as CDXML writes, so ChemDraw opens it.
-//! `model3d/model.mol` is an MDL molfile any chemistry program reads.
+//! `model3d/model.mol` is an MDL molfile and `conformers/conformers.sdf` an SD file, which any
+//! chemistry program reads.
+//!
+//! A part every package has, or one that cannot be made again (the assembly, the 3D model),
+//! that cannot be read fails the whole file: opened without it, the next save would lose it. A
+//! calculation's results can be: one whose part cannot be read is left out and said to be
+//! (see [`Package::unread`]), and the rest of the document opens.
 //!
 //! [`Writer`] and [`Reader`] handle the archive and the manifest; [`encode`] and [`decode`]
 //! turn a [`Saving`] into bytes and the bytes into a [`Package`]. A new kind of content is a
@@ -31,6 +40,8 @@ use serde::{Deserialize, Serialize};
 
 use super::{Format, Loaded};
 use crate::assembly::Design;
+use crate::conformer::SavedConformers;
+use crate::scan::SavedScan;
 use crate::three_d::Saved3d;
 use crate::ui::ViewMode;
 use crate::ui::viewport3d::CameraState;
@@ -57,6 +68,11 @@ pub mod part {
     /// The 3D model's molfile; written with [`MODEL3D_META`] or not at all.
     pub const MODEL3D: &str = "model3d/model.mol";
     pub const MODEL3D_META: &str = "model3d/meta.json";
+    /// The conformers as an SD file, for other programs; written with [`CONFORMERS_META`],
+    /// which is what is read back.
+    pub const CONFORMERS: &str = "conformers/conformers.sdf";
+    pub const CONFORMERS_META: &str = "conformers/meta.json";
+    pub const SCAN: &str = "scan/scan.json";
 }
 
 /// Why a file could not be read as a package.
@@ -200,6 +216,10 @@ pub struct Saving<'a> {
     /// The 3D model, made against [`Saving::molecule`] (see [`Saved3d::rebase`]); `None`
     /// writes no `model3d/` parts.
     pub model3d: Option<Saved3d>,
+    /// The last conformer search, when it has ended; `None` writes no `conformers/` parts.
+    pub conformers: Option<SavedConformers>,
+    /// The last parameter scan, when it has ended; `None` writes no `scan/` part.
+    pub scan: Option<SavedScan>,
 }
 
 /// What a package holds (see [`decode`]).
@@ -213,8 +233,34 @@ pub struct Package {
     pub view: Option<View>,
     /// The 3D model; `None` when the file has none.
     pub model3d: Option<Saved3d>,
+    /// The last conformer search; `None` when the file has none, or it could not be read.
+    pub conformers: Option<SavedConformers>,
+    /// The last parameter scan; `None` when the file has none, or it could not be read.
+    pub scan: Option<SavedScan>,
+    /// The results in the file that could not be read and were left out.
+    pub unread: Vec<Unread>,
     /// The manifest as read.
     pub manifest: Manifest,
+}
+
+/// A calculation's results in a package that could not be read: the rest of the document
+/// opens without them (they can be computed again), and the status bar says so.
+#[derive(Debug, Clone, PartialEq)]
+pub enum Unread {
+    /// The conformer search, and why.
+    Conformers(String),
+    /// The parameter scan, and why.
+    Scan(String),
+}
+
+impl Unread {
+    /// What to add to the status bar's "Opened …".
+    pub fn note(&self) -> String {
+        match self {
+            Unread::Conformers(detail) => t!("io.package.unread_conformers", detail = detail),
+            Unread::Scan(detail) => t!("io.package.unread_scan", detail = detail),
+        }
+    }
 }
 
 /// Builds a package: the parts, then the manifest listing them.
@@ -300,6 +346,11 @@ impl Reader {
         read_part(&mut self.archive, name)
     }
 
+    /// Whether the archive has the part `name`.
+    pub fn has(&self, name: &str) -> bool {
+        self.archive.index_for_name(name).is_some()
+    }
+
     /// The part `name` as text; `None` when the archive has none.
     pub fn text(&mut self, name: &'static str) -> Result<Option<String>, Error> {
         self.part(name)?
@@ -367,6 +418,13 @@ pub fn encode(saving: &Saving) -> Result<Vec<u8>, super::Error> {
         writer.add(part::MODEL3D, saved.model.molfile.as_str());
         writer.add(part::MODEL3D_META, saved.meta_json());
     }
+    if let Some(saved) = &saving.conformers {
+        writer.add(part::CONFORMERS, saved.to_sdf());
+        writer.add(part::CONFORMERS_META, saved.meta_json());
+    }
+    if let Some(saved) = &saving.scan {
+        writer.add(part::SCAN, saved.to_json());
+    }
     writer.finish()
 }
 
@@ -411,11 +469,49 @@ pub fn decode(bytes: &[u8]) -> Result<Package, super::Error> {
         (None, Some(_)) => return Err(Error::MissingPart(part::MODEL3D).into()),
         (Some(_), None) => return Err(Error::MissingPart(part::MODEL3D_META).into()),
     };
+    // Results that cannot be read are left out, saying so: they can be computed again, and
+    // the document is worth opening without them. (`conformers.sdf` is not read: the meta
+    // holds the conformers at full precision.)
+    let mut unread = Vec::new();
+    let conformers = match reader.part(part::CONFORMERS_META) {
+        Ok(Some(meta)) => SavedConformers::from_meta(&meta)
+            .map_err(|detail| {
+                unread.push(Unread::Conformers(format!(
+                    "{}: {detail}",
+                    part::CONFORMERS_META
+                )))
+            })
+            .ok(),
+        Ok(None) if !reader.has(part::CONFORMERS) => None,
+        Ok(None) => {
+            unread.push(Unread::Conformers(
+                Error::MissingPart(part::CONFORMERS_META).to_string(),
+            ));
+            None
+        }
+        Err(e) => {
+            unread.push(Unread::Conformers(e.to_string()));
+            None
+        }
+    };
+    let scan = match reader.part(part::SCAN) {
+        Ok(Some(json)) => SavedScan::from_json(&json)
+            .map_err(|detail| unread.push(Unread::Scan(format!("{}: {detail}", part::SCAN))))
+            .ok(),
+        Ok(None) => None,
+        Err(e) => {
+            unread.push(Unread::Scan(e.to_string()));
+            None
+        }
+    };
     Ok(Package {
         drawing,
         assembly,
         view,
         model3d,
+        conformers,
+        scan,
+        unread,
         manifest: reader.manifest().clone(),
     })
 }
@@ -507,6 +603,8 @@ mod tests {
             assembly: None,
             view: Some(View::default()),
             model3d: None,
+            conformers: None,
+            scan: None,
         })
         .unwrap();
         let mut reader = Reader::new(bytes.clone()).unwrap();
@@ -534,6 +632,8 @@ mod tests {
             assembly: None,
             view: Some(View::default()),
             model3d: None,
+            conformers: None,
+            scan: None,
         })
         .unwrap();
         assert_eq!(bytes, again);
@@ -685,6 +785,8 @@ mod tests {
             assembly: None,
             view: None,
             model3d: Some(saved.clone()),
+            conformers: None,
+            scan: None,
         })
         .unwrap();
         let mut reader = Reader::new(bytes.clone()).unwrap();
@@ -784,6 +886,105 @@ mod tests {
         assert_eq!(back.source, None);
         assert!(back.constraints.is_empty());
         assert!(back.use_constraints && back.lock_on_set);
+    }
+
+    /// A finished conformer search and a finished relaxed scan of butane.
+    fn results() -> (SavedConformers, SavedScan, String) {
+        use crate::three_d::ForceField;
+        let model = crate::conformer::tests::butane(ForceField::Uff);
+        let settings = crate::conformer::Settings {
+            starts: 4,
+            force_field: ForceField::Uff,
+            ..Default::default()
+        };
+        let mut search = crate::conformer::Run::start(&model, settings, &[]).unwrap();
+        search.wait();
+        let scan = crate::scan::saved::tests::relaxed_butane_scan(&model);
+        (
+            search.to_saved().unwrap(),
+            scan.to_saved().unwrap(),
+            search.to_sdf(),
+        )
+    }
+
+    /// The conformer search is an SD file of its conformers, as the window saves it, and its
+    /// meta; the scan one JSON part. Both read back as saved. Version 1 readers ignore them,
+    /// so the version stays 1.
+    #[test]
+    fn results_are_parts_of_their_own() {
+        let (conformers, scan, sdf) = results();
+        let mol = ethanol();
+        let bytes = encode(&Saving {
+            molecule: &mol,
+            original: None,
+            assembly: None,
+            view: None,
+            model3d: None,
+            conformers: Some(conformers.clone()),
+            scan: Some(scan.clone()),
+        })
+        .unwrap();
+        let mut reader = Reader::new(bytes.clone()).unwrap();
+        assert_eq!(reader.manifest().version, 1);
+        assert_eq!(
+            reader.manifest().parts,
+            [
+                part::DRAWING,
+                part::CONFORMERS,
+                part::CONFORMERS_META,
+                part::SCAN
+            ]
+        );
+        let written = reader.text(part::CONFORMERS).unwrap().unwrap();
+        assert_eq!(written, sdf);
+        assert_eq!(written.matches("$$$$").count(), conformers.conformers.len());
+        let package = decode(&bytes).unwrap();
+        assert_eq!(package.conformers, Some(conformers));
+        assert_eq!(package.scan, Some(scan));
+        assert!(package.unread.is_empty());
+    }
+
+    /// Results whose parts cannot be read are left out, saying which and why, and the rest
+    /// of the document opens: they can be computed again.
+    #[test]
+    fn damaged_results_are_left_out_and_said_to_be() {
+        let package = decode(&with_parts(&[
+            (part::CONFORMERS, b"not an SD file"),
+            (part::CONFORMERS_META, b"{\"conformers\": ["),
+            (part::SCAN, b"[1, 2"),
+        ]))
+        .unwrap();
+        assert_eq!(package.drawing.molecule.atoms.len(), 3);
+        assert_eq!((package.conformers, package.scan), (None, None));
+        let [Unread::Conformers(why_conformers), Unread::Scan(why_scan)] = &package.unread[..]
+        else {
+            panic!("{:?}", package.unread);
+        };
+        assert!(
+            why_conformers.starts_with(part::CONFORMERS_META),
+            "{why_conformers}"
+        );
+        assert!(why_scan.starts_with(part::SCAN), "{why_scan}");
+        let note = package.unread[1].note();
+        assert!(note.contains(why_scan.as_str()), "{note}");
+
+        // The SD file without the meta that is read.
+        let package = decode(&with_parts(&[(part::CONFORMERS, b"")])).unwrap();
+        assert_eq!(
+            package.unread,
+            [Unread::Conformers(
+                Error::MissingPart(part::CONFORMERS_META).to_string()
+            )]
+        );
+        // The meta without the SD file (only written for other programs) reads.
+        let (conformers, ..) = results();
+        let package = decode(&with_parts(&[(
+            part::CONFORMERS_META,
+            &conformers.meta_json(),
+        )]))
+        .unwrap();
+        assert_eq!(package.conformers, Some(conformers));
+        assert!(package.unread.is_empty());
     }
 
     #[test]

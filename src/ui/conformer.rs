@@ -460,4 +460,34 @@ mod tests {
         assert!(doc.three_d.edit.can_undo());
         draw(&mut doc, &mut win);
     }
+
+    /// A search saved in a package shows again once it is opened, and a conformer clicked
+    /// there gives the model the same conformer gave before saving.
+    #[test]
+    fn a_saved_search_shows_and_applies_after_opening() {
+        let dir = std::env::temp_dir().join(format!("odc-conformer-saved-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("butane.odchem");
+        let mut doc = crate::document::tests::with_results();
+        doc.save_as(&path, crate::io::Format::Package).unwrap();
+        let mut opened = Document::from_package(
+            &Config::default(),
+            &path,
+            crate::io::package::load(&path).unwrap(),
+        );
+        let mut win = ConformerWindow {
+            open: true,
+            ..Default::default()
+        };
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            window(&ui.ctx().clone(), &mut win, Some(&mut opened));
+        });
+        output.textures_delta.clear();
+        let rank = doc.conformers.as_ref().unwrap().conformers.len() - 1;
+        assert_eq!(apply(&mut doc, rank), apply(&mut opened, rank));
+        assert_eq!(opened.three_d.model(), doc.three_d.model());
+        assert!(opened.three_d.edit.can_undo());
+        std::fs::remove_dir_all(&dir).ok();
+    }
 }

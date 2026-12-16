@@ -307,6 +307,11 @@ impl OpenDrawApp {
             }
         };
         let summary = package.drawing.summary();
+        let unread: String = package
+            .unread
+            .iter()
+            .map(io::package::Unread::note)
+            .collect();
         let doc = Document::from_package(&self.config, path, package);
         let name = doc.title();
         let view = doc.view;
@@ -316,11 +321,13 @@ impl OpenDrawApp {
             self.view = ViewMode::TwoD;
         }
         self.docs[self.active].view = self.view;
-        self.status = if summary.is_empty() {
+        let opened = if summary.is_empty() {
             t!("app.status.opened", name = name)
         } else {
             t!("app.status.opened_summary", name = name, summary = summary)
         };
+        // Results that could not be read were left out: say so.
+        self.status = opened + &unread;
     }
 
     /// Open the 3D structure file at `path`: its coordinates become the document's 3D model
@@ -408,7 +415,7 @@ impl OpenDrawApp {
             Ok(Some(saved)) => {
                 let doc = &self.docs[index];
                 let path = doc.path.clone().expect("a saved document has a path");
-                self.status = saved_status(doc, doc.format) + saved.note();
+                self.status = saved_status(doc, doc.format) + &saved.note();
                 self.remember(&path);
                 true
             }
@@ -450,7 +457,7 @@ impl OpenDrawApp {
         });
         match self.docs[index].save_as(&path, format) {
             Ok(saved) => {
-                self.status = saved_status(&self.docs[index], format) + saved.note();
+                self.status = saved_status(&self.docs[index], format) + &saved.note();
                 self.remember(&path);
                 true
             }
@@ -4252,6 +4259,61 @@ mod tests {
         app.open_path(&fake);
         assert_eq!(app.docs.len(), 3);
         assert!(app.status.contains("not a ZIP"), "{}", app.status);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Saving while a scan runs says the file is without it; opening a package whose scan
+    /// cannot be read opens the rest and says the scan was left out.
+    #[test]
+    fn results_left_out_of_a_package_are_said_to_be() {
+        let ctx = egui::Context::default();
+        let dir = std::env::temp_dir().join(format!("odc-package-results-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        app.docs[0].scan = Some(crate::scan::Run::running_for_test());
+        let path = dir.join("scanning.odchem");
+        app.docs[0].path = Some(path.clone());
+        app.run(&ctx, Command::Save);
+        assert!(
+            app.status
+                .ends_with(t!("io.package.saved_without_running_scan")),
+            "{}",
+            app.status
+        );
+        app.docs[0].scan.as_mut().unwrap().cancel();
+
+        // The same file with a scan.json that cannot be read.
+        let bytes = std::fs::read(&path).unwrap();
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for i in 0..archive.len() {
+            writer.raw_copy_file(archive.by_index(i).unwrap()).unwrap();
+        }
+        writer
+            .start_file(
+                io::package::part::SCAN,
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+        std::io::Write::write_all(&mut writer, b"{}").unwrap();
+        let damaged = dir.join("damaged.odchem");
+        std::fs::write(&damaged, writer.finish().unwrap().into_inner()).unwrap();
+        let mut app = app_with_one_untitled();
+        app.open_path(&damaged);
+        assert_eq!(app.docs.len(), 1);
+        assert!(app.docs[0].scan.is_none());
+        assert!(
+            app.status.starts_with("Opened damaged.odchem"),
+            "{}",
+            app.status
+        );
+        assert!(app.status.contains("parameter scan"), "{}", app.status);
+        assert!(
+            app.status.contains(io::package::part::SCAN),
+            "{}",
+            app.status
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 
