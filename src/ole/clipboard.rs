@@ -25,11 +25,12 @@
 
 use std::mem::ManuallyDrop;
 
+use crate::ole_server::com;
 use crate::ole_server::model3d::{self, Object3d};
 use crate::ole_server::picture::{self, Emf};
 use chembuider_rs::Molecule;
 use chembuider_rs::config::StyleConfig;
-use chembuider_rs::molecule::{cdx, image, ole};
+use chembuider_rs::molecule::{image, ole};
 use windows::Win32::Foundation::{
     CLIPBRD_E_CANT_OPEN, DATA_S_SAMEFORMATETC, DV_E_FORMATETC, DV_E_TYMED, E_INVALIDARG, E_NOTIMPL,
     E_POINTER, GlobalFree, HGLOBAL, OLE_E_ADVISENOTSUPPORTED, S_OK,
@@ -192,11 +193,22 @@ impl DataObject {
         let mut push = |format: u16, data: Data| entries.push(Entry { format, data });
 
         // ChemDraw's own order: CDX, then the object (Embed Source + Object Descriptor), then
-        // its pictures.
-        if let Some(cdx) = cdx::molecule_to_cdx_bytes(mol) {
-            push(registered("ChemDraw Interchange Format"), Data::Global(cdx));
+        // its pictures. Both hold the CDX a file is saved as, which carries the molecule itself
+        // (`crate::io`), so an object pasted into Word or PowerPoint and opened here again later
+        // loses nothing.
+        let cdx = (!mol.is_blank())
+            .then(|| crate::io::encode(crate::io::Format::Cdx, mol, None).ok())
+            .flatten();
+        if let Some(cdx) = &cdx {
+            push(
+                registered("ChemDraw Interchange Format"),
+                Data::Global(cdx.clone()),
+            );
         }
-        if let Some(embed) = ole::molecule_to_ole_embed(mol) {
+        let embed = cdx.as_deref().and_then(|cdx| {
+            com::storage_bytes(|stg| com::write_object(stg, &CHEMDRAW_CLSID, cdx)).ok()
+        });
+        if let Some(embed) = embed {
             push(
                 registered("Embed Source"),
                 Data::Storage(embed, CHEMDRAW_CLSID),
@@ -602,6 +614,43 @@ mod tests {
         let mut wrong = format_of(&object, "ChemBuilder Molecule");
         wrong.tymed = TYMED_ISTORAGE.0 as u32;
         assert_eq!(unsafe { object.QueryGetData(&wrong) }, DV_E_TYMED);
+    }
+
+    /// The CDX and the embedded object's `CONTENTS` are the CDX a file is saved as: opened here
+    /// again they give back the copied molecule exactly, a group's hydrogen and all.
+    #[test]
+    fn the_cdx_and_the_embedded_object_give_back_the_molecule() {
+        use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+        unsafe { OleInitialize(None) }.unwrap();
+        let mut mol = benzene();
+        mol.name = "phenol".to_owned();
+        let c = mol.atoms[0].id;
+        let o = mol.add_atom("O".to_owned(), [3.0, 0.0], 0);
+        let h = mol.add_atom("H".to_owned(), [4.0, 0.0], 0);
+        mol.add_bond(c, o, BondOrder::Single);
+        mol.add_bond(o, h, BondOrder::Single);
+        mol.atom_by_id_mut(h).unwrap().group_h = true;
+        let object: IDataObject =
+            DataObject::new(&mol, &StyleConfig::default(), "chembuilder-mol:{}").into();
+        let read = |cdx: &[u8]| crate::io::decode(crate::io::Format::Cdx, cdx).unwrap();
+        unsafe {
+            let mut medium = object
+                .GetData(&format_of(&object, "ChemDraw Interchange Format"))
+                .unwrap();
+            let size = GlobalSize(medium.u.hGlobal);
+            let ptr = GlobalLock(medium.u.hGlobal) as *const u8;
+            let cdx = std::slice::from_raw_parts(ptr, size).to_vec();
+            let _ = GlobalUnlock(medium.u.hGlobal);
+            ReleaseStgMedium(&mut medium);
+            // The global may be rounded up past the CDX; the reader stops at its end.
+            assert_eq!(read(&cdx).molecule, mol);
+
+            let mut medium = object.GetData(&format_of(&object, "Embed Source")).unwrap();
+            let storage = medium.u.pstg.as_ref().unwrap();
+            let contents = crate::ole::paste::structure_from_storage(storage).unwrap();
+            ReleaseStgMedium(&mut medium);
+            assert_eq!(read(&contents).molecule, mol);
+        }
     }
 
     #[test]
