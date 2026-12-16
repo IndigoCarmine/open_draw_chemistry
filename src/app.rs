@@ -428,7 +428,7 @@ impl OpenDrawApp {
 
     fn export(&mut self, export: Export) {
         let Some(doc) = self.active_doc() else { return };
-        let bytes = match io::export(export, &doc.editor.molecule) {
+        let bytes = match io::export(export, &doc.editor.molecule, &doc.editor.config.style) {
             Ok(bytes) => bytes,
             Err(e) => {
                 self.status = t!("app.status.export_failed", error = e);

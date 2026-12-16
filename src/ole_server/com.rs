@@ -1687,6 +1687,19 @@ mod tests {
         assert_eq!(now.look.style, crate::ui::viewport3d::Style3d::Wireframe);
     }
 
+    /// The server's picture of a shadowed structure (what a container shows after the object
+    /// was edited) keeps the shadow, also as the Windows metafile it converts it to.
+    #[test]
+    fn a_shadowed_structures_picture_keeps_the_shadow() {
+        let mol = crate::ole::clipboard::tests::shadowed_benzene();
+        let (emf, wmf) = crate::ole::clipboard::tests::shadow_pixels(picture(Some(&mol)));
+        assert!(emf > 2000, "{emf} grey pixels");
+        assert!(
+            (wmf as f32 / emf as f32 - 1.0).abs() < 0.15,
+            "{wmf} in the Windows metafile, {emf} in the EMF"
+        );
+    }
+
     #[test]
     fn pictures_have_a_size_and_convert_to_windows_metafiles() {
         let mut mol = Molecule::default();
