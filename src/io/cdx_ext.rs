@@ -12,7 +12,9 @@
 //!
 //! ChemDraw keeps the tag when it saves the file again and shows nothing of it. The
 //! `fingerprint` is the SHA-256 of the serde JSON of the molecule the standard reader
-//! ([`read_cdx`] / [`read_cdxml`]) gets from the file as written. On reading, the tag's molecule
+//! ([`read_cdx`] / [`read_cdxml`]) gets from the file as written, its numbers rounded to a
+//! thousandth so that other systems' maths libraries agree ([`STEPS_PER_UNIT`]). On reading, the
+//! tag's molecule
 //! is used only when the standard reader gets that same molecule again; anything else — the
 //! structures, arrows or texts edited in ChemDraw, an unknown `v`, broken JSON, a molecule
 //! whose references do not hold — falls back to the standard read, losing what a plain file
@@ -126,16 +128,77 @@ fn standard_read(format: Format, bytes: &[u8]) -> Option<Molecule> {
     .map(|import| import.molecule)
 }
 
-/// The SHA-256 of `mol`'s serde JSON, in lower-case hex. The JSON is the same for the same
-/// molecule: its fields are in declaration order and its collections are lists.
+/// How many steps a unit of the molecule's numbers is rounded to in the fingerprint: 1/1000.
+///
+/// The standard reader computes some of what it returns (a group's hydrogen, the control points
+/// of a curly arrow) with `sin`, `cos` and `atan2`, whose last bits differ between the maths
+/// libraries of operating systems. So a file written on one could fail its fingerprint on
+/// another, and quietly be read as a standard file, were the numbers hashed as they are.
+/// A thousandth of the editor's unit (whose 1.5-unit bond is 14.4 pt) is 0.0096 pt, about
+/// 3 µm on paper: well below any edit that changes the drawing, yet over a hundred times the
+/// spacing of `f32` (the type of the positions) a hundred units (960 pt, more than a page) from
+/// the origin, and far over that of the `f64` the noise starts in. (A number that falls within
+/// that noise of a half step could still round apart; with noise this small, rarely.)
+const STEPS_PER_UNIT: f64 = 1000.0;
+
+/// The SHA-256, in lower-case hex, of `mol`'s serde JSON written canonically: every
+/// non-integer number rounded to [`STEPS_PER_UNIT`] (and written as the integer count of
+/// steps), the keys of every object in sorted order. The same molecule gives the same
+/// JSON (its collections are lists), and a molecule read on another system, whose numbers
+/// differ in the last bits, the same rounded numbers.
 fn fingerprint(mol: &Molecule) -> Option<String> {
-    let json = serde_json::to_vec(mol).ok()?;
-    Some(
-        Sha256::digest(&json)
-            .iter()
-            .map(|b| format!("{b:02x}"))
-            .collect(),
-    )
+    Some(hash(&serde_json::to_value(mol).ok()?))
+}
+
+/// The SHA-256 of `json` written canonically ([`write_canonical`]), in lower-case hex.
+fn hash(json: &serde_json::Value) -> String {
+    let mut canonical = Vec::new();
+    write_canonical(json, &mut canonical);
+    Sha256::digest(&canonical)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// `value` as JSON into `out`, as [`fingerprint`] hashes it. The keys are sorted here rather
+/// than left to `serde_json::Map`, whose order depends on a cargo feature any crate in the build
+/// may turn on.
+fn write_canonical(value: &serde_json::Value, out: &mut Vec<u8>) {
+    use serde_json::Value;
+    match value {
+        Value::Number(n) if n.is_f64() => {
+            let steps = n
+                .as_f64()
+                .map_or(0, |x| (x * STEPS_PER_UNIT).round() as i64);
+            out.extend_from_slice(steps.to_string().as_bytes());
+        }
+        Value::Array(items) => {
+            out.push(b'[');
+            for (i, item) in items.iter().enumerate() {
+                if i > 0 {
+                    out.push(b',');
+                }
+                write_canonical(item, out);
+            }
+            out.push(b']');
+        }
+        Value::Object(map) => {
+            let mut entries: Vec<_> = map.iter().collect();
+            entries.sort_unstable_by(|a, b| a.0.cmp(b.0));
+            out.push(b'{');
+            for (i, (key, item)) in entries.into_iter().enumerate() {
+                if i > 0 {
+                    out.push(b',');
+                }
+                write_canonical(&Value::String(key.clone()), out);
+                out.push(b':');
+                write_canonical(item, out);
+            }
+            out.push(b'}');
+        }
+        // Null, booleans, integers and strings: as serde_json writes them, which is exact.
+        other => out.extend_from_slice(other.to_string().as_bytes()),
+    }
 }
 
 /// Whether `mol`'s references hold, as the editor keeps them: its ids name one thing each, its
@@ -507,6 +570,57 @@ mod tests {
                 assert_eq!(again, first, "{path:?}");
             }
         }
+    }
+
+    /// Noise in the last bits does not change the fingerprint; an edit does.
+    #[test]
+    fn the_fingerprint_does_not_see_noise_but_sees_a_move() {
+        let mut mol = lossless_drawing();
+        // Positions as the standard reader leaves them, off any round number.
+        for atom in &mut mol.atoms {
+            atom.pos = [atom.pos[0] + 0.123_4, atom.pos[1] - 0.432_1];
+        }
+        let base = fingerprint(&mol).unwrap();
+        // ±1e-9, below `f32` at these magnitudes, in the `f64` numbers the fingerprint rounds.
+        let mut json = serde_json::to_value(&mol).unwrap();
+        for (i, atom) in json["atoms"].as_array_mut().unwrap().iter_mut().enumerate() {
+            let noise = if i % 2 == 0 { 1e-9 } else { -1e-9 };
+            for x in atom["pos"].as_array_mut().unwrap() {
+                *x = (x.as_f64().unwrap() + noise).into();
+            }
+        }
+        assert_ne!(json, serde_json::to_value(&mol).unwrap());
+        assert_eq!(hash(&json), base);
+        // And a step of `f32` up or down in every position.
+        let mut last_bit = mol.clone();
+        for (i, atom) in last_bit.atoms.iter_mut().enumerate() {
+            atom.pos = atom.pos.map(|x| {
+                let bits = x.to_bits();
+                f32::from_bits(if i % 2 == 0 { bits + 1 } else { bits - 1 })
+            });
+        }
+        assert_ne!(last_bit, mol);
+        assert_eq!(fingerprint(&last_bit).unwrap(), base);
+        // An atom moved by 0.01 (0.096 pt) is another drawing.
+        for (i, axis) in [(0, 0), (2, 1)] {
+            let mut moved = mol.clone();
+            moved.atoms[i].pos[axis] += 0.01;
+            assert_ne!(fingerprint(&moved).unwrap(), base, "atom {i}, axis {axis}");
+        }
+    }
+
+    /// The canonical JSON does not depend on the order of an object's keys.
+    #[test]
+    fn the_canonical_json_sorts_keys_and_rounds() {
+        let write = |s: &str| {
+            let mut out = Vec::new();
+            write_canonical(&serde_json::from_str(s).unwrap(), &mut out);
+            String::from_utf8(out).unwrap()
+        };
+        assert_eq!(
+            write(r#"{"b":[1.0,-0.0004,2.0004999],"a":"x\"","c":null,"d":true,"e":-3}"#),
+            r#"{"a":"x\"","b":[1000,0,2000],"c":null,"d":true,"e":-3}"#
+        );
     }
 
     #[test]
