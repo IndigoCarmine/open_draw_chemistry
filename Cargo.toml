@@ -17,8 +17,10 @@ egui = "0.37.0"
 serde = { version = "1.0.229", features = ["derive"] }
 
 # The 2D structure editor widget, reaction schemes and CDX/CDXML codecs. Pinned to a rev
-# because it is not on crates.io; it must share this app's egui version.
-chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "b0d3595b11cb4788ed223ecd92cefa41cb1d3714" }
+# because it is not on crates.io; it must share this app's egui version. This rev is on the
+# feat/document-objecttag branch (document-level object tags, which the lossless CDX/CDXML
+# save uses) until that branch is merged.
+chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "40e238a2ae0c266b8bcbf1addb0ed330cfe6683b" }
 rfd = "0.18.0"
 # The per-user config directory, where the user's own fragments are kept.
 dirs = "7.0.0"
@@ -112,11 +114,6 @@ raw-window-handle = "0.6.2"
 [patch.crates-io]
 winit = { git = "https://github.com/IndigoCarmine/winit", branch = "wayland-native-dnd" }
 egui-winit = { git = "https://github.com/IndigoCarmine/egui-winit", branch = "main" }
-
-# TEMP: chembuider-rs's document tags (feat/document-objecttag), not pushed yet. Replace with a
-# rev bump of the dependency above once that branch is merged.
-[patch."https://github.com/IndigoCarmine/chembuider-rs"]
-chembuider-rs = { path = "../cb-doc-tag" }
 
 [build-dependencies]
 winresource = "0.1.34"
