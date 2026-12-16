@@ -1201,6 +1201,7 @@ new_text = "新しいテキスト"
 selection = "選択した文字"
 whole_text = "テキスト全体"
 selected_texts = "選択中のテキスト {n} 件"
+selected_labels = "選択中の原子ラベル {n} 件"
 
 [text_format.font]
 default = "標準フォント"

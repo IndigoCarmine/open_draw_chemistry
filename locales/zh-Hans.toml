@@ -1126,6 +1126,7 @@ new_text = "新文本"
 selection = "所选字符"
 whole_text = "整段文本"
 selected_texts = "已选中 {n} 个文本"
+selected_labels = "已选中 {n} 个原子标签"
 
 [text_format.font]
 default = "默认字体"

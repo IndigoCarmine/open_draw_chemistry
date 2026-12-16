@@ -1129,6 +1129,7 @@ new_text = "새 텍스트"
 selection = "선택한 문자"
 whole_text = "텍스트 전체"
 selected_texts = "선택한 텍스트 {n}개"
+selected_labels = "선택한 원자 레이블 {n}개"
 
 [text_format.font]
 default = "기본 글꼴"
