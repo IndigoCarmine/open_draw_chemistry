@@ -734,20 +734,57 @@ pub enum Motion {
     Turn([Vec3; 3]),
 }
 
+/// A run of moves that makes one undoable step: a drag in the viewer, or a push
+/// ([`crate::push`]) showing the structure as it goes.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LiveStep {
+    /// The edit revision the last move left. While it is still the current one the next move
+    /// joins the same history step; after anything else (an undo, say) it begins a new one.
+    step: Option<u64>,
+}
+
+impl LiveStep {
+    /// Move `model`'s atoms to `coords`, as the step called `label` this run began or as a new
+    /// one. Returns whether anything moved (the coordinates fit the model).
+    pub fn apply(
+        &mut self,
+        model: &mut Model3d,
+        edit: &mut Edit3d,
+        coords: Vec<Vec3>,
+        label: &str,
+    ) -> bool {
+        if coords.len() != model.atoms.len() {
+            return false;
+        }
+        if self.step == Some(edit.revision) {
+            edit.adjust(model, &coords);
+        } else {
+            edit.apply(model, coords, label);
+        }
+        self.step = Some(edit.revision);
+        true
+    }
+
+    /// Whether any move was made.
+    pub fn is_begun(&self) -> bool {
+        self.step.is_some()
+    }
+}
+
 /// One drag of a molecule in the viewer: the atoms it moves, and its place in the history.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MoleculeDrag {
     atoms: Vec<usize>,
-    /// The edit revision this drag's last move left. While it is still the current one the
-    /// next move joins the same history step; after anything else (an undo, say) it begins
-    /// a new one.
-    step: Option<u64>,
+    step: LiveStep,
 }
 
 impl MoleculeDrag {
     /// A drag of `atoms` (a molecule of the model, see [`separate_molecule`]).
     pub fn new(atoms: Vec<usize>) -> Self {
-        Self { atoms, step: None }
+        Self {
+            atoms,
+            step: LiveStep::default(),
+        }
     }
 
     pub fn atoms(&self) -> &[usize] {
@@ -785,19 +822,15 @@ pub fn drag_molecule(
             }
         }
     }
-    if drag.step == Some(edit.revision) {
-        edit.adjust(model, &next);
-    } else {
-        edit.apply(model, next, t!("three_d.edit.undo_move_molecule"));
-    }
-    drag.step = Some(edit.revision);
+    drag.step
+        .apply(model, edit, next, t!("three_d.edit.undo_move_molecule"));
     edit.report = None;
     true
 }
 
 /// The drag `drag` ended: report it, with the clashes the molecule's new place makes.
 pub fn finish_molecule_drag(model: &Model3d, edit: &mut Edit3d, drag: &MoleculeDrag) {
-    if drag.step.is_some() {
+    if drag.step.is_begun() {
         let text = clash_note(model, t!("three_d.edit.molecule_moved"));
         edit.report = Some((text, false));
     }

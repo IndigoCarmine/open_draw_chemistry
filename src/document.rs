@@ -73,6 +73,8 @@ pub struct Document {
     /// The last soft-core build of the 3D model or the assembly (ソフトコア最適化), running or
     /// done.
     pub softcore: Option<crate::softcore::Run>,
+    /// The push on the 3D model (外力最適化), while it runs.
+    pub push: Option<crate::push::Run>,
     /// Ctrl+V on the canvas, taken from the editor widget (see [`crate::ole::PasteShortcut`]).
     paste_shortcut: crate::ole::PasteShortcut,
     /// Ctrl+V was pressed on the canvas: the app pastes (see [`Document::take_paste_request`]).
@@ -174,6 +176,7 @@ impl Document {
             scan: None,
             conformers: None,
             softcore: None,
+            push: None,
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
@@ -206,6 +209,7 @@ impl Document {
             scan: None,
             conformers: None,
             softcore: None,
+            push: None,
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
@@ -354,6 +358,7 @@ impl Document {
             scan: None,
             conformers: None,
             softcore: None,
+            push: None,
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
@@ -561,6 +566,39 @@ impl Document {
                 .softcore
                 .as_ref()
                 .is_some_and(crate::softcore::Run::is_running)
+    }
+
+    /// Whether a push is moving the 3D model (see [`crate::push`]): the model is not to be
+    /// edited meanwhile.
+    pub fn is_pushing(&self) -> bool {
+        self.push.as_ref().is_some_and(crate::push::Run::is_running)
+    }
+
+    /// Move the 3D model to where its push has got, `coords`: the whole run is one undoable
+    /// step. Nothing moves when the model is no longer the structure pushed.
+    pub fn apply_push_frame(&mut self, coords: Vec<[f64; 3]>) {
+        let Some(run) = &mut self.push else {
+            return;
+        };
+        let Some((model, edit3d)) = self.three_d.model_and_edit() else {
+            return;
+        };
+        if run.fits(model) {
+            let label = run.kind.undo_label();
+            run.step.apply(model, edit3d, coords, label);
+        }
+    }
+
+    /// End the push at once, if one runs, keeping where the model has got (one undoable
+    /// step). The status message, when there was a push.
+    pub fn finish_push(&mut self) -> Option<String> {
+        let polled = self.push.as_mut()?.poll();
+        if let Some(coords) = polled.coords {
+            self.apply_push_frame(coords);
+        }
+        // Dropping the run stops it; what it does after this is not taken.
+        self.push = None;
+        Some(t!("three_d.push.status.stopped").to_owned())
     }
 
     /// An untitled document nobody has drawn in: opening a file replaces it.

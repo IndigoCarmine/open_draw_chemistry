@@ -996,6 +996,43 @@ clash_note = { one = "{text} ({n} atom clash: {a}···{b} {distance} Å)", othe
 stack_parallel = "Parallel"
 stack_t_shaped = "T-shaped"
 
+[three_d.push]
+# Heading of the 3D panel's section that pushes the model out of shape (外力最適化).
+section = "Push (external force)"
+# The kinds of push: blow the atoms along a direction, spin the structure, drop it onto a floor.
+dryer = "Dryer"
+dryer_tip = "Blow the selected atoms along a direction on the screen (every atom accelerated alike): they bend that way while the rest of the molecule holds it in place"
+spin = "Spin"
+spin_tip = "Spin the structure about the line of sight through its centre: the atoms are thrown out from the axis, spreading the structure across the screen"
+floor = "Floor"
+floor_tip = "Drop the atoms down the screen onto a floor they cannot pass through (a one-sided harmonic wall): the structure settles on it and lies flat"
+# Next to the dial that sets the dryer's direction.
+direction_hint = "Direction on the screen"
+direction_tip = "Click or drag to point the dryer (in steps of 15°)"
+strength = "Strength"
+strength_tip = "The force on a carbon atom (heavier atoms are pushed harder, so all are accelerated alike); it can be changed while the push runs"
+# {count}: how many atoms are selected.
+targets_selected = "Acts on the selected atoms: {count}"
+targets_all = "Acts on every atom (select atoms with Ctrl+drag to push only those)"
+select_first = "Select the atoms to blow on with Ctrl+drag or Ctrl+click"
+# Spin's centre; {atom} names an atom, such as "C3".
+centre_atom = "Centre: {atom} (the last atom picked)"
+centre_middle = "Centre: the middle of the atoms pushed (click an atom to spin about it)"
+start = "Start"
+stop = "Stop"
+stop_tip = "Stop here: the structure stays as it is now (Ctrl+Z takes the whole push back)"
+no_view = "Show the 3D view first: the push is aimed by its camera"
+# The undoable step a push makes, named in undo's tip.
+undo_dryer = "Dryer"
+undo_spin = "Spin"
+undo_floor = "Floor"
+
+# Status bar messages of a push; {kind} is its kind, {error} the reason it failed.
+[three_d.push.status]
+started = "{kind}: pushing. Turn the view to change its direction, and stop when the shape suits"
+stopped = "Push stopped: the structure stays as it is (Ctrl+Z takes it back)"
+failed = "The push failed: {error}"
+
 [three_d.job]
 generating = "Generating the 3D model…"
 optimizing = "Optimizing the structure…"

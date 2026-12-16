@@ -684,6 +684,36 @@ clash_note = { one = "{text} ({n} collisione tra atomi: {a}···{b} {distance} 
 stack_parallel = "Parallelo"
 stack_t_shaped = "A T"
 
+[three_d.push]
+section = "Forza esterna"
+dryer = "Asciugacapelli"
+dryer_tip = "Soffia gli atomi selezionati lungo una direzione dello schermo (stessa accelerazione per tutti): si piegano da quella parte mentre il resto della molecola la trattiene"
+spin = "Rotazione"
+spin_tip = "Fa ruotare la struttura attorno alla linea di vista che passa per il centro: gli atomi vengono lanciati lontano dall'asse e la struttura si allarga nel piano dello schermo"
+floor = "Pavimento"
+floor_tip = "Fa cadere gli atomi verso il basso dello schermo su un pavimento che non possono attraversare (una parete armonica da un solo lato): la struttura vi si posa e si appiattisce"
+direction_hint = "Direzione sullo schermo"
+direction_tip = "Fai clic o trascina per orientare il soffio (a passi di 15°)"
+strength = "Intensità"
+strength_tip = "La forza su un atomo di carbonio (gli atomi più pesanti sono spinti di più, quindi tutti accelerano uguale); si può cambiare mentre agisce"
+targets_selected = "Agisce sugli atomi selezionati: {count}"
+targets_all = "Agisce su tutti gli atomi (seleziona atomi con Ctrl+trascina per spingere solo quelli)"
+select_first = "Seleziona gli atomi da soffiare con Ctrl+trascina o Ctrl+clic"
+centre_atom = "Centro: {atom} (l'ultimo atomo scelto)"
+centre_middle = "Centro: il mezzo degli atomi spinti (fai clic su un atomo per ruotare attorno a esso)"
+start = "Avvia"
+stop = "Ferma"
+stop_tip = "Ferma qui: la struttura resta com'è (Ctrl+Z annulla tutta la spinta)"
+no_view = "Mostra prima la vista 3D: la sua fotocamera orienta la forza"
+undo_dryer = "Asciugacapelli"
+undo_spin = "Rotazione"
+undo_floor = "Pavimento"
+
+[three_d.push.status]
+started = "{kind}: spinta in corso. Ruota la vista per cambiare direzione e ferma quando la forma va bene"
+stopped = "Spinta fermata: la struttura resta com'è (Ctrl+Z la ripristina)"
+failed = "La spinta non è riuscita: {error}"
+
 [three_d.job]
 generating = "Generazione del modello 3D…"
 optimizing = "Ottimizzazione della struttura…"

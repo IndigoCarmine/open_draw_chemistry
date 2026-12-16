@@ -684,6 +684,36 @@ clash_note = { one = "{text} ({n} choque entre átomos: {a}···{b} {distance} 
 stack_parallel = "Paralelo"
 stack_t_shaped = "En T"
 
+[three_d.push]
+section = "Fuerza externa"
+dryer = "Secador"
+dryer_tip = "Sopla los átomos seleccionados en una dirección de la pantalla (todos con la misma aceleración): se doblan hacia allí mientras el resto de la molécula la sujeta"
+spin = "Giro"
+spin_tip = "Hace girar la estructura sobre la línea de visión que pasa por su centro: los átomos salen despedidos del eje y la estructura se extiende en el plano de la pantalla"
+floor = "Suelo"
+floor_tip = "Deja caer los átomos hacia abajo en la pantalla sobre un suelo que no pueden atravesar (una pared armónica de un solo lado): la estructura se asienta y queda plana"
+direction_hint = "Dirección en la pantalla"
+direction_tip = "Haz clic o arrastra para orientar el secador (en pasos de 15°)"
+strength = "Intensidad"
+strength_tip = "La fuerza sobre un átomo de carbono (los átomos más pesados reciben más, así que todos se aceleran igual); se puede cambiar mientras actúa"
+targets_selected = "Actúa sobre los átomos seleccionados: {count}"
+targets_all = "Actúa sobre todos los átomos (selecciona átomos con Ctrl+arrastrar para empujar solo esos)"
+select_first = "Selecciona los átomos que soplar con Ctrl+arrastrar o Ctrl+clic"
+centre_atom = "Centro: {atom} (el último átomo elegido)"
+centre_middle = "Centro: el medio de los átomos empujados (haz clic en un átomo para girar en torno a él)"
+start = "Iniciar"
+stop = "Detener"
+stop_tip = "Detener aquí: la estructura queda como está (Ctrl+Z deshace todo el empuje)"
+no_view = "Muestra primero la vista 3D: su cámara orienta la fuerza"
+undo_dryer = "Secador"
+undo_spin = "Giro"
+undo_floor = "Suelo"
+
+[three_d.push.status]
+started = "{kind}: empujando. Gira la vista para cambiar la dirección y detén cuando la forma convenga"
+stopped = "Empuje detenido: la estructura queda como está (Ctrl+Z la restaura)"
+failed = "El empuje falló: {error}"
+
 [three_d.job]
 generating = "Generando el modelo 3D…"
 optimizing = "Optimizando la estructura…"

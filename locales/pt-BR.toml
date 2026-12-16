@@ -685,6 +685,36 @@ clash_note = { one = "{text} ({n} colisão entre átomos: {a}···{b} {distance
 stack_parallel = "Paralelo"
 stack_t_shaped = "Em T"
 
+[three_d.push]
+section = "Força externa"
+dryer = "Secador"
+dryer_tip = "Sopra os átomos selecionados numa direção da tela (todos com a mesma aceleração): eles se dobram para lá enquanto o resto da molécula a segura"
+spin = "Giro"
+spin_tip = "Gira a estrutura em torno da linha de visão que passa pelo centro: os átomos são lançados para longe do eixo e a estrutura se espalha no plano da tela"
+floor = "Piso"
+floor_tip = "Deixa os átomos caírem para baixo na tela sobre um piso que não podem atravessar (uma parede harmônica de um só lado): a estrutura assenta e fica plana"
+direction_hint = "Direção na tela"
+direction_tip = "Clique ou arraste para apontar o secador (em passos de 15°)"
+strength = "Intensidade"
+strength_tip = "A força sobre um átomo de carbono (átomos mais pesados são empurrados mais, então todos aceleram igual); pode ser alterada durante a execução"
+targets_selected = "Age sobre os átomos selecionados: {count}"
+targets_all = "Age sobre todos os átomos (selecione átomos com Ctrl+arrastar para empurrar só esses)"
+select_first = "Selecione os átomos a soprar com Ctrl+arrastar ou Ctrl+clique"
+centre_atom = "Centro: {atom} (o último átomo escolhido)"
+centre_middle = "Centro: o meio dos átomos empurrados (clique num átomo para girar em torno dele)"
+start = "Iniciar"
+stop = "Parar"
+stop_tip = "Parar aqui: a estrutura fica como está (Ctrl+Z desfaz todo o empurrão)"
+no_view = "Mostre primeiro a visualização 3D: a câmera dela orienta a força"
+undo_dryer = "Secador"
+undo_spin = "Giro"
+undo_floor = "Piso"
+
+[three_d.push.status]
+started = "{kind}: empurrando. Gire a visualização para mudar a direção e pare quando a forma servir"
+stopped = "Empurrão parado: a estrutura fica como está (Ctrl+Z a restaura)"
+failed = "O empurrão falhou: {error}"
+
 [three_d.job]
 generating = "Gerando o modelo 3D…"
 optimizing = "Otimizando a estrutura…"

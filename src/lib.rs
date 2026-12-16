@@ -18,6 +18,7 @@ pub mod io;
 pub mod iupac;
 pub mod ole;
 pub mod ole_server;
+pub mod push;
 pub mod scan;
 pub mod smiles;
 pub mod softcore;

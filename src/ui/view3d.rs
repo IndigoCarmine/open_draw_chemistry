@@ -12,6 +12,12 @@
 //! for both ends) or Ctrl+drag a rectangle to select atoms for deletion; Delete removes them, or
 //! the picked atoms when none are selected. In a model of several molecules, Shift+drag one to
 //! move it against the others and Alt+drag it to turn it, as in the assembly view.
+//!
+//! The panel's 外力 section pushes the model out of shape while it relaxes ([`crate::push`]):
+//! a Dryer blows the selected atoms along a direction on the screen, Spin throws them out from
+//! the line of sight through a centre, Floor drops them down the screen onto a wall. The push
+//! follows the camera as the view turns, and the model may not be edited meanwhile; Stop
+//! keeps the shape reached, one undoable step.
 
 use egui::{Color32, Pos2, RichText, Stroke, vec2};
 use serde::{Deserialize, Serialize};
@@ -66,6 +72,8 @@ pub struct View3d {
     pub numbers: bool,
     /// Which hydrogen bonds and π-stacks are drawn.
     pub interactions: ShowInteractions,
+    /// How the next push (外力) is set up, and the running one steered.
+    pub push: crate::push::Settings,
     #[serde(skip)]
     viewport: Option<Viewport3d>,
     /// Clashes of the geometry last shown, recomputed when the atoms move.
@@ -141,6 +149,17 @@ impl View3d {
     /// before it has been shown): what 配座を保ったまま2Dへ sees the model through.
     pub fn view_axes(&self) -> Option<three_d::to_2d::ViewAxes> {
         self.viewport.as_ref().map(Viewport3d::view_axes)
+    }
+
+    /// The camera as seen from the centre of `model`, as the viewer last showed it (`None`
+    /// before it has shown one): what a push is aimed by.
+    pub fn screen_basis(&self, model: &Model3d) -> Option<ScreenBasis> {
+        let viewport = self.viewport.as_ref()?;
+        let size = viewport.shown_points()?;
+        let coords: Vec<[f64; 3]> = model.atoms.iter().map(|a| a.pos).collect();
+        let (centre, _) = three_d::push::spread(&coords, &[]);
+        let rect = egui::Rect::from_min_size(Pos2::ZERO, size);
+        Some(viewport.screen_basis(rect, centre))
     }
 
     /// Free the viewer's GPU texture (at exit).
@@ -319,7 +338,11 @@ pub fn edit_panel(
         && doc.three_d.shown_model().is_some()
     {
         section(ui, t!("three_d.view.section_edit"));
-        tools(ui, doc, view, &ink);
+        // Not while a push moves the model.
+        let pushing = doc.is_pushing();
+        ui.add_enabled_ui(!pushing, |ui| tools(ui, doc, view, &ink));
+        section(ui, t!("three_d.push.section"));
+        push_section(ui, doc, &mut view.push, &ink, out);
     }
 
     section(ui, t!("three_d.view.section_export"));
@@ -413,8 +436,10 @@ fn viewer(
     (ground, ink): (Color32, theme::OnGround),
     out: &mut Vec<Command>,
 ) {
+    // A push moves the model meanwhile: it is not edited by hand then.
+    let pushing = doc.is_pushing();
     let job = &mut doc.three_d;
-    let editable = !job.is_running();
+    let editable = !job.is_running() && !pushing;
     let Some(model) = job.shown_model() else {
         return;
     };
@@ -510,6 +535,21 @@ fn viewer(
         &clashes,
         view.numbers.then_some(ink.muted),
     );
+    // The push follows the camera, and shows where it acts.
+    if let Some(run) = doc.push.as_mut().filter(|r| r.is_running()) {
+        let coords: Vec<[f64; 3]> = model.atoms.iter().map(|a| a.pos).collect();
+        let (centre, _) = three_d::push::spread(&coords, &[]);
+        run.steer(&viewport.screen_basis(frame.rect, centre), &view.push);
+        push_overlay(
+            &ui.painter_at(frame.rect),
+            |p| viewport.project(frame.rect, p),
+            frame.rect,
+            &coords,
+            run,
+            &view.push,
+        );
+        ui.ctx().request_repaint();
+    }
     let (down, pressed) = ui.input(|i| (i.pointer.primary_down(), i.pointer.primary_pressed()));
     if !down || pressed {
         view.hover = frame.hovered;
@@ -840,6 +880,8 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
     if doc.three_d.is_running() {
         return;
     }
+    // A push stops for an undo or a deletion, which then act on the model it leaves.
+    let pushing = doc.is_pushing();
     let (redo, undo, escape, delete) = ui.input_mut(|i| {
         let redo = i.consume_shortcut(&KeyboardShortcut::new(
             Modifiers::COMMAND | Modifiers::SHIFT,
@@ -851,6 +893,9 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
             || i.consume_key(Modifiers::NONE, Key::Backspace);
         (redo, undo, escape, delete)
     });
+    if pushing && (undo || redo || delete) {
+        doc.finish_push();
+    }
     if let Some((model, edit3d)) = doc.three_d.model_and_edit() {
         if undo {
             history(model, edit3d, false);
@@ -865,6 +910,187 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
         if escape {
             edit3d.clear_picks();
             edit3d.selected.clear();
+        }
+    }
+}
+
+/// The 外力 section of the panel: the kind of push, its direction (Dryer) and strength, what it
+/// acts on, and starting and stopping it. The strength and direction steer a running push.
+fn push_section(
+    ui: &mut egui::Ui,
+    doc: &Document,
+    settings: &mut crate::push::Settings,
+    ink: &Ink,
+    out: &mut Vec<Command>,
+) {
+    use crate::three_d::push::{MIN_STRENGTH, PushKind};
+    let running = doc.is_pushing();
+    if let Some(run) = doc.push.as_ref().filter(|r| r.is_running()) {
+        // A running push keeps its kind.
+        settings.kind = run.kind;
+    }
+    ui.add_enabled_ui(!running, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            for kind in PushKind::ALL {
+                ui.selectable_value(&mut settings.kind, kind, kind.label())
+                    .on_hover_text(kind.tip());
+            }
+        });
+    });
+    let kind = settings.kind;
+    if kind == PushKind::Dryer {
+        ui.horizontal(|ui| {
+            direction_pad(ui, &mut settings.angle);
+            ui.label(ink.muted(t!("three_d.push.direction_hint")));
+        });
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.label(ink.muted(t!("three_d.push.strength")));
+        let unit = match kind {
+            PushKind::Spin => " kcal/mol/Å²",
+            PushKind::Dryer | PushKind::Floor => " kcal/mol/Å",
+        };
+        let strength = settings.strength_mut();
+        *strength = strength.clamp(MIN_STRENGTH, kind.max_strength());
+        ui.add(
+            egui::Slider::new(strength, MIN_STRENGTH..=kind.max_strength())
+                .logarithmic(true)
+                .max_decimals(1)
+                .suffix(unit),
+        )
+        .on_hover_text(t!("three_d.push.strength_tip"));
+    });
+
+    let edit3d = &doc.three_d.edit;
+    let selected = edit3d.selected.len();
+    let refusal =
+        (selected == 0 && !kind.works_on_everything()).then(|| t!("three_d.push.select_first"));
+    let targets = if selected > 0 {
+        t!("three_d.push.targets_selected", count = selected)
+    } else {
+        t!("three_d.push.targets_all").to_owned()
+    };
+    match refusal {
+        Some(why) => ui.label(RichText::new(why).size(11.0).color(ink.warn)),
+        None => ui.label(ink.muted(&targets)),
+    };
+    if kind == PushKind::Spin
+        && let Some(model) = doc.three_d.shown_model()
+    {
+        let centre = match edit3d.picked.last() {
+            Some(&atom) => t!(
+                "three_d.push.centre_atom",
+                atom = edit::atom_label(model, atom)
+            ),
+            None => t!("three_d.push.centre_middle").to_owned(),
+        };
+        ui.label(ink.muted(&centre));
+    }
+
+    ui.horizontal_wrapped(|ui| {
+        if running {
+            ui.spinner();
+            if ui
+                .button(t!("three_d.push.stop"))
+                .on_hover_text(t!("three_d.push.stop_tip"))
+                .clicked()
+            {
+                out.push(Command::StopPush);
+            }
+        } else {
+            let can = doc.three_d.model().is_some() && !doc.three_d.is_running();
+            let button = ui
+                .add_enabled(
+                    can && refusal.is_none(),
+                    egui::Button::new(t!("three_d.push.start")),
+                )
+                .on_hover_text(kind.tip());
+            let button = match refusal {
+                Some(why) => button.on_disabled_hover_text(why),
+                None => button,
+            };
+            if button.clicked() {
+                out.push(Command::StartPush);
+            }
+        }
+    });
+}
+
+/// A dial for the Dryer's direction on the screen, `angle` degrees anticlockwise from the
+/// right: a click or a drag points it at the pointer, in steps of 15°.
+fn direction_pad(ui: &mut egui::Ui, angle: &mut f64) {
+    let size = 44.0;
+    let (rect, response) = ui.allocate_exact_size(vec2(size, size), egui::Sense::click_and_drag());
+    let centre = rect.center();
+    if let Some(pointer) = response.interact_pointer_pos()
+        && (response.clicked() || response.dragged())
+    {
+        let d = pointer - centre;
+        if d.length() > 2.0 {
+            let degrees = f64::from(-d.y).atan2(f64::from(d.x)).to_degrees();
+            *angle = ((degrees / 15.0).round() * 15.0).rem_euclid(360.0);
+        }
+    }
+    let visuals = ui.style().interact(&response);
+    let painter = ui.painter_at(rect.expand(2.0));
+    let radius = size / 2.0 - 2.0;
+    painter.circle(centre, radius, visuals.bg_fill, visuals.bg_stroke);
+    let radians = angle.to_radians();
+    let tip = vec2(radians.cos() as f32, -radians.sin() as f32) * (radius - 4.0);
+    painter.arrow(centre - tip * 0.6, tip * 1.6, Stroke::new(2.0, PUSH_STROKE));
+    response.on_hover_text(t!("three_d.push.direction_tip"));
+}
+
+/// The push's own colour in the viewer, on any background.
+const PUSH_STROKE: Color32 = Color32::from_rgb(0x4F, 0xD8, 0xC4);
+
+/// Where the running push acts, drawn over the viewer in `rect`: the Dryer's direction as an
+/// arrow from the atoms it blows on, Spin's axis as a ring turning about its centre, Floor's
+/// wall as a line across the view with the ground below it shaded.
+fn push_overlay(
+    painter: &egui::Painter,
+    project: impl Fn([f64; 3]) -> Option<Pos2>,
+    rect: egui::Rect,
+    coords: &[[f64; 3]],
+    run: &crate::push::Run,
+    settings: &crate::push::Settings,
+) {
+    use crate::three_d::push::Pull;
+    let stroke = Stroke::new(2.5, PUSH_STROKE);
+    match run.params().pull {
+        Pull::Dryer { .. } => {
+            let (centre, _) = three_d::push::spread(coords, &run.pushed);
+            let Some(from) = project(centre) else {
+                return;
+            };
+            let [x, y] = settings.screen_direction();
+            painter.arrow(from, vec2(x as f32, -y as f32) * 60.0, stroke);
+        }
+        Pull::Spin { centre, .. } => {
+            let Some(at) = project(centre) else {
+                return;
+            };
+            let radius = 22.0;
+            painter.circle_stroke(at, radius, stroke);
+            painter.circle_filled(at, 3.0, PUSH_STROKE);
+            // The way it turns: an arrowhead on top of the ring, pointing left.
+            let top = at - vec2(0.0, radius);
+            painter.arrow(top + vec2(6.0, 0.0), vec2(-10.0, 0.0), stroke);
+        }
+        Pull::Floor { .. } => {
+            let Some((point, _)) = run.params().pull.wall() else {
+                return;
+            };
+            let Some(at) = project(point) else {
+                return;
+            };
+            let y = at.y.clamp(rect.top(), rect.bottom());
+            painter.rect_filled(
+                egui::Rect::from_min_max(egui::pos2(rect.left(), y), rect.right_bottom()),
+                0.0,
+                PUSH_STROKE.gamma_multiply(0.12),
+            );
+            painter.hline(rect.x_range(), y, stroke);
         }
     }
 }

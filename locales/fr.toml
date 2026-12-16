@@ -681,6 +681,36 @@ clash_note = { one = "{text} ({n} conflit stérique : {a}···{b} {distance} �
 stack_parallel = "Parallèle"
 stack_t_shaped = "En T"
 
+[three_d.push]
+section = "Force externe"
+dryer = "Sèche-cheveux"
+dryer_tip = "Souffle les atomes sélectionnés dans une direction de l'écran (même accélération pour tous) : ils se plient de ce côté tandis que le reste de la molécule la retient"
+spin = "Rotation"
+spin_tip = "Fait tourner la structure autour de l'axe de visée passant par son centre : les atomes sont projetés loin de l'axe et la structure s'étale dans le plan de l'écran"
+floor = "Sol"
+floor_tip = "Fait tomber les atomes vers le bas de l'écran sur un sol infranchissable (un mur harmonique d'un seul côté) : la structure s'y pose et s'aplatit"
+direction_hint = "Direction à l'écran"
+direction_tip = "Cliquer ou faire glisser pour orienter le souffle (par pas de 15°)"
+strength = "Intensité"
+strength_tip = "La force sur un atome de carbone (les atomes plus lourds sont poussés plus fort, tous ont donc la même accélération) ; modifiable pendant la poussée"
+targets_selected = "Agit sur les atomes sélectionnés : {count}"
+targets_all = "Agit sur tous les atomes (sélectionnez des atomes avec Ctrl+glisser pour ne pousser qu'eux)"
+select_first = "Sélectionnez les atomes à souffler avec Ctrl+glisser ou Ctrl+clic"
+centre_atom = "Centre : {atom} (le dernier atome choisi)"
+centre_middle = "Centre : le milieu des atomes poussés (cliquez sur un atome pour tourner autour de lui)"
+start = "Démarrer"
+stop = "Arrêter"
+stop_tip = "Arrêter ici : la structure reste telle quelle (Ctrl+Z annule toute la poussée)"
+no_view = "Affichez d'abord la vue 3D : sa caméra oriente la force"
+undo_dryer = "Sèche-cheveux"
+undo_spin = "Rotation"
+undo_floor = "Sol"
+
+[three_d.push.status]
+started = "{kind} : poussée en cours. Tournez la vue pour changer la direction, et arrêtez quand la forme convient"
+stopped = "Poussée arrêtée : la structure reste telle quelle (Ctrl+Z la rétablit)"
+failed = "La poussée a échoué : {error}"
+
 [three_d.job]
 generating = "Génération du modèle 3D…"
 optimizing = "Optimisation de la structure…"

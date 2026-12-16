@@ -248,6 +248,11 @@ pub enum Command {
     SoftCoreAssembly,
     /// Stop the active document's soft-core build.
     CancelSoftCore,
+    /// Start pushing the active document's 3D model as the panel is set (外力最適化: see
+    /// [`crate::push`]).
+    StartPush,
+    /// Stop the push: the model stays as it has got.
+    StopPush,
     /// 環を塗りつぶす: fill the rings of the selection with this colour (straight RGBA).
     FillRing([u8; 4]),
     /// 塗りつぶしを解除: remove the ring fills of the selection.

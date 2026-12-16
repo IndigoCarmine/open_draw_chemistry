@@ -5,6 +5,7 @@
 //! (see [`super::job`]).
 
 use std::ops::ControlFlow;
+use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use molecule_optimizer_rs::calc::assembly::geometric_schedule;
@@ -18,6 +19,7 @@ use molecule_optimizer_rs::io::{self, Format};
 use molecule_optimizer_rs::optim::{self, IterationInfo, MinimizeOptions, MinimizeStatus};
 use molecule_optimizer_rs::{BondOrder, Molecule};
 
+use super::push::{Params as PushParams, Targets};
 use super::{Atom3d, Bond3d, Constraint, Error, Export3d, ForceField, Model3d, Solvation};
 
 /// The embedding seeds tried in turn until one gives a usable model.
@@ -516,6 +518,119 @@ pub(crate) fn descend(field: &dyn Field, pos: &mut [f64], steps: u32) -> u32 {
     };
     let done = optim::minimize_with(field, pos, &options, false, &mut optim::NoObserver);
     (done.iterations as u32).max(1)
+}
+
+/// A force field with a push ([`super::push`]) on top: the push is read anew at every
+/// evaluation, so a change made while the run goes on takes at once.
+struct Pushed<'a> {
+    inner: Box<dyn Field>,
+    targets: Targets,
+    params: &'a Mutex<PushParams>,
+}
+
+impl Pushed<'_> {
+    fn params(&self) -> PushParams {
+        *self.params.lock().unwrap_or_else(|e| e.into_inner())
+    }
+}
+
+impl Field for Pushed<'_> {
+    fn dimension(&self) -> usize {
+        self.inner.dimension()
+    }
+
+    fn num_points(&self) -> usize {
+        self.inner.num_points()
+    }
+
+    fn energy(&self, pos: &[f64]) -> f64 {
+        self.inner.energy(pos) + self.targets.energy(&self.params(), pos, None)
+    }
+
+    fn energy_grad(&self, pos: &[f64], grad: &mut [f64]) -> f64 {
+        let own = self.inner.energy_grad(pos, grad);
+        own + self.targets.energy(&self.params(), pos, Some(grad))
+    }
+
+    fn fixed_points(&self) -> &[usize] {
+        self.inner.fixed_points()
+    }
+
+    fn on_accepted_step(&self, pos: &[f64]) {
+        self.inner.on_accepted_step(pos);
+    }
+
+    fn max_point_step(&self) -> Option<f64> {
+        self.inner.max_point_step()
+    }
+}
+
+/// How often a push run shows where it has got.
+const PUSH_FRAME: std::time::Duration = std::time::Duration::from_millis(30);
+
+/// Push the atoms `pushed` of `mol` as `params` says (read afresh as it goes), the structure
+/// relaxing under `force_field` in `solvation` holding `constraints` meanwhile, until `cancel`
+/// is raised. With `follow` each molecule's push follows it (see [`Targets::new`]).
+///
+/// The structure moves by FIRE, damped dynamics: pushed on, it keeps moving until the push and
+/// the force field balance, and moves again when the push changes. `frame` hears of its
+/// coordinates every [`PUSH_FRAME`]. Returns the coordinates where it stopped.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn push_live(
+    mol: &Molecule,
+    force_field: ForceField,
+    solvation: Solvation,
+    constraints: &[Constraint],
+    pushed: &[usize],
+    follow: bool,
+    params: &Mutex<PushParams>,
+    cancel: &AtomicBool,
+    frame: &mut dyn FnMut(&[[f64; 3]]),
+) -> Result<Vec<[f64; 3]>, Error> {
+    let inner = field(mol, force_field, solvation, constraints)?;
+    let targets = Targets::new(
+        &(0..mol.num_atoms())
+            .map(|i| mol.atom(i).mass())
+            .collect::<Vec<_>>(),
+        &mol.coords,
+        pushed,
+        &mol.fragments(),
+        inner.fixed_points(),
+        follow,
+    );
+    let field = Pushed {
+        inner,
+        targets,
+        params,
+    };
+    let mut pos = mol.flat_coords();
+    let mut shown = std::time::Instant::now();
+    let mut broken = false;
+    let mut watch = |info: &IterationInfo<'_>| {
+        if !info.energy.is_finite() {
+            broken = true;
+            return ControlFlow::Break(());
+        }
+        if cancel.load(Ordering::Relaxed) {
+            return ControlFlow::Break(());
+        }
+        if shown.elapsed() >= PUSH_FRAME {
+            shown = std::time::Instant::now();
+            frame(info.pos.as_chunks::<3>().0);
+        }
+        ControlFlow::Continue(())
+    };
+    let options = optim::fire::FireOptions {
+        max_iters: usize::MAX,
+        // Never done: it runs until it is stopped.
+        force_tol: 0.0,
+        ..optim::fire::FireOptions::default()
+    };
+    optim::fire::minimize_fire(&field, &mut pos, &options, &mut watch);
+    if broken || pos.iter().any(|x| !x.is_finite()) {
+        return Err(Error::ForceField(force_field));
+    }
+    Ok(pos.as_chunks::<3>().0.to_vec())
 }
 
 /// Build a 3D model from a 2D molfile: add the hydrogens, embed the structure with ETKDG (the
