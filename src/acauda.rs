@@ -9,7 +9,7 @@
 //! [`Requests`] before any window opens.
 //!
 //! The picture is the Windows-only PNG of `chembuider_rs::molecule::image` where it exists, and
-//! otherwise an SVG drawn here from the same shared scene ([`svg`]).
+//! otherwise the library's SVG of the same shared scene ([`svg`]).
 
 use std::collections::HashMap;
 use std::ffi::OsString;
@@ -22,10 +22,8 @@ use acauda_embed::editor::{self, Created, Editor, EditorEvent, Headless, ObjectI
 use acauda_embed::{Clsid, HandlerArgs, OleContent, Preview};
 use chembuider_rs::Molecule;
 use chembuider_rs::config::StyleConfig;
+use chembuider_rs::molecule::svg::{SvgFont, SvgOptions, molecule_to_svg_with};
 use chembuider_rs::widget::SCALE_FACTOR;
-use chembuider_rs::widget::fonts::standalone_fonts;
-use chembuider_rs::widget::rich_text::RichGalley;
-use chembuider_rs::widget::scene::{MoleculeScene, RenderTransform, SceneStroke};
 
 use crate::io::{self, Format};
 use crate::ole_server::compobj::{CHEMDRAW_PROG_ID, CHEMDRAW_USER_TYPE, guid_bytes};
@@ -49,8 +47,6 @@ const POLL: Duration = Duration::from_millis(15);
 const EMU_PER_PT: f32 = 12_700.0;
 /// Points per pixel of the drawing: its 1.5-unit bond is ChemDraw's 14.4 pt one.
 const PT_PER_PX: f32 = 14.4 / (1.5 * SCALE_FACTOR);
-/// Empty space around the drawing, in pixels.
-const MARGIN_PX: f32 = 12.0;
 /// The picture of an object with nothing drawn yet, in pixels (an inch by half an inch).
 const BLANK_PX: [f32; 2] = [72.0 / PT_PER_PX, 36.0 / PT_PER_PX];
 /// No side of a PNG picture is larger: sharp on a slide, small in the document.
@@ -269,151 +265,37 @@ pub fn preview(mol: &Molecule) -> (Preview, (i64, i64)) {
     )
 }
 
-/// `mol` as an SVG, and its size in pixels. Laid out as the widget lays it out, from the scene
-/// `chembuider_rs::molecule::image` draws too, except for drop shadows; the host draws the
-/// text with its own sans-serif font unless a span names one.
+/// `mol` as an SVG, and its size in pixels: the picture `chembuider_rs::molecule::svg` draws
+/// from the shared scene at ChemDraw's scale (as the Windows PNG is drawn), except that the host
+/// draws the text with its own sans-serif font unless a span names one.
 fn svg(mol: &Molecule) -> (String, [f32; 2]) {
-    let xf = RenderTransform {
-        coord_scale: SCALE_FACTOR,
-        offset: egui::Vec2::ZERO,
-        visual_scale: 1.0,
+    let options = SvgOptions {
+        font: SvgFont::HostSansSerif,
+        shadows: true,
     };
-    let mut fonts = standalone_fonts();
-    let mut view = fonts.with_pixels_per_point(1.0);
-    let scene = MoleculeScene::build(mol, &StyleConfig::chemdraw(), xf, |job| {
-        view.layout_job(job)
-    });
-    let Some(bounds) = scene.bounds(mol, xf) else {
-        let [w, h] = BLANK_PX;
-        return (
-            format!(
-                r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0}" height="{h:.0}" viewBox="0 0 {w:.0} {h:.0}"/>"#
-            ),
-            BLANK_PX,
-        );
+    let picture = molecule_to_svg_with(mol, &StyleConfig::chemdraw(), &options);
+    match picture.and_then(|svg| Some((svg_size(&svg)?, svg))) {
+        Some((px, svg)) => (svg, px),
+        None => {
+            let [w, h] = BLANK_PX;
+            (
+                format!(
+                    r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0}" height="{h:.0}" viewBox="0 0 {w:.0} {h:.0}"/>"#
+                ),
+                BLANK_PX,
+            )
+        }
+    }
+}
+
+/// The `width` and `height` of an SVG's root element, in pixels.
+fn svg_size(svg: &str) -> Option<[f32; 2]> {
+    let root = &svg[..svg.find('>')?];
+    let attribute = |name: &str| -> Option<f32> {
+        let start = root.find(&format!(" {name}=\""))? + name.len() + 3;
+        root[start..].split('"').next()?.parse().ok()
     };
-
-    let w = bounds.width() + 2.0 * MARGIN_PX;
-    let h = bounds.height() + 2.0 * MARGIN_PX;
-    let (x, y) = (bounds.min.x - MARGIN_PX, bounds.min.y - MARGIN_PX);
-    let mut s = format!(
-        r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0}" height="{h:.0}" viewBox="{x:.2} {y:.2} {w:.2} {h:.2}">"#
-    );
-
-    // Labels cut a hole through the ring fills and bonds under them, so the background stays
-    // transparent around the labels.
-    s.push_str(&format!(
-        r#"<defs><mask id="labels" maskUnits="userSpaceOnUse" x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}"><rect x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}" fill="white"/>"#
-    ));
-    for label in scene.labels.values() {
-        let r = label.rect.expand(scene.label_bg_pad);
-        s.push_str(&format!(
-            r#"<rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}" fill="black"/>"#,
-            r.min.x,
-            r.min.y,
-            r.width(),
-            r.height()
-        ));
-    }
-    s.push_str(r#"</mask></defs><g mask="url(#labels)">"#);
-    for fill in &scene.ring_fills {
-        push_polygon(&mut s, &fill.points, Some(fill.rgba));
-    }
-    for bond in &scene.bonds {
-        for line in &bond.strokes {
-            push_line(&mut s, line, bond.color);
-        }
-        for fill in &bond.fills {
-            push_polygon(&mut s, fill, bond.color);
-        }
-    }
-    s.push_str("</g>");
-    for label in scene.labels.values() {
-        push_glyphs(&mut s, &label.galley, label.rect.min);
-    }
-    // Page objects (arrows, texts) over everything else.
-    for object in &scene.objects {
-        for line in &object.strokes {
-            push_line(&mut s, line, None);
-        }
-        for fill in &object.fills {
-            push_polygon(&mut s, fill, None);
-        }
-        for text in &object.texts {
-            push_glyphs(&mut s, &text.galley, text.rect.min);
-        }
-    }
-    s.push_str("</svg>");
-    (s, [w, h])
-}
-
-/// An SVG paint attribute for straight RGBA, `None` being black.
-fn paint(attr: &str, rgba: Option<[u8; 4]>) -> String {
-    let [r, g, b, a] = rgba.unwrap_or([0, 0, 0, 255]);
-    format!(
-        r#"{attr}="rgb({r},{g},{b})" {attr}-opacity="{:.3}""#,
-        f32::from(a) / 255.0
-    )
-}
-
-fn push_line(s: &mut String, line: &SceneStroke, rgba: Option<[u8; 4]>) {
-    s.push_str(&format!(
-        r#"<line x1="{:.2}" y1="{:.2}" x2="{:.2}" y2="{:.2}" {} stroke-width="{:.3}" stroke-linecap="round"/>"#,
-        line.a.x,
-        line.a.y,
-        line.b.x,
-        line.b.y,
-        paint("stroke", rgba),
-        line.width
-    ));
-}
-
-fn push_polygon(s: &mut String, points: &[egui::Pos2], rgba: Option<[u8; 4]>) {
-    let points: Vec<String> = points
-        .iter()
-        .map(|p| format!("{:.2},{:.2}", p.x, p.y))
-        .collect();
-    s.push_str(&format!(
-        r#"<polygon points="{}" {}/>"#,
-        points.join(" "),
-        paint("fill", rgba)
-    ));
-}
-
-/// Each glyph of `galley` at its place in the layout, `base` being the galley's top left.
-fn push_glyphs(s: &mut String, galley: &RichGalley, base: egui::Pos2) {
-    for g in galley.glyph_placements() {
-        let ch = xml_escape(g.chr.encode_utf8(&mut [0; 4]));
-        let family = match g.font {
-            Some(font) => format!(
-                "'{}', sans-serif",
-                xml_escape(&font.as_str().replace('\'', ""))
-            ),
-            None => "sans-serif".to_owned(),
-        };
-        let italic = if g.italic {
-            r#" font-style="italic""#
-        } else {
-            ""
-        };
-        let fill = paint("fill", Some(g.color.to_srgba_unmultiplied()));
-        let y = base.y + g.baseline_y;
-        // A faux-bold glyph is struck twice, as egui does on screen.
-        for dx in [Some(0.0), g.bold_offset].into_iter().flatten() {
-            s.push_str(&format!(
-                r#"<text x="{:.3}" y="{y:.3}" font-size="{:.3}" font-family="{family}"{italic} {fill} xml:space="preserve">{ch}</text>"#,
-                base.x + g.x + dx,
-                g.size
-            ));
-        }
-    }
-}
-
-fn xml_escape(text: &str) -> String {
-    text.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
+    Some([attribute("width")?, attribute("height")?])
 }
 
 #[cfg(test)]
@@ -515,6 +397,81 @@ mod tests {
         let (svg, px) = svg(&Molecule::default());
         assert!(svg.starts_with("<svg") && svg.ends_with("/>"), "{svg}");
         assert_eq!(px, BLANK_PX);
+    }
+
+    /// Pins the whole SVG of a phenol ring — alternating double bonds, a translucent ring fill,
+    /// its OH and a wedge to an NH2 — as its length and the FNV-1a of its elements, sorted
+    /// (labels come out of a `HashMap`, so their order varies from run to run), so that drawing
+    /// it from another description of the picture cannot change a single coordinate.
+    #[test]
+    fn the_svg_is_pinned() {
+        let mut mol = Molecule::default();
+        let ring: Vec<u32> = (0..6)
+            .map(|k| {
+                let a = (30.0 + 60.0 * k as f32).to_radians();
+                mol.add_atom("C".to_owned(), [1.5 * a.cos(), 1.5 * a.sin()], 0)
+            })
+            .collect();
+        for k in 0..6 {
+            let order = if k % 2 == 0 {
+                BondOrder::Double
+            } else {
+                BondOrder::Single
+            };
+            mol.add_bond(ring[k], ring[(k + 1) % 6], order);
+        }
+        mol.set_ring_fill(ring.clone(), [0, 200, 0, 128]);
+        let o = mol.add_atom("O".to_owned(), [2.6, 1.5], 0);
+        mol.add_bond(ring[0], o, BondOrder::Single);
+        let n = mol.add_atom("N".to_owned(), [-2.6, -1.5], 0);
+        let wedge = mol.add_bond(ring[3], n, BondOrder::Single);
+        mol.bond_by_id_mut(wedge).unwrap().stereo = chembuider_rs::BondStereo::WedgeUp;
+
+        let (svg, px) = svg(&mol);
+        assert!(
+            svg.contains(">O</text>") && svg.contains(">N</text>"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("<polygon"),
+            "the ring fill and the wedge: {svg}"
+        );
+        let mut elements: Vec<&str> = svg.split('<').collect();
+        elements.sort_unstable();
+        let fnv = elements
+            .concat()
+            .bytes()
+            .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+                (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
+            });
+        assert_eq!(
+            (svg.len(), fnv, px),
+            (2397, 10_636_611_681_101_092_592, [415.0, 234.0]),
+            "{svg}"
+        );
+    }
+
+    #[test]
+    fn the_svg_is_the_library_s_picture_in_the_host_s_font() {
+        let mut mol = ethanol();
+        for atom in &mut mol.atoms {
+            atom.shadow = Some(chembuider_rs::Shadow {
+                color: [0, 0, 0, 128],
+                offset: [0.1, 0.1],
+                blur: 0.1,
+            });
+        }
+        let (svg, px) = svg(&mol);
+        assert!(svg.contains("<feGaussianBlur"), "the shadow: {svg}");
+        assert!(svg.contains(r#"font-family="sans-serif""#), "{svg}");
+        assert!(!svg.contains(r#"stroke-linecap="round""#), "{svg}");
+        assert!(
+            svg.starts_with(&format!(
+                r#"<svg xmlns="http://www.w3.org/2000/svg" width="{:.0}" height="{:.0}" "#,
+                px[0], px[1]
+            )),
+            "{px:?}: {svg}"
+        );
     }
 
     #[test]

@@ -699,7 +699,7 @@ dependencies = [
 [[package]]
 name = "chembuider-rs"
 version = "0.4.4"
-source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=89bbe889261bf8deed7f32438b69974957c0a28d#89bbe889261bf8deed7f32438b69974957c0a28d"
+source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=ee1f530c2094706d39972b28c8c9bc51b614a375#ee1f530c2094706d39972b28c8c9bc51b614a375"
 dependencies = [
  "cdx-file-rs",
  "cfb",
@@ -709,6 +709,7 @@ dependencies = [
  "resvg",
  "serde",
  "serde_json",
+ "tiny-skia 0.12.0",
  "uuid",
 ]
 
