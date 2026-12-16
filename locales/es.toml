@@ -276,6 +276,12 @@ saved_without_generating_3d = ". El modelo 3D que se está generando no está en
 saved_before_optimizing_3d = ". El modelo 3D se guardó como estaba antes de la optimización en curso"
 model3d_mismatch = "los átomos del modelo 3D no coinciden con su molfile"
 model3d_bad_atom = "una restricción o el átomo fijo hace referencia a un átomo que el modelo 3D no tiene"
+saved_without_running_conformers = ". La búsqueda de confórmeros en curso no está en el archivo: vuelva a guardar cuando termine"
+saved_without_running_scan = ". El barrido de parámetros en curso no está en el archivo: vuelva a guardar cuando termine"
+unread_conformers = ". Los resultados de la búsqueda de confórmeros del archivo no se pueden leer y se omitieron ({detail})"
+unread_scan = ". El barrido de parámetros del archivo no se puede leer y se omitió ({detail})"
+conformers_mismatch = "los confórmeros no coinciden con la estructura buscada"
+scan_mismatch = "los puntos o los parámetros del barrido no coinciden con lo que se barrió"
 
 [io.summary]
 editable = "Se pueden editar: {items}"

@@ -314,6 +314,8 @@ pub fn encode(format: Format, mol: &Molecule, original: Option<&[u8]>) -> Result
             assembly: None,
             view: None,
             model3d: None,
+            conformers: None,
+            scan: None,
         });
     }
     let standard = match original {

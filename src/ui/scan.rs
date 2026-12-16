@@ -2009,6 +2009,89 @@ mod tests {
         assert_eq!(edit::coords(m), relaxed);
     }
 
+    /// Scans saved in a package show again once it is opened, and a point clicked there is
+    /// applied as it was before saving: a relaxed scan's minimised structure, a rigid scan's
+    /// model with the dihedral set, the assembly's design with the rise set.
+    #[test]
+    fn saved_scans_show_and_apply_after_opening() {
+        use crate::assembly::model::{Component, Design, Step};
+        let dir = std::env::temp_dir().join(format!("odc-scan-saved-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut doc = crate::document::tests::with_results();
+        let model = doc.three_d.model().unwrap().clone();
+        doc.assembly.replace(Design {
+            components: vec![Component::from_model("butane", &model)],
+            steps: vec![Step::new_stack()],
+            ..Default::default()
+        });
+        let rigid = |source: Source, param: Param, start: f64, end: f64| {
+            let axis = scan::Axis {
+                param,
+                start,
+                end,
+                points: 3,
+            };
+            let mut run = Run::start(
+                source,
+                &[axis],
+                ForceField::Uff,
+                three_d::Solvation::default(),
+            )
+            .unwrap();
+            run.wait();
+            run
+        };
+        let dihedral = Param::Dihedral([0, 1, 2, 3]);
+        let rise = Param::Step {
+            step: 0,
+            field: scan::StepField::StackRise,
+        };
+        let scans = [
+            (doc.scan.take().unwrap(), ViewMode::ThreeD),
+            (
+                rigid(
+                    Source::model(&model, None, vec![dihedral.clone()]),
+                    dihedral,
+                    -180.0,
+                    180.0,
+                ),
+                ViewMode::ThreeD,
+            ),
+            (
+                rigid(
+                    Source::assembly(&doc.assembly.design, vec![rise.clone()]),
+                    rise,
+                    3.4,
+                    4.0,
+                ),
+                ViewMode::Assembly,
+            ),
+        ];
+        for (k, (run, view)) in scans.into_iter().enumerate() {
+            doc.scan = Some(run);
+            let path = dir.join(format!("scan{k}.odchem"));
+            doc.save_as(&path, crate::io::Format::Package).unwrap();
+            let mut opened = Document::from_package(
+                &chembuider_rs::Config::default(),
+                &path,
+                crate::io::package::load(&path).unwrap(),
+            );
+            let mut win = ScanWindow {
+                open: true,
+                ..Default::default()
+            };
+            let text = frame(&mut win, &mut opened, view, false);
+            assert!(text.contains("3 / 3 points"), "{k}: {text}");
+            assert!(text.contains("Done"), "{k}: {text}");
+            let applied = apply_point(&mut doc, 2);
+            assert!(applied.contains("Applied"), "{k}: {applied}");
+            assert_eq!(apply_point(&mut opened, 2), applied, "{k}");
+            assert_eq!(opened.three_d.model(), doc.three_d.model(), "{k}");
+            assert_eq!(opened.assembly.design, doc.assembly.design, "{k}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     /// A model scan over the chain's two end bonds and its dihedral, `energy` at each point.
     fn scan_3d(energy: impl Fn(&[f64]) -> Option<f64>) -> (Scan, Vec<Param>) {
         let params = vec![

@@ -13,7 +13,8 @@
 //! - [`energy`]: the force-field side — the structure read and its force field set up (atom
 //!   typing, parameters) once, then only evaluated at every point's coordinates;
 //! - [`run`]: the scan on a background thread, its points streamed back, cancellable;
-//! - [`Scan`]: a finished or partial scan's grid and energies, and its CSV.
+//! - [`Scan`]: a finished or partial scan's grid and energies, and its CSV;
+//! - [`saved`]: a finished scan as a package (`.odchem`) keeps it.
 //!
 //! The force fields are not periodic: the energy of a crystal is that of the finite
 //! supercell that was built (its repeats), with no images across the cell's faces.
@@ -24,10 +25,12 @@ use std::time::Duration;
 pub mod energy;
 pub mod param;
 pub mod run;
+pub mod saved;
 pub mod source;
 
 pub use param::{Param, PoseField, StepField};
 pub use run::{Progress, Run};
+pub use saved::SavedScan;
 
 use crate::three_d::{ForceField, Solvation};
 
@@ -202,7 +205,7 @@ pub struct Scan {
     pub unconverged: Vec<bool>,
 }
 
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ScanAxis {
     pub param: Param,
     pub label: String,

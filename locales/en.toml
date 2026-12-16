@@ -429,6 +429,18 @@ saved_before_optimizing_3d = ". The 3D model is saved as it was before the optim
 model3d_mismatch = "the 3D model’s atoms do not match its molfile"
 # The {detail} of bad_part when a restraint or the fixed atom of the 3D model names an atom it does not have
 model3d_bad_atom = "a restraint or the fixed atom names an atom the 3D model does not have"
+# Appended to “Saved {name}” when an .odchem file was saved while a conformer search was still running
+saved_without_running_conformers = ". The conformer search still running is not in the file: save again once it is done"
+# Appended to “Saved {name}” when an .odchem file was saved while a parameter scan was still running
+saved_without_running_scan = ". The parameter scan still running is not in the file: save again once it is done"
+# Appended to “Opened {name}” when the conformer search results in an .odchem file cannot be read. {detail}: why
+unread_conformers = ". The conformer search results in the file cannot be read and were left out ({detail})"
+# Appended to “Opened {name}” when the parameter scan in an .odchem file cannot be read. {detail}: why
+unread_scan = ". The parameter scan in the file cannot be read and was left out ({detail})"
+# Why the conformer search results in an .odchem file cannot be read
+conformers_mismatch = "the conformers do not match the structure searched"
+# Why the parameter scan in an .odchem file cannot be read
+scan_mismatch = "the scan’s points or parameters do not match what was scanned"
 
 [io.summary]
 # Status bar after opening a file. {items}: a list such as "2 arrows and 1 text"

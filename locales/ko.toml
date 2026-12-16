@@ -285,6 +285,12 @@ saved_without_generating_3d = ". 생성 중인 3D 모델은 파일에 저장되�
 saved_before_optimizing_3d = ". 3D 모델은 진행 중인 최적화 이전 상태로 저장되었습니다"
 model3d_mismatch = "3D 모델의 원자가 molfile과 일치하지 않습니다"
 model3d_bad_atom = "구속 조건 또는 고정 원자가 3D 모델에 없는 원자를 가리킵니다"
+saved_without_running_conformers = ". 진행 중인 형태 탐색은 파일에 저장되지 않았습니다. 끝나면 다시 저장하세요"
+saved_without_running_scan = ". 진행 중인 매개변수 스캔은 파일에 저장되지 않았습니다. 끝나면 다시 저장하세요"
+unread_conformers = ". 파일의 형태 탐색 결과를 읽을 수 없어 제외했습니다 ({detail})"
+unread_scan = ". 파일의 매개변수 스캔 결과를 읽을 수 없어 제외했습니다 ({detail})"
+conformers_mismatch = "형태가 탐색한 구조와 일치하지 않습니다"
+scan_mismatch = "스캔의 점이나 매개변수가 스캔한 대상과 일치하지 않습니다"
 
 [io.summary]
 # {items}: e.g. "화살표 2개, 텍스트 1개"

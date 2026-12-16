@@ -103,7 +103,7 @@ impl Default for Meta {
     }
 }
 
-fn nan_for_null<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+pub(crate) fn nan_for_null<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
     Ok(Option::<f64>::deserialize(d)?.unwrap_or(f64::NAN))
 }
 
@@ -252,7 +252,7 @@ impl Saved3d {
 }
 
 /// The number of atoms a molfile's counts line gives (V2000, or V3000's `COUNTS`).
-fn molfile_atom_count(molfile: &str) -> Option<usize> {
+pub(crate) fn molfile_atom_count(molfile: &str) -> Option<usize> {
     let counts = molfile.lines().nth(3)?;
     if counts.contains("V3000") {
         molfile

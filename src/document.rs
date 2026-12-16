@@ -61,10 +61,15 @@ pub struct Document {
     /// document rather than to a file (see [`crate::ole_server`]).
     pub embedded: Option<Embedded>,
     /// The last parameter scan of the assembly or the 3D model (パラメータスキャン), running or
-    /// done.
+    /// done. A package saves it once it has ended.
     pub scan: Option<crate::scan::Run>,
-    /// The last conformational search of the 3D model (配座探索), running or done.
+    /// The last conformational search of the 3D model (配座探索), running or done. A package
+    /// saves it once it has ended.
     pub conformers: Option<crate::conformer::Run>,
+    /// The runs (their [`crate::conformer::Run::id`] and [`crate::scan::Run::id`]) whose results
+    /// a package document's file holds, as last opened or saved: one that has ended since is
+    /// an unsaved change (see [`Document::is_dirty`]).
+    saved_results: SavedResults,
     /// The last soft-core build of the 3D model or the assembly (ソフトコア最適化), running or
     /// done.
     pub softcore: Option<crate::softcore::Run>,
@@ -169,6 +174,7 @@ impl Document {
             scan: None,
             conformers: None,
             softcore: None,
+            saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
@@ -200,6 +206,7 @@ impl Document {
             scan: None,
             conformers: None,
             softcore: None,
+            saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
@@ -207,7 +214,8 @@ impl Document {
     }
 
     /// A document holding the package read from `path`: its drawing, its assembly, its 3D
-    /// model and the view it was saved in. The drawing comes back at the zoom and pan it was
+    /// model, its last conformer search and scan (finished, as their windows show them) and
+    /// the view it was saved in. The drawing comes back at the zoom and pan it was
     /// saved at rather than fitted to the canvas, and the model is shown from the camera it
     /// was saved with; the caller shows [`Document::view`].
     pub fn from_package(config: &Config, path: &Path, package: Package) -> Self {
@@ -218,6 +226,13 @@ impl Document {
             doc.three_d = Job::from_saved(saved.clone());
             doc.saved_3d = Some(saved);
         }
+        // Read and checked with the package: a search that could not be made again here was
+        // left out there (see `Package::unread`).
+        doc.conformers = package
+            .conformers
+            .and_then(|saved| crate::conformer::Run::from_saved(saved).ok());
+        doc.scan = package.scan.map(crate::scan::Run::from_saved);
+        doc.saved_results = doc.finished_results();
         if let Some(view) = package.view {
             if let Some((zoom, pan)) = view.zoom_and_pan() {
                 doc.editor.zoom = zoom;
@@ -231,10 +246,20 @@ impl Document {
         doc
     }
 
-    /// What saving the document as a package writes (see [`package::encode`]), and the 3D
-    /// task running whose work is not in it (see [`Job::to_saved`]).
-    pub fn to_package(&self) -> (package::Saving<'_>, Option<Task>) {
-        let (model3d, running) = self.three_d.to_saved();
+    /// What saving the document as a package writes (see [`package::encode`]), and what is
+    /// running whose work is not in it: the 3D task (see [`Job::to_saved`]), a conformer
+    /// search or a scan (left out until they end; one that failed is left out too, having
+    /// nothing to show).
+    pub fn to_package(&self) -> (package::Saving<'_>, Saved) {
+        let (model3d, running_3d) = self.three_d.to_saved();
+        let running = Saved {
+            running_3d,
+            running_conformers: self
+                .conformers
+                .as_ref()
+                .is_some_and(crate::conformer::Run::is_running),
+            running_scan: self.scan.as_ref().is_some_and(crate::scan::Run::is_running),
+        };
         let saving = package::Saving {
             molecule: &self.editor.molecule,
             original: self.original.as_deref(),
@@ -246,8 +271,30 @@ impl Document {
                 camera3d: self.camera3d,
             }),
             model3d,
+            conformers: self
+                .conformers
+                .as_ref()
+                .and_then(crate::conformer::Run::to_saved),
+            scan: self.scan.as_ref().and_then(crate::scan::Run::to_saved),
         };
         (saving, running)
+    }
+
+    /// The runs whose results a package saves now: the conformer search and the scan, each
+    /// once it has ended without failing.
+    fn finished_results(&self) -> SavedResults {
+        SavedResults {
+            conformers: self
+                .conformers
+                .as_ref()
+                .filter(|r| !r.is_running() && r.error().is_none())
+                .map(crate::conformer::Run::id),
+            scan: self
+                .scan
+                .as_ref()
+                .filter(|r| !r.is_running() && r.error.is_none())
+                .map(crate::scan::Run::id),
+        }
     }
 
     /// An untitled document holding a structure made here (a built assembly): `opened`'s
@@ -306,6 +353,7 @@ impl Document {
             scan: None,
             conformers: None,
             softcore: None,
+            saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
@@ -434,16 +482,18 @@ impl Document {
     }
 
     /// Whether the structure differs from what was last opened or saved (and, for a package,
-    /// the assembly and the 3D model; for an embedded 3D model, the model or how it is shown,
-    /// as [`Embedded3d`] tells).
+    /// the assembly, the 3D model, and the conformer search and scan: one that has ended since
+    /// is a change; for an embedded 3D model, the model or how it is shown, as [`Embedded3d`]
+    /// tells).
     /// The assembly of a CDX/CDXML document is saved to a file of its own, and its 3D model
-    /// not at all, so they do not count there.
+    /// and results not at all, so they do not count there.
     pub fn is_dirty(&self) -> bool {
         self.editor.molecule != self.saved
             || (self.format == Format::Package
                 && (self.assembly.design != self.saved_assembly
                     || (self.embedded.is_none()
-                        && self.three_d.differs_from(self.saved_3d.as_ref()))))
+                        && (self.three_d.differs_from(self.saved_3d.as_ref())
+                            || self.finished_results() != self.saved_results))))
             || self
                 .embedded
                 .as_ref()
@@ -452,11 +502,11 @@ impl Document {
     }
 
     /// What the document has that a file in `format` does not hold, so saving it there leaves
-    /// it out (for the status bar after saving). Nothing for a package, which holds the
-    /// drawing, the assembly and the 3D model. Conformer and scan results are in no file yet
-    /// (a package is to hold them), so they are listed only for CDX/CDXML. A CDX/CDXML
-    /// document's assembly is saved to an `.odasm` file of its own, but not to the drawing's
-    /// file, so it is listed.
+    /// it out (for the status bar after saving, which suggests a package). Nothing for a
+    /// package, which holds the drawing, the assembly, the 3D model and the last conformer
+    /// search and scan (once they have ended: see [`Saved::note`] for one still running). A
+    /// CDX/CDXML document's assembly is saved to an `.odasm` file of its own, but not to the
+    /// drawing's file, so it is listed.
     pub fn left_out_of(&self, format: Format) -> Vec<LeftOut> {
         if !Format::CHEMDRAW.contains(&format) {
             return Vec::new();
@@ -512,15 +562,17 @@ impl Document {
     }
 
     /// Save to `path` in `format`, which become the document's from now on. A package holds
-    /// the assembly, the 3D model and the view too; CDX and CDXML only the drawing.
+    /// the assembly, the 3D model, the calculation results and the view too; CDX and CDXML
+    /// only the drawing.
     pub fn save_as(&mut self, path: &Path, format: Format) -> Result<Saved, io::Error> {
         let mut done = Saved::default();
         match format {
             Format::Package => {
                 let (saving, running) = self.to_package();
                 package::save(path, &saving)?;
-                done.running_3d = running;
+                done = running;
                 self.saved_3d = saving.model3d;
+                self.saved_results = self.finished_results();
             }
             Format::Cdx | Format::Cdxml => io::save(
                 path,
@@ -555,17 +607,37 @@ pub struct Saved {
     /// The 3D task that was running: its work is not in the file (a model being generated
     /// is not saved; one being optimised is saved as it was before).
     pub running_3d: Option<Task>,
+    /// A conformer search was running: the file has no conformer search (the one it ran
+    /// after is gone from the document).
+    pub running_conformers: bool,
+    /// A scan was running: the file has no scan.
+    pub running_scan: bool,
 }
 
 impl Saved {
     /// What to add to the status bar's "Saved …": empty when the file holds everything.
-    pub fn note(&self) -> &'static str {
-        match self.running_3d {
+    pub fn note(&self) -> String {
+        let mut note = String::from(match self.running_3d {
             Some(Task::Generate) => t!("io.package.saved_without_generating_3d"),
             Some(Task::Optimize) => t!("io.package.saved_before_optimizing_3d"),
             None => "",
+        });
+        if self.running_conformers {
+            note.push_str(t!("io.package.saved_without_running_conformers"));
         }
+        if self.running_scan {
+            note.push_str(t!("io.package.saved_without_running_scan"));
+        }
+        note
     }
+}
+
+/// Which conformer search and scan a package document's file holds (see
+/// [`Document::is_dirty`]): their runs' ids, `None` for none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct SavedResults {
+    conformers: Option<u64>,
+    scan: Option<u64>,
 }
 
 /// The state of [`Document::show`]'s automatic fit.
@@ -584,7 +656,7 @@ fn editor(config: &Config) -> ChemStructEditor {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -1089,6 +1161,164 @@ mod tests {
             !parts.iter().any(|p| p.starts_with("model3d/")),
             "{parts:?}"
         );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A document with butane's 3D model, its conformers searched and its C–C–C–C dihedral
+    /// scanned (relaxed), both finished.
+    pub(crate) fn with_results() -> Document {
+        use crate::three_d::ForceField;
+        let mut doc = Document::new(&Config::default(), 1);
+        let model = crate::conformer::tests::butane(ForceField::Uff);
+        doc.three_d = Job::with_model(model.clone(), &doc.editor.molecule);
+        let settings = crate::conformer::Settings {
+            starts: 6,
+            force_field: ForceField::Uff,
+            ..Default::default()
+        };
+        let mut search = crate::conformer::Run::start(&model, settings, &[]).unwrap();
+        search.wait();
+        assert!(search.conformers.len() >= 2, "anti and gauche");
+        doc.conformers = Some(search);
+        doc.scan = Some(crate::scan::saved::tests::relaxed_butane_scan(&model));
+        doc
+    }
+
+    /// The last conformer search and scan are saved finished, and come back so: the windows'
+    /// conformers, energies, settings, grid and relaxed structures as they were.
+    #[test]
+    fn a_package_brings_back_the_last_conformer_search_and_scan() {
+        let dir = temp_dir("package-results");
+        let mut doc = with_results();
+        assert!(doc.is_dirty());
+        let path = dir.join("butane.odchem");
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved, Saved::default(), "nothing left out");
+        assert_eq!(saved.note(), "");
+        assert!(!doc.is_dirty());
+        assert!(doc.left_out_of(Format::Package).is_empty());
+
+        let opened = reopened(&path);
+        assert!(!opened.is_dirty());
+        let (search, scan) = (
+            opened.conformers.as_ref().expect("the conformer search"),
+            opened.scan.as_ref().expect("the scan"),
+        );
+        let (before_search, before_scan) =
+            (doc.conformers.as_ref().unwrap(), doc.scan.as_ref().unwrap());
+        assert!(!search.is_running() && !scan.is_running());
+        assert_eq!(search.to_saved(), before_search.to_saved());
+        assert_eq!(search.conformers, before_search.conformers);
+        assert_eq!(search.settings, before_search.settings);
+        assert_eq!(search.progress().elapsed, before_search.progress().elapsed);
+        assert!(search.fits(opened.three_d.model().unwrap()));
+        assert_eq!(scan.to_saved(), before_scan.to_saved());
+        assert_eq!(scan.scan, before_scan.scan);
+        assert!(scan.scan.relaxed);
+        for i in 0..scan.scan.total() {
+            assert!(scan.structure(i).is_some());
+            assert_eq!(scan.structure(i), before_scan.structure(i));
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// In a package document a conformer search or scan run since it was opened or saved is
+    /// an unsaved change; saving saves it. Beside a CDX/CDXML file it is not (no file holds
+    /// it there).
+    #[test]
+    fn a_new_search_or_scan_is_unsaved_in_a_package() {
+        let dir = temp_dir("package-results-dirty");
+        let path = dir.join("butane.odchem");
+        let mut doc = with_results();
+        doc.save_as(&path, Format::Package).unwrap();
+        let mut opened = reopened(&path);
+        assert!(!opened.is_dirty());
+
+        let model = opened.three_d.model().unwrap().clone();
+        let mut search =
+            crate::conformer::Run::start(&model, opened.conformers.as_ref().unwrap().settings, &[])
+                .unwrap();
+        search.wait();
+        opened.conformers = Some(search);
+        assert!(opened.is_dirty(), "another search");
+        opened.save().unwrap();
+        assert!(!opened.is_dirty());
+
+        opened.scan = Some(crate::scan::saved::tests::relaxed_butane_scan(&model));
+        assert!(opened.is_dirty(), "another scan");
+        opened.save().unwrap();
+        assert!(!opened.is_dirty());
+        let again = reopened(&path);
+        assert_eq!(
+            again.scan.as_ref().unwrap().to_saved(),
+            opened.scan.as_ref().unwrap().to_saved()
+        );
+
+        let mut chemdraw = with_results();
+        chemdraw
+            .editor
+            .molecule
+            .add_atom("C".to_owned(), [0.0, 0.0], 0);
+        chemdraw
+            .save_as(&dir.join("butane.cdxml"), Format::Cdxml)
+            .unwrap();
+        chemdraw.scan = Some(crate::scan::saved::tests::relaxed_butane_scan(&model));
+        assert!(!chemdraw.is_dirty(), "a CDXML file holds no scan");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Saving while a conformer search or a scan runs leaves it out of the file and says so;
+    /// once it ends, it is an unsaved change.
+    #[test]
+    fn saving_while_a_search_or_scan_runs_leaves_it_out_and_says_so() {
+        let dir = temp_dir("package-results-running");
+        let path = dir.join("running.odchem");
+        let mut doc = with_results();
+        doc.save_as(&path, Format::Package).unwrap();
+        doc.conformers = Some(crate::conformer::Run::running_for_test());
+        doc.scan = Some(crate::scan::Run::running_for_test());
+        assert!(
+            doc.is_dirty(),
+            "the results saved are gone from the document"
+        );
+
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert!(saved.running_conformers && saved.running_scan);
+        assert_eq!(saved.running_3d, None);
+        assert_eq!(
+            saved.note(),
+            format!(
+                "{}{}",
+                t!("io.package.saved_without_running_conformers"),
+                t!("io.package.saved_without_running_scan")
+            )
+        );
+        let parts = package::load(&path).unwrap().manifest.parts;
+        assert!(
+            !parts
+                .iter()
+                .any(|p| p.starts_with("conformers/") || p.starts_with("scan/")),
+            "{parts:?}"
+        );
+        let opened = reopened(&path);
+        assert!(opened.conformers.is_none() && opened.scan.is_none());
+        assert!(!doc.is_dirty(), "the file is what can be saved");
+
+        // Cancelled, they end with what they had: a change to save, saved as the windows show
+        // them.
+        let search = doc.conformers.as_mut().unwrap();
+        search.cancel();
+        search.wait();
+        assert!(doc.is_dirty());
+        let scan = doc.scan.as_mut().unwrap();
+        scan.cancel();
+        scan.wait();
+        let saved = doc.save().unwrap().unwrap();
+        assert_eq!(saved.note(), "");
+        assert!(!doc.is_dirty());
+        let opened = reopened(&path);
+        assert!(opened.conformers.as_ref().unwrap().was_cancelled());
+        assert!(opened.scan.as_ref().unwrap().was_cancelled());
         std::fs::remove_dir_all(&dir).ok();
     }
 

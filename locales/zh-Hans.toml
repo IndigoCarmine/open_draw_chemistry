@@ -282,6 +282,12 @@ saved_without_generating_3d = "。正在生成的 3D 模型未保存到文件中
 saved_before_optimizing_3d = "。3D 模型已按当前优化开始前的状态保存"
 model3d_mismatch = "3D 模型的原子与其 molfile 不一致"
 model3d_bad_atom = "某个约束或固定原子指向 3D 模型中不存在的原子"
+saved_without_running_conformers = "。正在进行的构象搜索未保存到文件中：完成后请再次保存"
+saved_without_running_scan = "。正在进行的参数扫描未保存到文件中：完成后请再次保存"
+unread_conformers = "。文件中的构象搜索结果无法读取，已略去（{detail}）"
+unread_scan = "。文件中的参数扫描结果无法读取，已略去（{detail}）"
+conformers_mismatch = "构象与所搜索的结构不一致"
+scan_mismatch = "扫描的点或参数与扫描对象不一致"
 
 [io.summary]
 # {items}: e.g. "2 个箭头和 1 个文本"
