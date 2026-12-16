@@ -4,6 +4,8 @@
 //! makes them explicit. Abbreviations ("Ph", "OMe", "CO_2Et") are expanded
 //! into their atoms first, on a copy, with the editor's own label machinery — an abbreviation
 //! written into the file as an element would be read as a dummy atom and give a wrong model.
+//! A fragment may itself hold abbreviations (a user's fragment drawn with a "Ph" on it): they
+//! are expanded in turn, to [`MAX_NESTING`] levels.
 //!
 //! Brackets with a number (`Me–[CH2–CH2–O]3–Me`, a multiple group `N–[CH3]3`) are written out
 //! first ([`expand`]), so the model is of the molecule they stand for. A repeat unit labelled
@@ -27,6 +29,10 @@ use super::Error;
 /// drawn bond 1.5 Å — close to a real one, which gives the 2D stereo perception and the
 /// 3D builder sensible distances to start from.
 pub const ANGSTROM_PER_UNIT: f64 = 1.0;
+
+/// How many levels deep fragments may hold one another's labels: past it a fragment is taken to
+/// hold itself (directly or through others), which would expand for ever.
+pub const MAX_NESTING: usize = 16;
 
 /// A V2000 count field is three digits wide; beyond it the molfile is written as V3000.
 const MAX_COUNT: usize = 999;
@@ -359,17 +365,22 @@ fn stereo_flag(stereo: &BondStereo) -> u8 {
     }
 }
 
-/// A copy of `mol` with every abbreviation expanded into its atoms, as the editor's "expand
-/// label" would; [`Error::UnknownLabels`] lists the labels that are neither elements nor
-/// abbreviations.
-pub fn expand_labels(mol: &Molecule, config: &Config) -> Result<Molecule, Error> {
-    let labels: Vec<(u32, String)> = mol
-        .atoms
+/// The atoms of `mol` labelled with something that is no element, with their labels.
+fn labelled_atoms(mol: &Molecule) -> Vec<(u32, String)> {
+    mol.atoms
         .iter()
         .filter(|a| element_of_label(&a.element).is_none())
         .map(|a| (a.id, a.element.clone()))
-        .collect();
-    if labels.is_empty() {
+        .collect()
+}
+
+/// A copy of `mol` with every abbreviation expanded into its atoms, as the editor's "expand
+/// label" would, and the abbreviations those bring in expanded in turn (a fragment holding a
+/// "Ph", say). [`Error::UnknownLabels`] lists the labels that are neither elements nor
+/// abbreviations; [`Error::NestedFragments`] those still unexpanded after [`MAX_NESTING`]
+/// levels, fragments that hold themselves.
+pub fn expand_labels(mol: &Molecule, config: &Config) -> Result<Molecule, Error> {
+    if labelled_atoms(mol).is_empty() {
         return Ok(mol.clone());
     }
 
@@ -377,26 +388,51 @@ pub fn expand_labels(mol: &Molecule, config: &Config) -> Result<Molecule, Error>
     let mut editor = ChemStructEditor::default();
     editor.config = config.clone();
     editor.molecule = mol.clone();
-    for (id, label) in labels {
-        let Some(frag) = resolve_label(config, &label).or_else(|| {
-            // A label from ChemDraw carries its formatting ("CO_2Et"): try the plain text.
-            let plain = plain_text(&label);
-            (plain != label)
-                .then(|| resolve_label(config, &plain))
-                .flatten()
-        }) else {
-            continue;
-        };
-        let root = &frag.atoms[frag.attach_idx];
-        if let Some(atom) = editor.molecule.atom_by_id_mut(id) {
-            atom.element = root.element.clone();
-            atom.charge = root.charge;
+    // Each level expands the labels the last one brought in; an atom whose label has no
+    // reading is left for the check below.
+    let mut unread = std::collections::HashSet::new();
+    let left = |mol: &Molecule, unread: &std::collections::HashSet<u32>| -> Vec<(u32, String)> {
+        labelled_atoms(mol)
+            .into_iter()
+            .filter(|(id, _)| !unread.contains(id))
+            .collect()
+    };
+    for _ in 0..=MAX_NESTING {
+        let labels = left(&editor.molecule, &unread);
+        if labels.is_empty() {
+            break;
         }
-        let (angle, flip) = editor.best_fragment_placement(id, &frag);
-        editor.molecule.insert_fragment(&frag, id, angle, flip);
+        for (id, label) in labels {
+            let Some(frag) = resolve_label(config, &label).or_else(|| {
+                // A label from ChemDraw carries its formatting ("CO_2Et"): try the plain text.
+                let plain = plain_text(&label);
+                (plain != label)
+                    .then(|| resolve_label(config, &plain))
+                    .flatten()
+            }) else {
+                unread.insert(id);
+                continue;
+            };
+            let root = &frag.atoms[frag.attach_idx];
+            if let Some(atom) = editor.molecule.atom_by_id_mut(id) {
+                atom.element = root.element.clone();
+                atom.charge = root.charge;
+            }
+            let (angle, flip) = editor.best_fragment_placement(id, &frag);
+            editor.molecule.insert_fragment(&frag, id, angle, flip);
+        }
+    }
+    let mut deep: Vec<String> = left(&editor.molecule, &unread)
+        .into_iter()
+        .map(|(_, label)| label)
+        .collect();
+    if !deep.is_empty() {
+        deep.sort();
+        deep.dedup();
+        return Err(Error::NestedFragments(deep));
     }
 
-    // Whatever is still no element was not expanded (or expanded into another label).
+    // Whatever is still no element has no reading.
     let mut unknown: Vec<String> = editor
         .molecule
         .atoms
@@ -667,6 +703,85 @@ mod tests {
         let mut elements: Vec<&str> = expanded.atoms.iter().map(|a| a.element.as_str()).collect();
         elements.sort_unstable();
         assert_eq!(elements, ["C", "C", "C", "O", "O"]);
+    }
+
+    /// A fragment of the user's own (no atom of it known to the library).
+    fn fragment(name: &str, atoms: &[&str]) -> chembuider_rs::config::FragmentDef {
+        use chembuider_rs::config::{FragAtomDef, FragBondDef, FragmentDef};
+        FragmentDef {
+            name: name.to_owned(),
+            atoms: atoms
+                .iter()
+                .enumerate()
+                .map(|(i, element)| FragAtomDef {
+                    element: (*element).to_owned(),
+                    pos: [1.5 * i as f32, 0.0],
+                    charge: 0,
+                })
+                .collect(),
+            bonds: (1..atoms.len())
+                .map(|i| FragBondDef {
+                    begin: i - 1,
+                    end: i,
+                    order: BondOrder::Single,
+                })
+                .collect(),
+            attach_idx: 0,
+        }
+    }
+
+    fn elements_of(mol: &Molecule) -> Vec<String> {
+        let mut elements: Vec<String> = mol.atoms.iter().map(|a| a.element.clone()).collect();
+        elements.sort_unstable();
+        elements
+    }
+
+    /// Fragments holding abbreviations, themselves in a fragment, are expanded all the way
+    /// down: Zz = C–Yy, Yy = C–OMe.
+    #[test]
+    fn fragments_in_fragments_are_expanded_in_turn() {
+        let mut config = Config::default();
+        config.fragments.push(fragment("Yy", &["C", "OMe"]));
+        config.fragments.push(fragment("Zz", &["C", "Yy"]));
+        let mut mol = Molecule::default();
+        let c = mol.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        let z = mol.add_atom("Zz".to_owned(), [1.5, 0.0], 0);
+        mol.add_bond(c, z, BondOrder::Single);
+        let expanded = expand_labels(&mol, &config).unwrap();
+        // C–C–C–O–C (the Zz carbon, the Yy carbon, and OMe).
+        assert_eq!(elements_of(&expanded), ["C", "C", "C", "C", "O"]);
+        assert_eq!(expanded.bonds.len(), 4);
+        // And the molfile, which the 3D build reads.
+        let (atoms, _) = blocks(&to_molfile(&mol, &config).unwrap());
+        assert_eq!(atoms.len(), 5);
+    }
+
+    /// A fragment that holds itself, directly or through another, is refused rather than
+    /// expanded for ever; a label with no reading inside a fragment is reported as unknown.
+    #[test]
+    fn fragments_that_hold_themselves_are_refused() {
+        let mut config = Config::default();
+        config.fragments.push(fragment("Aa", &["C", "Bb"]));
+        config.fragments.push(fragment("Bb", &["C", "Aa"]));
+        config.fragments.push(fragment("Ww", &["C", "Qx"]));
+        let mut mol = Molecule::default();
+        let c = mol.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        let a = mol.add_atom("Aa".to_owned(), [1.5, 0.0], 0);
+        mol.add_bond(c, a, BondOrder::Single);
+        match expand_labels(&mol, &config) {
+            Err(Error::NestedFragments(labels)) => {
+                assert!(labels == ["Aa"] || labels == ["Bb"], "{labels:?}")
+            }
+            other => panic!("expected the loop to be refused, got {other:?}"),
+        }
+        let mut mol = Molecule::default();
+        let c = mol.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        let w = mol.add_atom("Ww".to_owned(), [1.5, 0.0], 0);
+        mol.add_bond(c, w, BondOrder::Single);
+        assert_eq!(
+            expand_labels(&mol, &config),
+            Err(Error::UnknownLabels(vec!["Qx".to_owned()]))
+        );
     }
 
     #[test]

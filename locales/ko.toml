@@ -757,6 +757,7 @@ note_written_out = "괄호의 반복을 풀어 쓴 구조로 3D를 만듭니다"
 [three_d.error]
 empty = "그려진 구조가 없습니다"
 unknown_labels = "3D로 변환할 수 없는 레이블이 있습니다: {labels}"
+nested_fragments = "조각이 너무 깊이 중첩되어 있거나 조각이 자기 자신을 포함합니다: {labels}"
 list_separator = ", "
 quadruple_bond = "3D 생성에서는 사중 결합을 지원하지 않습니다"
 multiple_group = "풀어 쓸 수 없는 다중 그룹 괄호(반복 횟수가 숫자가 아님, 괄호를 가로지르는 결합이 3개 이상 등)는 3D로 만들 수 없습니다. 레이블을 반복 횟수(2, 3 등)로 바꾸거나 괄호를 제거하세요"

@@ -757,6 +757,7 @@ note_written_out = "將括號內的重複展開後轉為 3D"
 [three_d.error]
 empty = "尚未繪製任何結構"
 unknown_labels = "部分標籤無法轉換為 3D：{labels}"
+nested_fragments = "片段巢狀過深，或某個片段包含了自身：{labels}"
 list_separator = "、"
 quadruple_bond = "3D 產生不支援四鍵"
 multiple_group = "無法展開的多重基團括號（重複次數不是數字、穿過括號的鍵有三個以上等）無法轉為 3D。請將標籤設為重複次數（2、3 等）或移除括號"

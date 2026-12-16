@@ -833,6 +833,7 @@ note_written_out = "括弧の繰り返しを描き出した構造で 3D 化し�
 [three_d.error]
 empty = "構造が描かれていません"
 unknown_labels = "3D に変換できないラベルがあります: {labels}"
+nested_fragments = "フラグメントの入れ子が深すぎるか、フラグメントが自分自身を含んでいます: {labels}"
 list_separator = "、"
 quadruple_bond = "四重結合は 3D 生成に対応していません"
 multiple_group = "描き出せない多重基の括弧（繰り返し数が数字でない、括弧を横切る結合が 3 本以上など）は 3D 化できません。ラベルを繰り返し数（2、3 など）にするか、括弧を外してください"

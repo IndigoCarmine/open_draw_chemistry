@@ -737,6 +737,7 @@ note_written_out = "3D mit ausgeschriebenen Klammerwiederholungen"
 [three_d.error]
 empty = "Es ist keine Struktur gezeichnet"
 unknown_labels = "Einige Beschriftungen lassen sich nicht in 3D umwandeln: {labels}"
+nested_fragments = "Fragmente sind zu tief ineinander verschachtelt, oder eines enthält sich selbst: {labels}"
 list_separator = ", "
 quadruple_bond = "Vierfachbindungen werden bei der 3D-Erzeugung nicht unterstützt"
 multiple_group = "Mehrfachgruppen-Klammern, die sich nicht ausschreiben lassen (Anzahl ist keine Zahl, drei oder mehr Bindungen kreuzen die Klammer, …), können nicht 3D werden. Setzen Sie die Beschriftung auf eine Anzahl (2, 3, …) oder entfernen Sie die Klammern"
