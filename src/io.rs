@@ -340,6 +340,8 @@ pub fn save(
 }
 
 /// The bytes of `mol` exported as `export`; a picture is drawn in `style` (the canvas's).
+/// Pictures are exported on Windows only, so elsewhere `style` goes unused.
+#[cfg_attr(not(windows), allow(unused_variables))]
 pub fn export(export: Export, mol: &Molecule, style: &StyleConfig) -> Result<Vec<u8>, Error> {
     // A picture of arrows and text alone is still a picture; the chemical formats need atoms.
     let empty = match export {
