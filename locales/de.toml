@@ -264,6 +264,8 @@ newer = "Diese Datei wurde mit einer neueren Version der App gespeichert ({app},
 missing_part = "{part} fehlt in der Datei"
 bad_part = "{part} in der Datei kann nicht gelesen werden ({detail})"
 too_large = "{part} in der Datei ist zu groß zum Lesen"
+model3d_mismatch = "die Atome des 3D-Modells stimmen nicht mit seiner Molfile überein"
+model3d_bad_atom = "eine Einschränkung oder das fixierte Atom verweist auf ein Atom, das das 3D-Modell nicht hat"
 
 [io.summary]
 editable = "Bearbeitbar: {items}"

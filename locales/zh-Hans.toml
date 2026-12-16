@@ -273,6 +273,8 @@ newer = "此文件由更新版本的应用保存（{app}，格式 {version}；�
 missing_part = "文件中缺少 {part}"
 bad_part = "无法读取文件中的 {part}（{detail}）"
 too_large = "文件中的 {part} 太大，无法读取"
+model3d_mismatch = "3D 模型的原子与其 molfile 不一致"
+model3d_bad_atom = "某个约束或固定原子指向 3D 模型中不存在的原子"
 
 [io.summary]
 # {items}: e.g. "2 个箭头和 1 个文本"

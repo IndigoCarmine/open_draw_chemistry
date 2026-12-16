@@ -276,6 +276,8 @@ newer = "더 새로운 버전의 앱에서 저장한 파일입니다({app}, 형�
 missing_part = "파일에 {part}이(가) 없습니다"
 bad_part = "파일의 {part}을(를) 읽을 수 없습니다({detail})"
 too_large = "파일의 {part}이(가) 너무 커서 읽을 수 없습니다"
+model3d_mismatch = "3D 모델의 원자가 molfile과 일치하지 않습니다"
+model3d_bad_atom = "구속 조건 또는 고정 원자가 3D 모델에 없는 원자를 가리킵니다"
 
 [io.summary]
 # {items}: e.g. "화살표 2개, 텍스트 1개"
