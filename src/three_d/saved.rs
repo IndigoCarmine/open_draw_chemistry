@@ -9,8 +9,8 @@
 //!   solvent and formula; what the model was generated from (the drawing's part, as
 //!   [`part::structure`] gives it, and the atoms it started from), so
 //!   [`super::Job::is_stale`] answers after opening as it did before saving; the force field
-//!   and solvent chosen for the next run; and the hand edit's restraints, fixed atom and
-//!   switches.
+//!   and solvent chosen for the next run; and the hand edit's restraints, dihedral
+//!   interactions, fixed atom and switches.
 //!
 //! The undo/redo history, the selection and picked atoms, and the last edit's report are not
 //! kept. Every field of the JSON may be left out (`#[serde(default)]`), so later versions can
@@ -21,7 +21,7 @@ use std::collections::HashMap;
 use chembuider_rs::Molecule;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::edit::Constraint;
+use super::edit::{Constraint, PeriodicTorsion};
 use super::part::{self, Scope};
 use super::{Atom3d, Bond3d, ForceField, Model3d, Solvation};
 
@@ -47,6 +47,10 @@ pub struct Saved3d {
     pub anchor: Option<usize>,
     pub use_constraints: bool,
     pub lock_on_set: bool,
+    /// The extra dihedral interactions in the model's energy
+    /// ([`super::Edit3d::torsion_terms`]).
+    pub torsion_terms: Vec<PeriodicTorsion>,
+    pub use_torsion_terms: bool,
     /// The model's energy is that of an earlier geometry: it is computed again once opened.
     pub energy_stale: bool,
 }
@@ -75,6 +79,9 @@ struct Meta {
     anchor: Option<usize>,
     use_constraints: bool,
     lock_on_set: bool,
+    /// Left out by a file saved before there were dihedral interactions: none, switched on.
+    torsion_terms: Vec<PeriodicTorsion>,
+    use_torsion_terms: bool,
     energy_stale: bool,
 }
 
@@ -98,6 +105,8 @@ impl Default for Meta {
             anchor: None,
             use_constraints: edit.use_constraints,
             lock_on_set: edit.lock_on_set,
+            torsion_terms: Vec::new(),
+            use_torsion_terms: edit.use_torsion_terms,
             energy_stale: false,
         }
     }
@@ -131,6 +140,8 @@ impl Saved3d {
             anchor,
             use_constraints,
             lock_on_set,
+            torsion_terms,
+            use_torsion_terms,
             energy_stale,
         } = self.clone();
         let meta = Meta {
@@ -150,6 +161,8 @@ impl Saved3d {
             anchor,
             use_constraints,
             lock_on_set,
+            torsion_terms,
+            use_torsion_terms,
             energy_stale,
         };
         serde_json::to_vec_pretty(&meta).expect("a 3D model's meta always serialises")
@@ -157,8 +170,8 @@ impl Saved3d {
 
     /// The saved state of `molfile` (`model3d/model.mol`) and `meta` (`model3d/meta.json`).
     /// The error, for the message, says what does not hold: JSON that cannot be read, a
-    /// model whose atoms are not the molfile's, or a restraint or fixed atom naming an atom
-    /// the model does not have.
+    /// model whose atoms are not the molfile's, or a restraint, dihedral interaction or fixed
+    /// atom naming an atom the model does not have (or an interaction of unusable V, n or δ).
     pub fn from_parts(molfile: String, meta: &[u8]) -> Result<Self, String> {
         let Meta {
             force_field,
@@ -177,6 +190,8 @@ impl Saved3d {
             anchor,
             use_constraints,
             lock_on_set,
+            torsion_terms,
+            use_torsion_terms,
             energy_stale,
         } = serde_json::from_slice(meta).map_err(|e| e.to_string())?;
         if atoms.is_empty()
@@ -189,6 +204,7 @@ impl Saved3d {
         }
         if anchor.is_some_and(|a| a >= atoms.len())
             || constraints.iter().any(|c| !c.is_valid_for(atoms.len()))
+            || torsion_terms.iter().any(|t| !t.is_valid_for(atoms.len()))
         {
             return Err(t!("io.package.model3d_bad_atom").to_owned());
         }
@@ -214,6 +230,8 @@ impl Saved3d {
             anchor,
             use_constraints,
             lock_on_set,
+            torsion_terms,
+            use_torsion_terms,
             energy_stale,
         })
     }

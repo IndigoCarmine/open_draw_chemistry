@@ -721,6 +721,23 @@ impl OpenDrawApp {
         if !formats && let Some(doc) = self.docs.get_mut(self.active) {
             doc.editor.commit_text_edit();
         }
+        // A push gives way to anything else that changes the 3D model: what it has moved stays
+        // as one undoable step, which undo then takes back.
+        let replaces_model = matches!(
+            command,
+            Command::Generate3d
+                | Command::Make3d(_)
+                | Command::Optimize3d
+                | Command::SoftCore3d
+                | Command::StopPush
+        ) || (self.view.is_3d()
+            && matches!(command, Command::Undo | Command::Redo));
+        if replaces_model
+            && let Some(doc) = self.docs.get_mut(self.active)
+            && let Some(message) = doc.finish_push()
+        {
+            self.status = message;
+        }
         match command {
             Command::New => self.new_document(),
             Command::Open => self.open_dialog(),
@@ -781,6 +798,9 @@ impl OpenDrawApp {
             Command::Copy if self.view.is_3d() => self.copy_3d(ctx),
             Command::AssemblyImage => self.export_view_image(ViewMode::Assembly),
             Command::SoftCore3d => self.start_softcore(softcore::Target::Model),
+            Command::StartPush => self.start_push(),
+            // Done above.
+            Command::StopPush => {}
             Command::SoftCoreAssembly => self.start_softcore(softcore::Target::Assembly),
             Command::CancelSoftCore => {
                 if let Some(run) = self.active_doc_mut().and_then(|d| d.softcore.as_mut()) {
@@ -1263,7 +1283,9 @@ impl OpenDrawApp {
     fn menu_state(&self) -> MenuState<'_> {
         let editor = self.active_doc().map(|d| &d.editor);
         let job = self.active_doc().map(|d| &d.three_d);
-        let running = job.is_some_and(|j| j.is_running());
+        // A push moving the model counts as work on it: nothing else may change it meanwhile.
+        let running = job.is_some_and(|j| j.is_running())
+            || self.active_doc().is_some_and(Document::is_pushing);
         let has_model = job.is_some_and(|j| j.model().is_some());
         // In the assembly view, undo and redo act on the assembly; in the 3D view, on the
         // model's hand edits (not while it is being worked on).
@@ -1380,7 +1402,8 @@ impl OpenDrawApp {
                     return;
                 };
                 let constraints = doc.three_d.edit.active_constraints(model.atoms.len());
-                softcore::Run::start_model(model, force_field, solvation, constraints)
+                let terms = doc.three_d.edit.active_torsion_terms(model.atoms.len());
+                softcore::Run::start_model(model, force_field, solvation, constraints, terms)
             }
             softcore::Target::Assembly => match doc.assembly.built() {
                 Ok(built) => softcore::Run::start_assembly(&built, force_field, solvation),
@@ -1393,6 +1416,84 @@ impl OpenDrawApp {
                 self.status = t!("softcore.status.started").to_owned();
             }
             Err(e) => self.status = e,
+        }
+    }
+
+    /// Start pushing the active document's 3D model as the 3D panel is set, aimed by the
+    /// camera (外力最適化, see [`crate::push`]).
+    fn start_push(&mut self) {
+        let Some(doc) = self.docs.get_mut(self.active) else {
+            return;
+        };
+        if doc.is_pushing() || doc.three_d.is_running() {
+            return;
+        }
+        let (force_field, solvation) = (doc.three_d.force_field, doc.three_d.solvation);
+        let job = &doc.three_d;
+        let Some(model) = job.model() else {
+            return;
+        };
+        let Some(basis) = self.view3d.screen_basis(model) else {
+            self.status = t!("three_d.push.no_view").to_owned();
+            return;
+        };
+        let selected: Vec<usize> = job.edit.selected.iter().copied().collect();
+        let constraints = job.edit.active_constraints(model.atoms.len());
+        let terms = job.edit.active_torsion_terms(model.atoms.len());
+        let started = crate::push::Run::start(
+            model,
+            force_field,
+            solvation,
+            constraints,
+            terms,
+            &selected,
+            &job.edit.picked,
+            &self.view3d.push,
+            &basis,
+            doc.plate,
+        );
+        self.status = match started {
+            Ok(run) => {
+                let message = t!("three_d.push.status.started", kind = run.kind.label());
+                // The plate the push drops onto is the one drawn.
+                if let crate::three_d::push::Pull::Floor { plate } = run.params().pull {
+                    doc.plate = Some(plate);
+                }
+                doc.push = Some(run);
+                message
+            }
+            Err(e) => e,
+        };
+    }
+
+    /// Put what the pushes have done into their models, each run one undoable step, and keep
+    /// frames coming while any runs.
+    fn poll_push(&mut self, ctx: &egui::Context) {
+        let mut running = false;
+        for (i, doc) in self.docs.iter_mut().enumerate() {
+            let Some(run) = &mut doc.push else {
+                continue;
+            };
+            let polled = run.poll();
+            if let Some(coords) = polled.coords {
+                doc.apply_push_frame(coords);
+            }
+            match polled.ended {
+                None => running = true,
+                Some(ended) => {
+                    let message = match ended {
+                        Ok(()) => t!("three_d.push.status.stopped").to_owned(),
+                        Err(e) => t!("three_d.push.status.failed", error = e),
+                    };
+                    doc.push = None;
+                    if i == self.active {
+                        self.status = message;
+                    }
+                }
+            }
+        }
+        if running {
+            ctx.request_repaint();
         }
     }
 
@@ -1896,6 +1997,7 @@ impl eframe::App for OpenDrawApp {
         ui::scan::poll(&ctx, &mut self.docs);
         ui::conformer::poll(&ctx, &mut self.docs);
         self.poll_softcore(&ctx);
+        self.poll_push(&ctx);
         // A gesture on the assembly (dragging a value) is one undo step, closed on release.
         if !ctx.input(|i| i.pointer.any_down())
             && let Some(doc) = self.docs.get_mut(self.active)
@@ -2291,6 +2393,75 @@ mod tests {
         assert!(model.energy.is_finite());
         assert!(app.docs[0].three_d.edit.can_undo());
         assert_eq!(app.docs.len(), 1);
+    }
+
+    /// A push moves the model as it goes, greys out the work that would replace the model,
+    /// and stops on Stop with the shape it reached as one undoable step, which undo takes
+    /// back. The start needs the viewer's camera: without one it is refused.
+    #[test]
+    fn a_push_moves_the_model_live_and_is_one_undoable_step() {
+        let mut app = app_with_one_clean_document();
+        let start = three_d::generate_from_molfile(
+            include_str!("../tests/data/drawn/pentane.mol"),
+            three_d::ForceField::Uff,
+            three_d::Solvation::default(),
+        )
+        .unwrap();
+        app.docs[0].three_d = three_d::Job::with_model(start.clone(), &Default::default());
+        app.docs[0].three_d.force_field = three_d::ForceField::Uff;
+        app.view = ViewMode::ThreeD;
+        app.view3d.push.kind = three_d::push::PushKind::Spin;
+        app.run(&egui::Context::default(), Command::StartPush);
+        assert!(app.docs[0].push.is_none(), "no camera yet");
+        assert_eq!(app.status, t!("three_d.push.no_view"));
+
+        let front = crate::assembly::place::ScreenBasis {
+            right: [1.0, 0.0, 0.0],
+            up: [0.0, 1.0, 0.0],
+            toward_viewer: [0.0, 0.0, 1.0],
+            angstrom_per_point: 0.05,
+        };
+        let run = crate::push::Run::start(
+            &start,
+            three_d::ForceField::Uff,
+            three_d::Solvation::default(),
+            Vec::new(),
+            Vec::new(),
+            &[],
+            &[],
+            &app.view3d.push,
+            &front,
+            None,
+        )
+        .unwrap();
+        app.docs[0].push = Some(run);
+        assert!(!app.menu_state().can_optimize_3d && !app.menu_state().can_generate_3d);
+        let ctx = egui::Context::default();
+        let began = std::time::Instant::now();
+        while app.docs[0].three_d.model().unwrap().atoms == start.atoms
+            && began.elapsed() < std::time::Duration::from_secs(10)
+        {
+            app.poll_push(&ctx);
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert_ne!(app.docs[0].three_d.model().unwrap().atoms, start.atoms);
+        // A few frames more, still one step.
+        for _ in 0..5 {
+            std::thread::sleep(std::time::Duration::from_millis(40));
+            app.poll_push(&ctx);
+        }
+        app.run(&ctx, Command::StopPush);
+        assert!(app.docs[0].push.is_none());
+        assert!(app.menu_state().can_optimize_3d);
+        let pushed = app.docs[0].three_d.model().unwrap().clone();
+        assert_ne!(pushed.atoms, start.atoms);
+        assert_eq!(
+            app.docs[0].three_d.edit.undo_label(),
+            Some(three_d::push::PushKind::Spin.undo_label())
+        );
+        app.run(&ctx, Command::Undo);
+        assert_eq!(app.docs[0].three_d.model().unwrap().atoms, start.atoms);
+        assert!(!app.docs[0].three_d.edit.can_undo());
     }
 
     #[test]

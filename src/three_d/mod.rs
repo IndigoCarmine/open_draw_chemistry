@@ -21,11 +21,12 @@ pub mod interactions;
 pub mod job;
 pub mod molfile;
 pub mod part;
+pub mod push;
 pub mod read;
 pub mod saved;
 pub mod to_2d;
 
-pub use edit::{Constraint, Edit3d};
+pub use edit::{Constraint, Edit3d, PeriodicTorsion};
 pub use job::{Job, JobState, Task};
 pub use saved::Saved3d;
 
@@ -393,18 +394,27 @@ pub fn optimize(
     force_field: ForceField,
     solvation: Solvation,
 ) -> Result<Model3d, Error> {
-    optimize_with(model, force_field, solvation, &[])
+    optimize_with(model, force_field, solvation, &[], &[])
 }
 
-/// [`optimize`] holding `constraints` (fixed atoms, restrained lengths, angles and dihedrals).
+/// [`optimize`] holding `constraints` (fixed atoms, restrained lengths, angles and dihedrals),
+/// with the dihedral interactions `terms` in the energy minimised and reported.
 pub fn optimize_with(
     model: &Model3d,
     force_field: ForceField,
     solvation: Solvation,
     constraints: &[Constraint],
+    terms: &[PeriodicTorsion],
 ) -> Result<Model3d, Error> {
     with_uff_fallback(force_field, |ff| {
-        engine::optimize(&model.molfile, ff, solvation, OPTIMIZE_STEPS, constraints)
+        engine::optimize(
+            &model.molfile,
+            ff,
+            solvation,
+            OPTIMIZE_STEPS,
+            constraints,
+            terms,
+        )
     })
 }
 
@@ -412,8 +422,8 @@ pub fn optimize_with(
 /// `scan::energy`).
 pub(crate) use engine::{
     ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, descend, field, fragment_count,
-    model as checked_model, read as read_molfile, relax, restrained_builder, restraint_energy,
-    sdf_record, soft_core,
+    model as checked_model, push_live, read as read_molfile, relax, restrained_builder,
+    restraint_energy, sdf_record, soft_core,
 };
 
 #[cfg(test)]
@@ -428,7 +438,18 @@ pub fn energy(
     force_field: ForceField,
     solvation: Solvation,
 ) -> Result<f64, Error> {
-    engine::energy(&model.molfile, force_field, solvation)
+    energy_with(model, force_field, solvation, &[])
+}
+
+/// [`energy`] with the dihedral interactions `terms` (see [`PeriodicTorsion`]) in it: the
+/// energy the 3D view shows of an edited model.
+pub fn energy_with(
+    model: &Model3d,
+    force_field: ForceField,
+    solvation: Solvation,
+    terms: &[PeriodicTorsion],
+) -> Result<f64, Error> {
+    engine::energy(&model.molfile, force_field, solvation, terms)
 }
 
 /// `model` as the text of a file in `format`.

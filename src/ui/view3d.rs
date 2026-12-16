@@ -13,6 +13,13 @@
 //! for both ends) or Ctrl+drag a rectangle to select atoms for deletion; Delete removes them, or
 //! the picked atoms when none are selected. In a model of several molecules, Shift+drag one to
 //! move it against the others and Alt+drag it to turn it, as in the assembly view.
+//!
+//! The panel's 外力 section pushes the model out of shape while it relaxes ([`crate::push`]):
+//! a Dryer blows the selected atoms along a direction on the screen, Spin throws them out from
+//! the line of sight through a centre, Floor drops them onto a plate kept against them, which a
+//! drag that starts on it (not on an atom) brings at them from the side of the pointer. Dryer
+//! and Spin follow the camera as the view turns; the plate keeps its slant. The model may not
+//! be edited while a push runs; Stop keeps the shape reached, one undoable step.
 
 use egui::{Color32, Pos2, RichText, Stroke, vec2};
 use serde::{Deserialize, Serialize};
@@ -26,7 +33,10 @@ use crate::theme::{self, dark};
 use crate::three_d::edit::{self, Measure, MoleculeDrag, Motion, Target};
 use crate::three_d::geom::{self, Clash, Goal};
 use crate::three_d::interactions::{self, Interactions};
-use crate::three_d::{self, Constraint, ForceField, JobState, Model3d, Solvation, Solvent};
+use crate::three_d::push::{Plate, PushKind};
+use crate::three_d::{
+    self, Constraint, ForceField, JobState, Model3d, PeriodicTorsion, Solvation, Solvent,
+};
 use eframe::egui_wgpu::RenderState;
 
 /// Degrees one wheel notch (or step button) turns a bond; Shift for fine, Ctrl for coarse.
@@ -47,9 +57,13 @@ const SELECT_ON_LIGHT: Color32 = Color32::from_rgb(0x9A, 0x23, 0x8C);
 const PICK_STROKE: Color32 = Color32::from_rgb(0xF5, 0x8A, 0x4F);
 const ANCHOR_STROKE: Color32 = Color32::from_rgb(0x4C, 0xC2, 0xF5);
 pub(super) const CLASH_STROKE: Color32 = Color32::from_rgb(0xFF, 0x4D, 0x4D);
+/// The dihedral interactions' atoms, joined in the viewer, and their rows' text on the dark
+/// theme.
+const TERM_STROKE: Color32 = Color32::from_rgb(0xC3, 0x9B, 0xFF);
 /// The same roles as text on the light theme's panel (4.5:1 on it).
 const ANCHOR_ON_LIGHT: Color32 = Color32::from_rgb(0x1B, 0x6E, 0x9C);
 pub(super) const CLASH_ON_LIGHT: Color32 = Color32::from_rgb(0xB4, 0x23, 0x23);
+const TERM_ON_LIGHT: Color32 = Color32::from_rgb(0x6A, 0x3C, 0xB8);
 /// On-screen labels are drawn on this so they read over any atom colour.
 const LABEL_BACK: Color32 = Color32::from_rgba_premultiplied(0x14, 0x12, 0x10, 0xD8);
 
@@ -65,6 +79,8 @@ pub struct View3d {
     pub numbers: bool,
     /// Which hydrogen bonds and π-stacks are drawn.
     pub interactions: ShowInteractions,
+    /// How the next push (外力) is set up, and the running one steered.
+    pub push: crate::push::Settings,
     #[serde(skip)]
     viewport: Option<Viewport3d>,
     /// Clashes of the geometry last shown, recomputed when the atoms move.
@@ -76,6 +92,9 @@ pub struct View3d {
     /// The value box: the atoms it was filled for, and its text.
     #[serde(skip)]
     value: (Vec<usize>, String),
+    /// The dihedral interaction about to be added over the four picked atoms.
+    #[serde(skip)]
+    term_draft: TermDraft,
     /// The selection rectangle being dragged with Ctrl held: where it started and where the
     /// pointer is.
     #[serde(skip)]
@@ -90,6 +109,56 @@ pub struct View3d {
     /// Where the context menu (a right click on the background) is open.
     #[serde(skip)]
     context_at: Option<Pos2>,
+    /// Where the viewer was last shown, to tell what the pointer is over before it is shown
+    /// again.
+    #[serde(skip)]
+    shown_rect: Option<egui::Rect>,
+    /// The pointer is over Floor's plate (not over an atom), as the primary button went down
+    /// or is now while it is up: a drag from here moves the plate.
+    #[serde(skip)]
+    over_plate: bool,
+    /// Floor's plate is being dragged.
+    #[serde(skip)]
+    plate_grab: bool,
+}
+
+/// The dihedral interaction the panel offers to add: refilled whenever the picked atoms change,
+/// and not otherwise, so it never fights the user's typing.
+#[derive(Debug, Default)]
+struct TermDraft {
+    /// The atoms it was filled for.
+    picked: Vec<usize>,
+    barrier: f64,
+    periodicity: u8,
+    phase: f64,
+}
+
+/// The V a new dihedral interaction starts with (kcal/mol): a little above the barrier to
+/// turning ethane (about 3 kcal/mol), enough to matter against the force field.
+const NEW_TERM_BARRIER: f64 = 5.0;
+
+impl TermDraft {
+    /// For `atoms`, whose dihedral is `phi` now: V = [`NEW_TERM_BARRIER`], n = 1 and the phase
+    /// that makes the current geometry the minimum, so adding it changes nothing of the
+    /// structure until V, n or δ is changed — it then holds the shape it has, softly.
+    fn new(atoms: [usize; 4], phi: f64) -> Self {
+        let term = PeriodicTorsion::with_minimum_at(atoms, NEW_TERM_BARRIER, 1, phi);
+        Self {
+            picked: atoms.to_vec(),
+            barrier: term.barrier,
+            periodicity: term.periodicity,
+            phase: term.phase,
+        }
+    }
+
+    fn term(&self, atoms: [usize; 4]) -> PeriodicTorsion {
+        PeriodicTorsion {
+            atoms,
+            barrier: self.barrier,
+            periodicity: self.periodicity,
+            phase: self.phase,
+        }
+    }
 }
 
 /// A molecule taken hold of in the viewer.
@@ -140,6 +209,17 @@ impl View3d {
     /// before it has been shown): what 配座を保ったまま2Dへ sees the model through.
     pub fn view_axes(&self) -> Option<three_d::to_2d::ViewAxes> {
         self.viewport.as_ref().map(Viewport3d::view_axes)
+    }
+
+    /// The camera as seen from the centre of `model`, as the viewer last showed it (`None`
+    /// before it has shown one): what a push is aimed by.
+    pub fn screen_basis(&self, model: &Model3d) -> Option<ScreenBasis> {
+        let viewport = self.viewport.as_ref()?;
+        let size = viewport.shown_points()?;
+        let coords: Vec<[f64; 3]> = model.atoms.iter().map(|a| a.pos).collect();
+        let (centre, _) = three_d::push::spread(&coords, &[]);
+        let rect = egui::Rect::from_min_size(Pos2::ZERO, size);
+        Some(viewport.screen_basis(rect, centre))
     }
 
     /// Free the viewer's GPU texture (at exit).
@@ -318,7 +398,11 @@ pub fn edit_panel(
         && doc.three_d.shown_model().is_some()
     {
         section(ui, t!("three_d.view.section_edit"));
-        tools(ui, doc, view, &ink);
+        // Not while a push moves the model.
+        let pushing = doc.is_pushing();
+        ui.add_enabled_ui(!pushing, |ui| tools(ui, doc, view, &ink));
+        section(ui, t!("three_d.push.section"));
+        push_section(ui, doc, &mut view.push, &ink, out);
     }
 }
 
@@ -377,8 +461,19 @@ fn viewer(
     (ground, ink): (Color32, theme::OnGround),
     out: &mut Vec<Command>,
 ) {
+    // A push moves the model meanwhile: it is not edited by hand then.
+    let pushing = doc.is_pushing();
+    // Floor's plate, shown while Floor is chosen, always against the atoms pushed: a drag that
+    // starts on it (and not on an atom) brings it at them from the side of the pointer — while
+    // a push runs too.
+    let plate = doc.plate.filter(|_| view.push.kind == PushKind::Floor);
+    let running_pushed = doc
+        .push
+        .as_ref()
+        .filter(|r| r.is_running())
+        .map(|r| r.pushed.clone());
     let job = &mut doc.three_d;
-    let editable = !job.is_running();
+    let editable = !job.is_running() && !pushing;
     let Some(model) = job.shown_model() else {
         return;
     };
@@ -394,15 +489,41 @@ fn viewer(
         view.grab = None;
     }
     let modifiers = ui.input(|i| i.modifiers);
-    let reach = (editable && view.band.is_none() && view.grab.is_none())
+    let (down, pressed, pointer) = ui.input(|i| {
+        (
+            i.pointer.primary_down(),
+            i.pointer.primary_pressed(),
+            i.pointer.hover_pos(),
+        )
+    });
+    if !down || pressed {
+        view.over_plate = match (plate, view.shown_rect, pointer) {
+            (Some(plate), Some(rect), Some(at)) => {
+                !modifiers.command
+                    && !matches!(view.hover, Some(Hit::Atom(_) | Hit::Bond(_)))
+                    && plate_contains(&plate, at, |p| viewport.project(rect, p))
+            }
+            _ => false,
+        };
+    }
+    let plate_reach = plate.is_some()
+        && view.band.is_none()
+        && view.grab.is_none()
+        && (view.plate_grab || view.over_plate);
+    let reach = (editable && !plate_reach && view.band.is_none() && view.grab.is_none())
         .then(|| grab_reach(model, view.hover, modifiers))
         .flatten();
     viewport.claim_drag(
-        editable
-            && (view.band.is_some() || view.grab.is_some() || modifiers.command || reach.is_some()),
+        plate_reach
+            || editable
+                && (view.band.is_some()
+                    || view.grab.is_some()
+                    || modifiers.command
+                    || reach.is_some()),
     );
 
     let picked = job.edit.picked.clone();
+    let terms = job.edit.active_torsion_terms(model.atoms.len());
     let selected: Vec<usize> = job.edit.selected.iter().copied().collect();
     let anchor = job.edit.anchor;
     // A molecule holding the fixed atom is not moved.
@@ -414,6 +535,8 @@ fn viewer(
         _ => Vec::new(),
     };
     let cursor = match (&view.grab, &reach) {
+        _ if view.plate_grab => Some(egui::CursorIcon::Grabbing),
+        _ if plate_reach => Some(egui::CursorIcon::Grab),
         (Some(grab), _) if !grab.held => Some(egui::CursorIcon::Grabbing),
         (None, Some(_)) if !held => Some(egui::CursorIcon::Grab),
         (None, None) => None,
@@ -472,9 +595,47 @@ fn viewer(
         &picked,
         anchor,
         &clashes,
+        &terms,
         view.numbers.then_some(ink.muted),
     );
-    let (down, pressed) = ui.input(|i| (i.pointer.primary_down(), i.pointer.primary_pressed()));
+    view.shown_rect = Some(frame.rect);
+    // The atoms Floor's plate is against: those of the running push, or those it would push.
+    let plate_atoms = running_pushed.unwrap_or_else(|| selected.clone());
+    let coords: Vec<[f64; 3]> = model.atoms.iter().map(|a| a.pos).collect();
+    if view.push.kind == PushKind::Floor {
+        // Against the atoms as they now are (first below them on the screen); a running push
+        // keeps its plate where it is until it is dragged.
+        let plate = match doc.plate {
+            Some(plate) if pushing => plate,
+            Some(plate) => plate.against(&coords, &plate_atoms),
+            None => {
+                let (centre, _) = three_d::push::spread(&coords, &plate_atoms);
+                let basis = viewport.screen_basis(frame.rect, centre);
+                Plate::touching(&coords, &plate_atoms, geom::scale(basis.up, -1.0))
+            }
+        };
+        doc.plate = Some(plate);
+        draw_plate(
+            &ui.painter_at(frame.rect),
+            |p| viewport.project(frame.rect, p),
+            &plate,
+            view.plate_grab || plate_reach,
+        );
+    }
+    // The push follows the camera, and shows where it acts.
+    if let Some(run) = doc.push.as_mut().filter(|r| r.is_running()) {
+        let coords: Vec<[f64; 3]> = model.atoms.iter().map(|a| a.pos).collect();
+        let (centre, _) = three_d::push::spread(&coords, &[]);
+        run.steer(&viewport.screen_basis(frame.rect, centre), &view.push);
+        push_overlay(
+            &ui.painter_at(frame.rect),
+            |p| viewport.project(frame.rect, p),
+            &coords,
+            run,
+            &view.push,
+        );
+        ui.ctx().request_repaint();
+    }
     if !down || pressed {
         view.hover = frame.hovered;
     }
@@ -486,7 +647,18 @@ fn viewer(
     let mut banded = Vec::new();
     let mut motion = None;
     let mut released = None;
-    if let Some(delta) = frame.drag {
+    let mut aimed = None;
+    if frame.drag.is_some() && plate_reach {
+        view.plate_grab = true;
+        // The plate comes at the atoms from the pointer's side, across the screen.
+        let (centre, _) = three_d::push::spread(&coords, &plate_atoms);
+        let pointer = ui.input(|i| i.pointer.latest_pos());
+        if let (Some(from), Some(pointer)) = (viewport.project(frame.rect, centre), pointer) {
+            let basis = viewport.screen_basis(frame.rect, centre);
+            aimed = plate_toward(&basis, pointer - from)
+                .map(|normal| Plate::touching(&coords, &plate_atoms, normal));
+        }
+    } else if let Some(delta) = frame.drag {
         if view.grab.is_none()
             && let Some((handle, atoms)) = reach
         {
@@ -510,6 +682,7 @@ fn viewer(
             };
         }
     } else {
+        view.plate_grab = false;
         released = view.grab.take();
         if let Some((start, end)) = view.band.take() {
             let area = egui::Rect::from_two_pos(start, end);
@@ -525,11 +698,114 @@ fn viewer(
             egui::StrokeKind::Inside,
         );
     }
+    if let Some(plate) = aimed {
+        set_plate(doc, plate);
+    }
     if editable {
         carry(doc, view.grab.as_mut(), motion, released);
         react(ui, doc, &frame, rotor, banded);
     }
     context_menu(ui, doc, view, &frame, out);
+}
+
+/// Put Floor's plate at `plate`, and a running push onto it.
+fn set_plate(doc: &mut Document, plate: Plate) {
+    doc.plate = Some(plate);
+    if let Some(run) = doc.push.as_mut() {
+        run.set_plate(plate);
+    }
+}
+
+/// The normal of a plate that comes at the atoms from `offset` (screen points, y down) away
+/// from their middle on the screen seen through `basis`: across the screen, toward the
+/// pointer. `None` with the pointer on their middle.
+fn plate_toward(basis: &ScreenBasis, offset: egui::Vec2) -> Option<[f64; 3]> {
+    if offset.length() < 4.0 {
+        return None;
+    }
+    let across = geom::add(
+        geom::scale(basis.right, f64::from(offset.x)),
+        geom::scale(basis.up, -f64::from(offset.y)),
+    );
+    geom::unit(across)
+}
+
+/// How near the plate's outline or its handle (points) a press takes hold of it: seen edge
+/// on, the plate is no more than a line.
+const PLATE_REACH: f32 = 8.0;
+const HANDLE_RADIUS: f32 = 7.0;
+
+/// Whether the screen point `at` is on `plate` as drawn through `project`: inside it, near its
+/// outline, or on its handle.
+fn plate_contains(plate: &Plate, at: Pos2, project: impl Fn([f64; 3]) -> Option<Pos2>) -> bool {
+    let Some(corners) = plate
+        .corners()
+        .iter()
+        .map(|&c| project(c))
+        .collect::<Option<Vec<Pos2>>>()
+    else {
+        return false;
+    };
+    if project(plate.point).is_some_and(|p| p.distance(at) <= HANDLE_RADIUS + 3.0) {
+        return true;
+    }
+    let near_edge = (0..corners.len()).any(|i| {
+        let (a, b) = (corners[i], corners[(i + 1) % corners.len()]);
+        let ab = b - a;
+        let t = ((at - a).dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
+        (a + ab * t).distance(at) <= PLATE_REACH
+    });
+    if near_edge {
+        return true;
+    }
+    // Even-odd: a ray to the right crosses the outline an odd number of times from inside.
+    let mut inside = false;
+    for (i, a) in corners.iter().enumerate() {
+        let b = corners[(i + 1) % corners.len()];
+        if (a.y > at.y) != (b.y > at.y) {
+            let x = a.x + (at.y - a.y) / (b.y - a.y) * (b.x - a.x);
+            if at.x < x {
+                inside = !inside;
+            }
+        }
+    }
+    inside
+}
+
+/// Floor's plate over the viewer: a translucent square with the way the atoms fall onto it,
+/// brighter when `active` (under the pointer or in hand).
+fn draw_plate(
+    painter: &egui::Painter,
+    project: impl Fn([f64; 3]) -> Option<Pos2>,
+    plate: &Plate,
+    active: bool,
+) {
+    let Some(corners) = plate
+        .corners()
+        .iter()
+        .map(|&c| project(c))
+        .collect::<Option<Vec<Pos2>>>()
+    else {
+        return;
+    };
+    let fill = PUSH_STROKE.gamma_multiply(if active { 0.28 } else { 0.16 });
+    let width = if active { 2.5 } else { 1.5 };
+    painter.add(egui::Shape::convex_polygon(
+        corners,
+        fill,
+        Stroke::new(width, PUSH_STROKE),
+    ));
+    // The fall: an arrow onto the plate's middle, along its normal, and the handle there.
+    let above = geom::sub(plate.point, geom::scale(plate.normal, 2.0));
+    if let (Some(from), Some(to)) = (project(above), project(plate.point)) {
+        painter.arrow(from, to - from, Stroke::new(2.0, PUSH_STROKE));
+        painter.circle(
+            to,
+            HANDLE_RADIUS,
+            PUSH_STROKE.gamma_multiply(if active { 0.9 } else { 0.6 }),
+            Stroke::new(1.5, Color32::WHITE),
+        );
+    }
 }
 
 /// The menu a right click on the background opens (a right click on an atom fixes it, see
@@ -701,6 +977,7 @@ fn overlay(
     picked: &[usize],
     anchor: Option<usize>,
     clashes: &[Clash],
+    terms: &[PeriodicTorsion],
     numbers: Option<Color32>,
 ) {
     let painter = ui.painter_at(frame.rect);
@@ -748,6 +1025,30 @@ fn overlay(
                 );
             }
         }
+    }
+
+    // The dihedral interactions: their atoms in order, joined, with their number in the panel's
+    // list and the dihedral now.
+    let coords = edit::coords(model);
+    for (n, term) in terms.iter().enumerate() {
+        let points: Vec<Pos2> = term.atoms.iter().filter_map(|&i| at(i)).collect();
+        let (true, Some(phi)) = (points.len() == 4, term.measure(&coords)) else {
+            continue;
+        };
+        painter.add(egui::Shape::dashed_line(
+            &points,
+            Stroke::new(1.5, TERM_STROKE),
+            2.0,
+            3.0,
+        ));
+        let centre = points
+            .iter()
+            .fold(Pos2::ZERO, |acc, p| acc + p.to_vec2() / 4.0);
+        tag(
+            centre + vec2(6.0, -18.0),
+            format!("φ{} {phi:.1}°", n + 1),
+            TERM_STROKE,
+        );
     }
 
     // The picked atoms in order, joined, with what they measure.
@@ -804,6 +1105,8 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
     if doc.three_d.is_running() {
         return;
     }
+    // A push stops for an undo or a deletion, which then act on the model it leaves.
+    let pushing = doc.is_pushing();
     let (redo, undo, escape, delete) = ui.input_mut(|i| {
         let redo = i.consume_shortcut(&KeyboardShortcut::new(
             Modifiers::COMMAND | Modifiers::SHIFT,
@@ -815,6 +1118,9 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
             || i.consume_key(Modifiers::NONE, Key::Backspace);
         (redo, undo, escape, delete)
     });
+    if pushing && (undo || redo || delete) {
+        doc.finish_push();
+    }
     if let Some((model, edit3d)) = doc.three_d.model_and_edit() {
         if undo {
             history(model, edit3d, false);
@@ -830,6 +1136,176 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
             edit3d.clear_picks();
             edit3d.selected.clear();
         }
+    }
+}
+
+/// The 外力 section of the panel: the kind of push, its direction (Dryer) and strength, what it
+/// acts on, and starting and stopping it. The strength and direction steer a running push.
+fn push_section(
+    ui: &mut egui::Ui,
+    doc: &Document,
+    settings: &mut crate::push::Settings,
+    ink: &Ink,
+    out: &mut Vec<Command>,
+) {
+    use crate::three_d::push::MIN_STRENGTH;
+    let running = doc.is_pushing();
+    if let Some(run) = doc.push.as_ref().filter(|r| r.is_running()) {
+        // A running push keeps its kind.
+        settings.kind = run.kind;
+    }
+    ui.add_enabled_ui(!running, |ui| {
+        ui.horizontal_wrapped(|ui| {
+            for kind in PushKind::ALL {
+                ui.selectable_value(&mut settings.kind, kind, kind.label())
+                    .on_hover_text(kind.tip());
+            }
+        });
+    });
+    let kind = settings.kind;
+    if kind == PushKind::Dryer {
+        ui.horizontal(|ui| {
+            direction_pad(ui, &mut settings.angle);
+            ui.label(ink.muted(t!("three_d.push.direction_hint")));
+        });
+    }
+    if kind == PushKind::Floor {
+        ui.label(ink.muted(t!("three_d.push.plate_hint")));
+    }
+    ui.horizontal_wrapped(|ui| {
+        ui.label(ink.muted(t!("three_d.push.strength")));
+        let unit = match kind {
+            PushKind::Spin => " kcal/mol/Å²",
+            PushKind::Dryer | PushKind::Floor => " kcal/mol/Å",
+        };
+        let strength = settings.strength_mut();
+        *strength = strength.clamp(MIN_STRENGTH, kind.max_strength());
+        ui.add(
+            egui::Slider::new(strength, MIN_STRENGTH..=kind.max_strength())
+                .logarithmic(true)
+                .max_decimals(1)
+                .suffix(unit),
+        )
+        .on_hover_text(t!("three_d.push.strength_tip"));
+    });
+
+    let edit3d = &doc.three_d.edit;
+    let selected = edit3d.selected.len();
+    let refusal =
+        (selected == 0 && !kind.works_on_everything()).then(|| t!("three_d.push.select_first"));
+    let targets = if selected > 0 {
+        t!("three_d.push.targets_selected", count = selected)
+    } else {
+        t!("three_d.push.targets_all").to_owned()
+    };
+    match refusal {
+        Some(why) => ui.label(RichText::new(why).size(11.0).color(ink.warn)),
+        None => ui.label(ink.muted(&targets)),
+    };
+    if kind == PushKind::Spin
+        && let Some(model) = doc.three_d.shown_model()
+    {
+        let centre = match edit3d.picked.last() {
+            Some(&atom) => t!(
+                "three_d.push.centre_atom",
+                atom = edit::atom_label(model, atom)
+            ),
+            None => t!("three_d.push.centre_middle").to_owned(),
+        };
+        ui.label(ink.muted(&centre));
+    }
+
+    ui.horizontal_wrapped(|ui| {
+        if running {
+            ui.spinner();
+            if ui
+                .button(t!("three_d.push.stop"))
+                .on_hover_text(t!("three_d.push.stop_tip"))
+                .clicked()
+            {
+                out.push(Command::StopPush);
+            }
+        } else {
+            let can = doc.three_d.model().is_some() && !doc.three_d.is_running();
+            let button = ui
+                .add_enabled(
+                    can && refusal.is_none(),
+                    egui::Button::new(t!("three_d.push.start")),
+                )
+                .on_hover_text(kind.tip());
+            let button = match refusal {
+                Some(why) => button.on_disabled_hover_text(why),
+                None => button,
+            };
+            if button.clicked() {
+                out.push(Command::StartPush);
+            }
+        }
+    });
+}
+
+/// A dial for the Dryer's direction on the screen, `angle` degrees anticlockwise from the
+/// right: a click or a drag points it at the pointer, in steps of 15°.
+fn direction_pad(ui: &mut egui::Ui, angle: &mut f64) {
+    let size = 44.0;
+    let (rect, response) = ui.allocate_exact_size(vec2(size, size), egui::Sense::click_and_drag());
+    let centre = rect.center();
+    if let Some(pointer) = response.interact_pointer_pos()
+        && (response.clicked() || response.dragged())
+    {
+        let d = pointer - centre;
+        if d.length() > 2.0 {
+            let degrees = f64::from(-d.y).atan2(f64::from(d.x)).to_degrees();
+            *angle = ((degrees / 15.0).round() * 15.0).rem_euclid(360.0);
+        }
+    }
+    let visuals = ui.style().interact(&response);
+    let painter = ui.painter_at(rect.expand(2.0));
+    let radius = size / 2.0 - 2.0;
+    painter.circle(centre, radius, visuals.bg_fill, visuals.bg_stroke);
+    let radians = angle.to_radians();
+    let tip = vec2(radians.cos() as f32, -radians.sin() as f32) * (radius - 4.0);
+    painter.arrow(centre - tip * 0.6, tip * 1.6, Stroke::new(2.0, PUSH_STROKE));
+    response.on_hover_text(t!("three_d.push.direction_tip"));
+}
+
+/// The push's own colour in the viewer, on any background.
+const PUSH_STROKE: Color32 = Color32::from_rgb(0x4F, 0xD8, 0xC4);
+
+/// Where the running push acts, drawn over the viewer: the Dryer's direction as an arrow from
+/// the atoms it blows on, Spin's axis as a ring turning about its centre (Floor's plate is
+/// drawn whenever Floor is chosen, see [`draw_plate`]).
+fn push_overlay(
+    painter: &egui::Painter,
+    project: impl Fn([f64; 3]) -> Option<Pos2>,
+    coords: &[[f64; 3]],
+    run: &crate::push::Run,
+    settings: &crate::push::Settings,
+) {
+    use crate::three_d::push::Pull;
+    let stroke = Stroke::new(2.5, PUSH_STROKE);
+    match run.params().pull {
+        Pull::Dryer { .. } => {
+            let (centre, _) = three_d::push::spread(coords, &run.pushed);
+            let Some(from) = project(centre) else {
+                return;
+            };
+            let [x, y] = settings.screen_direction();
+            painter.arrow(from, vec2(x as f32, -y as f32) * 60.0, stroke);
+        }
+        Pull::Spin { centre, .. } => {
+            let Some(at) = project(centre) else {
+                return;
+            };
+            let radius = 22.0;
+            painter.circle_stroke(at, radius, stroke);
+            painter.circle_filled(at, 3.0, PUSH_STROKE);
+            // The way it turns: an arrowhead on top of the ring, pointing left.
+            let top = at - vec2(0.0, radius);
+            painter.arrow(top + vec2(6.0, 0.0), vec2(-10.0, 0.0), stroke);
+        }
+        // Its plate is drawn whenever Floor is chosen (see `draw_plate`).
+        Pull::Floor { .. } => {}
     }
 }
 
@@ -867,6 +1343,7 @@ fn tools(ui: &mut egui::Ui, doc: &mut Document, view: &mut View3d, ink: &Ink) {
         ui.label(RichText::new(text).size(11.0).color(color));
     }
     constraints_section(ui, model, edit3d, ink);
+    torsion_terms_section(ui, model, edit3d, &mut view.term_draft, ink);
     clash_row(ui, model, view, ink);
     contacts_rows(ui, model, edit3d, view);
 }
@@ -1185,6 +1662,175 @@ fn constraints_section(
             edit3d.constraints.remove(n);
         }
     });
+}
+
+/// The dihedral interactions in the model's energy ([`PeriodicTorsion`]): with four atoms picked
+/// — a bonded chain or not — the fields to add one over them, and the list of those added, each
+/// with its V, n and δ to change, where it has its minima, its dihedral and energy now, and a
+/// button to remove it.
+fn torsion_terms_section(
+    ui: &mut egui::Ui,
+    model: &Model3d,
+    edit3d: &mut three_d::Edit3d,
+    draft: &mut TermDraft,
+    ink: &Ink,
+) {
+    let coords = edit::coords(model);
+    let color = if ui.visuals().dark_mode {
+        TERM_STROKE
+    } else {
+        TERM_ON_LIGHT
+    };
+    if let [a, b, c, d] = edit3d.picked[..]
+        && [a, b, c, d].iter().all(|&i| i < coords.len())
+    {
+        let atoms = [a, b, c, d];
+        let phi = geom::dihedral(coords[a], coords[b], coords[c], coords[d]);
+        if draft.picked != edit3d.picked {
+            *draft = TermDraft::new(atoms, phi);
+        }
+        let mut add = false;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new(t!("three_d.view.torsion_term_new"))
+                    .size(11.0)
+                    .color(color),
+            );
+            term_fields(
+                ui,
+                (&mut draft.barrier, &mut draft.periodicity, &mut draft.phase),
+            );
+            if ui
+                .small_button(t!("three_d.view.torsion_term_hold_current"))
+                .on_hover_text(t!("three_d.view.torsion_term_hold_current_tip"))
+                .clicked()
+            {
+                let n = draft.periodicity;
+                draft.phase = PeriodicTorsion::with_minimum_at(atoms, draft.barrier, n, phi).phase;
+            }
+            add = ui
+                .button(t!("three_d.view.torsion_term_add"))
+                .on_hover_text(t!("three_d.view.torsion_term_add_tip"))
+                .clicked();
+        });
+        let term = draft.term(atoms);
+        ui.label(ink.muted(&t!(
+            "three_d.view.torsion_term_minima",
+            minima = format_minima(&term)
+        )));
+        if add {
+            let mut terms = edit3d.torsion_terms.clone();
+            terms.push(term);
+            edit3d.set_torsion_terms(terms);
+            edit3d.report = Some((t!("three_d.view.torsion_term_added").to_owned(), false));
+        }
+    }
+    if edit3d.torsion_terms.is_empty() {
+        return;
+    }
+    egui::CollapsingHeader::new(
+        RichText::new(t!(
+            "three_d.view.torsion_terms_header",
+            count = edit3d.torsion_terms.len()
+        ))
+        .size(12.0),
+    )
+    .default_open(true)
+    .show(ui, |ui| {
+        if ui
+            .checkbox(
+                &mut edit3d.use_torsion_terms,
+                RichText::new(t!("three_d.view.use_torsion_terms")).size(11.0),
+            )
+            .on_hover_text(t!("three_d.view.use_torsion_terms_tip"))
+            .changed()
+        {
+            edit3d.torsion_terms_changed();
+        }
+        let mut terms = edit3d.torsion_terms.clone();
+        let mut remove = None;
+        for (n, term) in terms.iter_mut().enumerate() {
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .small_button("×")
+                    .on_hover_text(t!("three_d.view.remove_torsion_term"))
+                    .clicked()
+                {
+                    remove = Some(n);
+                }
+                let atoms: Vec<String> = term
+                    .atoms
+                    .iter()
+                    .map(|&i| edit::atom_label(model, i))
+                    .collect();
+                ui.label(
+                    RichText::new(format!("φ{} {}", n + 1, atoms.join("–")))
+                        .size(11.0)
+                        .color(color),
+                );
+                term_fields(
+                    ui,
+                    (&mut term.barrier, &mut term.periodicity, &mut term.phase),
+                );
+            });
+            if let (Some(now), Some(energy)) = (term.measure(&coords), term.energy(&coords)) {
+                ui.label(ink.muted(&format!(
+                    "{} · {}",
+                    t!(
+                        "three_d.view.torsion_term_status",
+                        now = format!("{now:.1}"),
+                        energy = format!("{energy:.2}")
+                    ),
+                    t!(
+                        "three_d.view.torsion_term_minima",
+                        minima = format_minima(term)
+                    )
+                )));
+            }
+        }
+        if let Some(n) = remove {
+            terms.remove(n);
+        }
+        edit3d.set_torsion_terms(terms);
+    });
+}
+
+/// The fields for a dihedral interaction's V (kcal/mol), n and δ (degrees).
+fn term_fields(ui: &mut egui::Ui, (barrier, periodicity, phase): (&mut f64, &mut u8, &mut f64)) {
+    ui.add(
+        egui::DragValue::new(barrier)
+            .speed(0.1)
+            .range(-1000.0..=1000.0)
+            .max_decimals(2)
+            .prefix("V ")
+            .suffix(" kcal/mol"),
+    )
+    .on_hover_text(t!("three_d.view.torsion_term_barrier_tip"));
+    ui.add(
+        egui::DragValue::new(periodicity)
+            .speed(0.05)
+            .range(1..=edit::MAX_PERIODICITY)
+            .prefix("n "),
+    )
+    .on_hover_text(t!("three_d.view.torsion_term_periodicity_tip"));
+    ui.add(
+        egui::DragValue::new(phase)
+            .speed(1.0)
+            .range(-180.0..=180.0)
+            .max_decimals(1)
+            .prefix("δ ")
+            .suffix("°"),
+    )
+    .on_hover_text(t!("three_d.view.torsion_term_phase_tip"));
+}
+
+/// Where `term` has its minima, as "60°, 180°, −60°".
+fn format_minima(term: &PeriodicTorsion) -> String {
+    term.minima()
+        .iter()
+        .map(|m| format!("{m:.1}°"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn clash_row(ui: &mut egui::Ui, model: &Model3d, view: &mut View3d, ink: &Ink) {
@@ -1563,6 +2209,52 @@ mod tests {
                 assert_eq!(grab_reach(&single, hover, modifiers), None);
             }
         }
+    }
+
+    /// The plate comes at the atoms from the pointer's side, across the screen however the
+    /// camera is turned; with the pointer on their middle it stays as it is.
+    #[test]
+    fn the_plate_comes_from_the_pointer_s_side() {
+        let basis = ScreenBasis {
+            right: [0.0, 0.0, -1.0],
+            up: [0.0, 1.0, 0.0],
+            toward_viewer: [1.0, 0.0, 0.0],
+            angstrom_per_point: 0.05,
+        };
+        // Right of the atoms on the screen, and above them (screen y grows down).
+        assert_eq!(
+            plate_toward(&basis, vec2(30.0, 0.0)),
+            Some([0.0, 0.0, -1.0])
+        );
+        assert_eq!(
+            plate_toward(&basis, vec2(0.0, -30.0)),
+            Some([0.0, 1.0, 0.0])
+        );
+        assert_eq!(plate_toward(&basis, vec2(1.0, 1.0)), None);
+    }
+
+    /// A press inside the plate as drawn, or near its outline, takes hold of it; one further
+    /// out, or with the plate behind the camera, does not.
+    #[test]
+    fn the_plate_is_under_the_pointer_inside_its_outline() {
+        let plate = Plate {
+            point: [0.0, 0.0, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            half_side: 2.0,
+        };
+        // Seen straight down its normal, 10 points to the ångström about (100, 100).
+        let project = |p: [f64; 3]| {
+            Some(Pos2::new(
+                100.0 + 10.0 * p[0] as f32,
+                100.0 - 10.0 * p[1] as f32,
+            ))
+        };
+        assert!(plate_contains(&plate, Pos2::new(100.0, 100.0), project));
+        assert!(plate_contains(&plate, Pos2::new(118.0, 85.0), project));
+        // Just outside its edge still takes it (an edge-on plate is a line).
+        assert!(plate_contains(&plate, Pos2::new(125.0, 100.0), project));
+        assert!(!plate_contains(&plate, Pos2::new(135.0, 100.0), project));
+        assert!(!plate_contains(&plate, Pos2::new(100.0, 100.0), |_| None));
     }
 
     #[test]

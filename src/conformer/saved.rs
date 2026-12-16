@@ -216,7 +216,7 @@ mod tests {
             energy_window: f64::INFINITY,
             ..Settings::default()
         };
-        let mut run = Run::start(&model, settings, &[Constraint::Fix(0)]).expect("search");
+        let mut run = Run::start(&model, settings, &[Constraint::Fix(0)], &[]).expect("search");
         run.wait();
         assert!(run.error().is_none());
         run

@@ -131,6 +131,8 @@ impl Job {
             anchor: self.edit.anchor,
             use_constraints: self.edit.use_constraints,
             lock_on_set: self.edit.lock_on_set,
+            torsion_terms: self.edit.torsion_terms.clone(),
+            use_torsion_terms: self.edit.use_torsion_terms,
             energy_stale: self.edit.energy_stale,
         };
         (Some(saved), running)
@@ -151,6 +153,8 @@ impl Job {
             anchor,
             use_constraints,
             lock_on_set,
+            torsion_terms,
+            use_torsion_terms,
             energy_stale,
         } = saved;
         let mut edit = Edit3d::default();
@@ -158,6 +162,8 @@ impl Job {
         edit.anchor = anchor;
         edit.use_constraints = use_constraints;
         edit.lock_on_set = lock_on_set;
+        edit.torsion_terms = torsion_terms;
+        edit.use_torsion_terms = use_torsion_terms;
         edit.energy_stale = energy_stale;
         Self {
             generated: atom_sources.as_ref().map(|_| topology(&model)),
@@ -174,8 +180,9 @@ impl Job {
 
     /// Whether what [`Job::to_saved`] would save differs from `saved` in what the user made:
     /// the model's atoms, bonds and geometry, the force field and solvent it was made in, and
-    /// the restraints, fixed atom and switches. Not the energy, which follows the geometry
-    /// (and is recomputed in the background after an edit, or after opening).
+    /// the restraints, dihedral interactions, fixed atom and switches. Not the energy, which
+    /// follows the geometry (and is recomputed in the background after an edit, or after
+    /// opening).
     pub fn differs_from(&self, saved: Option<&Saved3d>) -> bool {
         match (self.shown_model(), saved) {
             (None, None) => false,
@@ -190,6 +197,8 @@ impl Job {
                     || self.edit.anchor != saved.anchor
                     || self.edit.use_constraints != saved.use_constraints
                     || self.edit.lock_on_set != saved.lock_on_set
+                    || self.edit.torsion_terms != saved.torsion_terms
+                    || self.edit.use_torsion_terms != saved.use_torsion_terms
             }
             _ => true,
         }
@@ -319,7 +328,8 @@ impl Job {
     }
 
     /// Start minimising the current model further with the chosen force field, holding the
-    /// edit's restraints when they are switched on. Does nothing without a model.
+    /// edit's restraints when they are switched on, its dihedral interactions in the energy
+    /// when they are. Does nothing without a model.
     pub fn optimize(&mut self) {
         if self.is_running() {
             return;
@@ -330,9 +340,10 @@ impl Job {
         let force_field = self.force_field;
         let solvation = self.solvation;
         let constraints = self.edit.active_constraints(model.atoms.len());
+        let terms = self.edit.active_torsion_terms(model.atoms.len());
         self.previous = Some(model.clone());
         self.spawn(Task::Optimize, move || {
-            super::optimize_with(&model, force_field, solvation, &constraints)
+            super::optimize_with(&model, force_field, solvation, &constraints, &terms)
         });
     }
 
@@ -457,11 +468,12 @@ impl Job {
         };
         let revision = self.edit.revision();
         let (force_field, solvation) = (model.force_field, model.solvation);
+        let terms = self.edit.active_torsion_terms(model.atoms.len());
         let (send, receive) = mpsc::channel();
         let spawned = std::thread::Builder::new()
             .name("3d-energy".to_owned())
             .spawn(move || {
-                send.send(super::energy(&model, force_field, solvation))
+                send.send(super::energy_with(&model, force_field, solvation, &terms))
                     .ok()
             });
         if spawned.is_ok() {

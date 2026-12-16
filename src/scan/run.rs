@@ -471,9 +471,10 @@ fn set_up(
     send: &Sender<Message>,
 ) -> Option<(Reference, Evaluator)> {
     let started = Instant::now();
-    let set_up = source
-        .reference()
-        .and_then(|r| Evaluator::new(&r.molfile, force_field, solvation).map(|e| (r, e)));
+    let set_up = source.reference().and_then(|r| {
+        Evaluator::with_torsion_terms(&r.molfile, force_field, solvation, r.terms.clone())
+            .map(|e| (r, e))
+    });
     match set_up {
         Ok((reference, evaluator)) => {
             let _ = send.send(Message::Ready {
@@ -1726,6 +1727,7 @@ mod energy_tests {
             force_field,
             Solvation::default(),
             &held,
+            &[],
             steps,
             None,
         ) {

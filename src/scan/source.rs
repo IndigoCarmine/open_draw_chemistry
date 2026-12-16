@@ -6,7 +6,7 @@ use crate::assembly::build::{self, Built};
 use crate::assembly::math::{self, Rigid};
 use crate::assembly::model::Design;
 use crate::three_d::geom::{Graph, Vec3};
-use crate::three_d::{Atom3d, Bond3d, Model3d, edit};
+use crate::three_d::{Atom3d, Bond3d, Model3d, PeriodicTorsion, edit};
 
 use super::Param;
 use super::energy;
@@ -32,6 +32,8 @@ pub enum Source {
         graph: Graph,
         anchor: Option<usize>,
         params: Vec<Param>,
+        /// The dihedral interactions in the model's energy (see [`Source::with_torsion_terms`]).
+        terms: Vec<PeriodicTorsion>,
     },
 }
 
@@ -55,6 +57,8 @@ pub struct Reference {
     pub atoms: usize,
     /// Its coordinates.
     pub coords: Vec<Vec3>,
+    /// The dihedral interactions in its energy (the model's, see [`Source::with_torsion_terms`]).
+    pub terms: Vec<PeriodicTorsion>,
 }
 
 impl Source {
@@ -72,7 +76,18 @@ impl Source {
             model: model.clone(),
             anchor,
             params,
+            terms: Vec::new(),
         }
+    }
+
+    /// The scan of the model with the dihedral interactions `terms` (see [`PeriodicTorsion`]) in
+    /// its energy, as the 3D view has them: every point's energy, rigid or relaxed, includes
+    /// them, and a relaxed point is minimised with them. Nothing changes for an assembly.
+    pub fn with_torsion_terms(mut self, with: Vec<PeriodicTorsion>) -> Self {
+        if let Source::Model { terms, .. } = &mut self {
+            *terms = with;
+        }
+        self
     }
 
     pub fn params(&self) -> &[Param] {
@@ -101,12 +116,14 @@ impl Source {
                     molfile: energy::molfile(&built.atoms, &built.bonds),
                     atoms: built.atoms.len(),
                     coords: built.atoms.iter().map(|a| a.pos).collect(),
+                    terms: Vec::new(),
                 })
             }
-            Source::Model { model, .. } => Ok(Reference {
+            Source::Model { model, terms, .. } => Ok(Reference {
                 molfile: model.molfile.clone(),
                 atoms: model.atoms.len(),
                 coords: edit::coords(model),
+                terms: terms.clone(),
             }),
         }
     }

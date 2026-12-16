@@ -884,6 +884,26 @@ use_constraints = "Use constraints when optimizing"
 remove_constraint = "Remove this constraint"
 # {target} and {now} are numbers, {unit} is Å, ° or empty.
 constraint_status = "Target {target}{unit} · now {now}{unit}"
+# Label before the fields for a new dihedral interaction over the four selected atoms: E = V/2·(1 + cos(nφ − δ)).
+torsion_term_new = "Dihedral interaction"
+torsion_term_barrier_tip = "V: how far the maxima lie above the minima (kcal/mol)"
+torsion_term_periodicity_tip = "n: how many minima a full turn has"
+torsion_term_phase_tip = "δ: the phase; the minima lie where nφ − δ = 180°"
+# Small button: set δ so the current dihedral is one of the minima.
+torsion_term_hold_current = "Minimum here"
+torsion_term_hold_current_tip = "Set δ so the current dihedral is a minimum"
+torsion_term_add = "Add"
+torsion_term_add_tip = "Add E = V/2·(1 + cos(nφ − δ)) over the four selected atoms (bonded or not) to the model's energy"
+# {minima} is a list of angles such as "60.0°, 180.0°, -60.0°".
+torsion_term_minima = "Minima at {minima}"
+torsion_term_added = "Dihedral interaction added"
+# Collapsible heading; {count} is the number of dihedral interactions.
+torsion_terms_header = "Dihedral interactions ({count})"
+use_torsion_terms = "Include in the energy"
+use_torsion_terms_tip = "Optimization, scans, conformer search, soft-core builds, pushes and the energy shown all include these terms"
+remove_torsion_term = "Remove this interaction"
+# {now} is the dihedral in degrees, {energy} the term's energy now.
+torsion_term_status = "φ now {now}° · E {energy} kcal/mol"
 no_clashes = "No atom clashes"
 # {a} and {b} are atom names such as "C3", {distance} a number in Å.
 clashes = { one = "{n} atom clash (closest {a}···{b} {distance} Å) — structure optimization can resolve it", other = "{n} atom clashes (closest {a}···{b} {distance} Å) — structure optimization can resolve them" }
@@ -985,6 +1005,45 @@ clash_note = { one = "{text} ({n} atom clash: {a}···{b} {distance} Å)", othe
 # Kinds of π-stacking between two rings.
 stack_parallel = "Parallel"
 stack_t_shaped = "T-shaped"
+
+[three_d.push]
+# Heading of the 3D panel's section that pushes the model out of shape (外力最適化).
+section = "Push (external force)"
+# The kinds of push: blow the atoms along a direction, spin the structure, drop it onto a floor.
+dryer = "Dryer"
+dryer_tip = "Blow the selected atoms along a direction on the screen (every atom accelerated alike): they bend that way while the rest of the molecule holds it in place"
+spin = "Spin"
+spin_tip = "Spin the structure about the line of sight through its centre: the atoms are thrown out from the axis, spreading the structure across the screen"
+floor = "Floor"
+floor_tip = "Drop the atoms onto a plate they cannot pass through (a one-sided harmonic wall). The plate is kept against the atoms; drag it to bring it in from another side"
+# Floor's plate in the 3D view: how to bring it at the atoms.
+plate_hint = "Drag the plate (or its handle): it comes at the atoms from the pointer's side, always touching them (also while the push runs)"
+# Next to the dial that sets the dryer's direction.
+direction_hint = "Direction on the screen"
+direction_tip = "Click or drag to point the dryer (in steps of 15°)"
+strength = "Strength"
+strength_tip = "The force on a carbon atom (heavier atoms are pushed harder, so all are accelerated alike); it can be changed while the push runs"
+# {count}: how many atoms are selected.
+targets_selected = "Acts on the selected atoms: {count}"
+targets_all = "Acts on every atom (select atoms with Ctrl+drag to push only those)"
+select_first = "Select the atoms to blow on with Ctrl+drag or Ctrl+click"
+# Spin's centre; {atom} names an atom, such as "C3".
+centre_atom = "Centre: {atom} (the last atom picked)"
+centre_middle = "Centre: the middle of the atoms pushed (click an atom to spin about it)"
+start = "Start"
+stop = "Stop"
+stop_tip = "Stop here: the structure stays as it is now (Ctrl+Z takes the whole push back)"
+no_view = "Show the 3D view first: the push is aimed by its camera"
+# The undoable step a push makes, named in undo's tip.
+undo_dryer = "Dryer"
+undo_spin = "Spin"
+undo_floor = "Floor"
+
+# Status bar messages of a push; {kind} is its kind, {error} the reason it failed.
+[three_d.push.status]
+started = "{kind}: pushing. Stop when the shape suits"
+stopped = "Push stopped: the structure stays as it is (Ctrl+Z takes it back)"
+failed = "The push failed: {error}"
 
 [three_d.job]
 generating = "Generating the 3D model…"

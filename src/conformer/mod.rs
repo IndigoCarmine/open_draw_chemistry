@@ -18,6 +18,9 @@
 //! out). Fixed atoms stay where they are in the model — the starts are placed so, and the
 //! conformers are not superposed then — and a random-torsion start turns no bond that would
 //! move a fixed atom or change a restrained length, angle or dihedral.
+//!
+//! The 3D view's dihedral interactions (when in use, see [`three_d::PeriodicTorsion`]) are part
+//! of the energy every conformer is minimised under, and of the energies listed.
 
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -35,7 +38,7 @@ use molecule_optimizer_rs::optim::{MinimizeOptions, MinimizeStatus, Observer};
 use molecule_optimizer_rs::tasks::{Engine, JobHandle};
 
 use crate::three_d::geom::Vec3;
-use crate::three_d::{self, Constraint, ForceField, Model3d, Solvation};
+use crate::three_d::{self, Constraint, ForceField, Model3d, PeriodicTorsion, Solvation};
 
 pub mod saved;
 
@@ -194,11 +197,13 @@ pub struct Run {
 }
 
 impl Run {
-    /// Start searching `model`'s conformers in the background, holding `constraints`.
+    /// Start searching `model`'s conformers in the background, holding `constraints`, with the
+    /// dihedral interactions `terms` in the energy.
     pub fn start(
         model: &Model3d,
         settings: Settings,
         constraints: &[Constraint],
+        terms: &[PeriodicTorsion],
     ) -> Result<Run, String> {
         let mol = three_d::read_molfile(&model.molfile).map_err(|e| e.to_string())?;
         if mol.num_atoms() != model.atoms.len() {
@@ -210,8 +215,14 @@ impl Run {
             .filter(|c| c.is_valid_for(mol.num_atoms()))
             .copied()
             .collect();
-        three_d::field(&mol, settings.force_field, settings.solvation, &constraints)
-            .map_err(|e| e.to_string())?;
+        three_d::field(
+            &mol,
+            settings.force_field,
+            settings.solvation,
+            &constraints,
+            terms,
+        )
+        .map_err(|e| e.to_string())?;
         let mut options = settings.options();
         if !constraints.is_empty() {
             options.generator = match settings.method {
@@ -231,6 +242,7 @@ impl Run {
                 settings.force_field,
                 settings.solvation,
                 &constraints,
+                terms,
                 mol.num_atoms(),
             ),
             options,
@@ -583,7 +595,7 @@ impl Run {
             force_field: ForceField::Uff,
             ..Settings::default()
         };
-        Run::start(&model, settings, &[]).expect("search")
+        Run::start(&model, settings, &[], &[]).expect("search")
     }
 }
 
@@ -610,7 +622,7 @@ pub(crate) mod tests {
     }
 
     fn search(model: &Model3d, settings: Settings) -> Run {
-        let mut run = Run::start(model, settings, &[]).expect("search starts");
+        let mut run = Run::start(model, settings, &[], &[]).expect("search starts");
         run.wait();
         assert!(run.error().is_none(), "{:?}", run.error());
         run
@@ -832,7 +844,7 @@ pub(crate) mod tests {
                 force_field: ForceField::Uff,
                 ..Settings::default()
             };
-            let mut run = Run::start(&model, settings, &constraints).expect("search starts");
+            let mut run = Run::start(&model, settings, &constraints, &[]).expect("search starts");
             run.wait();
             assert!(run.error().is_none(), "{method:?}: {:?}", run.error());
             assert!(!run.conformers.is_empty(), "{method:?}: no conformer");
