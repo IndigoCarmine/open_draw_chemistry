@@ -79,11 +79,12 @@ standard CDXML ⊂ extended CDXML ⊂ `.odchem`.
 |---|---|---|
 | Standard CDX/CDXML (`.cdx`, `.cdxml`) | The drawing as ChemDraw reads it; the ChemDraw objects the editor cannot show are kept from the opened file. | `src/io.rs` (`encode`, `decode`) |
 | Extended CDX/CDXML (same extensions) | The standard file plus an `ODC/Molecule` `objecttag` on the document: the editor's structure as JSON with a hash of the file's standard reading (its numbers rounded to 1/1000), so the drawing comes back exactly. The tag's structure is used while the standard reading still gives the same structures, arrows, texts, tables and brackets; once those are edited in ChemDraw, the standard reading is used. Changes only to objects the editor does not show keep the tag's structure. | `src/io.rs`, `src/io/cdx_ext.rs` |
-| `.odchem` (ZIP; new documents default to it) | `manifest.json` (format, version, parts), `drawing.cdxml` (the extended CDXML: taken out, ChemDraw opens it), `assembly.odasm`, `view.json` (zoom, pan, the view shown). Planned: `model3d/…` (the 3D model and its constraints), conformer and scan results. | `src/io/package.rs`; the assembly part `src/assembly/file.rs` |
+| `.odchem` (ZIP; new documents default to it) | `manifest.json` (format, version, parts), `drawing.cdxml` (the extended CDXML: taken out, ChemDraw opens it), `assembly.odasm`, `model3d/model.mol` and `model3d/meta.json` (the 3D model as a molfile; its energy, force field, the drawing atoms it was made from, its restraints and fixed atom), `view.json` (zoom, pan, the view shown, the 3D view's camera). Planned: conformer and scan results. | `src/io/package.rs`; the assembly part `src/assembly/file.rs`, the 3D model `src/three_d/saved.rs` |
 
 A CDX/CDXML file has no room for the 3D model, the assembly (saved beside it to an `.odasm` file
 of its own with Save assembly…) or the calculation results; saving to one says in the status bar
-which of them were left out.
+which of them were left out. Saving a package while a 3D model is being generated or optimised
+saves the model shown (none while generating) and says so in the status bar.
 
 The 3D and assembly formats are exchange formats, not documents: written one way from the model
 or the assembly, and read as a new document (its 2D drawing made from the coordinates) or a

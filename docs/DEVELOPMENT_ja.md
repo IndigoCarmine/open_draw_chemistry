@@ -74,10 +74,11 @@ Windows 版は Visual C++ ランタイム（`msvcp140.dll`・`vcruntime140.dll`�
 |---|---|---|
 | 標準 CDX/CDXML（`.cdx`・`.cdxml`） | ChemDraw が読むとおりの図。エディタで表示できない ChemDraw のオブジェクトは、開いたファイルから引き継ぎます。 | `src/io.rs`（`encode`・`decode`） |
 | 拡張 CDX/CDXML（拡張子は同じ） | 標準のファイルに、文書の `objecttag`（`ODC/Molecule`）を 1 つ加えたもの。エディタの構造を JSON で持ち、ファイルを標準の方法で読んだ結果のハッシュ（数値は 1/1000 に丸める）を添えるので、図がそのまま戻ります。標準の読み込みで得られる構造・矢印・テキスト・表・括弧が保存時と同じならタグの構造を使い、それらが ChemDraw で編集されていれば標準の読み込みになります。エディタが表示しないオブジェクトだけの変更なら、タグの構造のままです。 | `src/io.rs`、`src/io/cdx_ext.rs` |
-| `.odchem`（ZIP。新しい文書の既定） | `manifest.json`（形式名・版・部品の一覧）、`drawing.cdxml`（拡張 CDXML。取り出せば ChemDraw で開けます）、`assembly.odasm`、`view.json`（ズーム・パン・表示中のビュー）。予定：`model3d/…`（3D モデルと拘束）、配座探索とスキャンの結果。 | `src/io/package.rs`、集合体の部品は `src/assembly/file.rs` |
+| `.odchem`（ZIP。新しい文書の既定） | `manifest.json`（形式名・版・部品の一覧）、`drawing.cdxml`（拡張 CDXML。取り出せば ChemDraw で開けます）、`assembly.odasm`、`model3d/model.mol` と `model3d/meta.json`（3D モデルの molfile と、そのエネルギー・力場・元にした図の原子・拘束・固定原子）、`view.json`（ズーム・パン・表示中のビュー・3D ビューのカメラ）。予定：配座探索とスキャンの結果。 | `src/io/package.rs`、集合体の部品は `src/assembly/file.rs`、3D モデルは `src/three_d/saved.rs` |
 
 CDX/CDXML のファイルには、3D モデル・集合体（「集合体を保存…」で別の `.odasm` ファイルに保存します）・
 計算結果は入りません。これらがある文書を CDX/CDXML に保存すると、入らなかったものをステータスバーに表示します。
+3D モデルの生成中や最適化中に `.odchem` に保存すると、表示中のモデル（生成中はなし）を保存し、そのことをステータスバーに表示します。
 
 3D と集合体の形式は文書ではなく交換用の形式です。モデルや集合体から一方向に書き出し、読み込むと
 新しい文書（2D の図は座標から作ります）か単量体になります。読むのは最初の 1 レコードだけです。
