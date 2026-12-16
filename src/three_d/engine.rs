@@ -5,12 +5,13 @@
 //! (see [`super::job`]).
 
 use std::ops::ControlFlow;
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex};
 
 use molecule_optimizer_rs::calc::assembly::geometric_schedule;
 use molecule_optimizer_rs::calc::{self, OptimizeOptions};
 use molecule_optimizer_rs::distgeom::EmbedParams;
+use molecule_optimizer_rs::ff::custom::{CustomTorsion, Globals, PreparedTerm, WithCustomTerms};
 use molecule_optimizer_rs::ff::mmff::{DielectricModel, MmffBuilder, MmffVariant};
 use molecule_optimizer_rs::ff::softcore::{SoftCoreBuilder, SoftCoreParams};
 use molecule_optimizer_rs::ff::uff::UffBuilder;
@@ -20,7 +21,9 @@ use molecule_optimizer_rs::optim::{self, IterationInfo, MinimizeOptions, Minimiz
 use molecule_optimizer_rs::{BondOrder, Molecule};
 
 use super::push::{Params as PushParams, Targets};
-use super::{Atom3d, Bond3d, Constraint, Error, Export3d, ForceField, Model3d, Solvation};
+use super::{
+    Atom3d, Bond3d, Constraint, Error, Export3d, ForceField, Model3d, PeriodicTorsion, Solvation,
+};
 
 /// The embedding seeds tried in turn until one gives a usable model.
 const SEEDS: [i32; 3] = [42, 7, 1234];
@@ -157,36 +160,91 @@ impl ForceFieldBuilder for TypedUff {
     }
 }
 
-/// The library's builder for `force_field`, shareable across threads: what a conformer search
-/// (see `crate::conformer`) minimises every conformer with, so its energies are the app's.
-pub(crate) fn shared_builder(
-    force_field: ForceField,
-    solvation: Solvation,
-) -> std::sync::Arc<dyn ForceFieldBuilder> {
-    std::sync::Arc::from(builder(force_field, solvation))
+/// The name of the dihedral interactions' term: `Custom:dihedral_interaction` in a force
+/// field's energy breakdown.
+const TORSION_TERM: &str = "dihedral_interaction";
+
+/// The energy of one dihedral interaction ([`PeriodicTorsion`]) in the library's expression
+/// language: `phi` (the dihedral, radians, in the sign convention of [`super::geom::dihedral`])
+/// is the term's variable, V (kcal/mol), n and δ (radians) its parameters.
+const TORSION_ENERGY: &str = "0.5*V*(1 + cos(n*phi - delta))";
+
+/// The dihedral interactions `terms` that fit a structure of `atoms` atoms as one of the
+/// library's custom torsion terms, or `None` when none does.
+fn torsion_term(terms: &[PeriodicTorsion], atoms: usize) -> Option<CustomTorsion> {
+    let mut term = CustomTorsion::new(TORSION_TERM, TORSION_ENERGY, &["V", "n", "delta"]);
+    for t in terms.iter().filter(|t| t.is_valid_for(atoms)) {
+        term.add_term(
+            t.atoms,
+            &[t.barrier, f64::from(t.periodicity), t.phase.to_radians()],
+        );
+    }
+    (!term.terms.is_empty()).then_some(term)
 }
 
-/// [`shared_builder`] whose every force field also holds `constraints`: a conformer search
-/// builds its one field itself, without restraints, so they ride in on the builder.
+/// [`torsion_term`] compiled: the expression is fixed, so it always compiles (a test makes
+/// sure).
+fn prepared_torsion_term(
+    terms: &[PeriodicTorsion],
+    atoms: usize,
+    globals: &Globals,
+) -> Option<PreparedTerm> {
+    let term = torsion_term(terms, atoms)?;
+    Some(PreparedTerm::new(term.into(), globals).expect("the dihedral interaction compiles"))
+}
+
+/// `inner` with the dihedral interactions `terms` (those that fit a structure of `atoms` atoms)
+/// added to every force field it builds — through [`WithCustomTerms`], whose fields add the
+/// terms' energy and gradient to the force field's. `inner` itself without any.
+fn with_torsion_terms(
+    inner: Arc<dyn ForceFieldBuilder>,
+    terms: &[PeriodicTorsion],
+    atoms: usize,
+) -> Arc<dyn ForceFieldBuilder> {
+    let Some(term) = torsion_term(terms, atoms) else {
+        return inner;
+    };
+    let with = WithCustomTerms::new(inner)
+        .with(term)
+        .expect("the dihedral interaction compiles");
+    Arc::new(with)
+}
+
+/// The library's builder for `force_field` in `solvation` with the dihedral interactions
+/// `terms` of a structure of `atoms` atoms in every force field it builds: what every
+/// minimisation and energy of a model goes through, so the interactions are always in them.
+fn model_builder(
+    force_field: ForceField,
+    solvation: Solvation,
+    terms: &[PeriodicTorsion],
+    atoms: usize,
+) -> Arc<dyn ForceFieldBuilder> {
+    with_torsion_terms(Arc::from(builder(force_field, solvation)), terms, atoms)
+}
+
+/// The library's builder for `force_field` with the dihedral interactions `terms`, shareable
+/// across threads, whose every force field also holds `constraints`: what a conformer search
+/// (see `crate::conformer`) minimises every conformer with, so its energies are the app's. A
+/// conformer search builds its one field itself, without restraints, so they ride in on the
+/// builder.
 pub(crate) fn restrained_builder(
     force_field: ForceField,
     solvation: Solvation,
     constraints: &[Constraint],
+    terms: &[PeriodicTorsion],
     atoms: usize,
-) -> std::sync::Arc<dyn ForceFieldBuilder> {
+) -> Arc<dyn ForceFieldBuilder> {
+    let inner = model_builder(force_field, solvation, terms, atoms);
     let held = restraints(constraints, atoms);
     if held.is_empty() {
-        return shared_builder(force_field, solvation);
+        return inner;
     }
-    std::sync::Arc::new(Restrained {
-        inner: builder(force_field, solvation),
-        held,
-    })
+    Arc::new(Restrained { inner, held })
 }
 
 /// A builder adding `held` to the restraints it is asked for (see [`restrained_builder`]).
 struct Restrained {
-    inner: Box<dyn ForceFieldBuilder>,
+    inner: Arc<dyn ForceFieldBuilder>,
     held: Vec<ff::Constraint>,
 }
 
@@ -219,7 +277,8 @@ impl ForceFieldBuilder for Restrained {
 }
 
 /// The restraints' own penalty (kcal/mol) at `coords` of `mol`: what a minimisation under
-/// [`restrained_builder`] adds to the molecule's energy.
+/// [`restrained_builder`] adds to the molecule's energy. The dihedral interactions are not
+/// part of it: they are the molecule's own.
 pub(crate) fn restraint_energy(
     mol: &Molecule,
     constraints: &[Constraint],
@@ -235,15 +294,17 @@ pub(crate) fn restraint_energy(
     penalty.energy(&flat)
 }
 
-/// `force_field` in `solvation` set up for `mol` holding `constraints`, or
-/// [`Error::ForceField`] when it has no type or parameter for one of its atoms.
+/// `force_field` in `solvation` set up for `mol` with the dihedral interactions `terms`,
+/// holding `constraints`, or [`Error::ForceField`] when it has no type or parameter for one of
+/// its atoms.
 pub(crate) fn field(
     mol: &Molecule,
     force_field: ForceField,
     solvation: Solvation,
     constraints: &[Constraint],
+    terms: &[PeriodicTorsion],
 ) -> Result<Box<dyn Field>, Error> {
-    builder(force_field, solvation)
+    model_builder(force_field, solvation, terms, mol.num_atoms())
         .build_dyn(mol, &restraints(constraints, mol.num_atoms()))
         .map_err(|_| Error::ForceField(force_field))
 }
@@ -273,7 +334,7 @@ fn restraints(constraints: &[Constraint], atoms: usize) -> Vec<ff::Constraint> {
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Relaxed {
     /// The geometry reached, the molecule's own energy there (the restraints' penalty left
-    /// out), and whether it is a minimum: the minimiser converged before the steps ran out.
+    /// out, the dihedral interactions in), and whether it is a minimum: the minimiser converged before the steps ran out.
     Done {
         coords: Vec<[f64; 3]>,
         energy: f64,
@@ -314,9 +375,9 @@ impl StallWatch {
     }
 }
 
-/// Minimise `mol` from `coords` under `force_field` in `solvation` holding `constraints`, for
-/// at most `steps` iterations of the library's BFGS in all, looking at `cancel` (if any) after
-/// every one.
+/// Minimise `mol` from `coords` under `force_field` in `solvation` with the dihedral
+/// interactions `terms`, holding `constraints`, for at most `steps` iterations of the library's
+/// BFGS in all, looking at `cancel` (if any) after every one.
 ///
 /// BFGS stops on RDKit's convergence test, which scales the gradient by the energy and the
 /// coordinates: on a large, restrained structure it can stop on a slope that still leads half
@@ -330,16 +391,18 @@ impl StallWatch {
 /// minimum on aarch64 macOS and converged on x86-64). So a run that has not lowered the energy
 /// by [`SETTLED_ENERGY`] for [`STALL_ITERATIONS`] iterations is stopped and treated as one
 /// that converged: restarted, and settled when the restart does not lower the energy either.
+#[allow(clippy::too_many_arguments)]
 pub(crate) fn relax(
     mol: &Molecule,
     coords: &[[f64; 3]],
     force_field: ForceField,
     solvation: Solvation,
     constraints: &[Constraint],
+    terms: &[PeriodicTorsion],
     steps: u32,
     cancel: Option<&AtomicBool>,
 ) -> Result<Relaxed, Error> {
-    let builder = builder(force_field, solvation);
+    let builder = model_builder(force_field, solvation, terms, mol.num_atoms());
     let constraints = restraints(constraints, mol.num_atoms());
     let failed = || Error::ForceField(force_field);
     let mut left = steps.max(1) as usize;
@@ -414,9 +477,10 @@ pub(crate) fn fragment_count(mol: &Molecule) -> usize {
 /// different molecules may pass through each other) and are turned up to full strength over
 /// [`SOFT_CORE_STEPS`] steps, the whole structure minimised by gradient (BFGS) for up to
 /// `steps` iterations at every step; then it is minimised as usual ([`relax`]) for up to
-/// `steps` more. Each molecule stays flexible; `constraints` hold throughout. `stage` hears of
-/// each step as it starts. The energy is the plain force field's, in `solvation` (whose
-/// dielectric the soft-core electrostatics share).
+/// `steps` more. Each molecule stays flexible; `constraints` hold and the dihedral interactions
+/// `terms` act throughout (at full strength: they are not between molecules only). `stage`
+/// hears of each step as it starts. The energy is the plain force field's with `terms`, in
+/// `solvation` (whose dielectric the soft-core electrostatics share).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn soft_core(
     mol: &Molecule,
@@ -424,6 +488,7 @@ pub(crate) fn soft_core(
     force_field: ForceField,
     solvation: Solvation,
     constraints: &[Constraint],
+    terms: &[PeriodicTorsion],
     steps: u32,
     cancel: Option<&AtomicBool>,
     stage: &mut dyn FnMut(SoftCoreStage),
@@ -443,7 +508,14 @@ pub(crate) fn soft_core(
             .with_params(params)
             .build_with_handle(&placed, &held),
     };
-    let (field, handle) = built.map_err(|_| Error::ForceField(force_field))?;
+    let (mut field, handle) = built.map_err(|_| Error::ForceField(force_field))?;
+    let globals = Globals::new();
+    if let Some(term) = prepared_torsion_term(terms, mol.num_atoms(), &globals) {
+        let contrib = term
+            .contrib(&placed, &globals)
+            .map_err(|_| Error::ForceField(force_field))?;
+        field.add_contribs([contrib]);
+    }
     let mut watch = |_: &IterationInfo<'_>| {
         if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
             ControlFlow::Break(())
@@ -480,6 +552,7 @@ pub(crate) fn soft_core(
         force_field,
         solvation,
         constraints,
+        terms,
         steps,
         cancel,
     )
@@ -492,6 +565,7 @@ fn relax_all(
     force_field: ForceField,
     solvation: Solvation,
     constraints: &[Constraint],
+    terms: &[PeriodicTorsion],
     steps: u32,
 ) -> Result<(Vec<[f64; 3]>, f64), Error> {
     match relax(
@@ -500,6 +574,7 @@ fn relax_all(
         force_field,
         solvation,
         constraints,
+        terms,
         steps,
         None,
     )? {
@@ -569,8 +644,8 @@ impl Field for Pushed<'_> {
 const PUSH_FRAME: std::time::Duration = std::time::Duration::from_millis(30);
 
 /// Push the atoms `pushed` of `mol` as `params` says (read afresh as it goes), the structure
-/// relaxing under `force_field` in `solvation` holding `constraints` meanwhile, until `cancel`
-/// is raised. With `follow` each molecule's push follows it (see [`Targets::new`]).
+/// relaxing under `force_field` in `solvation` with the dihedral interactions `terms`, holding
+/// `constraints`, meanwhile, until `cancel` is raised. With `follow` each molecule's push follows it (see [`Targets::new`]).
 ///
 /// The structure moves by FIRE, damped dynamics: pushed on, it keeps moving until the push and
 /// the force field balance, and moves again when the push changes. `frame` hears of its
@@ -581,13 +656,14 @@ pub(crate) fn push_live(
     force_field: ForceField,
     solvation: Solvation,
     constraints: &[Constraint],
+    terms: &[PeriodicTorsion],
     pushed: &[usize],
     follow: bool,
     params: &Mutex<PushParams>,
     cancel: &AtomicBool,
     frame: &mut dyn FnMut(&[[f64; 3]]),
 ) -> Result<Vec<[f64; 3]>, Error> {
-    let inner = field(mol, force_field, solvation, constraints)?;
+    let inner = field(mol, force_field, solvation, constraints, terms)?;
     let targets = Targets::new(
         &(0..mol.num_atoms())
             .map(|i| mol.atom(i).mass())
@@ -650,8 +726,15 @@ pub fn generate(
             continue;
         };
         let budget = steps.saturating_mul(GENERATE_BUDGET);
-        let (coords, energy) =
-            relax_all(&built, &built.coords, force_field, solvation, &[], budget)?;
+        let (coords, energy) = relax_all(
+            &built,
+            &built.coords,
+            force_field,
+            solvation,
+            &[],
+            &[],
+            budget,
+        )?;
         match model(&built, &coords, force_field, solvation, energy) {
             // An sp³ centre left straight is a saddle point the minimiser cannot leave; another
             // embedding does not start there.
@@ -720,18 +803,20 @@ fn has_straightened_centre(model: &Model3d) -> bool {
     .is_empty()
 }
 
-/// Minimise an existing 3D model (a molfile written by [`model`]) further, holding
-/// `constraints`, for at most `steps` iterations — [`RESTRAINED_BUDGET`] times that with
-/// restraints.
+/// Minimise an existing 3D model (a molfile written by [`model`]) further with the dihedral
+/// interactions `terms`, holding `constraints`, for at most `steps` iterations —
+/// [`RESTRAINED_BUDGET`] times that with restraints or interactions, which may first have to
+/// pull the structure a long way. The energy is the molecule's with the interactions.
 pub fn optimize(
     molfile: &str,
     force_field: ForceField,
     solvation: Solvation,
     steps: u32,
     constraints: &[Constraint],
+    terms: &[PeriodicTorsion],
 ) -> Result<Model3d, Error> {
     let mol = read(molfile)?;
-    let steps = if constraints.is_empty() {
+    let steps = if constraints.is_empty() && terms.is_empty() {
         steps
     } else {
         steps.saturating_mul(RESTRAINED_BUDGET)
@@ -742,15 +827,22 @@ pub fn optimize(
         force_field,
         solvation,
         constraints,
+        terms,
         steps,
     )?;
     model(&mol, &coords, force_field, solvation, energy)
 }
 
-/// The single-point energy of a model's geometry (kcal/mol) in `solvation`.
-pub fn energy(molfile: &str, force_field: ForceField, solvation: Solvation) -> Result<f64, Error> {
+/// The single-point energy of a model's geometry (kcal/mol) in `solvation`, the dihedral
+/// interactions `terms` included.
+pub fn energy(
+    molfile: &str,
+    force_field: ForceField,
+    solvation: Solvation,
+    terms: &[PeriodicTorsion],
+) -> Result<f64, Error> {
     let mol = read(molfile)?;
-    let field = field(&mol, force_field, solvation, &[])?;
+    let field = field(&mol, force_field, solvation, &[], terms)?;
     Some(field.energy(&mol.flat_coords()))
         .filter(|e| e.is_finite())
         .ok_or(Error::ForceField(force_field))
@@ -1094,7 +1186,7 @@ pub(super) mod tests {
     /// The model of a 3D molfile under `force_field`, as the 3D view holds it.
     pub(crate) fn model_from_molfile(molfile: &str, force_field: ForceField) -> Model3d {
         let mol = read(molfile).expect("molfile");
-        let energy = field(&mol, force_field, Solvation::default(), &[])
+        let energy = field(&mol, force_field, Solvation::default(), &[], &[])
             .expect("force field")
             .energy(&mol.flat_coords());
         model(&mol, &mol.coords, force_field, Solvation::default(), energy).expect("model")
@@ -1165,7 +1257,7 @@ pub(super) mod tests {
                 let model = built(name, force_field);
                 assert_eq!(model.formula, formula, "{name} under {force_field}");
                 assert_eq!(model.energy_unit, "kcal/mol");
-                let again = energy(&model.molfile, force_field, Solvation::default())
+                let again = energy(&model.molfile, force_field, Solvation::default(), &[])
                     .unwrap_or_else(|e| panic!("{name} under {force_field}: {e:?}"));
                 // Only as close as the molfile's coordinates, written to 1e-4 Å.
                 assert!(
@@ -1189,6 +1281,7 @@ pub(super) mod tests {
                 Solvation::default(),
                 OPTIMIZE_STEPS,
                 &[Constraint::Torsion([0, 1, 2, 3], target)],
+                &[],
             )
             .expect("optimise");
             let c = edit::coords(&out);
@@ -1198,6 +1291,217 @@ pub(super) mod tests {
                 "target {target}, dihedral {at}"
             );
         }
+    }
+
+    /// The dihedral interactions over `atoms`.
+    fn interaction(
+        atoms: [usize; 4],
+        barrier: f64,
+        periodicity: u8,
+        phase: f64,
+    ) -> PeriodicTorsion {
+        PeriodicTorsion {
+            atoms,
+            barrier,
+            periodicity,
+            phase,
+        }
+    }
+
+    /// A dihedral interaction adds to the force field exactly the energy the model's own
+    /// arithmetic gives it (½·V·(1 + cos(n·φ − δ)), φ as the panel measures it: δ not 0 or 180°
+    /// tells the sign of φ), and a gradient that is that energy's slope — over atoms that are
+    /// not a chain, with a negative V too, under every force field.
+    #[test]
+    fn a_dihedral_interaction_adds_its_energy_and_gradient_to_the_force_field() {
+        let m = pentane();
+        let mol = read(&m.molfile).unwrap();
+        let terms = [
+            interaction([0, 3, 1, 4], 7.0, 2, 40.0),
+            interaction([5, 0, 4, 2], -3.0, 1, -100.0),
+            interaction([1, 2, 3, 4], 2.0, 3, 15.0),
+        ];
+        let graph = edit::graph(&m);
+        assert_eq!(
+            edit::Target::of(&[0, 3, 1, 4], &graph),
+            edit::Target::Unbonded
+        );
+        // Off the relaxed geometry, so no term sits at a turning point.
+        let x0: Vec<f64> = mol
+            .flat_coords()
+            .iter()
+            .enumerate()
+            .map(|(i, x)| x + 0.05 * ((i * 7 % 5) as f64 - 2.0))
+            .collect();
+        let at: Vec<[f64; 3]> = x0.as_chunks::<3>().0.to_vec();
+        let expected: f64 = terms.iter().map(|t| t.energy(&at).unwrap()).sum();
+        assert!(expected.abs() > 0.1, "{expected}");
+        for force_field in ForceField::ALL {
+            let plain = field(&mol, force_field, Solvation::default(), &[], &[]).unwrap();
+            let with = field(&mol, force_field, Solvation::default(), &[], &terms).unwrap();
+            let added = |x: &[f64]| with.energy(x) - plain.energy(x);
+            assert!(
+                (added(&x0) - expected).abs() < 1e-9,
+                "{force_field}: added {}, expected {expected}",
+                added(&x0)
+            );
+            let mut g_with = vec![0.0; x0.len()];
+            let mut g_plain = vec![0.0; x0.len()];
+            with.energy_grad(&x0, &mut g_with);
+            plain.energy_grad(&x0, &mut g_plain);
+            let h = 1e-6;
+            for i in 0..x0.len() {
+                let mut x = x0.clone();
+                x[i] = x0[i] + h;
+                let up = added(&x);
+                x[i] = x0[i] - h;
+                let down = added(&x);
+                let slope = (up - down) / (2.0 * h);
+                let analytic = g_with[i] - g_plain[i];
+                assert!(
+                    (slope - analytic).abs() < 1e-5 * (1.0 + slope.abs()),
+                    "{force_field}, coordinate {i}: dE/dx {slope} by differences, {analytic} \
+                     by the gradient"
+                );
+            }
+        }
+    }
+
+    /// Two waters side by side, their H–O···O–H dihedral (atoms 1, 0, 3, 4: not bonded to each
+    /// other) at 0°.
+    fn two_waters() -> Model3d {
+        let atom = |element: &str, pos: [f64; 3]| Atom3d {
+            element: element.to_owned(),
+            pos,
+        };
+        let atoms = vec![
+            atom("O", [0.0, 0.0, 0.0]),
+            atom("H", [-0.24, 0.93, 0.0]),
+            atom("H", [-0.24, -0.47, 0.8]),
+            atom("O", [3.2, 0.0, 0.0]),
+            atom("H", [3.44, 0.93, 0.0]),
+            atom("H", [3.44, -0.47, 0.8]),
+        ];
+        let bond = |begin, end| Bond3d {
+            begin,
+            end,
+            order: 1,
+        };
+        let bonds = vec![bond(0, 1), bond(0, 2), bond(3, 4), bond(3, 5)];
+        model_from_molfile(
+            &crate::scan::energy::molfile(&atoms, &bonds),
+            ForceField::Uff,
+        )
+    }
+
+    /// The H–O···O–H dihedral of [`two_waters`] in `coords`.
+    fn waters_dihedral(coords: &[[f64; 3]]) -> f64 {
+        geom::dihedral(coords[1], coords[0], coords[3], coords[4])
+    }
+
+    /// A strong dihedral interaction between two molecules turns them, in Optimize, to its
+    /// minimum — at +120°, as the panel measures it, not −120° — and Optimize reports the
+    /// energy with the interaction in it, as the energy readout computes it.
+    #[test]
+    fn optimize_turns_unbonded_atoms_to_the_minimum_of_a_dihedral_interaction() {
+        let m = two_waters();
+        let start = waters_dihedral(&edit::coords(&m));
+        assert!(start.abs() < 1.0, "{start}");
+        let graph = edit::graph(&m);
+        assert_eq!(
+            edit::Target::of(&[1, 0, 3, 4], &graph),
+            edit::Target::Unbonded
+        );
+        let terms = [PeriodicTorsion::with_minimum_at(
+            [1, 0, 3, 4],
+            50.0,
+            1,
+            120.0,
+        )];
+        assert_eq!(terms[0].minima(), vec![120.0]);
+        for force_field in ForceField::ALL {
+            let out = optimize(
+                &m.molfile,
+                force_field,
+                Solvation::default(),
+                OPTIMIZE_STEPS,
+                &[],
+                &terms,
+            )
+            .expect("optimise");
+            let at = waters_dihedral(&edit::coords(&out));
+            assert!(
+                geom::wrap_degrees(at - 120.0).abs() < 10.0,
+                "{force_field}: dihedral {at}"
+            );
+            let again = energy(&out.molfile, force_field, Solvation::default(), &terms).unwrap();
+            assert!(
+                (again - out.energy).abs() < 1e-2,
+                "{force_field}: reported {}, recomputed {again}",
+                out.energy
+            );
+            let without = energy(&out.molfile, force_field, Solvation::default(), &[]).unwrap();
+            // At the molfile's coordinates (rounded to 1e-4 Å), as the energies are.
+            let own = terms[0]
+                .energy(&read(&out.molfile).unwrap().coords)
+                .unwrap();
+            assert!(
+                (again - without - own).abs() < 1e-6,
+                "{force_field}: {again} = {without} + {own}?"
+            );
+        }
+    }
+
+    /// The soft-core build and the conformer search's builder carry the dihedral interactions
+    /// too: the build ends at the interaction's minimum with the energy that includes it, and
+    /// every field the builder makes is the one Optimize minimises.
+    #[test]
+    fn a_soft_core_build_and_a_conformer_search_feel_the_dihedral_interactions() {
+        let m = two_waters();
+        let mol = read(&m.molfile).unwrap();
+        assert_eq!(fragment_count(&mol), 2);
+        let terms = [PeriodicTorsion::with_minimum_at(
+            [1, 0, 3, 4],
+            50.0,
+            1,
+            -90.0,
+        )];
+        let with = field(&mol, ForceField::Uff, Solvation::default(), &[], &terms).unwrap();
+        let Relaxed::Done { coords, energy, .. } = soft_core(
+            &mol,
+            &mol.coords,
+            ForceField::Uff,
+            Solvation::default(),
+            &[],
+            &terms,
+            OPTIMIZE_STEPS,
+            None,
+            &mut |_| {},
+        )
+        .unwrap() else {
+            unreachable!("nothing raises the flag")
+        };
+        let at = waters_dihedral(&coords);
+        assert!(geom::wrap_degrees(at + 90.0).abs() < 10.0, "dihedral {at}");
+        let flat: Vec<f64> = coords.iter().flatten().copied().collect();
+        assert!((energy - with.energy(&flat)).abs() < 1e-6, "{energy}");
+
+        let builder = restrained_builder(
+            ForceField::Uff,
+            Solvation::default(),
+            &[Constraint::Fix(0)],
+            &terms,
+            mol.num_atoms(),
+        );
+        let built = builder.build_dyn(&mol, &[]).unwrap();
+        let x = mol.flat_coords();
+        let penalty = restraint_energy(&mol, &[Constraint::Fix(0)], &mol.coords);
+        assert!(
+            (built.energy(&x) - penalty - with.energy(&x)).abs() < 1e-9,
+            "{} vs {}",
+            built.energy(&x),
+            with.energy(&x)
+        );
     }
 
     #[test]
@@ -1216,6 +1520,7 @@ pub(super) mod tests {
                 Solvation::default(),
                 OPTIMIZE_STEPS,
                 &restrained,
+                &[],
             )
             .expect("optimise");
             let c = edit::coords(&out);
@@ -1248,6 +1553,7 @@ pub(super) mod tests {
                 Solvation::default(),
                 OPTIMIZE_STEPS,
                 &restrained,
+                &[],
             )
             .expect("optimise");
             let c = edit::coords(&out);
@@ -1331,6 +1637,7 @@ pub(super) mod tests {
             Solvation::default(),
             OPTIMIZE_STEPS,
             &[],
+            &[],
         )
         .unwrap();
         assert!(
@@ -1382,7 +1689,8 @@ pub(super) mod tests {
     /// coordinates, by central differences of the energy.
     fn rms_gradient(model: &Model3d) -> f64 {
         let mol = read(&model.molfile).expect("molfile");
-        let field = field(&mol, model.force_field, Solvation::default(), &[]).expect("force field");
+        let field =
+            field(&mol, model.force_field, Solvation::default(), &[], &[]).expect("force field");
         let x0: Vec<f64> = model.atoms.iter().flat_map(|a| a.pos).collect();
         let h = 1e-5;
         let mut sum = 0.0;
@@ -1411,6 +1719,7 @@ pub(super) mod tests {
                 Solvation::default(),
                 OPTIMIZE_STEPS,
                 &[],
+                &[],
             )
             .unwrap();
             let twice = optimize(
@@ -1418,6 +1727,7 @@ pub(super) mod tests {
                 force_field,
                 Solvation::default(),
                 OPTIMIZE_STEPS,
+                &[],
                 &[],
             )
             .unwrap();
@@ -1427,7 +1737,7 @@ pub(super) mod tests {
                 model.energy,
                 once.energy
             );
-            let at = energy(&once.molfile, force_field, Solvation::default()).unwrap();
+            let at = energy(&once.molfile, force_field, Solvation::default(), &[]).unwrap();
             assert!(
                 (at - once.energy).abs() < 1e-2,
                 "{what}: {at} vs {}",
@@ -1439,6 +1749,7 @@ pub(super) mod tests {
                 &mol.coords,
                 force_field,
                 Solvation::default(),
+                &[],
                 &[],
                 OPTIMIZE_STEPS,
                 None,
@@ -1477,6 +1788,7 @@ pub(super) mod tests {
             &kicked,
             ForceField::Uff,
             Solvation::default(),
+            &[],
             &[],
             100,
             Some(&cancel),
@@ -1530,6 +1842,7 @@ pub(super) mod tests {
                 force_field,
                 Solvation::default(),
                 &[],
+                &[],
                 OPTIMIZE_STEPS,
                 None,
             )
@@ -1548,6 +1861,7 @@ pub(super) mod tests {
                 Solvation::default(),
                 OPTIMIZE_STEPS,
                 &[Constraint::Distance(ends, target)],
+                &[],
             )
             .unwrap();
             let at = out.distance(ends[0], ends[1]);
@@ -1593,7 +1907,13 @@ pub(super) mod tests {
                 .expect("MMFF94")
                 .energy(&coords)
         };
-        let vacuum = energy(SODIUM_ACETATE, ForceField::Mmff94, Solvation::default()).unwrap();
+        let vacuum = energy(
+            SODIUM_ACETATE,
+            ForceField::Mmff94,
+            Solvation::default(),
+            &[],
+        )
+        .unwrap();
         assert!(
             (vacuum - direct(DielectricModel::Constant, 1.0)).abs() < 1e-9,
             "a vacuum is MMFF's own: {vacuum}"
@@ -1606,6 +1926,7 @@ pub(super) mod tests {
                 SODIUM_ACETATE,
                 ForceField::Mmff94,
                 in_water(distance_dependent),
+                &[],
             )
             .unwrap();
             let theirs = direct(model, 78.4);
@@ -1629,11 +1950,19 @@ pub(super) mod tests {
         let start = include_str!("../../tests/data/optimize/sodium_acetate_uff.mol");
         for solvation in [in_water(false), in_water(true)] {
             assert_eq!(
-                energy(start, ForceField::Uff, solvation).unwrap(),
-                energy(start, ForceField::Uff, Solvation::default()).unwrap()
+                energy(start, ForceField::Uff, solvation, &[]).unwrap(),
+                energy(start, ForceField::Uff, Solvation::default(), &[]).unwrap()
             );
         }
-        let out = optimize(start, ForceField::Uff, in_water(false), OPTIMIZE_STEPS, &[]).unwrap();
+        let out = optimize(
+            start,
+            ForceField::Uff,
+            in_water(false),
+            OPTIMIZE_STEPS,
+            &[],
+            &[],
+        )
+        .unwrap();
         assert!(out.solvation.is_vacuum(), "{:?}", out.solvation);
 
         let out = optimize(
@@ -1642,10 +1971,11 @@ pub(super) mod tests {
             in_water(false),
             OPTIMIZE_STEPS,
             &[],
+            &[],
         )
         .unwrap();
         assert_eq!(out.solvation, in_water(false));
-        let at = energy(&out.molfile, ForceField::Mmff94, in_water(false)).unwrap();
+        let at = energy(&out.molfile, ForceField::Mmff94, in_water(false), &[]).unwrap();
         assert!((at - out.energy).abs() < 1e-2, "{at} vs {}", out.energy);
     }
 
@@ -1662,6 +1992,7 @@ pub(super) mod tests {
             ForceField::Mmff94,
             water,
             &[],
+            &[],
             OPTIMIZE_STEPS,
             None,
             &mut |_| {},
@@ -1670,10 +2001,10 @@ pub(super) mod tests {
             unreachable!("nothing raises the flag")
         };
         let flat: Vec<f64> = coords.iter().flatten().copied().collect();
-        let in_water = field(&mol, ForceField::Mmff94, water, &[])
+        let in_water = field(&mol, ForceField::Mmff94, water, &[], &[])
             .unwrap()
             .energy(&flat);
-        let in_vacuum = field(&mol, ForceField::Mmff94, Solvation::default(), &[])
+        let in_vacuum = field(&mol, ForceField::Mmff94, Solvation::default(), &[], &[])
             .unwrap()
             .energy(&flat);
         assert!(

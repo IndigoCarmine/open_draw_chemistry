@@ -234,7 +234,8 @@ fn start(win: &mut ConformerWindow, doc: &mut Document) {
         return;
     };
     let constraints = doc.three_d.edit.active_constraints(model.atoms.len());
-    match Run::start(model, win.settings, &constraints) {
+    let terms = doc.three_d.edit.active_torsion_terms(model.atoms.len());
+    match Run::start(model, win.settings, &constraints, &terms) {
         Ok(run) => {
             doc.conformers = Some(run);
             win.applied = None;

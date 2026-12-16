@@ -32,7 +32,7 @@ use crate::three_d::edit::{self, Measure, MoleculeDrag, Motion, Target};
 use crate::three_d::geom::{self, Clash, Goal};
 use crate::three_d::interactions::{self, Interactions};
 use crate::three_d::{
-    self, Constraint, Export3d, ForceField, JobState, Model3d, Solvation, Solvent,
+    self, Constraint, Export3d, ForceField, JobState, Model3d, PeriodicTorsion, Solvation, Solvent,
 };
 use eframe::egui_wgpu::RenderState;
 
@@ -54,9 +54,13 @@ const SELECT_ON_LIGHT: Color32 = Color32::from_rgb(0x9A, 0x23, 0x8C);
 const PICK_STROKE: Color32 = Color32::from_rgb(0xF5, 0x8A, 0x4F);
 const ANCHOR_STROKE: Color32 = Color32::from_rgb(0x4C, 0xC2, 0xF5);
 pub(super) const CLASH_STROKE: Color32 = Color32::from_rgb(0xFF, 0x4D, 0x4D);
+/// The dihedral interactions' atoms, joined in the viewer, and their rows' text on the dark
+/// theme.
+const TERM_STROKE: Color32 = Color32::from_rgb(0xC3, 0x9B, 0xFF);
 /// The same roles as text on the light theme's panel (4.5:1 on it).
 const ANCHOR_ON_LIGHT: Color32 = Color32::from_rgb(0x1B, 0x6E, 0x9C);
 pub(super) const CLASH_ON_LIGHT: Color32 = Color32::from_rgb(0xB4, 0x23, 0x23);
+const TERM_ON_LIGHT: Color32 = Color32::from_rgb(0x6A, 0x3C, 0xB8);
 /// On-screen labels are drawn on this so they read over any atom colour.
 const LABEL_BACK: Color32 = Color32::from_rgba_premultiplied(0x14, 0x12, 0x10, 0xD8);
 
@@ -85,6 +89,9 @@ pub struct View3d {
     /// The value box: the atoms it was filled for, and its text.
     #[serde(skip)]
     value: (Vec<usize>, String),
+    /// The dihedral interaction about to be added over the four picked atoms.
+    #[serde(skip)]
+    term_draft: TermDraft,
     /// The selection rectangle being dragged with Ctrl held: where it started and where the
     /// pointer is.
     #[serde(skip)]
@@ -99,6 +106,45 @@ pub struct View3d {
     /// Where the context menu (a right click on the background) is open.
     #[serde(skip)]
     context_at: Option<Pos2>,
+}
+
+/// The dihedral interaction the panel offers to add: refilled whenever the picked atoms change,
+/// and not otherwise, so it never fights the user's typing.
+#[derive(Debug, Default)]
+struct TermDraft {
+    /// The atoms it was filled for.
+    picked: Vec<usize>,
+    barrier: f64,
+    periodicity: u8,
+    phase: f64,
+}
+
+/// The V a new dihedral interaction starts with (kcal/mol): a little above the barrier to
+/// turning ethane (about 3 kcal/mol), enough to matter against the force field.
+const NEW_TERM_BARRIER: f64 = 5.0;
+
+impl TermDraft {
+    /// For `atoms`, whose dihedral is `phi` now: V = [`NEW_TERM_BARRIER`], n = 1 and the phase
+    /// that makes the current geometry the minimum, so adding it changes nothing of the
+    /// structure until V, n or δ is changed — it then holds the shape it has, softly.
+    fn new(atoms: [usize; 4], phi: f64) -> Self {
+        let term = PeriodicTorsion::with_minimum_at(atoms, NEW_TERM_BARRIER, 1, phi);
+        Self {
+            picked: atoms.to_vec(),
+            barrier: term.barrier,
+            periodicity: term.periodicity,
+            phase: term.phase,
+        }
+    }
+
+    fn term(&self, atoms: [usize; 4]) -> PeriodicTorsion {
+        PeriodicTorsion {
+            atoms,
+            barrier: self.barrier,
+            periodicity: self.periodicity,
+            phase: self.phase,
+        }
+    }
 }
 
 /// A molecule taken hold of in the viewer.
@@ -464,6 +510,7 @@ fn viewer(
     );
 
     let picked = job.edit.picked.clone();
+    let terms = job.edit.active_torsion_terms(model.atoms.len());
     let selected: Vec<usize> = job.edit.selected.iter().copied().collect();
     let anchor = job.edit.anchor;
     // A molecule holding the fixed atom is not moved.
@@ -533,6 +580,7 @@ fn viewer(
         &picked,
         anchor,
         &clashes,
+        &terms,
         view.numbers.then_some(ink.muted),
     );
     // The push follows the camera, and shows where it acts.
@@ -777,6 +825,7 @@ fn overlay(
     picked: &[usize],
     anchor: Option<usize>,
     clashes: &[Clash],
+    terms: &[PeriodicTorsion],
     numbers: Option<Color32>,
 ) {
     let painter = ui.painter_at(frame.rect);
@@ -824,6 +873,30 @@ fn overlay(
                 );
             }
         }
+    }
+
+    // The dihedral interactions: their atoms in order, joined, with their number in the panel's
+    // list and the dihedral now.
+    let coords = edit::coords(model);
+    for (n, term) in terms.iter().enumerate() {
+        let points: Vec<Pos2> = term.atoms.iter().filter_map(|&i| at(i)).collect();
+        let (true, Some(phi)) = (points.len() == 4, term.measure(&coords)) else {
+            continue;
+        };
+        painter.add(egui::Shape::dashed_line(
+            &points,
+            Stroke::new(1.5, TERM_STROKE),
+            2.0,
+            3.0,
+        ));
+        let centre = points
+            .iter()
+            .fold(Pos2::ZERO, |acc, p| acc + p.to_vec2() / 4.0);
+        tag(
+            centre + vec2(6.0, -18.0),
+            format!("φ{} {phi:.1}°", n + 1),
+            TERM_STROKE,
+        );
     }
 
     // The picked atoms in order, joined, with what they measure.
@@ -1129,6 +1202,7 @@ fn tools(ui: &mut egui::Ui, doc: &mut Document, view: &mut View3d, ink: &Ink) {
         ui.label(RichText::new(text).size(11.0).color(color));
     }
     constraints_section(ui, model, edit3d, ink);
+    torsion_terms_section(ui, model, edit3d, &mut view.term_draft, ink);
     clash_row(ui, model, view, ink);
     contacts_rows(ui, model, edit3d, view);
 }
@@ -1447,6 +1521,175 @@ fn constraints_section(
             edit3d.constraints.remove(n);
         }
     });
+}
+
+/// The dihedral interactions in the model's energy ([`PeriodicTorsion`]): with four atoms picked
+/// — a bonded chain or not — the fields to add one over them, and the list of those added, each
+/// with its V, n and δ to change, where it has its minima, its dihedral and energy now, and a
+/// button to remove it.
+fn torsion_terms_section(
+    ui: &mut egui::Ui,
+    model: &Model3d,
+    edit3d: &mut three_d::Edit3d,
+    draft: &mut TermDraft,
+    ink: &Ink,
+) {
+    let coords = edit::coords(model);
+    let color = if ui.visuals().dark_mode {
+        TERM_STROKE
+    } else {
+        TERM_ON_LIGHT
+    };
+    if let [a, b, c, d] = edit3d.picked[..]
+        && [a, b, c, d].iter().all(|&i| i < coords.len())
+    {
+        let atoms = [a, b, c, d];
+        let phi = geom::dihedral(coords[a], coords[b], coords[c], coords[d]);
+        if draft.picked != edit3d.picked {
+            *draft = TermDraft::new(atoms, phi);
+        }
+        let mut add = false;
+        ui.horizontal_wrapped(|ui| {
+            ui.label(
+                RichText::new(t!("three_d.view.torsion_term_new"))
+                    .size(11.0)
+                    .color(color),
+            );
+            term_fields(
+                ui,
+                (&mut draft.barrier, &mut draft.periodicity, &mut draft.phase),
+            );
+            if ui
+                .small_button(t!("three_d.view.torsion_term_hold_current"))
+                .on_hover_text(t!("three_d.view.torsion_term_hold_current_tip"))
+                .clicked()
+            {
+                let n = draft.periodicity;
+                draft.phase = PeriodicTorsion::with_minimum_at(atoms, draft.barrier, n, phi).phase;
+            }
+            add = ui
+                .button(t!("three_d.view.torsion_term_add"))
+                .on_hover_text(t!("three_d.view.torsion_term_add_tip"))
+                .clicked();
+        });
+        let term = draft.term(atoms);
+        ui.label(ink.muted(&t!(
+            "three_d.view.torsion_term_minima",
+            minima = format_minima(&term)
+        )));
+        if add {
+            let mut terms = edit3d.torsion_terms.clone();
+            terms.push(term);
+            edit3d.set_torsion_terms(terms);
+            edit3d.report = Some((t!("three_d.view.torsion_term_added").to_owned(), false));
+        }
+    }
+    if edit3d.torsion_terms.is_empty() {
+        return;
+    }
+    egui::CollapsingHeader::new(
+        RichText::new(t!(
+            "three_d.view.torsion_terms_header",
+            count = edit3d.torsion_terms.len()
+        ))
+        .size(12.0),
+    )
+    .default_open(true)
+    .show(ui, |ui| {
+        if ui
+            .checkbox(
+                &mut edit3d.use_torsion_terms,
+                RichText::new(t!("three_d.view.use_torsion_terms")).size(11.0),
+            )
+            .on_hover_text(t!("three_d.view.use_torsion_terms_tip"))
+            .changed()
+        {
+            edit3d.torsion_terms_changed();
+        }
+        let mut terms = edit3d.torsion_terms.clone();
+        let mut remove = None;
+        for (n, term) in terms.iter_mut().enumerate() {
+            ui.horizontal_wrapped(|ui| {
+                if ui
+                    .small_button("×")
+                    .on_hover_text(t!("three_d.view.remove_torsion_term"))
+                    .clicked()
+                {
+                    remove = Some(n);
+                }
+                let atoms: Vec<String> = term
+                    .atoms
+                    .iter()
+                    .map(|&i| edit::atom_label(model, i))
+                    .collect();
+                ui.label(
+                    RichText::new(format!("φ{} {}", n + 1, atoms.join("–")))
+                        .size(11.0)
+                        .color(color),
+                );
+                term_fields(
+                    ui,
+                    (&mut term.barrier, &mut term.periodicity, &mut term.phase),
+                );
+            });
+            if let (Some(now), Some(energy)) = (term.measure(&coords), term.energy(&coords)) {
+                ui.label(ink.muted(&format!(
+                    "{} · {}",
+                    t!(
+                        "three_d.view.torsion_term_status",
+                        now = format!("{now:.1}"),
+                        energy = format!("{energy:.2}")
+                    ),
+                    t!(
+                        "three_d.view.torsion_term_minima",
+                        minima = format_minima(term)
+                    )
+                )));
+            }
+        }
+        if let Some(n) = remove {
+            terms.remove(n);
+        }
+        edit3d.set_torsion_terms(terms);
+    });
+}
+
+/// The fields for a dihedral interaction's V (kcal/mol), n and δ (degrees).
+fn term_fields(ui: &mut egui::Ui, (barrier, periodicity, phase): (&mut f64, &mut u8, &mut f64)) {
+    ui.add(
+        egui::DragValue::new(barrier)
+            .speed(0.1)
+            .range(-1000.0..=1000.0)
+            .max_decimals(2)
+            .prefix("V ")
+            .suffix(" kcal/mol"),
+    )
+    .on_hover_text(t!("three_d.view.torsion_term_barrier_tip"));
+    ui.add(
+        egui::DragValue::new(periodicity)
+            .speed(0.05)
+            .range(1..=edit::MAX_PERIODICITY)
+            .prefix("n "),
+    )
+    .on_hover_text(t!("three_d.view.torsion_term_periodicity_tip"));
+    ui.add(
+        egui::DragValue::new(phase)
+            .speed(1.0)
+            .range(-180.0..=180.0)
+            .max_decimals(1)
+            .prefix("δ ")
+            .suffix("°"),
+    )
+    .on_hover_text(t!("three_d.view.torsion_term_phase_tip"));
+}
+
+/// Where `term` has its minima, as "60°, 180°, −60°".
+fn format_minima(term: &PeriodicTorsion) -> String {
+    term.minima()
+        .iter()
+        .map(|m| format!("{m:.1}°"))
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 fn clash_row(ui: &mut egui::Ui, model: &Model3d, view: &mut View3d, ink: &Ink) {

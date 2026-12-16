@@ -289,7 +289,8 @@ mod engine {
         let (force_field, energy) = [ForceField::default(), ForceField::Uff]
             .into_iter()
             .find_map(|ff| {
-                let field = three_d::field(mol, ff, three_d::Solvation::default(), &[]).ok()?;
+                let field =
+                    three_d::field(mol, ff, three_d::Solvation::default(), &[], &[]).ok()?;
                 let e = field.energy(&mol.flat_coords());
                 e.is_finite().then_some((ff, e))
             })

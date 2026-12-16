@@ -888,6 +888,26 @@ use_constraints = "Use constraints when optimizing"
 remove_constraint = "Remove this constraint"
 # {target} and {now} are numbers, {unit} is Å, ° or empty.
 constraint_status = "Target {target}{unit} · now {now}{unit}"
+# Label before the fields for a new dihedral interaction over the four selected atoms: E = V/2·(1 + cos(nφ − δ)).
+torsion_term_new = "Dihedral interaction"
+torsion_term_barrier_tip = "V: how far the maxima lie above the minima (kcal/mol)"
+torsion_term_periodicity_tip = "n: how many minima a full turn has"
+torsion_term_phase_tip = "δ: the phase; the minima lie where nφ − δ = 180°"
+# Small button: set δ so the current dihedral is one of the minima.
+torsion_term_hold_current = "Minimum here"
+torsion_term_hold_current_tip = "Set δ so the current dihedral is a minimum"
+torsion_term_add = "Add"
+torsion_term_add_tip = "Add E = V/2·(1 + cos(nφ − δ)) over the four selected atoms (bonded or not) to the model's energy"
+# {minima} is a list of angles such as "60.0°, 180.0°, -60.0°".
+torsion_term_minima = "Minima at {minima}"
+torsion_term_added = "Dihedral interaction added"
+# Collapsible heading; {count} is the number of dihedral interactions.
+torsion_terms_header = "Dihedral interactions ({count})"
+use_torsion_terms = "Include in the energy"
+use_torsion_terms_tip = "Optimization, scans, conformer search, soft-core builds, pushes and the energy shown all include these terms"
+remove_torsion_term = "Remove this interaction"
+# {now} is the dihedral in degrees, {energy} the term's energy now.
+torsion_term_status = "φ now {now}° · E {energy} kcal/mol"
 no_clashes = "No atom clashes"
 # {a} and {b} are atom names such as "C3", {distance} a number in Å.
 clashes = { one = "{n} atom clash (closest {a}···{b} {distance} Å) — structure optimization can resolve it", other = "{n} atom clashes (closest {a}···{b} {distance} Å) — structure optimization can resolve them" }

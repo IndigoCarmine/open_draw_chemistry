@@ -768,12 +768,21 @@ mod tests {
         assert_eq!(old.camera3d, None);
     }
 
-    /// A drawing of ethanol's heavy atoms and the 3D model of it, with a restraint.
+    /// A drawing of ethanol's heavy atoms and the 3D model of it, with a restraint and a
+    /// dihedral interaction (over atoms that are not a chain), switched off.
     fn with_model() -> (Molecule, Saved3d) {
         let mol = ethanol();
         let mut job =
             crate::three_d::Job::with_model(crate::ole_server::model3d::tests::ethanol(), &mol);
         job.edit.constrain(&[0, 1, 2, 8], 60.0);
+        job.edit
+            .set_torsion_terms(vec![crate::three_d::PeriodicTorsion {
+                atoms: [3, 0, 2, 8],
+                barrier: 4.5,
+                periodicity: 3,
+                phase: -30.0,
+            }]);
+        job.edit.use_torsion_terms = false;
         (mol, job.to_saved().0.unwrap())
     }
 
@@ -818,6 +827,9 @@ mod tests {
         assert_eq!(back.model, saved.model);
         assert_eq!(back.constraints, saved.constraints);
         assert_eq!(back.use_constraints, saved.use_constraints);
+        assert_eq!(back.torsion_terms, saved.torsion_terms);
+        assert_eq!(back.torsion_terms.len(), 1);
+        assert!(!back.use_torsion_terms);
         assert_eq!(back.atom_sources, None);
         assert_eq!(package.drawing.molecule.atoms.len(), 3);
     }
@@ -873,6 +885,20 @@ mod tests {
             e.to_string().contains(t!("io.package.model3d_bad_atom")),
             "{e}"
         );
+        // A dihedral interaction on an atom the model does not have, or with no minimum.
+        for term in [
+            serde_json::json!({"atoms": [0, 1, 2, 42], "barrier": 1.0, "periodicity": 1, "phase": 0.0}),
+            serde_json::json!({"atoms": [0, 1, 2, 3], "barrier": 1.0, "periodicity": 0, "phase": 0.0}),
+        ] {
+            let mut json: serde_json::Value = serde_json::from_slice(&meta).unwrap();
+            json["torsion_terms"] = serde_json::json!([term]);
+            let bad = serde_json::to_vec(&json).unwrap();
+            let e = refused(&[(part::MODEL3D, molfile), (part::MODEL3D_META, &bad)]);
+            assert!(
+                e.to_string().contains(t!("io.package.model3d_bad_atom")),
+                "{e}"
+            );
+        }
     }
 
     /// Meta written by a later version (a field added) or without the fields it may leave out
@@ -889,6 +915,9 @@ mod tests {
             "next_solvation",
             "source",
             "constraints",
+            // As a file saved before there were dihedral interactions.
+            "torsion_terms",
+            "use_torsion_terms",
         ] {
             object.remove(optional);
         }
@@ -900,6 +929,7 @@ mod tests {
         assert_eq!(back.source, None);
         assert!(back.constraints.is_empty());
         assert!(back.use_constraints && back.lock_on_set);
+        assert!(back.torsion_terms.is_empty() && back.use_torsion_terms);
     }
 
     /// A finished conformer search and a finished relaxed scan of butane.
@@ -911,7 +941,7 @@ mod tests {
             force_field: ForceField::Uff,
             ..Default::default()
         };
-        let mut search = crate::conformer::Run::start(&model, settings, &[]).unwrap();
+        let mut search = crate::conformer::Run::start(&model, settings, &[], &[]).unwrap();
         search.wait();
         let scan = crate::scan::saved::tests::relaxed_butane_scan(&model);
         (

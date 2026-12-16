@@ -1402,7 +1402,8 @@ impl OpenDrawApp {
                     return;
                 };
                 let constraints = doc.three_d.edit.active_constraints(model.atoms.len());
-                softcore::Run::start_model(model, force_field, solvation, constraints)
+                let terms = doc.three_d.edit.active_torsion_terms(model.atoms.len());
+                softcore::Run::start_model(model, force_field, solvation, constraints, terms)
             }
             softcore::Target::Assembly => match doc.assembly.built() {
                 Ok(built) => softcore::Run::start_assembly(&built, force_field, solvation),
@@ -1438,11 +1439,13 @@ impl OpenDrawApp {
         };
         let selected: Vec<usize> = job.edit.selected.iter().copied().collect();
         let constraints = job.edit.active_constraints(model.atoms.len());
+        let terms = job.edit.active_torsion_terms(model.atoms.len());
         let started = crate::push::Run::start(
             model,
             force_field,
             solvation,
             constraints,
+            terms,
             &selected,
             &job.edit.picked,
             &self.view3d.push,
@@ -2417,6 +2420,7 @@ mod tests {
             &start,
             three_d::ForceField::Uff,
             three_d::Solvation::default(),
+            Vec::new(),
             Vec::new(),
             &[],
             &[],

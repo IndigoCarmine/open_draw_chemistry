@@ -797,6 +797,7 @@ fn start(
             };
             restraints = edit3d.active_constraints(model.atoms.len());
             Source::model(model, edit3d.anchor, params)
+                .with_torsion_terms(edit3d.active_torsion_terms(model.atoms.len()))
         }
     };
     let started = if relax {

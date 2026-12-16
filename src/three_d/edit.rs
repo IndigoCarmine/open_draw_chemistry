@@ -123,6 +123,106 @@ impl Constraint {
     }
 }
 
+/// The most-fold periodicity a [`PeriodicTorsion`] may have.
+pub const MAX_PERIODICITY: u8 = 6;
+
+/// An extra dihedral interaction the user adds to the model's energy: a periodic torsion term
+///
+/// E = ½·V·(1 + cos(n·φ − δ))
+///
+/// over any four atoms i–j–k–l (atom indices into [`Model3d::atoms`], 0-based), bonded to each
+/// other or not, φ their dihedral as [`geom::dihedral`] measures it. It has the form of the
+/// torsion terms of AMBER and OPLS (V their Vₙ; the barrier `k` of CHARMM's or GAFF's form is
+/// V/2): `n` minima a full turn, the maxima V above them, the minima where n·φ − δ = 180°
+/// (mod 360°) for a positive V.
+///
+/// Unlike a [`Constraint`], which only holds a value for the next optimisation, it is part of the
+/// model's energy: every minimisation of the model (Optimize, a relaxed scan, a conformer search,
+/// a soft-core build, a push) and every energy reported of it include it. Serialised as a package
+/// saves it (see [`super::saved`]).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PeriodicTorsion {
+    pub atoms: [usize; 4],
+    /// V, kcal/mol: how far the maxima lie above the minima. Negative turns the term upside
+    /// down.
+    pub barrier: f64,
+    /// n, the number of minima a full turn: 1 to [`MAX_PERIODICITY`].
+    pub periodicity: u8,
+    /// δ, degrees.
+    pub phase: f64,
+}
+
+impl PeriodicTorsion {
+    /// The term over `atoms` with barrier `barrier` and `periodicity` minima a turn whose phase
+    /// puts a minimum at the dihedral `minimum` (degrees): δ = n·φ − 180° (δ = n·φ for a
+    /// negative V, which turns the term upside down), wrapped into (−180°, 180°].
+    pub fn with_minimum_at(atoms: [usize; 4], barrier: f64, periodicity: u8, minimum: f64) -> Self {
+        let periodicity = periodicity.clamp(1, MAX_PERIODICITY);
+        let shift = if barrier < 0.0 { 0.0 } else { 180.0 };
+        Self {
+            atoms,
+            barrier,
+            periodicity,
+            phase: geom::wrap_degrees(f64::from(periodicity) * minimum - shift),
+        }
+    }
+
+    /// Every index names one of `atoms` atoms, none twice, and V, n and δ are usable (V and δ
+    /// finite, n from 1 to [`MAX_PERIODICITY`]).
+    pub fn is_valid_for(&self, atoms: usize) -> bool {
+        let list = &self.atoms;
+        list.iter().all(|&i| i < atoms)
+            && list.iter().enumerate().all(|(n, a)| !list[..n].contains(a))
+            && self.barrier.is_finite()
+            && self.phase.is_finite()
+            && (1..=MAX_PERIODICITY).contains(&self.periodicity)
+    }
+
+    /// The term after the atoms are renumbered by `map` (old index → new, `None` for an atom
+    /// that is gone), or `None` when one of its atoms is gone.
+    pub fn remapped(&self, map: &[Option<usize>]) -> Option<PeriodicTorsion> {
+        let at = |i: usize| map.get(i).copied().flatten();
+        let [a, b, c, d] = self.atoms;
+        Some(Self {
+            atoms: [at(a)?, at(b)?, at(c)?, at(d)?],
+            ..*self
+        })
+    }
+
+    /// The dihedral φ (degrees) in `coords`, or `None` when the term does not fit them.
+    pub fn measure(&self, coords: &[Vec3]) -> Option<f64> {
+        if !self.is_valid_for(coords.len()) {
+            return None;
+        }
+        let [a, b, c, d] = self.atoms;
+        Some(geom::dihedral(coords[a], coords[b], coords[c], coords[d]))
+    }
+
+    /// The term's energy (kcal/mol) at the dihedral `phi` (degrees).
+    pub fn energy_at(&self, phi: f64) -> f64 {
+        let angle = (f64::from(self.periodicity) * phi - self.phase).to_radians();
+        0.5 * self.barrier * (1.0 + angle.cos())
+    }
+
+    /// The term's energy (kcal/mol) in `coords`, or `None` when it does not fit them.
+    pub fn energy(&self, coords: &[Vec3]) -> Option<f64> {
+        self.measure(coords).map(|phi| self.energy_at(phi))
+    }
+
+    /// The dihedrals (degrees, in (−180°, 180°], ascending) where the term is lowest:
+    /// φ = (δ + 180° + k·360°)/n — or, for a negative V, which turns the term upside down,
+    /// φ = (δ + k·360°)/n.
+    pub fn minima(&self) -> Vec<f64> {
+        let n = f64::from(self.periodicity.max(1));
+        let shift = if self.barrier < 0.0 { 0.0 } else { 180.0 };
+        let mut at: Vec<f64> = (0..self.periodicity.max(1))
+            .map(|k| geom::wrap_degrees((self.phase + shift + 360.0 * f64::from(k)) / n))
+            .collect();
+        at.sort_by(f64::total_cmp);
+        at
+    }
+}
+
 /// One history entry: the geometry (and energy) before or after an edit.
 #[derive(Debug, Clone, PartialEq)]
 struct Snapshot {
@@ -142,6 +242,7 @@ struct Structure {
     selected: BTreeSet<usize>,
     anchor: Option<usize>,
     constraints: Vec<Constraint>,
+    torsion_terms: Vec<PeriodicTorsion>,
 }
 
 /// The editing state of one document's 3D model.
@@ -159,6 +260,14 @@ pub struct Edit3d {
     pub use_constraints: bool,
     /// Whether setting a value also restrains it, so a following optimisation keeps it.
     pub lock_on_set: bool,
+    /// Extra dihedral interactions in the model's energy. Change them through
+    /// [`Edit3d::set_torsion_terms`] (or call [`Edit3d::torsion_terms_changed`] after), so the
+    /// energy shown is computed again.
+    pub torsion_terms: Vec<PeriodicTorsion>,
+    /// Whether the model's energy (and so every minimisation) includes
+    /// [`Edit3d::torsion_terms`]. Apart from [`Edit3d::use_constraints`]: those only restrain
+    /// an optimisation, these are interactions of the model.
+    pub use_torsion_terms: bool,
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
     /// Bumped on every change of geometry, for caches keyed on it (clashes, the viewer).
@@ -178,6 +287,8 @@ impl Default for Edit3d {
             constraints: Vec::new(),
             use_constraints: true,
             lock_on_set: true,
+            torsion_terms: Vec::new(),
+            use_torsion_terms: true,
             undo: Vec::new(),
             redo: Vec::new(),
             revision: 0,
@@ -192,9 +303,11 @@ impl Edit3d {
     /// structure), keeping the user's preferences.
     pub fn reset(&mut self) {
         let (use_constraints, lock_on_set) = (self.use_constraints, self.lock_on_set);
+        let use_torsion_terms = self.use_torsion_terms;
         *self = Self {
             use_constraints,
             lock_on_set,
+            use_torsion_terms,
             revision: self.revision + 1,
             ..Self::default()
         };
@@ -326,6 +439,11 @@ impl Edit3d {
             .iter()
             .filter_map(|c| c.remapped(map))
             .collect();
+        self.torsion_terms = self
+            .torsion_terms
+            .iter()
+            .filter_map(|t| t.remapped(map))
+            .collect();
         self.energy_stale = true;
         self.revision += 1;
     }
@@ -348,6 +466,7 @@ impl Edit3d {
                 selected: self.selected.clone(),
                 anchor: self.anchor,
                 constraints: self.constraints.clone(),
+                torsion_terms: self.torsion_terms.clone(),
             })),
             ..snapshot(model, label, self.energy_stale)
         }
@@ -401,6 +520,7 @@ impl Edit3d {
                 self.selected = structure.selected;
                 self.anchor = structure.anchor;
                 self.constraints = structure.constraints;
+                self.torsion_terms = structure.torsion_terms;
             }
             None => set_coords(model, &step.coords),
         }
@@ -444,6 +564,39 @@ impl Edit3d {
             .copied()
             .filter(|c| c.is_valid_for(atoms))
             .collect()
+    }
+
+    /// The dihedral interactions in the model's energy: none when switched off, and only those
+    /// that still fit a model of `atoms` atoms.
+    pub fn active_torsion_terms(&self, atoms: usize) -> Vec<PeriodicTorsion> {
+        if !self.use_torsion_terms {
+            return Vec::new();
+        }
+        self.torsion_terms
+            .iter()
+            .copied()
+            .filter(|t| t.is_valid_for(atoms))
+            .collect()
+    }
+
+    /// Replace [`Edit3d::torsion_terms`] by `terms` (see [`Edit3d::torsion_terms_changed`]).
+    pub fn set_torsion_terms(&mut self, terms: Vec<PeriodicTorsion>) {
+        if terms != self.torsion_terms {
+            self.torsion_terms = terms;
+            self.torsion_terms_changed();
+        }
+    }
+
+    /// [`Edit3d::torsion_terms`] or [`Edit3d::use_torsion_terms`] changed: the model's energy
+    /// is now another function of its geometry. The energy shown is computed again (a new
+    /// revision, so one being computed under the old terms is dropped), and so is that of every
+    /// geometry undo or redo goes back to.
+    pub fn torsion_terms_changed(&mut self) {
+        self.energy_stale = true;
+        self.revision += 1;
+        for step in self.undo.iter_mut().chain(self.redo.iter_mut()) {
+            step.energy_stale = true;
+        }
     }
 }
 
@@ -1217,6 +1370,118 @@ mod tests {
         assert!(edit.active_constraints(4).is_empty());
     }
 
+    /// A dihedral interaction's phase puts a minimum where asked, its `n` minima are spread
+    /// evenly over the turn with ½·V·(1 + cos(n·φ − δ)) zero there and V halfway between.
+    #[test]
+    fn a_dihedral_interaction_has_its_minima_where_its_phase_puts_them() {
+        for (n, minimum) in [(1, 75.0), (2, -40.0), (3, 180.0), (6, 10.0)] {
+            let term = PeriodicTorsion::with_minimum_at([0, 1, 2, 3], 4.0, n, minimum);
+            let minima = term.minima();
+            assert_eq!(minima.len(), usize::from(n));
+            assert!(
+                minima
+                    .iter()
+                    .any(|&m| geom::wrap_degrees(m - minimum).abs() < 1e-9),
+                "n {n}: {minima:?}"
+            );
+            for &m in &minima {
+                assert!(term.energy_at(m).abs() < 1e-9, "n {n}: E({m})");
+                let between = m + 180.0 / f64::from(n);
+                assert!((term.energy_at(between) - 4.0).abs() < 1e-9, "n {n}");
+            }
+            assert!(term.phase > -180.0 && term.phase <= 180.0);
+        }
+        // A negative V turns the term upside down: its minima are the maxima of the positive.
+        let upside_down = PeriodicTorsion {
+            barrier: -4.0,
+            ..PeriodicTorsion::with_minimum_at([0, 1, 2, 3], 4.0, 2, 30.0)
+        };
+        for m in upside_down.minima() {
+            assert!((upside_down.energy_at(m) + 4.0).abs() < 1e-9, "E({m})");
+        }
+        let held = PeriodicTorsion::with_minimum_at([0, 1, 2, 3], -4.0, 3, 50.0);
+        assert!(held.minima().iter().any(|&m| (m - 50.0).abs() < 1e-9));
+        assert!((held.energy_at(50.0) + 4.0).abs() < 1e-9);
+        // Out of range, n is brought into it.
+        assert_eq!(
+            PeriodicTorsion::with_minimum_at([0, 1, 2, 3], 1.0, 9, 0.0).periodicity,
+            MAX_PERIODICITY
+        );
+        let term = PeriodicTorsion::with_minimum_at([0, 1, 2, 3], 1.0, 1, 0.0);
+        assert!(term.is_valid_for(4));
+        assert!(!term.is_valid_for(3));
+        assert!(
+            !PeriodicTorsion {
+                atoms: [0, 1, 1, 3],
+                ..term
+            }
+            .is_valid_for(4)
+        );
+        assert!(
+            !PeriodicTorsion {
+                periodicity: 0,
+                ..term
+            }
+            .is_valid_for(4)
+        );
+        assert!(
+            !PeriodicTorsion {
+                barrier: f64::NAN,
+                ..term
+            }
+            .is_valid_for(4)
+        );
+    }
+
+    /// The dihedral interactions are in the energy when switched on (whatever the restraints'
+    /// switch says), and changing them has the energy shown — and that of every step undo and
+    /// redo go back to — computed again.
+    #[test]
+    fn changing_the_dihedral_interactions_has_the_energy_computed_again() {
+        let mut m = model();
+        let mut edit = Edit3d::default();
+        let term = PeriodicTorsion::with_minimum_at([2, 0, 1, 3], 5.0, 1, 0.0);
+        let c = coords(&m);
+        let mut moved = c.clone();
+        moved[3][2] += 0.2;
+        edit.apply(&mut m, moved, "move");
+        edit.energy_updated(&mut m, edit.revision(), -1.0);
+        assert!(!edit.energy_stale);
+        let revision = edit.revision();
+
+        edit.set_torsion_terms(vec![
+            term,
+            PeriodicTorsion {
+                atoms: [0, 1, 2, 9],
+                ..term
+            },
+        ]);
+        assert!(edit.energy_stale);
+        assert!(
+            edit.revision() > revision,
+            "an energy under the old terms is dropped"
+        );
+        edit.use_constraints = false;
+        assert_eq!(
+            edit.active_torsion_terms(4),
+            vec![term],
+            "atom 9 does not exist"
+        );
+        edit.use_torsion_terms = false;
+        assert!(edit.active_torsion_terms(4).is_empty());
+
+        // The geometry undo goes back to was evaluated under no terms.
+        edit.energy_updated(&mut m, edit.revision(), -2.0);
+        assert!(edit.undo(&mut m).is_some());
+        assert!(edit.energy_stale);
+
+        // The same terms again change nothing.
+        edit.energy_updated(&mut m, edit.revision(), -3.0);
+        let revision = edit.revision();
+        edit.set_torsion_terms(edit.torsion_terms.clone());
+        assert!(!edit.energy_stale && edit.revision() == revision);
+    }
+
     #[test]
     fn the_picked_atoms_decide_what_can_be_set() {
         let mut m = model();
@@ -1389,6 +1654,10 @@ mod tests {
                 Constraint::Fix(10),
                 Constraint::Fix(2),
             ],
+            torsion_terms: vec![
+                PeriodicTorsion::with_minimum_at([8, 2, 1, 0], 2.0, 3, 60.0),
+                PeriodicTorsion::with_minimum_at([0, 1, 9, 10], 5.0, 1, 180.0),
+            ],
             ..Edit3d::default()
         };
         edit.selected.insert(2);
@@ -1423,6 +1692,15 @@ mod tests {
                 .iter()
                 .all(|c| c.is_valid_for(m.atoms.len()))
         );
+        assert_eq!(
+            edit.torsion_terms,
+            vec![PeriodicTorsion::with_minimum_at(
+                [0, 1, 7, 8],
+                5.0,
+                1,
+                180.0
+            )]
+        );
         assert!(edit.energy_stale);
         assert_eq!(edit.undo_label(), Some(t!("three_d.edit.undo_delete")));
         assert!(edit.report.as_ref().is_some_and(|(_, problem)| !*problem));
@@ -1445,6 +1723,7 @@ mod tests {
         assert_eq!(edit.selected, state.selected);
         assert_eq!(edit.anchor, state.anchor);
         assert_eq!(edit.constraints, state.constraints);
+        assert_eq!(edit.torsion_terms, state.torsion_terms);
         assert!(!edit.energy_stale && !edit.can_undo());
         assert!(edit.redo(&mut m).is_some());
         assert_eq!(m, after);

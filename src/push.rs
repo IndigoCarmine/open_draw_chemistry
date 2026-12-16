@@ -18,7 +18,7 @@ use crate::assembly::place::ScreenBasis;
 use crate::three_d::edit::LiveStep;
 use crate::three_d::geom::{self, Vec3};
 use crate::three_d::push::{self as forces, Params, Pull, PushKind};
-use crate::three_d::{self, Constraint, ForceField, Model3d, Solvation};
+use crate::three_d::{self, Constraint, ForceField, Model3d, PeriodicTorsion, Solvation};
 
 /// How a push is set up in the panel: its kind, each kind's strength, and the Dryer's
 /// direction on the screen.
@@ -100,13 +100,15 @@ impl Run {
     /// Start pushing `model` as `settings` says, aimed through the camera `basis`: the atoms
     /// `selected`, or every atom when none are (refused for a Dryer, which would do nothing
     /// then). Spin turns about the last atom `picked`, or the centre of those pushed. The
-    /// structure relaxes under `force_field` in `solvation`, holding `constraints`.
+    /// structure relaxes under `force_field` in `solvation` with the dihedral interactions
+    /// `terms`, holding `constraints`.
     #[allow(clippy::too_many_arguments)]
     pub fn start(
         model: &Model3d,
         force_field: ForceField,
         solvation: Solvation,
         constraints: Vec<Constraint>,
+        terms: Vec<PeriodicTorsion>,
         selected: &[usize],
         picked: &[usize],
         settings: &Settings,
@@ -167,6 +169,7 @@ impl Run {
                     force_field,
                     solvation,
                     &constraints,
+                    &terms,
                     &pushed,
                     follow,
                     &params,
@@ -345,6 +348,7 @@ mod tests {
             ForceField::Uff,
             Solvation::default(),
             Vec::new(),
+            Vec::new(),
             selected,
             &[],
             settings,
@@ -398,6 +402,7 @@ mod tests {
             ForceField::Uff,
             Solvation::default(),
             Vec::new(),
+            Vec::new(),
             &[],
             &[],
             &Settings::default(),
@@ -438,6 +443,7 @@ mod tests {
             ForceField::Uff,
             Solvation::default(),
             Vec::new(),
+            Vec::new(),
             &[],
             &[],
             &settings,
@@ -476,6 +482,7 @@ mod tests {
             &model,
             ForceField::Uff,
             Solvation::default(),
+            Vec::new(),
             Vec::new(),
             &[0],
             &[],

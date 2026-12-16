@@ -1248,7 +1248,7 @@ pub(crate) mod tests {
             force_field: ForceField::Uff,
             ..Default::default()
         };
-        let mut search = crate::conformer::Run::start(&model, settings, &[]).unwrap();
+        let mut search = crate::conformer::Run::start(&model, settings, &[], &[]).unwrap();
         search.wait();
         assert!(search.conformers.len() >= 2, "anti and gauche");
         doc.conformers = Some(search);
@@ -1307,9 +1307,13 @@ pub(crate) mod tests {
         assert!(!opened.is_dirty());
 
         let model = opened.three_d.model().unwrap().clone();
-        let mut search =
-            crate::conformer::Run::start(&model, opened.conformers.as_ref().unwrap().settings, &[])
-                .unwrap();
+        let mut search = crate::conformer::Run::start(
+            &model,
+            opened.conformers.as_ref().unwrap().settings,
+            &[],
+            &[],
+        )
+        .unwrap();
         search.wait();
         opened.conformers = Some(search);
         assert!(opened.is_dirty(), "another search");
