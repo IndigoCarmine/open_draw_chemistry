@@ -254,20 +254,22 @@ impl OpenDrawApp {
     }
 
     /// Before the 3D view is drawn: an embedded 3D model in the active tab is shown from its own
-    /// camera when the viewer loads it, any other model framed.
-    pub(super) fn prefer_embedded_camera(&mut self) {
-        let camera = self
-            .docs
-            .get(self.active)
-            .and_then(|d| d.embedded.as_ref())
-            .and_then(|e| e.model3d.as_ref())
-            .and_then(|e| e.look.camera);
+    /// camera when the viewer loads it, so is a package's model just opened (see
+    /// [`Document::open_with_camera`]); any other model is framed.
+    pub(super) fn prefer_document_camera(&mut self) {
+        let camera = self.docs.get(self.active).and_then(|d| {
+            match d.embedded.as_ref().and_then(|e| e.model3d.as_ref()) {
+                Some(embedded) => embedded.look.camera,
+                None => d.camera3d.filter(|_| d.open_with_camera),
+            }
+        });
         self.view3d.prefer_camera(camera);
     }
 
-    /// After the 3D view is drawn: the active embedded 3D model's look follows the view (its
-    /// style, camera and size), so writing it back draws what was on screen.
-    pub(super) fn track_embedded_look(&mut self) {
+    /// After the 3D view is drawn: the active document notes the camera (a package saves it),
+    /// and an embedded 3D model's look follows the view (its style, camera and size), so
+    /// writing it back draws what was on screen.
+    pub(super) fn track_3d_look(&mut self) {
         if !self.view.is_3d() {
             return;
         }
@@ -281,6 +283,8 @@ impl OpenDrawApp {
         if doc.three_d.shown_model().is_none() {
             return;
         }
+        doc.camera3d = Some(camera);
+        doc.open_with_camera = false;
         if let Some(embedded) = doc.embedded_3d_mut() {
             embedded.look.style = style;
             embedded.look.camera = Some(camera);

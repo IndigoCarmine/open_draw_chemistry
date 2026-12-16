@@ -9,9 +9,9 @@ use crate::io::package::{self, Package};
 use crate::io::{self, Format, Loaded};
 use crate::ole_server::model3d::{Look3d, Object3d};
 use crate::three_d::read::{Format3d, Opened3d};
-use crate::three_d::{Atom3d, Bond3d, Job};
+use crate::three_d::{Atom3d, Bond3d, Job, Saved3d, Task};
 use crate::ui::ViewMode;
-use crate::ui::viewport3d::Picture;
+use crate::ui::viewport3d::{CameraState, Picture};
 
 pub struct Document {
     pub editor: ChemStructEditor,
@@ -34,6 +34,15 @@ pub struct Document {
     untitled_number: usize,
     /// The structure's 3D model, generated on demand.
     pub three_d: Job,
+    /// The 3D model as last opened or saved in a package: a package document has unsaved
+    /// changes while [`Document::three_d`] differs from it (see [`Job::differs_from`]).
+    saved_3d: Option<Saved3d>,
+    /// Where the 3D view's camera was when it last showed the model (the app keeps it up to
+    /// date), saved in a package so the model opens as it was seen.
+    pub camera3d: Option<CameraState>,
+    /// Show the model from [`Document::camera3d`] when the 3D view first shows it, rather
+    /// than framing it: set when a package with a camera is opened, cleared once shown.
+    pub open_with_camera: bool,
     /// Set when [`Document::path`] is a 3D structure file the document was read from. That
     /// file is never written: saving asks for a new file instead.
     pub imported_3d: Option<Format3d>,
@@ -128,6 +137,9 @@ impl Document {
             auto_fit: None,
             untitled_number,
             three_d: Job::default(),
+            saved_3d: None,
+            camera3d: None,
+            open_with_camera: false,
             imported_3d: None,
             assembly: AssemblyState::default(),
             saved_assembly: Design::default(),
@@ -156,6 +168,9 @@ impl Document {
             auto_fit: Some(AutoFit::default()),
             untitled_number: 0,
             three_d: Job::default(),
+            saved_3d: None,
+            camera3d: None,
+            open_with_camera: false,
             imported_3d: None,
             assembly: AssemblyState::default(),
             saved_assembly: Design::default(),
@@ -170,13 +185,18 @@ impl Document {
         }
     }
 
-    /// A document holding the package read from `path`: its drawing, its assembly, and the
-    /// view it was saved in. The drawing comes back at the zoom and pan it was saved at
-    /// rather than fitted to the canvas; the caller shows [`Document::view`].
+    /// A document holding the package read from `path`: its drawing, its assembly, its 3D
+    /// model and the view it was saved in. The drawing comes back at the zoom and pan it was
+    /// saved at rather than fitted to the canvas, and the model is shown from the camera it
+    /// was saved with; the caller shows [`Document::view`].
     pub fn from_package(config: &Config, path: &Path, package: Package) -> Self {
         let mut doc = Self::from_loaded(config, path, Format::Package, package.drawing);
         doc.assembly = AssemblyState::with_design(package.assembly.clone());
         doc.saved_assembly = package.assembly;
+        if let Some(saved) = package.model3d {
+            doc.three_d = Job::from_saved(saved.clone());
+            doc.saved_3d = Some(saved);
+        }
         if let Some(view) = package.view {
             if let Some((zoom, pan)) = view.zoom_and_pan() {
                 doc.editor.zoom = zoom;
@@ -184,13 +204,17 @@ impl Document {
                 doc.auto_fit = None;
             }
             doc.view = view.mode;
+            doc.camera3d = view.camera3d();
+            doc.open_with_camera = doc.camera3d.is_some();
         }
         doc
     }
 
-    /// What saving the document as a package writes (see [`package::encode`]).
-    pub fn to_package(&self) -> package::Saving<'_> {
-        package::Saving {
+    /// What saving the document as a package writes (see [`package::encode`]), and the 3D
+    /// task running whose work is not in it (see [`Job::to_saved`]).
+    pub fn to_package(&self) -> (package::Saving<'_>, Option<Task>) {
+        let (model3d, running) = self.three_d.to_saved();
+        let saving = package::Saving {
             molecule: &self.editor.molecule,
             original: self.original.as_deref(),
             assembly: Some(&self.assembly.design),
@@ -198,8 +222,11 @@ impl Document {
                 zoom: self.editor.zoom,
                 pan: self.editor.pan.into(),
                 mode: self.view,
+                camera3d: self.camera3d,
             }),
-        }
+            model3d,
+        };
+        (saving, running)
     }
 
     /// An untitled document holding a structure made here (a built assembly): `opened`'s
@@ -214,6 +241,7 @@ impl Document {
         if let Some(model) = opened.model {
             doc.three_d = Job::with_model(model, &opened.drawing);
         }
+        doc.saved_3d = doc.three_d.to_saved().0;
         doc.saved = opened.drawing;
         doc.auto_fit = Some(AutoFit::default());
         doc
@@ -234,6 +262,8 @@ impl Document {
             Some(model) => Job::with_model(model, &opened.drawing),
             None => Job::default(),
         };
+        // Unchanged until edited: saving goes to a new package, which then holds the model.
+        let saved_3d = three_d.to_saved().0;
         Self {
             editor,
             path: Some(path.to_owned()),
@@ -244,6 +274,9 @@ impl Document {
             auto_fit: Some(AutoFit::default()),
             untitled_number: 0,
             three_d,
+            saved_3d,
+            camera3d: None,
+            open_with_camera: false,
             imported_3d: Some(format),
             assembly: AssemblyState::default(),
             saved_assembly: Design::default(),
@@ -380,11 +413,16 @@ impl Document {
     }
 
     /// Whether the structure differs from what was last opened or saved (and, for a package,
-    /// the assembly; for an embedded 3D model, the model or how it is shown). The assembly of
-    /// a CDX/CDXML document is saved to a file of its own, so it does not count there.
+    /// the assembly and the 3D model; for an embedded 3D model, the model or how it is shown,
+    /// as [`Embedded3d`] tells).
+    /// The assembly of a CDX/CDXML document is saved to a file of its own, and its 3D model
+    /// not at all, so they do not count there.
     pub fn is_dirty(&self) -> bool {
         self.editor.molecule != self.saved
-            || (self.format == Format::Package && self.assembly.design != self.saved_assembly)
+            || (self.format == Format::Package
+                && (self.assembly.design != self.saved_assembly
+                    || (self.embedded.is_none()
+                        && self.three_d.differs_from(self.saved_3d.as_ref()))))
             || self
                 .embedded
                 .as_ref()
@@ -432,10 +470,16 @@ impl Document {
     }
 
     /// Save to `path` in `format`, which become the document's from now on. A package holds
-    /// the assembly and the view too; CDX and CDXML only the drawing.
-    pub fn save_as(&mut self, path: &Path, format: Format) -> Result<(), io::Error> {
+    /// the assembly, the 3D model and the view too; CDX and CDXML only the drawing.
+    pub fn save_as(&mut self, path: &Path, format: Format) -> Result<Saved, io::Error> {
+        let mut done = Saved::default();
         match format {
-            Format::Package => package::save(path, &self.to_package())?,
+            Format::Package => {
+                let (saving, running) = self.to_package();
+                package::save(path, &saving)?;
+                done.running_3d = running;
+                self.saved_3d = saving.model3d;
+            }
             Format::Cdx | Format::Cdxml => io::save(
                 path,
                 format,
@@ -450,17 +494,35 @@ impl Document {
         if format == Format::Package {
             self.saved_assembly = self.assembly.design.clone();
         }
-        Ok(())
+        Ok(done)
     }
 
-    /// Save to the document's own path; `Ok(false)` when it has none yet, or only the 3D file
+    /// Save to the document's own path; `Ok(None)` when it has none yet, or only the 3D file
     /// it was read from (ask for one).
-    pub fn save(&mut self) -> Result<bool, io::Error> {
+    pub fn save(&mut self) -> Result<Option<Saved>, io::Error> {
         let Some(path) = self.path.clone().filter(|_| self.imported_3d.is_none()) else {
-            return Ok(false);
+            return Ok(None);
         };
-        self.save_as(&path, self.format)?;
-        Ok(true)
+        self.save_as(&path, self.format).map(Some)
+    }
+}
+
+/// A save that was made: what it left out, for the status bar.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Saved {
+    /// The 3D task that was running: its work is not in the file (a model being generated
+    /// is not saved; one being optimised is saved as it was before).
+    pub running_3d: Option<Task>,
+}
+
+impl Saved {
+    /// What to add to the status bar's "Saved …": empty when the file holds everything.
+    pub fn note(&self) -> &'static str {
+        match self.running_3d {
+            Some(Task::Generate) => t!("io.package.saved_without_generating_3d"),
+            Some(Task::Optimize) => t!("io.package.saved_before_optimizing_3d"),
+            None => "",
+        }
     }
 }
 
@@ -494,7 +556,7 @@ mod tests {
     #[test]
     fn saving_without_a_path_asks_for_one() {
         let mut doc = Document::new(&Config::default(), 1);
-        assert!(!doc.save().unwrap());
+        assert!(doc.save().unwrap().is_none());
     }
 
     #[test]
@@ -648,7 +710,7 @@ mod tests {
         doc.assembly.undo();
         assert!(!doc.is_dirty(), "undone back to what was saved");
         doc.assembly.edit(|d| d.manual.pop());
-        assert!(doc.save().unwrap());
+        assert!(doc.save().unwrap().is_some());
         assert!(!doc.is_dirty());
         assert_eq!(package::load(&path).unwrap().assembly.manual.len(), 1);
 
@@ -726,7 +788,238 @@ mod tests {
         let opened = io::load_3d(&path).unwrap();
         let mut doc = Document::from_structure_3d(&Config::default(), &path, Format3d::Xyz, opened);
         assert_eq!(doc.format, Format::Package);
-        assert!(!doc.save().unwrap(), "asks for a file");
+        assert!(doc.save().unwrap().is_none(), "asks for a file");
+    }
+
+    /// Ethanol and, apart from it, ammonia, drawn after an atom since deleted (so the ids do
+    /// not start at 1, and reading the package's CDXML back numbers them afresh) and away
+    /// from the page's corner (so reading it back moves the drawing): ethanol's C, C, O and
+    /// the N.
+    fn ethanol_and_ammonia(doc: &mut Document) -> [u32; 4] {
+        let mol = &mut doc.editor.molecule;
+        let gone = mol.add_atom("S".to_owned(), [40.0, 40.0], 0);
+        let c1 = mol.add_atom("C".to_owned(), [10.25, 7.5], 0);
+        let c2 = mol.add_atom("C".to_owned(), [11.55, 8.25], 0);
+        let o = mol.add_atom("O".to_owned(), [12.85, 7.5], 0);
+        mol.add_bond(c1, c2, chembuider_rs::BondOrder::Single);
+        mol.add_bond(c2, o, chembuider_rs::BondOrder::Single);
+        let n = mol.add_atom("N".to_owned(), [16.0, 7.5], 0);
+        mol.remove_atom(gone);
+        [c1, c2, o, n]
+    }
+
+    /// Generate the model of `scope` of the drawing (all of it for `None`), as 3D化 does.
+    fn generate(doc: &mut Document, scope: Option<Vec<u32>>) {
+        doc.three_d
+            .generate_part(&doc.editor.molecule, scope, &Config::default());
+        let message = loop {
+            if let Some(message) = doc.three_d.poll() {
+                break message;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        assert!(doc.three_d.model().is_some(), "{message}");
+    }
+
+    fn reopened(path: &Path) -> Document {
+        Document::from_package(&Config::default(), path, package::load(path).unwrap())
+    }
+
+    /// A generated model with restraints, a fixed atom and its switches turned, saved in the
+    /// 3D view: opening the package brings back the same model, current with the drawing
+    /// (as read back from the package's CDXML), still knowing which drawing atom each of
+    /// its atoms is, and shown in the 3D view from the camera it was saved with.
+    #[test]
+    fn a_package_brings_back_the_3d_model_its_restraints_and_its_camera() {
+        let dir = temp_dir("package-3d");
+        let mut doc = Document::new(&Config::default(), 1);
+        let [c1, ..] = ethanol_and_ammonia(&mut doc);
+        doc.three_d.force_field = crate::three_d::ForceField::Uff;
+        generate(&mut doc, None);
+        doc.three_d.force_field = crate::three_d::ForceField::Mmff94s;
+        let edit = &mut doc.three_d.edit;
+        edit.constrain(&[0, 1, 2], 109.5);
+        edit.constrain(&[1, 2], 1.43);
+        edit.constrain(&[4], 0.0);
+        edit.anchor = Some(1);
+        edit.use_constraints = false;
+        edit.lock_on_set = false;
+        doc.view = ViewMode::ThreeD;
+        let camera = CameraState {
+            center: [0.1, -0.2, 0.05],
+            rotation: [0.5, 0.5, -0.5, 0.5],
+            radius: 1.75,
+        };
+        doc.camera3d = Some(camera);
+        assert!(doc.is_dirty(), "a new model is an unsaved change");
+
+        let path = dir.join("ethanol.odchem");
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved, Saved::default(), "nothing left out");
+        assert_eq!(saved.note(), "");
+        assert!(!doc.is_dirty());
+
+        let opened = reopened(&path);
+        let (model, job) = (doc.three_d.model().unwrap(), &opened.three_d);
+        assert_eq!(job.model(), Some(model), "the same model");
+        assert_eq!(job.model().unwrap().energy, model.energy);
+        assert_eq!(job.model().unwrap().force_field, model.force_field);
+        assert_eq!(job.force_field, crate::three_d::ForceField::Mmff94s);
+        assert_eq!(job.solvation, doc.three_d.solvation);
+        assert_eq!(job.edit.constraints, doc.three_d.edit.constraints);
+        assert_eq!(job.edit.anchor, Some(1));
+        assert!(!job.edit.use_constraints && !job.edit.lock_on_set);
+        assert!(!job.edit.can_undo(), "opening is not an undo step");
+        assert!(!job.is_stale(&opened.editor.molecule), "current as saved");
+        // The model's heavy atoms are the drawing's, under their new ids; its hydrogens none.
+        let sources = job.drawing_atoms().expect("the drawing atoms are known");
+        let model = job.model().unwrap();
+        for (i, id) in sources.iter().enumerate() {
+            match id {
+                Some(id) => {
+                    let atom = opened.editor.molecule.atom_by_id(*id).unwrap();
+                    assert_eq!(atom.element, model.atoms[i].element);
+                }
+                None => assert_eq!(model.atoms[i].element, "H"),
+            }
+        }
+        assert_eq!(sources.iter().flatten().count(), 4, "C, C, O and N");
+        assert!(!opened.is_dirty());
+        assert_eq!(opened.view, ViewMode::ThreeD);
+        assert_eq!(opened.camera3d, Some(camera));
+        assert!(opened.open_with_camera);
+
+        // Editing the drawing makes the model stale, as before saving.
+        let first = sources[0].unwrap();
+        let mut opened = opened;
+        assert_ne!(first, c1, "the ids were given afresh");
+        let cl = opened
+            .editor
+            .molecule
+            .add_atom("Cl".to_owned(), [0.0, 0.0], 0);
+        opened
+            .editor
+            .molecule
+            .add_bond(first, cl, chembuider_rs::BondOrder::Single);
+        assert!(opened.three_d.is_stale(&opened.editor.molecule));
+
+        // A restraint let go is an unsaved change; so is moving an atom.
+        let mut opened = reopened(&path);
+        opened.three_d.edit.constraints.pop();
+        assert!(opened.is_dirty());
+        let mut opened = reopened(&path);
+        let model = opened.three_d.model_mut().unwrap();
+        let mut coords = crate::three_d::edit::coords(model);
+        coords[3][0] += 0.25;
+        crate::three_d::edit::set_coords(model, &coords);
+        assert!(opened.is_dirty());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A model of one molecule of the drawing is opened as the model of that molecule:
+    /// editing the other leaves it current, editing its own makes it stale.
+    #[test]
+    fn a_package_keeps_the_part_of_the_drawing_a_model_is_of() {
+        let dir = temp_dir("package-3d-part");
+        let mut doc = Document::new(&Config::default(), 1);
+        let [_, _, o, n] = ethanol_and_ammonia(&mut doc);
+        doc.three_d.force_field = crate::three_d::ForceField::Uff;
+        generate(&mut doc, Some(vec![n]));
+        assert_eq!(doc.three_d.model().unwrap().formula, "H3N");
+        assert_eq!(doc.three_d.scope(), Some(&[n][..]));
+        let path = dir.join("part.odchem");
+        doc.save_as(&path, Format::Package).unwrap();
+
+        let mut opened = reopened(&path);
+        let scope = opened.three_d.scope().expect("a part").to_vec();
+        assert_eq!(scope.len(), 1);
+        let drawing = &opened.editor.molecule;
+        assert_eq!(drawing.atom_by_id(scope[0]).unwrap().element, "N");
+        assert!(!opened.three_d.is_stale(drawing));
+        // The ethanol is another molecule.
+        let oxygen = drawing.atoms.iter().find(|a| a.element == "O").unwrap().id;
+        assert_ne!(oxygen, o);
+        let c = opened
+            .editor
+            .molecule
+            .add_atom("C".to_owned(), [14.0, 6.0], 0);
+        opened
+            .editor
+            .molecule
+            .add_bond(oxygen, c, chembuider_rs::BondOrder::Single);
+        assert!(!opened.three_d.is_stale(&opened.editor.molecule));
+        let c = opened
+            .editor
+            .molecule
+            .add_atom("C".to_owned(), [17.0, 6.0], 0);
+        opened
+            .editor
+            .molecule
+            .add_bond(scope[0], c, chembuider_rs::BondOrder::Single);
+        assert!(opened.three_d.is_stale(&opened.editor.molecule));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A stale model is saved stale, and opens stale.
+    #[test]
+    fn a_stale_model_opens_stale() {
+        let dir = temp_dir("package-3d-stale");
+        let mut doc = Document::new(&Config::default(), 1);
+        let [_, _, o, _] = ethanol_and_ammonia(&mut doc);
+        doc.three_d.force_field = crate::three_d::ForceField::Uff;
+        generate(&mut doc, None);
+        let cl = doc
+            .editor
+            .molecule
+            .add_atom("Cl".to_owned(), [14.0, 8.0], 0);
+        doc.editor
+            .molecule
+            .add_bond(o, cl, chembuider_rs::BondOrder::Single);
+        assert!(doc.three_d.is_stale(&doc.editor.molecule));
+        let path = dir.join("stale.odchem");
+        doc.save_as(&path, Format::Package).unwrap();
+        let opened = reopened(&path);
+        assert_eq!(opened.three_d.model(), doc.three_d.model());
+        assert!(opened.three_d.is_stale(&opened.editor.molecule));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Saving while the 3D model is being made: a generation leaves the file without a model,
+    /// an optimisation with the model as it was before; the status bar is told either way.
+    #[test]
+    fn saving_while_3d_work_runs_keeps_what_is_shown_and_says_so() {
+        let dir = temp_dir("package-3d-running");
+        let mut doc = Document::new(&Config::default(), 1);
+        ethanol_and_ammonia(&mut doc);
+        doc.three_d.force_field = crate::three_d::ForceField::Uff;
+        generate(&mut doc, None);
+        let before = doc.three_d.model().unwrap().clone();
+
+        doc.three_d.optimize();
+        assert!(doc.three_d.is_running());
+        let path = dir.join("running.odchem");
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved.running_3d, Some(Task::Optimize));
+        assert_eq!(saved.note(), t!("io.package.saved_before_optimizing_3d"));
+        assert_eq!(reopened(&path).three_d.model(), Some(&before));
+
+        doc.three_d.poll();
+        while doc.three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            doc.three_d.poll();
+        }
+        doc.three_d
+            .generate_part(&doc.editor.molecule, None, &Config::default());
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved.running_3d, Some(Task::Generate));
+        assert_eq!(saved.note(), t!("io.package.saved_without_generating_3d"));
+        assert_eq!(reopened(&path).three_d.model(), None);
+        let parts = package::load(&path).unwrap().manifest.parts;
+        assert!(
+            !parts.iter().any(|p| p.starts_with("model3d/")),
+            "{parts:?}"
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// One headless frame of `doc` on a canvas `width` × 600. egui debug-asserts that texture

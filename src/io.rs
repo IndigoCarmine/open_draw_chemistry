@@ -305,6 +305,7 @@ pub fn encode(format: Format, mol: &Molecule, original: Option<&[u8]>) -> Result
             original,
             assembly: None,
             view: None,
+            model3d: None,
         }),
         (Format::Cdx, Some(original)) => Ok(merge_into_cdx(original, mol)),
         (Format::Cdx, None) => Ok(molecule_to_cdx_document(mol)),

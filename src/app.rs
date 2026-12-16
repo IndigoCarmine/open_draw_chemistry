@@ -405,14 +405,14 @@ impl OpenDrawApp {
         }
         self.note_view(index);
         match self.docs[index].save() {
-            Ok(true) => {
+            Ok(Some(saved)) => {
                 let doc = &self.docs[index];
                 let path = doc.path.clone().expect("a saved document has a path");
-                self.status = t!("app.status.saved", name = doc.title());
+                self.status = t!("app.status.saved", name = doc.title()) + saved.note();
                 self.remember(&path);
                 true
             }
-            Ok(false) => self.save_doc_as(index),
+            Ok(None) => self.save_doc_as(index),
             Err(e) => {
                 self.status = t!("app.status.save_failed", error = e);
                 false
@@ -449,8 +449,9 @@ impl OpenDrawApp {
             doc.format
         });
         match self.docs[index].save_as(&path, format) {
-            Ok(()) => {
-                self.status = t!("app.status.saved", name = self.docs[index].title());
+            Ok(saved) => {
+                self.status =
+                    t!("app.status.saved", name = self.docs[index].title()) + saved.note();
                 self.remember(&path);
                 true
             }
@@ -1994,7 +1995,7 @@ impl eframe::App for OpenDrawApp {
         let title = self.active_doc().map(Document::title).unwrap_or_default();
         let render_state = frame.wgpu_render_state();
         if view.is_3d() {
-            self.prefer_embedded_camera();
+            self.prefer_document_camera();
         }
         // The central area shows one view: the drawing, or the 3D model or the assembly (dark
         // in both themes).
@@ -2032,7 +2033,7 @@ impl eframe::App for OpenDrawApp {
                 None => welcome(ui, &mut commands),
             }
         });
-        self.track_embedded_look();
+        self.track_3d_look();
 
         if let Some(message) = ui::scan::window(
             &ctx,
@@ -2919,7 +2920,20 @@ mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: "H2O".to_owned(),
-            molfile: String::new(),
+            molfile: [
+                "water",
+                "  test",
+                "",
+                "  3  2  0  0  0  0  0  0  0  0999 V2000",
+                "    0.0000    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0",
+                "    0.9600    0.0000    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0",
+                "   -0.2400    0.9300    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0",
+                "  1  2  1  0",
+                "  1  3  1  0",
+                "M  END",
+                "",
+            ]
+            .join("\n"),
         }
     }
 
@@ -4162,7 +4176,7 @@ mod tests {
 
     /// Opening a package (from the dialog, the recent files, a drop or the command line, all
     /// through `open_path`) shows it in the view it was saved in, at the zoom and pan it was
-    /// saved at; a view with nothing to show falls back to the drawing.
+    /// saved at, with its 3D model; a view with nothing to show falls back to the drawing.
     #[test]
     fn opening_a_package_restores_its_view() {
         let ctx = egui::Context::default();
@@ -4183,6 +4197,10 @@ mod tests {
         let in_3d = dir.join("in 3d.odchem");
         app.docs[0].path = Some(in_3d.clone());
         app.run(&ctx, Command::Save);
+        app.docs[0].three_d = three_d::Job::default();
+        let no_model = dir.join("no model.odchem");
+        app.docs[0].path = Some(no_model.clone());
+        app.run(&ctx, Command::Save);
 
         let mut app = app_with_one_untitled();
         app.view = ViewMode::TwoD;
@@ -4199,16 +4217,22 @@ mod tests {
         assert!(!app.docs[0].is_dirty());
         assert_eq!(app.status, "Opened assembly.odchem");
 
-        // Saved in the 3D view, whose model a package does not keep yet: the drawing is shown.
+        // Saved in the 3D view with its model: the model is shown.
         app.open_path(&in_3d);
         assert_eq!(app.docs.len(), 2);
+        assert_eq!(app.view, ViewMode::ThreeD);
+        assert_eq!(app.docs[1].three_d.model(), Some(&water_model()));
+        assert!(!app.docs[1].is_dirty());
+        // Saved in the 3D view without one: the drawing is.
+        app.open_path(&no_model);
+        assert_eq!(app.docs.len(), 3);
         assert_eq!(app.view, ViewMode::TwoD);
 
         // What is not a package says why.
         let fake = dir.join("fake.odchem");
         std::fs::write(&fake, b"not a zip").unwrap();
         app.open_path(&fake);
-        assert_eq!(app.docs.len(), 2);
+        assert_eq!(app.docs.len(), 3);
         assert!(app.status.contains("not a ZIP"), "{}", app.status);
         std::fs::remove_dir_all(&dir).ok();
     }
