@@ -774,9 +774,12 @@ outline = "Outline"
 # Toggle button: show a number label on each atom.
 atom_numbers = "Atom numbers"
 atom_numbers_tip = "Show a number on every atom"
-reset_view = "Reset view"
-# Tooltip of "Reset view": double-clicking an empty spot of the viewer does the same.
-reset_view_tip = "Or double-click an empty spot"
+# Label of the color chip that picks the 3D and assembly viewers' background.
+background = "Background"
+# Tooltip of that color chip.
+background_tip = "Background color of the 3D and assembly views (on screen only: saved and copied pictures keep a transparent background)"
+# Small button: back to the default (dark) background.
+background_reset = "Reset to default"
 # Tooltip of an export button; {format} is a file format name such as "MDL Molfile".
 export_tip = "Export as {format}"
 export_no_model = "No 3D model to export"
@@ -791,14 +794,8 @@ no_history = "No 3D edit history"
 busy_optimizing = "Can't edit while optimizing"
 # D, H and A are the donor, hydrogen and acceptor atoms of the hydrogen bond.
 hbond_hint = "Click a hydrogen bond to select D, H and A (shows the angle)"
-# Small button; the arrow is part of the label.
-undo = "↶ Undo"
-undo_none = "Nothing to undo"
 # {label} names the step, e.g. "Change bond length".
 undo_tip = "Undo: {label} (Ctrl+Z)"
-# Small button; the arrow is part of the label.
-redo = "↷ Redo"
-redo_none = "Nothing to redo"
 # {label} names the step, e.g. "Change bond length".
 redo_tip = "Redo: {label} (Ctrl+Y)"
 pick_hint = "Click atoms to select them (up to 4) · click a bond to select both ends · right-click an atom to fix it · Ctrl+click or Ctrl+drag to select atoms to delete"
@@ -1629,6 +1626,8 @@ selection = "Selected characters"
 # What the format bar applies to: the whole text of the open text box.
 whole_text = "Whole text"
 selected_texts = { one = "{n} selected text", other = "{n} selected texts" }
+# What the format bar applies to with atoms selected: their labels (with or after the selected texts).
+selected_labels = { one = "{n} selected atom label", other = "{n} selected atom labels" }
 
 [text_format.font]
 default = "Default font"

@@ -23,6 +23,7 @@ use moleucle_3dview_rs::{
 };
 use serde::{Deserialize, Serialize};
 
+use crate::ole_server::model3d::Look3d;
 use crate::three_d::{Atom3d, Bond3d, Model3d};
 
 mod pick;
@@ -797,19 +798,20 @@ impl Viewport3d {
         encode_png(rgba, shown_w * scale, shown_h * scale)
     }
 
-    /// Draw `model` in `style` from `camera` (framed as a newly loaded model is when `None`)
-    /// into a picture of the size of a view `points` large at `px_per_point` pixels a point,
-    /// with a transparent background, at full detail and supersampled. A viewer of its own
-    /// draws it, so the view on screen is left as it is and nothing needs to have been shown.
-    /// The resolution is lowered when the GPU cannot hold the picture.
+    /// Draw `model` as `look` shows it — its style and outline, from its camera (framed as a
+    /// newly loaded model is when `None`) — into a picture of the size of the view it was
+    /// taken from ([`Look3d::view_points`]) at [`Look3d::picture_px_per_point`] pixels a
+    /// point, with a transparent background, at full detail and supersampled. The rim keeps
+    /// its width in points, as on screen. A viewer of its own draws it, so the view on screen
+    /// is left as it is and nothing needs to have been shown. The resolution is lowered when
+    /// the GPU cannot hold the picture.
     pub fn render_picture(
         render_state: &egui_wgpu::RenderState,
         model: &Model3d,
-        style: Style3d,
-        camera: Option<&CameraState>,
-        points: egui::Vec2,
-        px_per_point: f32,
+        look: &Look3d,
     ) -> Result<Picture, String> {
+        let points = egui::vec2(look.view_points[0], look.view_points[1]);
+        let px_per_point = look.picture_px_per_point();
         if model.atoms.is_empty() || !(points.x >= 1.0 && points.y >= 1.0) {
             return Err(t!("three_d.error.not_shown").to_owned());
         }
@@ -833,10 +835,14 @@ impl Viewport3d {
             .unwrap_or(1);
 
         let mut view = Viewport3d::new();
-        view.set_style(style);
+        view.set_style(look.style);
+        view.set_outline(look.outline);
+        // `ppp` pixels a point, each drawn as `supersample` × `supersample`.
+        view.pixels_per_point = ppp;
+        view.set_outline_scale(ppp * supersample as f32);
         view.sync(Some(model));
         view.camera.set_aspect(width as f32 / height as f32);
-        view.prefer_camera(camera.copied());
+        view.prefer_camera(look.camera);
         view.frame_new_model();
         view.reframe = false;
         let (render_w, render_h) = (width * supersample, height * supersample);
@@ -1129,7 +1135,7 @@ pub fn exclusive_groups(roles: &[Role<'_>]) -> Vec<AtomGroup> {
 pub type Role<'a> = (&'a [usize], (f32, f32, f32));
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -1562,5 +1568,188 @@ mod tests {
         assert!((atoms[1].position.x - 0.16).abs() < 1e-6);
         view.sync(None);
         assert!(view.viewer.molecule().is_none());
+    }
+
+    /// A GPU device of its own, with no window; `None` on a machine without one.
+    pub(crate) fn headless_render_state() -> Option<egui_wgpu::RenderState> {
+        fn block_on<F: std::future::Future>(future: F) -> F::Output {
+            let mut future = std::pin::pin!(future);
+            let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+            loop {
+                if let std::task::Poll::Ready(out) = future.as_mut().poll(&mut context) {
+                    return out;
+                }
+                std::thread::yield_now();
+            }
+        }
+        block_on(egui_wgpu::RenderState::create(
+            &egui_wgpu::WgpuConfiguration::default(),
+            &eframe::wgpu::Instance::default(),
+            None,
+            egui_wgpu::RendererOptions::default(),
+        ))
+        .ok()
+    }
+
+    /// The pixels of [`OUTLINE`]'s near-black rim in RGBA8 rows (straight or premultiplied:
+    /// they are opaque): nothing the model's atom colours, their shading or the dark
+    /// background is drawn in comes this dark.
+    pub(crate) fn rim_pixels(rgba: &[u8]) -> usize {
+        rgba.as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[3] >= 250 && p[0].max(p[1]).max(p[2]) < 20)
+            .count()
+    }
+
+    /// The view on screen at a display scale of 2, drawn by [`Viewport3d::show`] as the 3D view
+    /// draws it (dark background), read back with the size it was shown at in points.
+    fn shown_on_screen(
+        render_state: &egui_wgpu::RenderState,
+        model: &Model3d,
+        style: Style3d,
+        outline: bool,
+    ) -> (Viewport3d, Vec<u8>) {
+        let mut view = Viewport3d::new();
+        view.set_style(style);
+        view.set_outline(outline);
+        view.sync(Some(model));
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(240.0, 180.0))),
+            ..Default::default()
+        };
+        ctx.set_pixels_per_point(2.0);
+        let mut output = ctx.run_ui(raw, |ui| {
+            let area = Rect::from_min_size(Pos2::ZERO, egui::vec2(240.0, 180.0));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                view.show(ui, render_state, false).expect("drawn");
+            });
+        });
+        output.textures_delta.clear();
+        let rgba = view.offscreen.read_rgba(render_state).expect("read back");
+        (view, rgba)
+    }
+
+    /// How a premultiplied picture the size of the `screen` compares with it, laid over the
+    /// screen's `background` (the target is not sRGB, so the blend is in the stored values, as
+    /// the GPU's): the mean difference of the channels, and the rim pixels on screen and in it.
+    fn against_screen(screen: &[u8], picture: &[u8], background: [f32; 4]) -> (f64, usize, usize) {
+        let background = background.map(|c| (c * 255.0).round() as u32);
+        let over: Vec<u8> = picture
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| {
+                let a = u32::from(p[3]);
+                let mut out = [255u8; 4];
+                for k in 0..3 {
+                    out[k] =
+                        (u32::from(p[k]) + (background[k] * (255 - a) + 127) / 255).min(255) as u8;
+                }
+                out
+            })
+            .collect();
+        assert_eq!(screen.len(), over.len(), "the same size");
+        let differ: u64 = screen
+            .iter()
+            .zip(&over)
+            .map(|(a, b)| u64::from(a.abs_diff(*b)))
+            .sum();
+        let mean = differ as f64 / screen.len() as f64;
+        (mean, rim_pixels(screen), rim_pixels(&over))
+    }
+
+    /// Every picture drawn off screen shows the model as the screen does: the same framing,
+    /// colours, radii and sticks, and the rim when the outline is on, as wide on the model.
+    /// Laid over the screen's background they differ from it only by their smoother edges.
+    /// The copy's picture (an embedded object's is drawn the same way, from its look) also
+    /// keeps its rim through the object's PNG and the pictures Office is given; the PNG export
+    /// of the view, at twice the size, is compared once brought down to it.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn pictures_are_drawn_as_the_screen_shows_the_model() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        for style in [Style3d::BallAndStick, Style3d::Spheres, Style3d::Wireframe] {
+            for outline in [true, false] {
+                let rimmed = outline && style != Style3d::Wireframe;
+                let (mut view, screen) = shown_on_screen(&render_state, &model, style, outline);
+                let points = view.shown_points().expect("shown");
+                let (width, height) = view.offscreen.size();
+                assert_eq!((width, height), (480, 360), "physical pixels");
+                let check = |what: &str, (mean, on_screen, in_picture): (f64, usize, usize)| {
+                    eprintln!(
+                        "{style:?}, outline {outline}, {what}: rim {on_screen} px on screen, \
+                         {in_picture} px in the picture; mean difference {mean:.2}"
+                    );
+                    assert!(mean < 3.0, "{style:?} {outline} {what}: {mean}");
+                    if rimmed {
+                        assert!(on_screen > 500, "{style:?} {what}: {on_screen}");
+                        let ratio = in_picture as f64 / on_screen as f64;
+                        assert!((0.75..1.33).contains(&ratio), "{style:?} {what}: {ratio}");
+                    } else {
+                        assert!(on_screen < 20 && in_picture < 20, "{style:?} {what}");
+                    }
+                    in_picture
+                };
+
+                // The copy's picture, from the look of the view.
+                let look = Look3d::of_view(
+                    style,
+                    outline,
+                    Some(view.camera_state()),
+                    [points.x, points.y],
+                );
+                assert_eq!(look.picture_px_per_point(), 2.0, "the screen's scale");
+                let picture = Viewport3d::render_picture(&render_state, &model, &look).unwrap();
+                assert_eq!((picture.width, picture.height), (width, height));
+                let in_picture = check(
+                    "copy",
+                    against_screen(&screen, &picture.rgba, view.clear_color),
+                );
+
+                // The rim survives the object's PNG and the pictures Office is given: the
+                // alpha-blended bitmap of the EMF and the opaque one of the metafile and DIB.
+                let object =
+                    crate::ole_server::model3d::Object3d::new(&model, look, Some(&picture))
+                        .unwrap();
+                let pixels = object.pixels().unwrap();
+                let alpha = pixels.premultiplied_bgra_bottom_up();
+                let opaque = pixels.over_white_bgra_bottom_up();
+                for (name, rgba) in [
+                    ("png", &pixels.rgba),
+                    ("alpha", &alpha),
+                    ("opaque", &opaque),
+                ] {
+                    let rim = rim_pixels(rgba);
+                    if rimmed {
+                        assert!(rim * 10 >= in_picture * 9, "{style:?} {name}: {rim}");
+                    } else {
+                        assert!(rim < 20, "{style:?} {name}: {rim}");
+                    }
+                }
+
+                // The PNG export: twice the size, premultiplied again and brought down.
+                let png = view.render_png(&render_state).unwrap();
+                let image = image::load_from_memory(&png).unwrap().to_rgba8();
+                assert_eq!(image.dimensions(), (2 * width, 2 * height));
+                let mut rgba = image.into_raw();
+                for px in rgba.as_chunks_mut::<4>().0 {
+                    let a = u32::from(px[3]);
+                    for c in &mut px[..3] {
+                        *c = ((u32::from(*c) * a + 127) / 255) as u8;
+                    }
+                }
+                let exported = downsample_premultiplied(&rgba, 2 * width, 2 * height, 2);
+                check(
+                    "PNG export",
+                    against_screen(&screen, &exported, view.clear_color),
+                );
+            }
+        }
     }
 }

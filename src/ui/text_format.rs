@@ -5,10 +5,13 @@
 //! as a [`Command::TextFormat`](super::Command::TextFormat) for [`apply`] to carry out. What a
 //! change applies to is the editor's business (`chembuider_rs::widget::text_format`): the
 //! selected characters of the open text box (or its whole text), else the selected texts, and
-//! new texts (bold and italic not, with only atoms' labels selected). Bold and italic also go to
-//! the whole labels of the selected atoms (OH, NH₂, Ph), the other controls not: a label's font
-//! and size are the document's, its scripts its formula's. The controls show the format of that
-//! text ([`TextSummary`]), mixed where it differs; bold and italic of the labels' too.
+//! new texts (not with only atoms' labels selected: then the change is the labels' alone). The
+//! font, size, bold and italic also go to the whole labels of the selected atoms (OH, NH₂, Ph,
+//! with their hydrogens and charge); a label with no font or size of its own is in the
+//! document's, and the bar's default puts it back there. Sub- and superscript and Symbol do not
+//! go to labels: their scripts are their formula's, and Symbol would make their letters Greek.
+//! The controls show the format of that text ([`TextSummary`]), mixed where it differs; the
+//! font, size, bold and italic of the labels' too.
 //!
 //! Bold and italic toggle as in a word processor, from the buttons and from Ctrl+B and Ctrl+I
 //! alike ([`toggle_bold`], [`toggle_italic`], [`shortcut`]): off when all of the text is in
@@ -66,7 +69,7 @@ pub struct TextSummary {
     pub sup: Value<bool>,
     /// In Symbol; for the open text box with nothing selected, whether Symbol typing is on.
     pub symbol: Value<bool>,
-    /// How many selected atoms' labels bold and italic go to as well.
+    /// How many selected atoms' labels the font, size, bold and italic go to as well.
     pub labels: usize,
 }
 
@@ -75,18 +78,24 @@ impl TextSummary {
         let format = editor.text_format();
         let mut styles = styles(editor);
         let labels = editor.selected_label_styles();
-        // Bold and italic are over the labels too; with only labels selected, over them alone.
+        // The font, size, bold and italic are over the labels too; with only labels selected,
+        // over them alone.
         let only_labels = styles.is_empty() && !labels.is_empty();
         if styles.is_empty() {
             styles.push(format.style);
         }
-        let emphasis: Vec<SpanStyle> = if only_labels {
+        let with_labels: Vec<SpanStyle> = if only_labels {
             labels
         } else {
             styles.iter().copied().chain(labels).collect()
         };
-        let font = Value::of(styles.iter().filter(|s| !s.is_symbol()).map(|s| s.font))
-            .unwrap_or(Value::Same(Some(FontName::symbol())));
+        let font = Value::of(
+            with_labels
+                .iter()
+                .filter(|s| !s.is_symbol())
+                .map(|s| s.font),
+        )
+        .unwrap_or(Value::Same(Some(FontName::symbol())));
         let symbol = match format.target {
             FormatTarget::Editing { selection: false } => Value::Same(format.symbol_typing),
             _ => over(&styles, |s| s.is_symbol()),
@@ -94,9 +103,9 @@ impl TextSummary {
         Self {
             target: format.target,
             font,
-            size: over(&styles, |s| s.size),
-            bold: over(&emphasis, |s| s.bold),
-            italic: over(&emphasis, |s| s.italic),
+            size: over(&with_labels, |s| s.size),
+            bold: over(&with_labels, |s| s.bold),
+            italic: over(&with_labels, |s| s.italic),
             sub: over(&styles, |s| s.script == Script::Sub),
             sup: over(&styles, |s| s.script == Script::Super),
             symbol,
@@ -208,9 +217,22 @@ pub fn target_label(target: FormatTarget) -> String {
     }
 }
 
+/// What the font, size, bold and italic apply to: [`target_label`], with the selected atoms'
+/// labels (alone, with only labels selected).
+fn target_text(summary: &TextSummary) -> String {
+    let labels = || tn!("text_format.target.selected_labels", summary.labels);
+    match summary.target {
+        FormatTarget::NewText if summary.labels > 0 => labels(),
+        FormatTarget::Selected(_) if summary.labels > 0 => {
+            format!("{}, {}", target_label(summary.target), labels())
+        }
+        target => target_label(target),
+    }
+}
+
 /// A control's tooltip, followed by what it applies to.
-fn tip(text: &str, target: FormatTarget) -> String {
-    let target = target_label(target);
+fn tip(text: &str, summary: &TextSummary) -> String {
+    let target = target_text(summary);
     format!("{text}\n{}", t!("format_bar.applies_to", target = target))
 }
 
@@ -280,7 +302,7 @@ pub fn size_menu(
         .show_ui(ui, list);
     combo
         .response
-        .on_hover_text(tip(t!("text_format.size_tip"), summary.target));
+        .on_hover_text(tip(t!("text_format.size_tip"), summary));
 }
 
 fn size_list(
@@ -446,7 +468,7 @@ pub fn font_menu(
         .show_ui(ui, list);
     combo
         .response
-        .on_hover_text(tip(t!("text_format.font.tip"), summary.target));
+        .on_hover_text(tip(t!("text_format.font.tip"), summary));
 }
 
 fn font_list(
@@ -621,5 +643,54 @@ mod tests {
         let summary = TextSummary::of(&editor);
         assert_eq!(summary.sub, Value::Same(false));
         assert_eq!(summary.sup, Value::Same(true));
+    }
+
+    /// The font and size go to the selected atoms' labels, alone (new texts keep theirs) or
+    /// with the selected texts, and the summary shows the labels' font and size, mixed where
+    /// they differ.
+    #[test]
+    fn the_font_and_size_go_to_labels_and_the_summary_shows_theirs() {
+        let mut editor = ChemStructEditor::default();
+        let (_, o, text) = crate::ui::appearance::tests::phenol(&mut editor);
+        let mut bar = TextFormatBar::default();
+        let georgia = FontName::new("Georgia");
+        editor.selected_atoms = [o].into();
+        assert!(apply(&mut editor, &mut bar, FormatChange::Size(Some(14.0))));
+        assert!(apply(
+            &mut editor,
+            &mut bar,
+            FormatChange::Font(Some(georgia))
+        ));
+        let label = editor.molecule.atom_by_id(o).unwrap().label_style;
+        assert_eq!((label.font, label.size), (Some(georgia), Some(14.0)));
+        assert_eq!(
+            editor.new_text_style,
+            SpanStyle::default(),
+            "new texts keep their style"
+        );
+        let summary = TextSummary::of(&editor);
+        assert!(summary.only_labels());
+        assert_eq!(summary.size, Value::Same(Some(14.0)));
+        assert_eq!(summary.font, Value::Same(Some(georgia)));
+
+        // With the caption (in the default font and size) as well: mixed.
+        editor.selected_objects = [text].into();
+        let summary = TextSummary::of(&editor);
+        assert_eq!(summary.size, Value::Mixed);
+        assert_eq!(summary.font, Value::Mixed);
+        assert!(apply(&mut editor, &mut bar, FormatChange::Size(Some(12.0))));
+        let summary = TextSummary::of(&editor);
+        assert_eq!(summary.size, Value::Same(Some(12.0)));
+        assert_eq!(
+            editor.molecule.atom_by_id(o).unwrap().label_style.size,
+            Some(12.0)
+        );
+        assert_eq!(editor.undo_stack.len(), 3, "one step a change");
+        assert!(target_text(&summary).contains(&tn!("text_format.target.selected_labels", 1)));
+        editor.selected_objects.clear();
+        assert_eq!(
+            target_text(&TextSummary::of(&editor)),
+            tn!("text_format.target.selected_labels", 1)
+        );
     }
 }

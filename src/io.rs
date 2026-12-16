@@ -25,6 +25,7 @@ use std::fmt;
 use std::path::Path;
 
 use chembuider_rs::Molecule;
+use chembuider_rs::config::StyleConfig;
 use chembuider_rs::molecule::cdx::{
     cdxml_document, merge_into_cdx, molecule_to_cdx_document, read_cdx, read_cdxml,
 };
@@ -338,8 +339,8 @@ pub fn save(
     Ok(())
 }
 
-/// The bytes of `mol` exported as `export`.
-pub fn export(export: Export, mol: &Molecule) -> Result<Vec<u8>, Error> {
+/// The bytes of `mol` exported as `export`; a picture is drawn in `style` (the canvas's).
+pub fn export(export: Export, mol: &Molecule, style: &StyleConfig) -> Result<Vec<u8>, Error> {
     // A picture of arrows and text alone is still a picture; the chemical formats need atoms.
     let empty = match export {
         #[cfg(windows)]
@@ -357,9 +358,8 @@ pub fn export(export: Export, mol: &Molecule) -> Result<Vec<u8>, Error> {
     match export {
         Export::Smiles => Ok(format!("{}\n", to_smiles(mol)).into_bytes()),
         #[cfg(windows)]
-        Export::Png => {
-            chembuider_rs::molecule::image::molecule_to_png(mol).ok_or(Error::ExportFailed(export))
-        }
+        Export::Png => chembuider_rs::molecule::image::molecule_to_png_styled(mol, style)
+            .ok_or(Error::ExportFailed(export)),
     }
 }
 
@@ -384,7 +384,7 @@ mod tests {
         let mut mol = ethanol();
         let middle = mol.atoms[1].id;
         mol.add_bracket(&[middle].into(), chembuider_rs::molecule::BracketUsage::Sru);
-        let err = super::export(Export::Smiles, &mol).unwrap_err();
+        let err = super::export(Export::Smiles, &mol, &StyleConfig::default()).unwrap_err();
         assert!(matches!(err, Error::Brackets(Export::Smiles)));
         assert!(err.to_string().contains("bracket"));
         for format in [Format::Cdx, Format::Cdxml] {
@@ -535,10 +535,28 @@ mod tests {
     #[test]
     fn nothing_drawn_exports_nothing() {
         assert!(matches!(
-            export(Export::Smiles, &Molecule::default()),
+            export(
+                Export::Smiles,
+                &Molecule::default(),
+                &StyleConfig::default()
+            ),
             Err(Error::Empty)
         ));
-        let smiles = String::from_utf8(export(Export::Smiles, &ethanol()).unwrap()).unwrap();
+        let smiles =
+            String::from_utf8(export(Export::Smiles, &ethanol(), &StyleConfig::default()).unwrap())
+                .unwrap();
         assert_eq!(smiles.trim(), "CCO");
+    }
+
+    /// The exported PNG is drawn in the style it is given (the canvas's), not the default one.
+    #[cfg(windows)]
+    #[test]
+    fn the_png_is_drawn_in_the_canvas_style() {
+        let wide = StyleConfig {
+            bond_width: StyleConfig::default().bond_width * 3.0,
+            ..StyleConfig::default()
+        };
+        let png = |style: &StyleConfig| export(Export::Png, &ethanol(), style).unwrap();
+        assert_ne!(png(&wide), png(&StyleConfig::default()));
     }
 }
