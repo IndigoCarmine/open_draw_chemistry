@@ -75,6 +75,8 @@ pub struct Document {
     pub softcore: Option<crate::softcore::Run>,
     /// The push on the 3D model (外力最適化), while it runs.
     pub push: Option<crate::push::Run>,
+    /// Floor's plate (外力), where it was put in the 3D view: not saved.
+    pub plate: Option<crate::three_d::push::Plate>,
     /// Ctrl+V on the canvas, taken from the editor widget (see [`crate::ole::PasteShortcut`]).
     paste_shortcut: crate::ole::PasteShortcut,
     /// Ctrl+V was pressed on the canvas: the app pastes (see [`Document::take_paste_request`]).
@@ -177,6 +179,7 @@ impl Document {
             conformers: None,
             softcore: None,
             push: None,
+            plate: None,
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
@@ -210,6 +213,7 @@ impl Document {
             conformers: None,
             softcore: None,
             push: None,
+            plate: None,
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
@@ -359,6 +363,7 @@ impl Document {
             conformers: None,
             softcore: None,
             push: None,
+            plate: None,
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,

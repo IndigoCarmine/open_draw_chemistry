@@ -1447,10 +1447,15 @@ impl OpenDrawApp {
             &job.edit.picked,
             &self.view3d.push,
             &basis,
+            doc.plate,
         );
         self.status = match started {
             Ok(run) => {
                 let message = t!("three_d.push.status.started", kind = run.kind.label());
+                // The plate the push drops onto is the one drawn.
+                if let crate::three_d::push::Pull::Floor { plate } = run.params().pull {
+                    doc.plate = Some(plate);
+                }
                 doc.push = Some(run);
                 message
             }
@@ -2422,6 +2427,7 @@ mod tests {
             &[],
             &app.view3d.push,
             &front,
+            None,
         )
         .unwrap();
         app.docs[0].push = Some(run);

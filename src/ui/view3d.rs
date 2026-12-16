@@ -15,9 +15,10 @@
 //!
 //! The panel's 外力 section pushes the model out of shape while it relaxes ([`crate::push`]):
 //! a Dryer blows the selected atoms along a direction on the screen, Spin throws them out from
-//! the line of sight through a centre, Floor drops them down the screen onto a wall. The push
-//! follows the camera as the view turns, and the model may not be edited meanwhile; Stop
-//! keeps the shape reached, one undoable step.
+//! the line of sight through a centre, Floor drops them onto a plate put against the molecule,
+//! which a drag moves and an Alt+drag turns (a drag that starts on it, not on an atom). Dryer
+//! and Spin follow the camera as the view turns; the plate stays where it was put. The model
+//! may not be edited while a push runs; Stop keeps the shape reached, one undoable step.
 
 use egui::{Color32, Pos2, RichText, Stroke, vec2};
 use serde::{Deserialize, Serialize};
@@ -31,6 +32,7 @@ use crate::theme::{self, dark};
 use crate::three_d::edit::{self, Measure, MoleculeDrag, Motion, Target};
 use crate::three_d::geom::{self, Clash, Goal};
 use crate::three_d::interactions::{self, Interactions};
+use crate::three_d::push::{Plate, PushKind};
 use crate::three_d::{
     self, Constraint, Export3d, ForceField, JobState, Model3d, Solvation, Solvent,
 };
@@ -99,6 +101,17 @@ pub struct View3d {
     /// Where the context menu (a right click on the background) is open.
     #[serde(skip)]
     context_at: Option<Pos2>,
+    /// Where the viewer was last shown, to tell what the pointer is over before it is shown
+    /// again.
+    #[serde(skip)]
+    shown_rect: Option<egui::Rect>,
+    /// The pointer is over Floor's plate (not over an atom), as the primary button went down
+    /// or is now while it is up: a drag from here moves the plate.
+    #[serde(skip)]
+    over_plate: bool,
+    /// Floor's plate is being dragged.
+    #[serde(skip)]
+    plate_grab: bool,
 }
 
 /// A molecule taken hold of in the viewer.
@@ -438,6 +451,9 @@ fn viewer(
 ) {
     // A push moves the model meanwhile: it is not edited by hand then.
     let pushing = doc.is_pushing();
+    // Floor's plate, shown while Floor is chosen: a drag that starts on it (and not on an atom)
+    // moves it, with Alt turns it — while a push runs too.
+    let plate = doc.plate.filter(|_| view.push.kind == PushKind::Floor);
     let job = &mut doc.three_d;
     let editable = !job.is_running() && !pushing;
     let Some(model) = job.shown_model() else {
@@ -455,12 +471,37 @@ fn viewer(
         view.grab = None;
     }
     let modifiers = ui.input(|i| i.modifiers);
-    let reach = (editable && view.band.is_none() && view.grab.is_none())
+    let (down, pressed, pointer) = ui.input(|i| {
+        (
+            i.pointer.primary_down(),
+            i.pointer.primary_pressed(),
+            i.pointer.hover_pos(),
+        )
+    });
+    if !down || pressed {
+        view.over_plate = match (plate, view.shown_rect, pointer) {
+            (Some(plate), Some(rect), Some(at)) => {
+                !modifiers.command
+                    && !matches!(view.hover, Some(Hit::Atom(_) | Hit::Bond(_)))
+                    && plate_contains(&plate, at, |p| viewport.project(rect, p))
+            }
+            _ => false,
+        };
+    }
+    let plate_reach = plate.is_some()
+        && view.band.is_none()
+        && view.grab.is_none()
+        && (view.plate_grab || view.over_plate);
+    let reach = (editable && !plate_reach && view.band.is_none() && view.grab.is_none())
         .then(|| grab_reach(model, view.hover, modifiers))
         .flatten();
     viewport.claim_drag(
-        editable
-            && (view.band.is_some() || view.grab.is_some() || modifiers.command || reach.is_some()),
+        plate_reach
+            || editable
+                && (view.band.is_some()
+                    || view.grab.is_some()
+                    || modifiers.command
+                    || reach.is_some()),
     );
 
     let picked = job.edit.picked.clone();
@@ -475,6 +516,8 @@ fn viewer(
         _ => Vec::new(),
     };
     let cursor = match (&view.grab, &reach) {
+        _ if view.plate_grab => Some(egui::CursorIcon::Grabbing),
+        _ if plate_reach => Some(egui::CursorIcon::Grab),
         (Some(grab), _) if !grab.held => Some(egui::CursorIcon::Grabbing),
         (None, Some(_)) if !held => Some(egui::CursorIcon::Grab),
         (None, None) => None,
@@ -535,6 +578,22 @@ fn viewer(
         &clashes,
         view.numbers.then_some(ink.muted),
     );
+    view.shown_rect = Some(frame.rect);
+    if view.push.kind == PushKind::Floor {
+        // A plate first shown against the atoms pushed, below them on the screen.
+        let coords: Vec<[f64; 3]> = model.atoms.iter().map(|a| a.pos).collect();
+        let plate = *doc.plate.get_or_insert_with(|| {
+            let (centre, _) = three_d::push::spread(&coords, &selected);
+            let basis = viewport.screen_basis(frame.rect, centre);
+            Plate::touching(&coords, &selected, geom::scale(basis.up, -1.0))
+        });
+        draw_plate(
+            &ui.painter_at(frame.rect),
+            |p| viewport.project(frame.rect, p),
+            &plate,
+            view.plate_grab || plate_reach,
+        );
+    }
     // The push follows the camera, and shows where it acts.
     if let Some(run) = doc.push.as_mut().filter(|r| r.is_running()) {
         let coords: Vec<[f64; 3]> = model.atoms.iter().map(|a| a.pos).collect();
@@ -543,14 +602,12 @@ fn viewer(
         push_overlay(
             &ui.painter_at(frame.rect),
             |p| viewport.project(frame.rect, p),
-            frame.rect,
             &coords,
             run,
             &view.push,
         );
         ui.ctx().request_repaint();
     }
-    let (down, pressed) = ui.input(|i| (i.pointer.primary_down(), i.pointer.primary_pressed()));
     if !down || pressed {
         view.hover = frame.hovered;
     }
@@ -562,7 +619,16 @@ fn viewer(
     let mut banded = Vec::new();
     let mut motion = None;
     let mut released = None;
-    if let Some(delta) = frame.drag {
+    let mut plate_motion = None;
+    if let Some(delta) = frame.drag
+        && plate_reach
+    {
+        view.plate_grab = true;
+        if let Some(plate) = doc.plate {
+            let basis = viewport.screen_basis(frame.rect, plate.point);
+            plate_motion = drag_motion(&basis, delta, modifiers.alt);
+        }
+    } else if let Some(delta) = frame.drag {
         if view.grab.is_none()
             && let Some((handle, atoms)) = reach
         {
@@ -586,6 +652,7 @@ fn viewer(
             };
         }
     } else {
+        view.plate_grab = false;
         released = view.grab.take();
         if let Some((start, end)) = view.band.take() {
             let area = egui::Rect::from_two_pos(start, end);
@@ -601,11 +668,80 @@ fn viewer(
             egui::StrokeKind::Inside,
         );
     }
+    if let (Some(plate), Some(motion)) = (doc.plate, plate_motion) {
+        let next = match motion {
+            Motion::Move(by) => plate.moved(by),
+            Motion::Turn(rotation) => plate.turned(rotation),
+        };
+        set_plate(doc, next);
+    }
     if editable {
         carry(doc, view.grab.as_mut(), motion, released);
         react(ui, doc, &frame, rotor, banded);
     }
     context_menu(ui, doc, view, &frame, out);
+}
+
+/// Put Floor's plate at `plate`, and a running push onto it.
+fn set_plate(doc: &mut Document, plate: Plate) {
+    doc.plate = Some(plate);
+    if let Some(run) = doc.push.as_mut() {
+        run.set_plate(plate);
+    }
+}
+
+/// Whether the screen point `at` is on `plate` as drawn through `project`.
+fn plate_contains(plate: &Plate, at: Pos2, project: impl Fn([f64; 3]) -> Option<Pos2>) -> bool {
+    let Some(corners) = plate
+        .corners()
+        .iter()
+        .map(|&c| project(c))
+        .collect::<Option<Vec<Pos2>>>()
+    else {
+        return false;
+    };
+    // Even-odd: a ray to the right crosses the outline an odd number of times from inside.
+    let mut inside = false;
+    for (i, a) in corners.iter().enumerate() {
+        let b = corners[(i + 1) % corners.len()];
+        if (a.y > at.y) != (b.y > at.y) {
+            let x = a.x + (at.y - a.y) / (b.y - a.y) * (b.x - a.x);
+            if at.x < x {
+                inside = !inside;
+            }
+        }
+    }
+    inside
+}
+
+/// Floor's plate over the viewer: a translucent square with the way the atoms fall onto it,
+/// brighter when `active` (under the pointer or in hand).
+fn draw_plate(
+    painter: &egui::Painter,
+    project: impl Fn([f64; 3]) -> Option<Pos2>,
+    plate: &Plate,
+    active: bool,
+) {
+    let Some(corners) = plate
+        .corners()
+        .iter()
+        .map(|&c| project(c))
+        .collect::<Option<Vec<Pos2>>>()
+    else {
+        return;
+    };
+    let fill = PUSH_STROKE.gamma_multiply(if active { 0.28 } else { 0.16 });
+    let width = if active { 2.5 } else { 1.5 };
+    painter.add(egui::Shape::convex_polygon(
+        corners,
+        fill,
+        Stroke::new(width, PUSH_STROKE),
+    ));
+    // The fall: an arrow onto the plate's middle, along its normal.
+    let above = geom::sub(plate.point, geom::scale(plate.normal, 2.0));
+    if let (Some(from), Some(to)) = (project(above), project(plate.point)) {
+        painter.arrow(from, to - from, Stroke::new(2.0, PUSH_STROKE));
+    }
 }
 
 /// The menu a right click on the background opens (a right click on an atom fixes it, see
@@ -918,12 +1054,12 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
 /// acts on, and starting and stopping it. The strength and direction steer a running push.
 fn push_section(
     ui: &mut egui::Ui,
-    doc: &Document,
+    doc: &mut Document,
     settings: &mut crate::push::Settings,
     ink: &Ink,
     out: &mut Vec<Command>,
 ) {
-    use crate::three_d::push::{MIN_STRENGTH, PushKind};
+    use crate::three_d::push::MIN_STRENGTH;
     let running = doc.is_pushing();
     if let Some(run) = doc.push.as_ref().filter(|r| r.is_running()) {
         // A running push keeps its kind.
@@ -943,6 +1079,28 @@ fn push_section(
             direction_pad(ui, &mut settings.angle);
             ui.label(ink.muted(t!("three_d.push.direction_hint")));
         });
+    }
+    if kind == PushKind::Floor {
+        ui.label(ink.muted(t!("three_d.push.plate_hint")));
+        let touched = doc
+            .plate
+            .zip(doc.three_d.shown_model())
+            .map(|(plate, model)| {
+                let coords: Vec<[f64; 3]> = model.atoms.iter().map(|a| a.pos).collect();
+                let selected: Vec<usize> = doc.three_d.edit.selected.iter().copied().collect();
+                plate.against(&coords, &selected)
+            });
+        if ui
+            .add_enabled(
+                touched.is_some(),
+                egui::Button::new(t!("three_d.push.plate_touch")),
+            )
+            .on_hover_text(t!("three_d.push.plate_touch_tip"))
+            .clicked()
+            && let Some(plate) = touched
+        {
+            set_plate(doc, plate);
+        }
     }
     ui.horizontal_wrapped(|ui| {
         ui.label(ink.muted(t!("three_d.push.strength")));
@@ -1044,13 +1202,12 @@ fn direction_pad(ui: &mut egui::Ui, angle: &mut f64) {
 /// The push's own colour in the viewer, on any background.
 const PUSH_STROKE: Color32 = Color32::from_rgb(0x4F, 0xD8, 0xC4);
 
-/// Where the running push acts, drawn over the viewer in `rect`: the Dryer's direction as an
-/// arrow from the atoms it blows on, Spin's axis as a ring turning about its centre, Floor's
-/// wall as a line across the view with the ground below it shaded.
+/// Where the running push acts, drawn over the viewer: the Dryer's direction as an arrow from
+/// the atoms it blows on, Spin's axis as a ring turning about its centre (Floor's plate is
+/// drawn whenever Floor is chosen, see [`draw_plate`]).
 fn push_overlay(
     painter: &egui::Painter,
     project: impl Fn([f64; 3]) -> Option<Pos2>,
-    rect: egui::Rect,
     coords: &[[f64; 3]],
     run: &crate::push::Run,
     settings: &crate::push::Settings,
@@ -1077,21 +1234,8 @@ fn push_overlay(
             let top = at - vec2(0.0, radius);
             painter.arrow(top + vec2(6.0, 0.0), vec2(-10.0, 0.0), stroke);
         }
-        Pull::Floor { .. } => {
-            let Some((point, _)) = run.params().pull.wall() else {
-                return;
-            };
-            let Some(at) = project(point) else {
-                return;
-            };
-            let y = at.y.clamp(rect.top(), rect.bottom());
-            painter.rect_filled(
-                egui::Rect::from_min_max(egui::pos2(rect.left(), y), rect.right_bottom()),
-                0.0,
-                PUSH_STROKE.gamma_multiply(0.12),
-            );
-            painter.hline(rect.x_range(), y, stroke);
-        }
+        // Its plate is drawn whenever Floor is chosen (see `draw_plate`).
+        Pull::Floor { .. } => {}
     }
 }
 
@@ -1825,6 +1969,28 @@ mod tests {
                 assert_eq!(grab_reach(&single, hover, modifiers), None);
             }
         }
+    }
+
+    /// A press inside the plate as drawn takes hold of it; one outside it, or with the plate
+    /// behind the camera, does not.
+    #[test]
+    fn the_plate_is_under_the_pointer_inside_its_outline() {
+        let plate = Plate {
+            point: [0.0, 0.0, 0.0],
+            normal: [0.0, 0.0, 1.0],
+            half_side: 2.0,
+        };
+        // Seen straight down its normal, 10 points to the ångström about (100, 100).
+        let project = |p: [f64; 3]| {
+            Some(Pos2::new(
+                100.0 + 10.0 * p[0] as f32,
+                100.0 - 10.0 * p[1] as f32,
+            ))
+        };
+        assert!(plate_contains(&plate, Pos2::new(100.0, 100.0), project));
+        assert!(plate_contains(&plate, Pos2::new(118.0, 85.0), project));
+        assert!(!plate_contains(&plate, Pos2::new(125.0, 100.0), project));
+        assert!(!plate_contains(&plate, Pos2::new(100.0, 100.0), |_| None));
     }
 
     #[test]
