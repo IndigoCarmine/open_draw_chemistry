@@ -155,6 +155,9 @@ pub struct View {
     pub zoom: f32,
     /// The 2D editor's pan, in points ([`chembuider_rs::ChemStructEditor::pan`]).
     pub pan: [f32; 2],
+    /// The 2D view was still the automatic fit of an opened drawing, not the user's: `zoom`
+    /// and `pan` are not used, and the drawing is fitted to the canvas as any opened drawing is.
+    pub fit: bool,
     /// The view that was shown: the drawing, the 3D model or the assembly.
     pub mode: ViewMode,
     /// Where the 3D view's camera was when it last showed the model; `None` frames the model
@@ -168,6 +171,7 @@ impl Default for View {
         Self {
             zoom: 1.0,
             pan: [0.0, 0.0],
+            fit: false,
             mode: ViewMode::TwoD,
             camera3d: None,
         }
@@ -191,11 +195,13 @@ impl View {
         self.camera3d.filter(CameraState::is_usable)
     }
 
-    /// The 2D view's zoom and pan, when they can be used: a damaged file's are left out
-    /// (the drawing is then fitted to the canvas as any opened drawing is).
+    /// The 2D view's zoom and pan, when they can be used: not those of a view that was the
+    /// automatic fit ([`View::fit`]), nor a damaged file's (the drawing is then fitted to the
+    /// canvas as any opened drawing is).
     pub fn zoom_and_pan(&self) -> Option<(f32, egui::Vec2)> {
         use chembuider_rs::widget::view::{MAX_ZOOM, MIN_ZOOM};
-        let usable = self.zoom.is_finite()
+        let usable = !self.fit
+            && self.zoom.is_finite()
             && (MIN_ZOOM..=MAX_ZOOM).contains(&self.zoom)
             && self.pan.iter().all(|p| p.is_finite());
         usable.then(|| (self.zoom, egui::vec2(self.pan[0], self.pan[1])))
@@ -725,6 +731,14 @@ mod tests {
             ..view
         };
         assert_eq!(bad_pan.zoom_and_pan(), None);
+        let fitted = View { fit: true, ..view };
+        assert_eq!(
+            fitted.zoom_and_pan(),
+            None,
+            "an automatic fit is fitted again"
+        );
+        let old: View = serde_json::from_str(r#"{"zoom": 1.5, "pan": [3, 4]}"#).unwrap();
+        assert!(!old.fit, "written before there was `fit`: the user's view");
     }
 
     #[test]

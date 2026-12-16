@@ -267,6 +267,7 @@ impl Document {
             view: Some(package::View {
                 zoom: self.editor.zoom,
                 pan: self.editor.pan.into(),
+                fit: self.view_is_fitted(),
                 mode: self.view,
                 camera3d: self.camera3d,
             }),
@@ -446,15 +447,16 @@ impl Document {
         let size = ui.available_size();
         let first_pass = ui.ctx().cumulative_pass_nr() == 0;
         let mut fitting = false;
-        if let Some(fit) = &mut self.auto_fit {
-            let view = (self.editor.zoom, self.editor.pan);
-            if fit.view.is_some_and(|v| v != view) || self.editor.molecule != self.saved {
-                self.auto_fit = None;
-            } else if !first_pass && fit.size != Some(size) {
-                fit.size = Some(size);
-                fitting = true;
-                self.editor.request_fit();
-            }
+        if !self.view_is_fitted() {
+            self.auto_fit = None;
+        }
+        if let Some(fit) = &mut self.auto_fit
+            && !first_pass
+            && fit.size != Some(size)
+        {
+            fit.size = Some(size);
+            fitting = true;
+            self.editor.request_fit();
         }
         // Ctrl+C goes through the app's copy (an OLE object Office embeds), not the widget's.
         if crate::ole::take_copy_shortcut(ui.ctx()) {
@@ -473,6 +475,18 @@ impl Document {
             fit.view = Some((self.editor.zoom, self.editor.pan));
         }
         response
+    }
+
+    /// Whether the 2D view is still the automatic fit of [`Document::show`]: the user has not
+    /// zoomed, panned or edited since the drawing was opened. A package saved then does not
+    /// keep the zoom and pan (which may never have been fitted, the drawing not shown yet), so
+    /// that the drawing is fitted again when it is opened.
+    fn view_is_fitted(&self) -> bool {
+        self.auto_fit.as_ref().is_some_and(|fit| {
+            fit.view
+                .is_none_or(|v| v == (self.editor.zoom, self.editor.pan))
+                && self.editor.molecule == self.saved
+        })
     }
 
     /// Whether Ctrl+V was pressed on the canvas since last asked; the caller pastes with
@@ -1012,6 +1026,11 @@ pub(crate) mod tests {
         assert!(!job.edit.use_constraints && !job.edit.lock_on_set);
         assert!(!job.edit.can_undo(), "opening is not an undo step");
         assert!(!job.is_stale(&opened.editor.molecule), "current as saved");
+        assert_eq!(
+            crate::three_d::to_2d::availability(job, &opened.editor.molecule),
+            Ok(()),
+            "the reopened model can still be laid out in 2D keeping its conformation"
+        );
         // The model's heavy atoms are the drawing's; its hydrogens none.
         let sources = job.drawing_atoms().expect("the drawing atoms are known");
         let model = job.model().unwrap();
@@ -1482,6 +1501,33 @@ pub(crate) mod tests {
             frame(&ctx, &mut doc, 1200.0);
         }
         assert_eq!((doc.editor.zoom, doc.editor.pan), panned);
+    }
+
+    /// An opened drawing saved as a package before its 2D view was shown (say from the 3D
+    /// view) or while the view is still the automatic fit: opening the package fits the drawing
+    /// again, rather than bringing back a zoom and pan that were never the user's.
+    #[test]
+    fn a_package_saved_with_the_automatic_fit_is_fitted_again_when_opened() {
+        let dir = temp_dir("package-auto-fit");
+        let ctx = egui::Context::default();
+        for shown in [false, true] {
+            let mut doc = opened_reaction();
+            if shown {
+                for _ in 0..3 {
+                    frame(&ctx, &mut doc, 1200.0);
+                }
+            }
+            let path = dir.join(format!("reaction-{shown}.odchem"));
+            doc.save_as(&path, Format::Package).unwrap();
+            let mut opened = reopened(&path);
+            assert!(opened.auto_fit.is_some(), "shown {shown}");
+            for _ in 0..3 {
+                frame(&ctx, &mut opened, 1200.0);
+            }
+            let zoom = opened.editor.zoom;
+            assert!(zoom < 1.0, "fitted on opening (shown {shown}): zoom {zoom}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// An opened drawing with curly arrows: as it was read until the user edits it, nothing
