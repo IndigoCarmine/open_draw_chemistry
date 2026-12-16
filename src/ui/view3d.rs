@@ -1,9 +1,10 @@
 //! The 3D view, shown instead of the drawing: the viewer showing the document's 3D model
 //! ([`super::viewport3d`]) in the central area ([`viewer_area`]), and in the right panel
 //! ([`edit_panel`]) the display options, the force field and the controls that generate the
-//! model ([`crate::three_d`]), the tools for editing it by hand ([`crate::three_d::edit`]) and
-//! its export. What is used most — undo, 全体表示, the style and outline, 構造最適化, 配座探索,
-//! 2D へ and saving a picture — is on the toolbar ([`super::menu`]) instead.
+//! model ([`crate::three_d`]) and the tools for editing it by hand ([`crate::three_d::edit`]).
+//! What is used most — undo, 全体表示, the style and outline, 構造最適化, 配座探索, 2D へ and
+//! saving a picture — is on the toolbar ([`super::menu`]) instead; exporting the model is the
+//! menu bar's 3D menu, and copying it the Edit menu's Copy (Ctrl+C).
 //!
 //! In the viewer: drag to orbit, Shift+drag or right/middle drag to pan, wheel to zoom,
 //! double-click empty space to reframe. Click atoms to pick them (up to four: distance, angle,
@@ -34,7 +35,7 @@ use crate::three_d::geom::{self, Clash, Goal};
 use crate::three_d::interactions::{self, Interactions};
 use crate::three_d::push::{Plate, PushKind};
 use crate::three_d::{
-    self, Constraint, Export3d, ForceField, JobState, Model3d, PeriodicTorsion, Solvation, Solvent,
+    self, Constraint, ForceField, JobState, Model3d, PeriodicTorsion, Solvation, Solvent,
 };
 use eframe::egui_wgpu::RenderState;
 
@@ -360,9 +361,10 @@ fn running_overlay(ui: &egui::Ui, ground: Color32, ink: theme::OnGround) {
 }
 
 /// The right panel's contents in the 3D view: what is shown over the model and the viewer's
-/// `background` (straight RGB), the force field and generating the model, editing it by hand,
-/// and exporting it. Drawn in the app's own theme. The style, the outline, 構造最適化,
-/// 配座探索, 2D へ, undo and the picture are the toolbar's ([`super::menu`]), not repeated here.
+/// `background` (straight RGB), the force field and generating the model, and editing it by
+/// hand. Drawn in the app's own theme. The style, the outline, 構造最適化, 配座探索, 2D へ, undo
+/// and the picture are the toolbar's ([`super::menu`]), and exporting and copying the model the
+/// menu bar's, not repeated here.
 pub fn edit_panel(
     ui: &mut egui::Ui,
     doc: Option<&mut Document>,
@@ -371,7 +373,6 @@ pub fn edit_panel(
     out: &mut Vec<Command>,
 ) {
     let ink = Ink::of(ui);
-    let mut doc = doc;
     ui.spacing_mut().item_spacing.y = 5.0;
     // Headings in the text colour, as the analysis panel's (`strong` would be the accent).
     let heading = ui.visuals().widgets.noninteractive.fg_stroke.color;
@@ -393,7 +394,7 @@ pub fn edit_panel(
     section(ui, t!("three_d.view.section_model"));
     model_section(ui, doc.as_deref(), &ink, out);
 
-    if let Some(doc) = doc.as_deref_mut()
+    if let Some(doc) = doc
         && doc.three_d.shown_model().is_some()
     {
         section(ui, t!("three_d.view.section_edit"));
@@ -403,41 +404,6 @@ pub fn edit_panel(
         section(ui, t!("three_d.push.section"));
         push_section(ui, doc, &mut view.push, &ink, out);
     }
-
-    section(ui, t!("three_d.view.section_export"));
-    let has_model = doc.as_deref().is_some_and(|d| d.three_d.model().is_some());
-    ui.horizontal_wrapped(|ui| {
-        for export in Export3d::ALL {
-            if ui
-                .add_enabled(
-                    has_model,
-                    egui::Button::new(format!(".{}", export.extension())),
-                )
-                .on_hover_text(t!("three_d.view.export_tip", format = export.description()))
-                .on_disabled_hover_text(t!("three_d.view.export_no_model"))
-                .clicked()
-            {
-                out.push(Command::Export3d(export));
-            }
-        }
-        // The picture (.png) is the toolbar's 画像を保存.
-        let has_view = doc
-            .as_deref()
-            .is_some_and(|d| d.three_d.shown_model().is_some());
-        // An object Office embeds and edits again here (on Windows; a picture elsewhere).
-        if ui
-            .add_enabled(has_view, egui::Button::new(t!("three_d.view.copy_object")))
-            .on_hover_text(if cfg!(windows) {
-                t!("three_d.view.copy_object_tip")
-            } else {
-                t!("three_d.view.copy_image_tip")
-            })
-            .on_disabled_hover_text(t!("three_d.view.export_no_model"))
-            .clicked()
-        {
-            out.push(Command::Copy3d);
-        }
-    });
 }
 
 /// A section heading in the panel.
