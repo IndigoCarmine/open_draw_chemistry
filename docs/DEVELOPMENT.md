@@ -70,6 +70,32 @@ and curly brackets nest to any depth; full-width brackets and digits read as ASC
 with a group that is not known, or with brackets that do not match, has no weight, and the
 status bar says which.
 
+## File formats
+
+A document is saved in three layers, each holding the one before it:
+standard CDXML ⊂ extended CDXML ⊂ `.odchem`.
+
+| Layer | Holds | Code |
+|---|---|---|
+| Standard CDX/CDXML (`.cdx`, `.cdxml`) | The drawing as ChemDraw reads it; the ChemDraw objects the editor cannot show are kept from the opened file. | `src/io.rs` (`encode`, `decode`) |
+| Extended CDX/CDXML (same extensions) | The standard file plus an `ODC/Molecule` `objecttag` on the document: the editor's structure as JSON with a hash of the rest, so the drawing comes back exactly. When the file was changed in ChemDraw since (the hash no longer matches), the standard reading is used. | `src/io.rs` |
+| `.odchem` (ZIP; new documents default to it) | `manifest.json` (format, version, parts), `drawing.cdxml` (the extended CDXML: taken out, ChemDraw opens it), `assembly.odasm`, `view.json` (zoom, pan, the view shown). Planned: `model3d/…` (the 3D model and its constraints), conformer and scan results. | `src/io/package.rs`; the assembly part `src/assembly/file.rs` |
+
+A CDX/CDXML file has no room for the 3D model, the assembly (saved beside it to an `.odasm` file
+of its own with Save assembly…) or the calculation results; saving to one says in the status bar
+which of them were left out.
+
+The 3D and assembly formats are exchange formats, not documents: written one way from the model
+or the assembly, and read as a new document (its 2D drawing made from the coordinates) or a
+monomer, first record only.
+
+| Formats | Read | Written |
+|---|---|---|
+| MOL, SDF, XYZ, PDB, MOL2 | `src/three_d/read.rs` | from the 3D model: `src/three_d/mod.rs` (`Export3d`) |
+| PDB, XYZ, MOL2, CIF (crystals) | — | from the assembly: `src/assembly/export.rs` (`AssemblyExport`) |
+
+The 2D drawing is also exported as SMILES (and PNG on Windows) by `io::Export`.
+
 ## Cutting a release
 
 ```bash

@@ -48,9 +48,17 @@ opened_first_record = { one = " (only the first of {n} structure)", other = " (o
 opened_flat = ". The coordinates are flat, so create the 3D model with “Generate 3D from 2D”"
 # Appended to "Opened {name}" when the 2D drawing was made from 3D coordinates.
 opened_projected = ". The 2D layout is a projection of the 3D coordinates (clean up to tidy it)"
-# Appended last when a 3D file was opened: it can only be saved as a ChemDraw file.
-opened_save_note = ". To save, use “Save as…” to CDX/CDXML"
+# Appended last when a 3D file was opened: it is not written back, so saving asks for a new file.
+opened_save_note = ". To save, use “Save as…” to a new file"
 saved = "Saved {name}"
+# After saving to a CDX/CDXML file that leaves parts of the document out. {items}: a list of
+# the left_out_* texts below, e.g. "the 3D model and the assembly". (The assembly is saved to
+# its own .odasm file with “Save assembly…”, so the text says “not in this file”.)
+saved_left_out = "Saved {name}. Not in this file: {items}. Save as .odchem to keep everything"
+left_out_model3d = "the 3D model"
+left_out_assembly = "the assembly"
+left_out_conformers = "the conformer search results"
+left_out_scan = "the parameter scan"
 save_failed = "Could not save: {error}"
 export_failed = "Could not export: {error}"
 exported = "Exported to {path}"
@@ -394,6 +402,25 @@ unreadable = "Could not read the file as {format}"
 empty = "No structure is drawn"
 export_failed = "Could not export {format}"
 brackets = "{format} cannot represent brackets (repeat units, multiple groups), so the drawing cannot be exported. Remove the brackets, or save as CDX/CDXML"
+
+[io.format]
+# File-dialog filter name and file type of the app's own document file (.odchem)
+package = "Open DrawChemistry document"
+
+[io.package]
+# Why an .odchem file could not be opened. {detail}: what the reader said
+not_zip = "This is not an Open DrawChemistry document (not a ZIP archive)"
+damaged = "The file is damaged ({detail})"
+no_manifest = "This ZIP file is not an Open DrawChemistry document (it has no manifest.json)"
+bad_manifest = "The file’s manifest.json cannot be read ({detail})"
+# The {detail} of bad_manifest when the manifest names another format
+other_format = "it is for “{format}”, not Open DrawChemistry"
+# {app}: the version of the app that saved the file; {version}, {supported}: format numbers
+newer = "This file was saved by a newer version of the app ({app}, format {version}; this version reads up to {supported}). Update the app to open it"
+# {part}: a file name inside the document, such as drawing.cdxml
+missing_part = "{part} is missing from the file"
+bad_part = "{part} in the file cannot be read ({detail})"
+too_large = "{part} in the file is too large to read"
 
 [io.summary]
 # Status bar after opening a file. {items}: a list such as "2 arrows and 1 text"

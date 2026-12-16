@@ -65,6 +65,11 @@ url = "2.5.8"
 tempfile = "3.27.0"
 webbrowser = "1.2.6"
 
+# The app's own document file (`.odchem`, see `src/io/package.rs`) is a ZIP of the drawing's
+# CDXML, the assembly's `.odasm` and the view. MIT; what it brings is MIT, Apache-2.0 or CC0.
+# `deflate` only (flate2, already in the tree, and zopfli): no encryption or other compressors.
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
+
 # HTTPS for the update check through the OS's own TLS: SChannel on Windows, Security.framework
 # on macOS. `-no-default` because the plain feature adds Mozilla's root certificates, under
 # CDLA-Permissive-2.0, when the OS's are the ones wanted. Not on Linux, where native-tls is the

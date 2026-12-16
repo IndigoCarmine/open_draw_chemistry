@@ -18,8 +18,13 @@ opened_summary = "{name} geöffnet ({summary})"
 opened_first_record = { one = " (nur die erste von {n} Struktur)", other = " (nur die erste von {n} Strukturen)" }
 opened_flat = ". Die Koordinaten sind eben; erzeugen Sie das 3D-Modell mit „3D aus 2D erzeugen“"
 opened_projected = ". Das 2D-Layout ist eine Projektion der 3D-Koordinaten (mit Bereinigen ordnen)"
-opened_save_note = ". Zum Speichern „Speichern unter…“ als CDX/CDXML verwenden"
+opened_save_note = ". Zum Speichern „Speichern unter…“ in eine neue Datei verwenden"
 saved = "{name} gespeichert"
+saved_left_out = "{name} gespeichert. Nicht in dieser Datei: {items}. Als .odchem speichern, um alles zu behalten"
+left_out_model3d = "das 3D-Modell"
+left_out_assembly = "das Aggregat"
+left_out_conformers = "die Ergebnisse der Konformerensuche"
+left_out_scan = "der Parameter-Scan"
 save_failed = "Speichern fehlgeschlagen: {error}"
 export_failed = "Export fehlgeschlagen: {error}"
 exported = "Exportiert nach {path}"
@@ -250,6 +255,20 @@ unreadable = "Die Datei konnte nicht als {format} gelesen werden"
 empty = "Es ist keine Struktur gezeichnet"
 export_failed = "{format}-Export fehlgeschlagen"
 brackets = "{format} kann keine Klammern (Wiederholeinheiten, Mehrfachgruppen) darstellen; die Zeichnung kann nicht exportiert werden. Entfernen Sie die Klammern oder speichern Sie als CDX/CDXML"
+
+[io.format]
+package = "Open DrawChemistry-Dokument"
+
+[io.package]
+not_zip = "Dies ist kein Open DrawChemistry-Dokument (kein ZIP-Archiv)"
+damaged = "Die Datei ist beschädigt ({detail})"
+no_manifest = "Diese ZIP-Datei ist kein Open DrawChemistry-Dokument (manifest.json fehlt)"
+bad_manifest = "manifest.json der Datei kann nicht gelesen werden ({detail})"
+other_format = "sie ist für „{format}“, nicht für Open DrawChemistry"
+newer = "Diese Datei wurde mit einer neueren Version der App gespeichert ({app}, Format {version}; diese Version liest bis {supported}). Aktualisieren Sie die App, um sie zu öffnen"
+missing_part = "{part} fehlt in der Datei"
+bad_part = "{part} in der Datei kann nicht gelesen werden ({detail})"
+too_large = "{part} in der Datei ist zu groß zum Lesen"
 
 [io.summary]
 editable = "Bearbeitbar: {items}"

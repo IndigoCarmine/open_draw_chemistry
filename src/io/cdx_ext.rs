@@ -46,7 +46,7 @@ const VERSION: u64 = 1;
 const MAX_ATOMS: usize = 100_000;
 const MAX_BONDS: usize = 100_000;
 
-/// The bytes of `doc` in `format`, with the tag holding `mol`. A tag `doc` already has (from the
+/// The bytes of `doc` in `format` (CDX or CDXML), with the tag holding `mol`. A tag `doc` already has (from the
 /// file it was merged into) is replaced. When `mol` cannot be written as the tag (it does not
 /// serialize, or the standard reader cannot read the file), the file goes without one: a
 /// standard file, read as one.
@@ -111,11 +111,12 @@ fn parse(value: &str, standard: &Molecule) -> Result<Molecule, &'static str> {
     Ok(mol)
 }
 
-/// `doc` written in `format`.
+/// `doc` written in `format`, one of [`Format::CHEMDRAW`].
 fn write(format: Format, doc: &CdxObject) -> Vec<u8> {
     match format {
         Format::Cdx => cdx_codec::write(doc),
         Format::Cdxml => cdxml_of_document(doc).into_bytes(),
+        Format::Package => unreachable!("a package is written by package::encode"),
     }
 }
 
@@ -124,6 +125,7 @@ fn standard_read(format: Format, bytes: &[u8]) -> Option<Molecule> {
     match format {
         Format::Cdx => read_cdx(bytes),
         Format::Cdxml => read_cdxml(std::str::from_utf8(bytes).ok()?),
+        Format::Package => None,
     }
     .map(|import| import.molecule)
 }
@@ -324,6 +326,7 @@ mod tests {
             .unwrap()
             .map(|e| e.unwrap().path())
             .filter_map(|p| Format::from_path(&p).map(|f| (p, f)))
+            .filter(|(_, f)| Format::CHEMDRAW.contains(f))
             .collect();
         out.sort_by(|a, b| a.0.cmp(&b.0));
         assert!(out.len() >= 4, "{out:?}");
@@ -335,6 +338,7 @@ mod tests {
         let import = match format {
             Format::Cdx => read_cdx(bytes),
             Format::Cdxml => read_cdxml(std::str::from_utf8(bytes).unwrap()),
+            Format::Package => unreachable!("not a ChemDraw file"),
         }
         .unwrap();
         (import.molecule, import.other_objects)
@@ -344,6 +348,7 @@ mod tests {
         match format {
             Format::Cdx => cdx_codec::parse(bytes),
             Format::Cdxml => cdxml_document(std::str::from_utf8(bytes).unwrap()),
+            Format::Package => unreachable!("not a ChemDraw file"),
         }
         .unwrap()
     }
@@ -358,7 +363,7 @@ mod tests {
     #[test]
     fn a_new_drawing_comes_back_exactly() {
         let mol = lossless_drawing();
-        for format in Format::ALL {
+        for format in Format::CHEMDRAW {
             let bytes = encode(format, &mol, None).unwrap();
             assert_eq!(tags_in(&bytes), 1, "{format:?}");
             let (plain, _) = standard(format, &bytes);
@@ -384,7 +389,7 @@ mod tests {
             let loaded = super::super::load(&path).unwrap();
             let mut mol = loaded.molecule.clone();
             decorate(&mut mol);
-            for out in Format::ALL {
+            for out in Format::CHEMDRAW {
                 let bytes = encode(out, &mol, Some(&loaded.original)).unwrap();
                 let back = decode(out, &bytes).unwrap();
                 assert_eq!(back.molecule, mol, "{path:?} ({format:?}) as {out:?}");
@@ -426,14 +431,14 @@ mod tests {
     /// Open a file saved here, edit, save again: one tag, holding the edited drawing.
     #[test]
     fn saving_a_tagged_file_again_keeps_one_tag() {
-        for format in Format::ALL {
+        for format in Format::CHEMDRAW {
             let first = encode(format, &lossless_drawing(), None).unwrap();
             let opened = decode(format, &first).unwrap();
             let mut edited = opened.molecule.clone();
             let id = edited.atoms[0].id;
             edited.atom_by_id_mut(id).unwrap().pos = [-20.0, -20.0];
             edited.add_text([1.0, 1.0], "second save");
-            for out in Format::ALL {
+            for out in Format::CHEMDRAW {
                 let second = encode(out, &edited, Some(&opened.original)).unwrap();
                 assert_eq!(tags_in(&second), 1, "{format:?} → {out:?}");
                 let back = decode(out, &second).unwrap();
@@ -475,7 +480,7 @@ mod tests {
     #[test]
     fn a_file_changed_elsewhere_is_read_as_a_standard_file() {
         let mol = lossless_drawing();
-        for format in Format::ALL {
+        for format in Format::CHEMDRAW {
             let bytes = encode(format, &mol, None).unwrap();
             let moved = changed(format, &bytes, |doc| {
                 let node = first_node(doc);
@@ -508,7 +513,7 @@ mod tests {
     #[test]
     fn a_tag_that_cannot_be_used_is_passed_over() {
         let mol = lossless_drawing();
-        for format in Format::ALL {
+        for format in Format::CHEMDRAW {
             let bytes = encode(format, &mol, None).unwrap();
             let value = document_tag(&tree(format, &bytes), TAG).unwrap();
             assert!(
@@ -548,7 +553,7 @@ mod tests {
             assert_eq!(loaded.molecule, plain, "{path:?}");
             assert_eq!(loaded.other_objects, others, "{path:?}");
             // Saved here unedited, it comes back the same, the hidden objects too.
-            for out in Format::ALL {
+            for out in Format::CHEMDRAW {
                 let saved = encode(out, &loaded.molecule, Some(&loaded.original)).unwrap();
                 let back = decode(out, &saved).unwrap();
                 assert_eq!(back.molecule, loaded.molecule, "{path:?} as {out:?}");

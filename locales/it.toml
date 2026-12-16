@@ -21,8 +21,13 @@ opened_summary = "Aperto: {name} ({summary})"
 opened_first_record = { one = " (solo la prima di {n} struttura)", other = " (solo la prima di {n} strutture)" }
 opened_flat = ". Le coordinate sono piane: crea il modello 3D con “Genera 3D da 2D”"
 opened_projected = ". Il layout 2D è una proiezione delle coordinate 3D (usa “Riordina” per sistemarlo)"
-opened_save_note = ". Per salvare, usa “Salva con nome…” in CDX/CDXML"
+opened_save_note = ". Per salvare, usa “Salva con nome…” in un nuovo file"
 saved = "Salvato: {name}"
+saved_left_out = "Salvato: {name}. Questo file non contiene {items}; salva come .odchem per conservare tutto"
+left_out_model3d = "il modello 3D"
+left_out_assembly = "l'assemblaggio"
+left_out_conformers = "i risultati della ricerca conformazionale"
+left_out_scan = "la scansione dei parametri"
 save_failed = "Impossibile salvare: {error}"
 export_failed = "Impossibile esportare: {error}"
 exported = "Esportato in {path}"
@@ -253,6 +258,20 @@ unreadable = "Impossibile leggere il file come {format}"
 empty = "Nessuna struttura disegnata"
 export_failed = "Impossibile esportare in {format}"
 brackets = "{format} non può rappresentare le parentesi (unità ripetitive, gruppi multipli), quindi il disegno non può essere esportato. Rimuovi le parentesi o salva come CDX/CDXML"
+
+[io.format]
+package = "Documento Open DrawChemistry"
+
+[io.package]
+not_zip = "Non è un documento Open DrawChemistry (non è un archivio ZIP)"
+damaged = "Il file è danneggiato ({detail})"
+no_manifest = "Questo file ZIP non è un documento Open DrawChemistry (manca manifest.json)"
+bad_manifest = "Impossibile leggere il manifest.json del file ({detail})"
+other_format = "è per “{format}”, non per Open DrawChemistry"
+newer = "Questo file è stato salvato da una versione più recente dell’app ({app}, formato {version}; questa versione legge fino a {supported}). Aggiorna l’app per aprirlo"
+missing_part = "Nel file manca {part}"
+bad_part = "Impossibile leggere {part} nel file ({detail})"
+too_large = "{part} nel file è troppo grande per essere letto"
 
 [io.summary]
 editable = "Modificabili: {items}"
