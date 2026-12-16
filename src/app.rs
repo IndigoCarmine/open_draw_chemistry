@@ -3622,7 +3622,6 @@ mod tests {
     /// change a label, are greyed out with only labels selected.
     #[test]
     fn bold_and_italic_style_the_selected_labels_and_texts() {
-        use chembuider_rs::LabelStyle;
         use chembuider_rs::molecule::smiles::to_smiles;
         use egui::accesskit::Toggled;
 
@@ -3652,11 +3651,8 @@ mod tests {
 
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| h.click(bold, show));
         assert_eq!(
-            style_of_o(&app),
-            LabelStyle {
-                bold: true,
-                italic: false
-            }
+            (style_of_o(&app).bold, style_of_o(&app).italic),
+            (true, false)
         );
         assert_eq!(app.docs[0].editor.undo_stack.len(), 1);
         on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
@@ -3683,11 +3679,8 @@ mod tests {
         });
         assert_eq!(page_text(&app, text), "//phenol//");
         assert_eq!(
-            style_of_o(&app),
-            LabelStyle {
-                bold: false,
-                italic: true
-            }
+            (style_of_o(&app).bold, style_of_o(&app).italic),
+            (false, true)
         );
         assert_eq!(to_smiles(&app.docs[0].editor.molecule), smiles);
 
@@ -3770,7 +3763,6 @@ mod tests {
     /// drawing.
     #[test]
     fn ctrl_b_and_ctrl_i_toggle_as_the_buttons_do() {
-        use chembuider_rs::LabelStyle;
         use egui::{Key, Modifiers};
 
         let mut app = app_with_one_untitled();
@@ -3788,28 +3780,19 @@ mod tests {
 
         format_key(&mut app, Key::B, Modifiers::COMMAND);
         assert_eq!(
-            style_of_o(&app),
-            LabelStyle {
-                bold: true,
-                italic: false
-            }
+            (style_of_o(&app).bold, style_of_o(&app).italic),
+            (true, false)
         );
         assert_eq!(page_text(&app, text), "**phenol**");
         format_key(&mut app, Key::I, Modifiers::COMMAND);
         assert_eq!(
-            style_of_o(&app),
-            LabelStyle {
-                bold: true,
-                italic: true
-            }
+            (style_of_o(&app).bold, style_of_o(&app).italic),
+            (true, true)
         );
         format_key(&mut app, Key::B, Modifiers::COMMAND);
         assert_eq!(
-            style_of_o(&app),
-            LabelStyle {
-                bold: false,
-                italic: true
-            }
+            (style_of_o(&app).bold, style_of_o(&app).italic),
+            (false, true)
         );
         assert_eq!(page_text(&app, text), "//phenol//");
         assert_eq!(app.docs[0].editor.undo_stack.len(), 3);
@@ -3820,11 +3803,8 @@ mod tests {
         app.view = ViewMode::ThreeD;
         format_key(&mut app, Key::I, Modifiers::COMMAND);
         assert_eq!(
-            style_of_o(&app),
-            LabelStyle {
-                bold: false,
-                italic: true
-            }
+            (style_of_o(&app).bold, style_of_o(&app).italic),
+            (false, true)
         );
         app.view = ViewMode::TwoD;
 

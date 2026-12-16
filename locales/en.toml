@@ -1579,6 +1579,8 @@ selection = "Selected characters"
 # What the format bar applies to: the whole text of the open text box.
 whole_text = "Whole text"
 selected_texts = { one = "{n} selected text", other = "{n} selected texts" }
+# What the format bar applies to with atoms selected: their labels (with or after the selected texts).
+selected_labels = { one = "{n} selected atom label", other = "{n} selected atom labels" }
 
 [text_format.font]
 default = "Default font"
