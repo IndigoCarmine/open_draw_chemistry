@@ -1570,7 +1570,7 @@ bold = "Bold"
 italic = "Italic"
 subscript = "Subscript"
 superscript = "Superscript"
-symbol_tip = "Symbol font (ChemDraw's Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+symbol_tip = "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
 # Why sub-, superscript and Symbol are greyed out with only atoms' labels selected.
 not_for_labels = "Applies to texts only: atom labels keep the scripts of their formula"
 
@@ -1645,7 +1645,7 @@ text_color = "Text color"
 text_color_hint = "For the selected atom labels and texts"
 default_color = "Default color"
 line_width = "Line width"
-line_width_hint = "For the selected bonds, in points (ChemDraw's standard is 0.6 pt)"
+line_width_hint = "For the selected bonds, in points (the default is 0.6 pt)"
 default_width = "Default width"
 shadow = "Shadow"
 # What a shadow applies to, shown at the top of the shadow submenu.
