@@ -750,6 +750,119 @@ mod tests {
         }
     }
 
+    /// A copy of the 3D view with the outline on, drawn on the GPU as Copy draws it: Word gets
+    /// the rim in every picture it may show — the alpha-blended EMF, the opaque one its
+    /// Windows metafile is made from, the DIB — and the embedded object keeps the outline in
+    /// its look, so it is drawn again with it after an edit.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn a_3d_copys_pictures_keep_the_outline() {
+        use crate::ui::viewport3d::tests::{headless_render_state, rim_pixels};
+        use crate::ui::viewport3d::{Style3d, Viewport3d};
+        use windows::Win32::Foundation::RECT;
+        use windows::Win32::Graphics::Gdi::{
+            BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection,
+            DIB_RGB_COLORS, DeleteDC, DeleteObject, GdiFlush, PlayEnhMetaFile, SelectObject,
+        };
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        unsafe { OleInitialize(None) }.unwrap();
+        let model = crate::ole_server::model3d::tests::ethanol();
+        let look = model3d::Look3d {
+            style: Style3d::BallAndStick,
+            outline: true,
+            ..model3d::Look3d::default()
+        };
+        let picture = Viewport3d::render_picture(&render_state, &model, &look).unwrap();
+        let source = Object3d::new(&model, look, Some(&picture)).unwrap();
+        let pixels = source.pixels().unwrap();
+        let rim = rim_pixels(&pixels.rgba);
+        assert!(rim > 500, "{rim}");
+        // Dark in blue, green and red, whatever GDI leaves in the alpha byte.
+        let dark = |bgra: &[u8]| {
+            bgra.as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|p| p[0].max(p[1]).max(p[2]) < 20)
+                .count()
+        };
+        let (w, h) = (pixels.width as i32, pixels.height as i32);
+        // `emf` played onto white at the picture's size, as BGRA from the top row.
+        let play = |emf: HENHMETAFILE| unsafe {
+            let dc = CreateCompatibleDC(None);
+            let info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: w,
+                    biHeight: -h,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let mut bits = std::ptr::null_mut();
+            let bitmap =
+                CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
+            let old = SelectObject(dc, bitmap.into());
+            let len = (w * h * 4) as usize;
+            std::ptr::write_bytes(bits.cast::<u8>(), 255, len);
+            let frame = RECT {
+                left: 0,
+                top: 0,
+                right: w,
+                bottom: h,
+            };
+            assert!(PlayEnhMetaFile(dc, emf, &frame).as_bool());
+            let _ = GdiFlush();
+            let out = std::slice::from_raw_parts(bits.cast::<u8>(), len).to_vec();
+            SelectObject(dc, old);
+            let _ = DeleteObject(bitmap.into());
+            let _ = DeleteDC(dc);
+            out
+        };
+        let data = DataObject::new_3d(&source).unwrap();
+        for (name, emf) in [
+            ("alpha EMF", data.emf().unwrap()),
+            ("opaque EMF", data.metafile_emf().unwrap()),
+        ] {
+            // Played back the bitmap is stretched to the frame and back (a pixel more or less,
+            // smoothed in the opaque one), which thins the rim a little.
+            let shown = dark(&play(emf));
+            assert!(shown * 4 >= rim * 3, "{name}: {shown} of {rim}");
+        }
+
+        let object: IDataObject = data.into();
+        let request = |format: u16, tymed: i32| FORMATETC {
+            cfFormat: format,
+            ptd: std::ptr::null_mut(),
+            dwAspect: DVASPECT_CONTENT.0,
+            lindex: -1,
+            tymed: tymed as u32,
+        };
+        unsafe {
+            let mut medium = object.GetData(&request(CF_DIB, TYMED_HGLOBAL.0)).unwrap();
+            let g = medium.u.hGlobal;
+            let p = GlobalLock(g).cast::<u8>();
+            let dib = std::slice::from_raw_parts(p, 40 + (w * h * 4) as usize);
+            let shown = rim_pixels(&dib[40..]);
+            assert!(shown * 10 >= rim * 9, "DIB: {shown} of {rim}");
+            let _ = GlobalUnlock(g);
+            ReleaseStgMedium(&mut medium);
+
+            let format = format_of(&object, "Embed Source");
+            let mut medium = object.GetData(&format).unwrap();
+            let storage = medium.u.pstg.as_ref().unwrap().clone();
+            let back = crate::ole_server::com::read_object_3d(&storage).unwrap();
+            assert!(back.look.outline, "the embedded object keeps the outline");
+            drop(storage);
+            ReleaseStgMedium(&mut medium);
+        }
+    }
+
     #[test]
     fn a_3d_copy_needs_a_picture() {
         unsafe { OleInitialize(None) }.unwrap();

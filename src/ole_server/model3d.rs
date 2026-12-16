@@ -7,8 +7,8 @@
 //!
 //! - [`CONTENTS`]: the model as Tripos MOL2 (UTF-8): coordinates, atom types, bonds. The
 //!   native data, written and read by molecule_optimizer_rs as the 3D export and open do.
-//! - [`VIEW_STREAM`]: how the model was shown, as JSON ([`Look3d`]): the style, the camera,
-//!   the view's size and the picture's size on the page. Kept apart from the MOL2 so the
+//! - [`VIEW_STREAM`]: how the model was shown, as JSON ([`Look3d`]): the style, the outline,
+//!   the camera, the view's size and the picture's size on the page. Kept apart from the MOL2 so the
 //!   MOL2 stays a plain file any program reads.
 //! - [`PICTURE_STREAM`]: the picture as a PNG with a transparent background. The server hands
 //!   out the container's presentation from it (an EMF with an alpha-blended bitmap, see
@@ -51,6 +51,9 @@ pub struct Look3d {
     /// The layout of this record; raised when it changes incompatibly.
     pub version: u32,
     pub style: Style3d,
+    /// The atoms are rimmed, as the 3D view's 輪郭線 draws them. Absent from the objects
+    /// written before it was kept (their pictures have no rim), which so load without one.
+    pub outline: bool,
     /// `None` frames the model as a newly loaded one is.
     pub camera: Option<CameraState>,
     /// The view's size in points when the picture was taken (its aspect is the camera's).
@@ -64,6 +67,7 @@ impl Default for Look3d {
         Self {
             version: 1,
             style: Style3d::default(),
+            outline: false,
             camera: None,
             view_points: [480.0, 360.0],
             extent: [5080, 3810],
@@ -72,10 +76,17 @@ impl Default for Look3d {
 }
 
 impl Look3d {
-    /// The look of a view showing `style` from `camera`, `points` large.
-    pub fn of_view(style: Style3d, camera: Option<CameraState>, points: [f32; 2]) -> Self {
+    /// The look of a view showing `style` (rimmed with `outline`) from `camera`, `points`
+    /// large.
+    pub fn of_view(
+        style: Style3d,
+        outline: bool,
+        camera: Option<CameraState>,
+        points: [f32; 2],
+    ) -> Self {
         let mut look = Self {
             style,
+            outline,
             camera,
             ..Self::default()
         };
@@ -85,9 +96,9 @@ impl Look3d {
         look
     }
 
-    /// Whether `other` shows the model differently: another style, or the camera elsewhere
-    /// by more than rounding. The view's size and the picture's do not count (they follow the
-    /// window).
+    /// Whether `other` shows the model differently: another style or outline, or the camera
+    /// elsewhere by more than rounding. The view's size and the picture's do not count (they
+    /// follow the window).
     pub fn differs_visibly(&self, other: &Look3d) -> bool {
         let near = |a: f32, b: f32| (a - b).abs() <= 1e-4 * (1.0 + a.abs().max(b.abs()));
         let same_camera = match (&self.camera, &other.camera) {
@@ -105,7 +116,7 @@ impl Look3d {
             }
             _ => false,
         };
-        self.style != other.style || !same_camera
+        self.style != other.style || self.outline != other.outline || !same_camera
     }
 
     /// The pixels a point spans when the view is drawn for a picture: [`PX_PER_POINT`], less
@@ -473,6 +484,7 @@ pub(crate) mod tests {
     fn the_streams_round_trip_the_look_and_the_picture() {
         let look = Look3d {
             style: Style3d::Spheres,
+            outline: true,
             camera: Some(CameraState {
                 center: [0.1, -0.2, 0.3],
                 rotation: [0.9, 0.1, 0.3, -0.2],
@@ -495,12 +507,35 @@ pub(crate) mod tests {
         let back = Object3d::from_streams(read).unwrap();
         assert_eq!(back, object);
         assert_eq!(back.look.style, Style3d::Spheres);
+        assert!(back.look.outline, "the outline is kept");
         assert_eq!(back.look.camera, look.camera);
 
         // The JSON is readable as such (a version and the style by name).
         let json = String::from_utf8(read(VIEW_STREAM).unwrap()).unwrap();
         assert!(json.contains("\"style\": \"Spheres\""), "{json}");
+        assert!(json.contains("\"outline\": true"), "{json}");
         assert!(json.contains("\"version\": 1"), "{json}");
+    }
+
+    /// An object written before the outline was kept loads with its look whole and no rim
+    /// (its picture has none).
+    #[test]
+    fn a_look_written_without_the_outline_loads_without_one() {
+        let mol2 = Object3d::new(&ethanol(), Look3d::default(), None)
+            .unwrap()
+            .mol2;
+        let old = br#"{"version": 1, "style": "Spheres", "camera": null,
+            "view_points": [640.0, 400.0], "extent": [4000, 3000]}"#;
+        let read = |name: &str| match name {
+            CONTENTS => Some(mol2.clone().into_bytes()),
+            VIEW_STREAM => Some(old.to_vec()),
+            _ => None,
+        };
+        let look = Object3d::from_streams(read).unwrap().look;
+        assert_eq!(look.style, Style3d::Spheres);
+        assert_eq!(look.view_points, [640.0, 400.0]);
+        assert_eq!(look.extent, [4000, 3000]);
+        assert!(!look.outline);
     }
 
     #[test]
@@ -591,13 +626,13 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn only_the_style_and_a_moved_camera_change_the_look() {
+    fn only_the_style_the_outline_and_a_moved_camera_change_the_look() {
         let camera = CameraState {
             center: [0.1, 0.2, 0.3],
             rotation: [0.6, 0.0, 0.8, 0.0],
             radius: 3.0,
         };
-        let look = Look3d::of_view(Style3d::BallAndStick, Some(camera), [400.0, 300.0]);
+        let look = Look3d::of_view(Style3d::BallAndStick, true, Some(camera), [400.0, 300.0]);
         let mut other = look.clone();
         other.view_points = [800.0, 600.0];
         other.extent = [1, 1];
@@ -617,6 +652,9 @@ pub(crate) mod tests {
         let mut styled = look.clone();
         styled.style = Style3d::Spheres;
         assert!(look.differs_visibly(&styled));
+        let mut plain = look.clone();
+        plain.outline = false;
+        assert!(look.differs_visibly(&plain), "the outline shows");
     }
 
     #[test]
@@ -643,12 +681,12 @@ pub(crate) mod tests {
 
     #[test]
     fn a_view_too_large_is_drawn_at_fewer_pixels_a_point() {
-        let small = Look3d::of_view(Style3d::Wireframe, None, [400.0, 300.0]);
+        let small = Look3d::of_view(Style3d::Wireframe, false, None, [400.0, 300.0]);
         assert_eq!(small.picture_px_per_point(), PX_PER_POINT);
-        let large = Look3d::of_view(Style3d::Wireframe, None, [1600.0, 900.0]);
+        let large = Look3d::of_view(Style3d::Wireframe, false, None, [1600.0, 900.0]);
         assert_eq!(large.picture_px_per_point(), 1.0);
         // A size that is no size keeps the default.
-        let odd = Look3d::of_view(Style3d::Wireframe, None, [f32::NAN, 0.0]);
+        let odd = Look3d::of_view(Style3d::Wireframe, false, None, [f32::NAN, 0.0]);
         assert_eq!(odd.view_points, Look3d::default().view_points);
     }
 }

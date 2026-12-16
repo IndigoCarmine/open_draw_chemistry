@@ -500,30 +500,32 @@ impl OpenDrawApp {
             self.status = t!("three_d.error.no_gpu").to_owned();
             return;
         };
+        let look = self.shown_look_3d();
+        let copied = ui::viewport3d::Viewport3d::render_picture(render_state, model, &look)
+            .and_then(|picture| {
+                crate::ole_server::model3d::Object3d::new(model, look, Some(&picture))
+                    .map_err(|e| e.to_string())
+            })
+            .and_then(|object| crate::ole::copy_3d(&object, ctx));
+        self.status = match copied {
+            Ok(message) => message.to_owned(),
+            Err(e) => t!("app.status.copy_failed", error = e),
+        };
+    }
+
+    /// The look of the 3D view as it is shown: its style, outline and camera, and its size.
+    fn shown_look_3d(&self) -> crate::ole_server::model3d::Look3d {
         // The camera only when the viewer is showing this model (it frames it otherwise).
         let (camera, points) = match self.view3d.camera() {
             Some((camera, points)) if self.view.is_3d() => (Some(camera), [points.x, points.y]),
             _ => (None, [0.0, 0.0]),
         };
-        let look = crate::ole_server::model3d::Look3d::of_view(self.view3d.style, camera, points);
-        let [w, h] = look.view_points;
-        let copied = ui::viewport3d::Viewport3d::render_picture(
-            render_state,
-            model,
-            look.style,
-            look.camera.as_ref(),
-            egui::vec2(w, h),
-            look.picture_px_per_point(),
+        crate::ole_server::model3d::Look3d::of_view(
+            self.view3d.style,
+            self.view3d.outline,
+            camera,
+            points,
         )
-        .and_then(|picture| {
-            crate::ole_server::model3d::Object3d::new(model, look, Some(&picture))
-                .map_err(|e| e.to_string())
-        })
-        .and_then(|object| crate::ole::copy_3d(&object, ctx));
-        self.status = match copied {
-            Ok(message) => message.to_owned(),
-            Err(e) => t!("app.status.copy_failed", error = e),
-        };
     }
 
     /// Ask where to save `view` (the 3D view or the assembly) as a transparent PNG. The
@@ -3948,6 +3950,22 @@ mod tests {
         let before = (app.view3d.outline, app.assembly_view.outline);
         app.run(&ctx, Command::SetOutline(!before.0));
         assert_eq!((app.view3d.outline, app.assembly_view.outline), before);
+    }
+
+    /// The 3D view's copy is drawn and embedded with the look on screen: its style and its
+    /// outline (the assembly view's own setting does not count).
+    #[test]
+    fn the_3d_copy_takes_the_views_style_and_outline() {
+        use crate::ui::viewport3d::Style3d;
+        let mut app = app_with_one_untitled();
+        app.view = ViewMode::ThreeD;
+        for (style, outline) in [(Style3d::Spheres, true), (Style3d::BallAndStick, false)] {
+            app.view3d.style = style;
+            app.view3d.outline = outline;
+            app.assembly_view.outline = !outline;
+            let look = app.shown_look_3d();
+            assert_eq!((look.style, look.outline), (style, outline));
+        }
     }
 
     /// The 3D toolbar's 配座を保ったまま2Dへ: greyed out with the reason as its tip, as the right
