@@ -653,6 +653,7 @@ mod tests {
         doc.editor.zoom = 1.75;
         doc.editor.pan = egui::vec2(-120.5, 42.25);
         doc.view = ViewMode::Assembly;
+        let before = doc.editor.molecule.clone();
 
         let dir = temp_dir("package-round-trip");
         let path = dir.join("scheme.odchem");
@@ -662,22 +663,9 @@ mod tests {
 
         let opened =
             Document::from_package(&Config::default(), &path, package::load(&path).unwrap());
-        // The drawing is what its CDXML gives (CDXML does not keep everything; see
+        // The drawing is exactly what was saved (its CDXML carries the molecule itself; see
         // `crate::io`), with ChemDraw's hidden object still there.
-        let as_cdxml = io::decode(
-            Format::Cdxml,
-            &io::encode(Format::Cdxml, &doc.editor.molecule, doc.original.as_deref()).unwrap(),
-        )
-        .unwrap();
-        assert_eq!(opened.editor.molecule, as_cdxml.molecule);
-        assert_eq!(
-            opened.editor.molecule.atoms.len(),
-            doc.editor.molecule.atoms.len()
-        );
-        assert_eq!(
-            opened.editor.molecule.objects.len(),
-            doc.editor.molecule.objects.len()
-        );
+        assert_eq!(opened.editor.molecule, before);
         assert_eq!(opened.other_objects, doc.other_objects);
         assert_eq!(opened.assembly.design, doc.assembly.design);
         assert_eq!(opened.view, ViewMode::Assembly);
@@ -695,10 +683,12 @@ mod tests {
         assert_eq!(opened.editor.zoom, 1.75);
         assert_eq!(opened.editor.pan, egui::vec2(-120.5, 42.25));
 
-        // Saved again as CDXML, the hidden object is still ChemDraw's.
+        // Saved again as CDXML, the drawing is still exact and the hidden object still ChemDraw's.
         let cdxml = dir.join("scheme.cdxml");
         opened.save_as(&cdxml, Format::Cdxml).unwrap();
-        assert_eq!(io::load(&cdxml).unwrap().other_objects, doc.other_objects);
+        let reloaded = io::load(&cdxml).unwrap();
+        assert_eq!(reloaded.molecule, before);
+        assert_eq!(reloaded.other_objects, doc.other_objects);
         std::fs::remove_dir_all(&dir).ok();
     }
 
