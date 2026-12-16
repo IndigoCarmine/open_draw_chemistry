@@ -166,12 +166,21 @@ impl Job {
             .then_some(sources)
     }
 
-    /// Take `drawing` as what the model is of now: after its own geometry was written into the
-    /// drawing (配座を保ったまま2Dへ), the model is still the drawing's, not stale.
-    pub fn rebase(&mut self, drawing: &Molecule) {
-        if self.source.is_some() {
-            self.source = Some(part::scoped(drawing, self.scope.as_deref()));
+    /// Keep the model to the molecules it was generated from as `drawing` grows beside them
+    /// (配座を保ったまま2Dへ adds its structure next to the original): a model of the whole
+    /// drawing becomes one of the molecules the drawing had (their atoms are its
+    /// [`Job::scope`]), so molecules added since are not its own and leave it current. Call it
+    /// while the model is current, with nothing added to its own molecules.
+    pub fn keep_scope(&mut self, drawing: &Molecule) {
+        let Some(source) = &self.source else {
+            return;
+        };
+        if self.scope.is_none() {
+            let mut atoms: Scope = source.atoms.iter().map(|a| a.id).collect();
+            atoms.sort_unstable();
+            self.scope = Some(atoms);
         }
+        self.source = Some(part::scoped(drawing, self.scope.as_deref()));
     }
 
     /// The part of the drawing the model is of (`None`: all of it).

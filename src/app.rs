@@ -1083,8 +1083,9 @@ impl OpenDrawApp {
         };
     }
 
-    /// 配座を保ったまま2Dへ: the active document's 3D model, as the 3D view shows it, written into
-    /// its drawing (one undo step), and the drawing shown; or why not, in the status bar.
+    /// 配座を保ったまま2Dへ: the active document's 3D model, as the 3D view shows it, added to
+    /// its drawing as a new structure beside the original (one undo step), and the drawing shown
+    /// with it selected; or why not, in the status bar.
     fn conformation_to_2d(&mut self) {
         let axes = self.view3d.view_axes().unwrap_or_default();
         let Some(doc) = self.docs.get_mut(self.active) else {
@@ -2461,8 +2462,10 @@ mod tests {
     }
 
     /// 配座を保ったまま2Dへ from the 3D menu: offered once the model is generated (and after an
-    /// optimisation), it writes the conformation into the drawing as one undo step, shows the
-    /// drawing, and says so; the model stays current. Not offered once the drawing changes.
+    /// optimisation), it adds the conformation to the drawing as a new structure beside the
+    /// original (one undo step), shows the drawing with the new structure selected, and says
+    /// so; the original is untouched and the model stays current. Not offered once the
+    /// original changes.
     #[test]
     fn the_conformation_goes_back_into_the_drawing() {
         let _lang = crate::i18n::ScopedLanguage::new(Lang::En);
@@ -2493,8 +2496,21 @@ mod tests {
         );
         let doc = &app.docs[0];
         assert_eq!(doc.editor.undo_stack.len(), undo + 1);
-        assert!(doc.editor.molecule.atoms.iter().all(|a| a.z.is_some()));
-        assert_ne!(doc.editor.molecule, drawn);
+        for atom in &drawn.atoms {
+            assert_eq!(doc.editor.molecule.atom_by_id(atom.id), Some(atom));
+        }
+        let new: Vec<u32> = doc
+            .editor
+            .molecule
+            .atoms
+            .iter()
+            .filter(|a| drawn.atom_by_id(a.id).is_none())
+            .inspect(|a| assert!(a.z.is_some() && a.element == "C"))
+            .map(|a| a.id)
+            .collect();
+        assert_eq!(new.len(), 4);
+        assert_eq!(doc.editor.molecule.bonds.len(), 2 * drawn.bonds.len());
+        assert_eq!(doc.editor.selected_atoms, new.iter().copied().collect());
         assert!(!doc.three_d.is_stale(&doc.editor.molecule));
         assert!(app.menu_state().can_conformation_to_2d());
 

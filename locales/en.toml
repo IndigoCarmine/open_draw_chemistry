@@ -1805,14 +1805,15 @@ model_built = "Soft-core optimization done (E = {energy} {unit})"
 model_changed = "Soft-core optimization not applied: the 3D model has changed since it started"
 
 [three_d.to_2d]
-# 3D view (right-click on the background, the 3D menu, the panel): write the model's conformation,
-# as seen now, into the drawing as a structure turned in 3D (it keeps its depth).
+# 3D view (right-click on the background, the 3D menu, the panel): add the model's conformation,
+# as seen now, to the drawing as a new structure turned in 3D (it keeps its depth), beside the
+# original, which stays as it was.
 menu = "To 2D (keep conformation)"
-tip = "Write this conformation, as seen now, into the drawing: the structure becomes its projection and keeps its depth, so the 3D rotate tool (and ChemDraw) can turn it further"
+tip = "Add this conformation, as seen now, to the drawing as a new structure beside the original: it is its projection and keeps its depth, so the 3D rotate tool can turn it further"
 # Why it cannot be done now (tooltip of the greyed item, or the status bar).
 no_model = "There is no 3D model"
 running = "Wait until the 3D model is finished"
 not_from_drawing = "The 3D model was not generated from this drawing (or atoms were deleted from it): generate it from the drawing first"
 stale = "The drawing has changed since the 3D model was generated: regenerate it first"
-# Status bar after it. {atoms}: how many atoms of the drawing were placed.
-done = "The 3D conformation ({atoms} atoms) is now the drawing; turn it further with the 3D rotate tool"
+# Status bar after it. {atoms}: how many atoms the new structure has.
+done = "The 3D conformation ({atoms} atoms) was added beside the original as a new structure; turn it further with the 3D rotate tool"

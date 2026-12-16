@@ -1278,9 +1278,9 @@ model_changed = "Optimisation soft-core non appliquée : le modèle 3D a changé
 
 [three_d.to_2d]
 menu = "Vers la 2D (garder la conformation)"
-tip = "Reporter cette conformation, telle qu’on la voit, dans le dessin : la structure devient sa projection et garde sa profondeur, l’outil Rotation 3D (et ChemDraw) peut donc encore la faire pivoter"
+tip = "Ajouter cette conformation, telle qu’on la voit, au dessin comme nouvelle structure à côté de l’originale : c’est sa projection et elle garde sa profondeur, l’outil Rotation 3D peut donc encore la faire pivoter"
 no_model = "Il n’y a pas de modèle 3D"
 running = "Attendez que le modèle 3D soit terminé"
 not_from_drawing = "Le modèle 3D n’a pas été généré à partir de ce dessin (ou des atomes en ont été supprimés) : générez-le d’abord à partir du dessin"
 stale = "Le dessin a changé depuis la génération du modèle 3D : régénérez-le d’abord"
-done = "La conformation 3D ({atoms} atomes) est maintenant le dessin ; faites-la encore pivoter avec l’outil Rotation 3D"
+done = "La conformation 3D ({atoms} atomes) a été ajoutée à côté de l’originale comme nouvelle structure ; faites-la encore pivoter avec l’outil Rotation 3D"

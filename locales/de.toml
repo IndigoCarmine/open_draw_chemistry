@@ -1278,9 +1278,9 @@ model_changed = "Soft-Core-Optimierung nicht übernommen: Das 3D-Modell hat sich
 
 [three_d.to_2d]
 menu = "In 2D (Konformation beibehalten)"
-tip = "Diese Konformation, wie sie jetzt zu sehen ist, in die Zeichnung übernehmen: die Struktur wird ihre Projektion und behält ihre Tiefe, sodass das Werkzeug 3D-Drehung (und ChemDraw) sie weiterdrehen kann"
+tip = "Diese Konformation, wie sie jetzt zu sehen ist, als neue Struktur neben dem Original in die Zeichnung einfügen: sie ist ihre Projektion und behält ihre Tiefe, sodass das Werkzeug 3D-Drehung sie weiterdrehen kann"
 no_model = "Es gibt kein 3D-Modell"
 running = "Warten Sie, bis das 3D-Modell fertig ist"
 not_from_drawing = "Das 3D-Modell wurde nicht aus dieser Zeichnung erzeugt (oder Atome wurden daraus gelöscht): erzeugen Sie es zuerst aus der Zeichnung"
 stale = "Die Zeichnung wurde seit der Erzeugung des 3D-Modells geändert: erzeugen Sie es zuerst neu"
-done = "Die 3D-Konformation ({atoms} Atome) ist jetzt die Zeichnung; mit dem Werkzeug 3D-Drehung lässt sie sich weiterdrehen"
+done = "Die 3D-Konformation ({atoms} Atome) wurde als neue Struktur neben dem Original eingefügt; mit dem Werkzeug 3D-Drehung lässt sie sich weiterdrehen"
