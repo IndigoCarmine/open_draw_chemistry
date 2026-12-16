@@ -517,6 +517,58 @@ mod tests {
         assert_eq!(px, BLANK_PX);
     }
 
+    /// Pins the whole SVG of a phenol ring — alternating double bonds, a translucent ring fill,
+    /// its OH and a wedge to an NH2 — as its length and the FNV-1a of its elements, sorted
+    /// (labels come out of a `HashMap`, so their order varies from run to run), so that drawing
+    /// it from another description of the picture cannot change a single coordinate.
+    #[test]
+    fn the_svg_is_pinned() {
+        let mut mol = Molecule::default();
+        let ring: Vec<u32> = (0..6)
+            .map(|k| {
+                let a = (30.0 + 60.0 * k as f32).to_radians();
+                mol.add_atom("C".to_owned(), [1.5 * a.cos(), 1.5 * a.sin()], 0)
+            })
+            .collect();
+        for k in 0..6 {
+            let order = if k % 2 == 0 {
+                BondOrder::Double
+            } else {
+                BondOrder::Single
+            };
+            mol.add_bond(ring[k], ring[(k + 1) % 6], order);
+        }
+        mol.set_ring_fill(ring.clone(), [0, 200, 0, 128]);
+        let o = mol.add_atom("O".to_owned(), [2.6, 1.5], 0);
+        mol.add_bond(ring[0], o, BondOrder::Single);
+        let n = mol.add_atom("N".to_owned(), [-2.6, -1.5], 0);
+        let wedge = mol.add_bond(ring[3], n, BondOrder::Single);
+        mol.bond_by_id_mut(wedge).unwrap().stereo = chembuider_rs::BondStereo::WedgeUp;
+
+        let (svg, px) = svg(&mol);
+        assert!(
+            svg.contains(">O</text>") && svg.contains(">N</text>"),
+            "{svg}"
+        );
+        assert!(
+            svg.contains("<polygon"),
+            "the ring fill and the wedge: {svg}"
+        );
+        let mut elements: Vec<&str> = svg.split('<').collect();
+        elements.sort_unstable();
+        let fnv = elements
+            .concat()
+            .bytes()
+            .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
+                (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
+            });
+        assert_eq!(
+            (svg.len(), fnv, px),
+            (2817, 10_154_974_497_524_283_077, [415.2448, 234.0]),
+            "{svg}"
+        );
+    }
+
     #[test]
     fn text_is_escaped_in_the_svg() {
         let mut mol = Molecule::default();
