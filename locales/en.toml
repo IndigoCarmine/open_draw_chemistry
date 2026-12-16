@@ -1025,7 +1025,11 @@ dryer_tip = "Blow the selected atoms along a direction on the screen (every atom
 spin = "Spin"
 spin_tip = "Spin the structure about the line of sight through its centre: the atoms are thrown out from the axis, spreading the structure across the screen"
 floor = "Floor"
-floor_tip = "Drop the atoms down the screen onto a floor they cannot pass through (a one-sided harmonic wall): the structure settles on it and lies flat"
+floor_tip = "Drop the atoms onto a plate they cannot pass through (a one-sided harmonic wall). The plate is put against the molecule and stays where you put it, whatever the camera does"
+# Floor's plate in the 3D view: how to move it, and a button that puts it back against the molecule.
+plate_hint = "Drag the plate to move it, Alt+drag to turn it (also while the push runs)"
+plate_touch = "Against the atoms"
+plate_touch_tip = "Put the plate back against the atoms pushed, keeping its slant"
 # Next to the dial that sets the dryer's direction.
 direction_hint = "Direction on the screen"
 direction_tip = "Click or drag to point the dryer (in steps of 15°)"
@@ -1049,7 +1053,7 @@ undo_floor = "Floor"
 
 # Status bar messages of a push; {kind} is its kind, {error} the reason it failed.
 [three_d.push.status]
-started = "{kind}: pushing. Turn the view to change its direction, and stop when the shape suits"
+started = "{kind}: pushing. Stop when the shape suits"
 stopped = "Push stopped: the structure stays as it is (Ctrl+Z takes it back)"
 failed = "The push failed: {error}"
 

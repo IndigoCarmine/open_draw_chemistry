@@ -3,9 +3,11 @@
 //! field, live: the structure moves on screen as it goes and stays where it is when the user
 //! stops the run. The forces are [`crate::three_d::push`]'s.
 //!
-//! The push is aimed by the camera — a Dryer blows along a direction on the screen, Spin turns
-//! about the line of sight, Floor's wall lies across the screen's down — and follows it as the
-//! view is turned ([`Run::steer`]). The whole run is one undoable step.
+//! Dryer and Spin are aimed by the camera — a Dryer blows along a direction on the screen,
+//! Spin turns about the line of sight — and follow it as the view is turned ([`Run::steer`]).
+//! Floor's plate is placed in the model's space instead, against the molecule and then moved
+//! or turned by hand ([`Run::set_plate`]), wherever the camera is. The whole run is one
+//! undoable step.
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
@@ -17,7 +19,7 @@ use serde::{Deserialize, Serialize};
 use crate::assembly::place::ScreenBasis;
 use crate::three_d::edit::LiveStep;
 use crate::three_d::geom::{self, Vec3};
-use crate::three_d::push::{self as forces, Params, Pull, PushKind};
+use crate::three_d::push::{self as forces, Params, Plate, Pull, PushKind};
 use crate::three_d::{self, Constraint, ForceField, Model3d, PeriodicTorsion, Solvation};
 
 /// How a push is set up in the panel: its kind, each kind's strength, and the Dryer's
@@ -83,10 +85,10 @@ pub struct Run {
     pub kind: PushKind,
     /// The atoms pushed.
     pub pushed: Vec<usize>,
-    /// Spin's centre and Floor's: where it was when the run began.
+    /// Spin's centre: where it was when the run began.
     centre: Vec3,
-    /// How far Floor's wall is from [`Run::centre`].
-    reach: f64,
+    /// Floor's plate.
+    plate: Plate,
     params: Arc<Mutex<Params>>,
     cancel: Arc<AtomicBool>,
     receiver: Option<Receiver<Message>>,
@@ -99,7 +101,8 @@ pub struct Run {
 impl Run {
     /// Start pushing `model` as `settings` says, aimed through the camera `basis`: the atoms
     /// `selected`, or every atom when none are (refused for a Dryer, which would do nothing
-    /// then). Spin turns about the last atom `picked`, or the centre of those pushed. The
+    /// then). Spin turns about the last atom `picked`, or the centre of those pushed; Floor
+    /// drops them onto `plate`, or without one onto a plate below them on the screen. The
     /// structure relaxes under `force_field` in `solvation` with the dihedral interactions
     /// `terms`, holding `constraints`.
     #[allow(clippy::too_many_arguments)]
@@ -113,6 +116,7 @@ impl Run {
         picked: &[usize],
         settings: &Settings,
         basis: &ScreenBasis,
+        plate: Option<Plate>,
     ) -> Result<Run, String> {
         let kind = settings.kind;
         let n = model.atoms.len();
@@ -128,7 +132,7 @@ impl Run {
             return Err(three_d::Error::Unreadable.to_string());
         }
         let coords: Vec<Vec3> = model.atoms.iter().map(|a| a.pos).collect();
-        let (middle, spread) = forces::spread(&coords, &pushed);
+        let (middle, _) = forces::spread(&coords, &pushed);
         let centre = match kind {
             PushKind::Spin => picked
                 .last()
@@ -136,12 +140,13 @@ impl Run {
                 .unwrap_or(middle),
             PushKind::Dryer | PushKind::Floor => middle,
         };
-        let reach = spread + forces::WALL_GAP;
+        let plate =
+            plate.unwrap_or_else(|| Plate::touching(&coords, &pushed, geom::scale(basis.up, -1.0)));
         let mut run = Run {
             kind,
             pushed,
             centre,
-            reach,
+            plate,
             params: Arc::new(Mutex::new(Params {
                 pull: Pull::Dryer {
                     dir: [1.0, 0.0, 0.0],
@@ -184,7 +189,8 @@ impl Run {
         Ok(run)
     }
 
-    /// The push `settings` asks for, aimed through the camera `basis`.
+    /// The push `settings` asks for, aimed through the camera `basis` (Floor's plate is its
+    /// own, wherever the camera is).
     pub fn params_for(&self, basis: &ScreenBasis, settings: &Settings) -> Params {
         let pull = match self.kind {
             PushKind::Dryer => {
@@ -198,11 +204,7 @@ impl Run {
                 centre: self.centre,
                 axis: geom::unit(basis.toward_viewer).unwrap_or([0.0, 0.0, 1.0]),
             },
-            PushKind::Floor => Pull::Floor {
-                down: geom::unit(geom::scale(basis.up, -1.0)).unwrap_or([0.0, -1.0, 0.0]),
-                centre: self.centre,
-                reach: self.reach,
-            },
+            PushKind::Floor => Pull::Floor { plate: self.plate },
         };
         let strength = settings.strengths[Settings::index(self.kind)]
             .clamp(forces::MIN_STRENGTH, self.kind.max_strength());
@@ -214,6 +216,15 @@ impl Run {
     pub fn steer(&mut self, basis: &ScreenBasis, settings: &Settings) {
         let params = self.params_for(basis, settings);
         *self.params.lock().unwrap_or_else(|e| e.into_inner()) = params;
+    }
+
+    /// Move Floor's plate to `plate`: the run takes it at once.
+    pub fn set_plate(&mut self, plate: Plate) {
+        self.plate = plate;
+        let mut params = self.params.lock().unwrap_or_else(|e| e.into_inner());
+        if let Pull::Floor { .. } = params.pull {
+            params.pull = Pull::Floor { plate };
+        }
     }
 
     /// The push as it now acts.
@@ -353,6 +364,7 @@ mod tests {
             &[],
             settings,
             &front(),
+            None,
         )
         .expect("started");
         let start = std::time::Instant::now();
@@ -407,6 +419,7 @@ mod tests {
             &[],
             &Settings::default(),
             &front(),
+            None,
         );
         assert!(refused.is_err());
     }
@@ -432,12 +445,17 @@ mod tests {
         assert!(spread(&after));
     }
 
-    /// Floor drops the structure down the screen onto the wall, which it does not go through.
+    /// Floor drops the structure onto its plate, put a little below it, which it does not go
+    /// through; the plate stays where it was put whichever way the camera turns, and moves
+    /// when moved by hand.
     #[test]
-    fn floor_drops_the_structure_onto_the_wall() {
+    fn floor_drops_the_structure_onto_its_plate() {
         let model = pentane();
         let before: Vec<Vec3> = model.atoms.iter().map(|a| a.pos).collect();
-        let settings = settings(PushKind::Floor, 20.0, 0.0);
+        let all: Vec<usize> = (0..before.len()).collect();
+        // Slanted, and 1.5 Å clear of the molecule.
+        let normal = geom::unit([0.3, -1.0, 0.2]).unwrap();
+        let plate = Plate::touching(&before, &[], normal).moved(geom::scale(normal, 1.5));
         let mut run = Run::start(
             &model,
             ForceField::Uff,
@@ -446,32 +464,66 @@ mod tests {
             Vec::new(),
             &[],
             &[],
-            &settings,
+            &settings(PushKind::Floor, 20.0, 0.0),
             &front(),
+            Some(plate),
         )
         .expect("started");
-        let Some((point, down)) = run.params().pull.wall() else {
-            panic!("a wall");
+        assert_eq!(run.params().pull, Pull::Floor { plate });
+        let turned = ScreenBasis {
+            right: [0.0, 0.0, -1.0],
+            toward_viewer: [1.0, 0.0, 0.0],
+            ..front()
         };
-        assert_eq!(down, [0.0, -1.0, 0.0]);
-        let all: Vec<usize> = (0..before.len()).collect();
-        let fallen = |coords: &[Vec3]| mean(coords, &all)[1] < mean(&before, &all)[1] - 0.5;
+        run.steer(&turned, &settings(PushKind::Floor, 20.0, 0.0));
+        assert_eq!(run.params().pull, Pull::Floor { plate });
+        let along = |coords: &[Vec3]| geom::dot(mean(coords, &all), normal);
+        let fallen = |coords: &[Vec3]| along(coords) > along(&before) + 1.0;
         let start = std::time::Instant::now();
         while start.elapsed() < Duration::from_secs(10)
             && !run.poll().coords.as_deref().is_some_and(fallen)
         {
             std::thread::sleep(Duration::from_millis(10));
         }
-        // Let it settle on the wall a while.
+        // Let it settle on the plate a while.
         std::thread::sleep(Duration::from_millis(300));
+        let moved = plate.moved([0.0, 0.0, 1.0]);
+        run.set_plate(moved);
+        assert_eq!(run.params().pull, Pull::Floor { plate: moved });
         let after = run.finish().coords.expect("the structure");
         assert!(fallen(&after));
         // No atom deeper into the wall than the push can press it.
         let deepest = after
             .iter()
-            .map(|p| geom::dot(geom::sub(*p, point), down))
+            .map(|p| geom::dot(geom::sub(*p, plate.point), normal))
             .fold(f64::NEG_INFINITY, f64::max);
         assert!(deepest < 0.6, "{deepest} Å into the wall");
+    }
+
+    /// Without a plate given, Floor's plate is put against the atoms, below them on the
+    /// screen.
+    #[test]
+    fn floor_without_a_plate_puts_one_against_the_atoms() {
+        let model = pentane();
+        let coords: Vec<Vec3> = model.atoms.iter().map(|a| a.pos).collect();
+        let mut run = Run::start(
+            &model,
+            ForceField::Uff,
+            Solvation::default(),
+            Vec::new(),
+            Vec::new(),
+            &[],
+            &[],
+            &settings(PushKind::Floor, 5.0, 0.0),
+            &front(),
+            None,
+        )
+        .expect("started");
+        let Pull::Floor { plate } = run.params().pull else {
+            panic!("a plate");
+        };
+        assert_eq!(plate, Plate::touching(&coords, &[], [0.0, -1.0, 0.0]));
+        run.finish();
     }
 
     /// The push turns with the camera.
@@ -488,6 +540,7 @@ mod tests {
             &[],
             &settings(PushKind::Dryer, 5.0, 0.0),
             &front(),
+            None,
         )
         .expect("started");
         assert!(matches!(run.params().pull, Pull::Dryer { dir } if dir == [1.0, 0.0, 0.0]));

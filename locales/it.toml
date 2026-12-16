@@ -706,7 +706,10 @@ dryer_tip = "Soffia gli atomi selezionati lungo una direzione dello schermo (ste
 spin = "Rotazione"
 spin_tip = "Fa ruotare la struttura attorno alla linea di vista che passa per il centro: gli atomi vengono lanciati lontano dall'asse e la struttura si allarga nel piano dello schermo"
 floor = "Pavimento"
-floor_tip = "Fa cadere gli atomi verso il basso dello schermo su un pavimento che non possono attraversare (una parete armonica da un solo lato): la struttura vi si posa e si appiattisce"
+floor_tip = "Fa cadere gli atomi su una piastra che non possono attraversare (una parete armonica da un solo lato). La piastra è posta contro la molecola e resta dove la metti, qualunque sia la fotocamera"
+plate_hint = "Trascina la piastra per spostarla, Alt+trascina per ruotarla (anche mentre agisce)"
+plate_touch = "Contro gli atomi"
+plate_touch_tip = "Rimetti la piastra contro gli atomi spinti, con la stessa inclinazione"
 direction_hint = "Direzione sullo schermo"
 direction_tip = "Fai clic o trascina per orientare il soffio (a passi di 15°)"
 strength = "Intensità"
@@ -725,7 +728,7 @@ undo_spin = "Rotazione"
 undo_floor = "Pavimento"
 
 [three_d.push.status]
-started = "{kind}: spinta in corso. Ruota la vista per cambiare direzione e ferma quando la forma va bene"
+started = "{kind}: spinta in corso. Ferma quando la forma va bene"
 stopped = "Spinta fermata: la struttura resta com'è (Ctrl+Z la ripristina)"
 failed = "La spinta non è riuscita: {error}"
 

@@ -720,7 +720,10 @@ dryer_tip = "沿屏幕上的方向吹动所选原子（每个原子加速度相�
 spin = "旋转"
 spin_tip = "绕通过中心的视线方向轴旋转结构：原子被甩离轴线，结构在屏幕平面内展开"
 floor = "地面"
-floor_tip = "让原子沿屏幕向下落到无法穿过的地面（单侧谐振子壁）上：结构在其上平铺并稳定下来"
+floor_tip = "让原子落到无法穿过的板上（单侧谐振子壁）。板贴着分子放置，并停留在你放的位置，与相机无关"
+plate_hint = "拖动板可移动，Alt+拖动可旋转（运行中也可以）"
+plate_touch = "贴住原子"
+plate_touch_tip = "保持倾斜，把板放回到贴住受力原子的位置"
 direction_hint = "屏幕上的方向"
 direction_tip = "单击或拖动以设定方向（以 15° 为步长）"
 strength = "强度"
@@ -739,7 +742,7 @@ undo_spin = "旋转"
 undo_floor = "地面"
 
 [three_d.push.status]
-started = "{kind}：正在施加外力。旋转视图可改变方向，形状合适时请停止"
+started = "{kind}：正在施加外力。形状合适时请停止"
 stopped = "已停止外力：结构保持当前形状（Ctrl+Z 可还原）"
 failed = "外力优化失败：{error}"
 

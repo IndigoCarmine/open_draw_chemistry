@@ -703,7 +703,10 @@ dryer_tip = "Bläst die ausgewählten Atome in eine Richtung auf dem Bildschirm 
 spin = "Drehen"
 spin_tip = "Dreht die Struktur um die Blickachse durch ihre Mitte: Die Atome werden von der Achse weggeschleudert, die Struktur breitet sich in der Bildebene aus"
 floor = "Boden"
-floor_tip = "Lässt die Atome auf dem Bildschirm nach unten auf einen Boden fallen, den sie nicht durchdringen (eine einseitige harmonische Wand): Die Struktur legt sich flach darauf"
+floor_tip = "Lässt die Atome auf eine Platte fallen, die sie nicht durchdringen (eine einseitige harmonische Wand). Die Platte wird an das Molekül gelegt und bleibt, wo Sie sie hinlegen, gleich wie die Kamera steht"
+plate_hint = "Platte ziehen zum Verschieben, Alt+Ziehen zum Drehen (auch während des Laufs)"
+plate_touch = "An die Atome"
+plate_touch_tip = "Die Platte wieder an die geschobenen Atome legen, die Neigung bleibt"
 direction_hint = "Richtung auf dem Bildschirm"
 direction_tip = "Klicken oder ziehen, um den Föhn auszurichten (in 15°-Schritten)"
 strength = "Stärke"
@@ -722,7 +725,7 @@ undo_spin = "Drehen"
 undo_floor = "Boden"
 
 [three_d.push.status]
-started = "{kind}: Schieben läuft. Drehen Sie die Ansicht, um die Richtung zu ändern, und halten Sie an, wenn die Form passt"
+started = "{kind}: Schieben läuft. Halten Sie an, wenn die Form passt"
 stopped = "Schieben angehalten: Die Struktur bleibt, wie sie ist (Strg+Z stellt sie wieder her)"
 failed = "Das Schieben ist fehlgeschlagen: {error}"
 

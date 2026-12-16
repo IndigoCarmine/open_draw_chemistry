@@ -9,8 +9,9 @@
 //!   would blow it: `F = m/m_C · s · dir`.
 //! - **Spin** — the structure spins about an axis through `centre`: each pushed atom is thrown
 //!   out at right angles to the axis, `F = m/m_C · s · r⊥` (r⊥ its offset from the axis).
-//! - **Floor** — the pushed atoms fall along `down` onto a wall across it, which they cannot
-//!   go through: the wall is a one-sided harmonic potential, `½ k (depth past it)²`.
+//! - **Floor** — the pushed atoms fall onto a plate ([`Plate`]), a plane placed in the model's
+//!   space, along its normal, and cannot go through it: the plate is a one-sided harmonic
+//!   wall, `½ k (depth past it)²`.
 //!
 //! The force on an atom grows with its mass (`m_C` is carbon's), so the push is an
 //! acceleration, the same for every atom, and the strength `s` is the force on a carbon: in
@@ -31,8 +32,10 @@ pub const CARBON_MASS: f64 = 12.011;
 /// strongest push sinks about `MAX_STRENGTH / WALL_FORCE` Å into it.
 pub const WALL_FORCE: f64 = 100.0;
 
-/// How far beyond the pushed atoms the Floor wall is put (Å), so it starts clear of them.
-pub const WALL_GAP: f64 = 1.0;
+/// How far a Floor plate reaches beyond the atoms it is put against (Å), as drawn.
+const PLATE_MARGIN: f64 = 2.0;
+/// The smallest half-side of a Floor plate as drawn (Å).
+const PLATE_MIN_HALF: f64 = 3.0;
 
 /// The strongest push of each kind: at most a few times what a bond bends under, so the
 /// structure is bent, not torn apart.
@@ -109,12 +112,8 @@ pub enum Pull {
     Dryer { dir: Vec3 },
     /// Out from the axis through `centre` along `axis` (a unit vector).
     Spin { centre: Vec3, axis: Vec3 },
-    /// Along `down` (a unit vector) onto the wall across it at `reach` from `centre`.
-    Floor {
-        down: Vec3,
-        centre: Vec3,
-        reach: f64,
-    },
+    /// Onto `plate`, along its normal.
+    Floor { plate: Plate },
 }
 
 impl Pull {
@@ -126,16 +125,95 @@ impl Pull {
         }
     }
 
-    /// A point on the Floor wall, and its normal (pointing down, into the wall).
+    /// A point on the Floor wall, and its normal (pointing into the wall).
     pub fn wall(&self) -> Option<(Vec3, Vec3)> {
         match *self {
-            Pull::Floor {
-                down,
-                centre,
-                reach,
-            } => Some((geom::add(centre, geom::scale(down, reach)), down)),
+            Pull::Floor { plate } => Some((plate.point, plate.normal)),
             _ => None,
         }
+    }
+}
+
+/// Floor's plate: a plane in the model's space, put against the molecule and moved or turned
+/// from there by hand, which the pushed atoms fall onto and cannot pass. It does not follow
+/// the camera.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Plate {
+    /// A point on the plane: the middle of the plate as drawn.
+    pub point: Vec3,
+    /// The plane's unit normal, pointing into the wall: the way the atoms fall.
+    pub normal: Vec3,
+    /// Half the side of the square drawn for it (Å); the wall itself is the whole plane.
+    pub half_side: f64,
+}
+
+impl Plate {
+    /// The plate across `normal` (a unit vector) that the atoms `atoms` at `coords` (all of
+    /// them when it is empty) lie against: it touches the one furthest along `normal`, and is
+    /// drawn under the middle of them.
+    pub fn touching(coords: &[Vec3], atoms: &[usize], normal: Vec3) -> Plate {
+        let normal = geom::unit(normal).unwrap_or([0.0, -1.0, 0.0]);
+        let (centre, reach) = spread(coords, atoms);
+        let listed: Vec<Vec3> = if atoms.is_empty() {
+            coords.to_vec()
+        } else {
+            atoms
+                .iter()
+                .filter_map(|&i| coords.get(i).copied())
+                .collect()
+        };
+        let depth = listed
+            .iter()
+            .map(|&p| geom::dot(geom::sub(p, centre), normal))
+            .fold(0.0, f64::max);
+        Plate {
+            point: geom::add(centre, geom::scale(normal, depth)),
+            normal,
+            half_side: (reach + PLATE_MARGIN).max(PLATE_MIN_HALF),
+        }
+    }
+
+    /// The same plate put back against the atoms `atoms` at `coords`, keeping its slant.
+    pub fn against(&self, coords: &[Vec3], atoms: &[usize]) -> Plate {
+        Plate::touching(coords, atoms, self.normal)
+    }
+
+    /// The plate moved by `by` (Å).
+    pub fn moved(&self, by: Vec3) -> Plate {
+        Plate {
+            point: geom::add(self.point, by),
+            ..*self
+        }
+    }
+
+    /// The plate turned about its middle by `rotation` (a rotation matrix, by rows).
+    pub fn turned(&self, rotation: [Vec3; 3]) -> Plate {
+        let normal = rotation.map(|row| geom::dot(row, self.normal));
+        Plate {
+            normal: geom::unit(normal).unwrap_or(self.normal),
+            ..*self
+        }
+    }
+
+    /// The corners of the square drawn for it, in order round it.
+    pub fn corners(&self) -> [Vec3; 4] {
+        let n = self.normal;
+        // Any direction not along the normal gives the square's sides.
+        let other = if n[0].abs() < 0.9 {
+            [1.0, 0.0, 0.0]
+        } else {
+            [0.0, 1.0, 0.0]
+        };
+        let u = geom::unit(geom::cross(n, other)).unwrap_or([1.0, 0.0, 0.0]);
+        let v = geom::cross(n, u);
+        let h = self.half_side;
+        let at = |a: f64, b: f64| {
+            geom::add(
+                self.point,
+                geom::add(geom::scale(u, a * h), geom::scale(v, b * h)),
+            )
+        };
+        [at(-1.0, -1.0), at(1.0, -1.0), at(1.0, 1.0), at(-1.0, 1.0)]
     }
 }
 
@@ -273,7 +351,8 @@ impl Targets {
                     energy -= 0.5 * s * w * geom::dot(perp, perp);
                     *own = geom::scale(perp, -s * w);
                 }
-                Pull::Floor { down, .. } => {
+                Pull::Floor { plate } => {
+                    let down = plate.normal;
                     energy -= s * w * geom::dot(down, u);
                     *own = geom::scale(down, -s * w);
                     if let Some((point, normal)) = params.pull.wall() {
@@ -394,10 +473,12 @@ mod tests {
                 axis: geom::unit([0.2, 0.1, 1.0]).unwrap(),
             },
             Pull::Floor {
-                down: geom::unit([0.1, -1.0, 0.0]).unwrap(),
-                centre,
                 // A wall through the pushed atoms, so some are pressed into it.
-                reach: reach * 0.3,
+                plate: Plate {
+                    point: geom::add(centre, [0.0, -0.3 * reach, 0.0]),
+                    normal: geom::unit([0.1, -1.0, 0.0]).unwrap(),
+                    half_side: 5.0,
+                },
             },
         ]
     }
@@ -522,11 +603,12 @@ mod tests {
     #[test]
     fn the_floor_wall_holds_only_the_pushed_atoms_that_reach_it() {
         let masses = [12.011, 12.011, 12.011];
-        let down = [0.0, -1.0, 0.0];
         let pull = Pull::Floor {
-            down,
-            centre: [0.0; 3],
-            reach: 2.0,
+            plate: Plate {
+                point: [0.0, -2.0, 0.0],
+                normal: [0.0, -1.0, 0.0],
+                half_side: 3.0,
+            },
         };
         let params = Params {
             pull,
@@ -544,6 +626,30 @@ mod tests {
             "{grad:?}"
         );
         assert_eq!(&grad[6..9], &[0.0; 3]);
+    }
+
+    /// A plate is put against the atom furthest along its normal, and moves and turns about
+    /// its middle.
+    #[test]
+    fn a_plate_touches_the_atoms_and_is_moved_and_turned_by_hand() {
+        let coords = [[0.0, 0.0, 0.0], [2.0, -1.5, 0.0], [10.0, -9.0, 0.0]];
+        let plate = Plate::touching(&coords, &[0, 1], [0.0, -2.0, 0.0]);
+        assert_eq!(plate.normal, [0.0, -1.0, 0.0]);
+        assert_eq!(plate.point, [1.0, -1.5, 0.0]);
+        assert!(plate.half_side >= PLATE_MIN_HALF);
+        let moved = plate.moved([0.0, -1.0, 2.0]);
+        assert_eq!(moved.point, [1.0, -2.5, 2.0]);
+        // A quarter turn about z: the normal goes from -y to +x.
+        let turned = moved.turned([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]);
+        assert_eq!(turned.point, moved.point);
+        assert!(geom::norm(geom::sub(turned.normal, [1.0, 0.0, 0.0])) < 1e-12);
+        // Put back against the same atoms, slanted as it is now: it touches atom 1 (x = 2).
+        assert!((turned.against(&coords, &[0, 1]).point[0] - 2.0).abs() < 1e-12);
+        // The corners lie in the plane, a square round its middle.
+        for corner in turned.corners() {
+            let off = geom::sub(corner, turned.point);
+            assert!(geom::dot(off, turned.normal).abs() < 1e-12);
+        }
     }
 
     #[test]

@@ -703,7 +703,10 @@ dryer_tip = "Souffle les atomes sélectionnés dans une direction de l'écran (m
 spin = "Rotation"
 spin_tip = "Fait tourner la structure autour de l'axe de visée passant par son centre : les atomes sont projetés loin de l'axe et la structure s'étale dans le plan de l'écran"
 floor = "Sol"
-floor_tip = "Fait tomber les atomes vers le bas de l'écran sur un sol infranchissable (un mur harmonique d'un seul côté) : la structure s'y pose et s'aplatit"
+floor_tip = "Fait tomber les atomes sur une plaque infranchissable (un mur harmonique d'un seul côté). La plaque est posée contre la molécule et reste où vous la mettez, quelle que soit la caméra"
+plate_hint = "Faites glisser la plaque pour la déplacer, Alt+glisser pour la tourner (même pendant la poussée)"
+plate_touch = "Contre les atomes"
+plate_touch_tip = "Remettre la plaque contre les atomes poussés, avec la même inclinaison"
 direction_hint = "Direction à l'écran"
 direction_tip = "Cliquer ou faire glisser pour orienter le souffle (par pas de 15°)"
 strength = "Intensité"
@@ -722,7 +725,7 @@ undo_spin = "Rotation"
 undo_floor = "Sol"
 
 [three_d.push.status]
-started = "{kind} : poussée en cours. Tournez la vue pour changer la direction, et arrêtez quand la forme convient"
+started = "{kind} : poussée en cours. Arrêtez quand la forme convient"
 stopped = "Poussée arrêtée : la structure reste telle quelle (Ctrl+Z la rétablit)"
 failed = "La poussée a échoué : {error}"
 
