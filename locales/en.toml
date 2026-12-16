@@ -799,7 +799,6 @@ title = "3D editing"
 section_display = "Display"
 section_model = "Model"
 section_edit = "Edit"
-section_export = "Export"
 # How the 3D model is drawn: small spheres joined by sticks, cheap to render.
 style_ball_and_stick = "Ball-and-stick"
 style_spheres = "Spheres"
@@ -814,9 +813,6 @@ background = "Background"
 background_tip = "Background color of the 3D and assembly views (on screen only: saved and copied pictures keep a transparent background)"
 # Small button: back to the default (dark) background.
 background_reset = "Reset to default"
-# Tooltip of an export button; {format} is a file format name such as "MDL Molfile".
-export_tip = "Export as {format}"
-export_no_model = "No 3D model to export"
 # {error} is the renderer's error message.
 render_failed = "The 3D view failed: {error}"
 # Short tag next to an atom fixed in place (anchor), and the label of that atom in the panel.
@@ -930,14 +926,8 @@ atom_count_value = "{atoms} ({hydrogens} H)"
 energy = "Energy"
 stale_long = "The 2D structure has changed. Update it with “Regenerate from 2D”"
 no_wgpu = "The 3D view needs the wgpu renderer (not available here)"
-# Tooltip of the 3D panel's ".png" export button.
+# Tooltip of the ".png" picture button (the toolbar's Save image and the assembly panel's export).
 export_image_tip = "Save the view as a PNG image with a transparent background"
-# Button in the 3D panel's export section: copies the view to the clipboard.
-copy_object = "Copy"
-# Its tooltip on Windows.
-copy_object_tip = "Copy the view (Ctrl+C): pastes into Word, PowerPoint and Excel as an object with a transparent background that opens here again for editing"
-# Its tooltip on other systems.
-copy_image_tip = "Copy the view as a picture with a transparent background (Ctrl+C)"
 
 # The solvents MMFF's charges can be screened by (shown with their dielectric constant ε).
 [three_d.solvent]
