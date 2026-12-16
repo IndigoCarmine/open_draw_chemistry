@@ -473,19 +473,31 @@ impl Document {
         self.paste_shortcut.release(ui.ctx());
         if let Some(fit) = self.auto_fit.as_mut().filter(|_| fitting) {
             fit.view = Some((self.editor.zoom, self.editor.pan));
+            // Edits made before (from the 3D view) were fitted with the rest.
+            fit.drawing =
+                (self.editor.molecule != self.saved).then(|| self.editor.molecule.clone());
         }
         response
     }
 
     /// Whether the 2D view is still the automatic fit of [`Document::show`]: the user has not
-    /// zoomed, panned or edited since the drawing was opened. A package saved then does not
-    /// keep the zoom and pan (which may never have been fitted, the drawing not shown yet), so
-    /// that the drawing is fitted again when it is opened.
+    /// zoomed, panned or (since the drawing was fitted) edited since it was opened. A
+    /// package saved then does not keep the zoom and pan, which are not the user's (or never
+    /// fitted, the drawing not shown yet), so that the drawing is fitted when it is opened.
     fn view_is_fitted(&self) -> bool {
-        self.auto_fit.as_ref().is_some_and(|fit| {
-            fit.view
-                .is_none_or(|v| v == (self.editor.zoom, self.editor.pan))
-                && self.editor.molecule == self.saved
+        static OPENED: std::sync::LazyLock<(f32, egui::Vec2)> = std::sync::LazyLock::new(|| {
+            let editor = ChemStructEditor::default();
+            (editor.zoom, editor.pan)
+        });
+        let view = (self.editor.zoom, self.editor.pan);
+        self.auto_fit.as_ref().is_some_and(|fit| match fit.view {
+            Some(fitted) => {
+                fitted == view
+                    && self.editor.molecule == *fit.drawing.as_ref().unwrap_or(&self.saved)
+            }
+            // Not fitted yet, the 2D view not shown: an edit made meanwhile (from the 3D view,
+            // say, laying the model out in 2D) is fitted with the rest when it is shown.
+            None => view == *OPENED,
         })
     }
 
@@ -661,6 +673,9 @@ struct AutoFit {
     size: Option<egui::Vec2>,
     /// The zoom and pan that fit produced; any other means the user moved the view.
     view: Option<(f32, egui::Vec2)>,
+    /// The drawing that was fitted when it was no longer the one opened or saved (edited
+    /// before the 2D view was first shown); any other drawing means the user edited it.
+    drawing: Option<Molecule>,
 }
 
 fn editor(config: &Config) -> ChemStructEditor {
@@ -1528,6 +1543,33 @@ pub(crate) mod tests {
             assert!(zoom < 1.0, "fitted on opening (shown {shown}): zoom {zoom}");
         }
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// An edit made before the 2D view was first shown (from the 3D view: laying the model out
+    /// in 2D) does not end the automatic fit: the drawing, edit and all, is fitted when the 2D
+    /// view comes up. Once fitted, an edit ends it, as before.
+    #[test]
+    fn an_edit_before_the_drawing_is_first_shown_is_fitted_with_it() {
+        let ctx = egui::Context::default();
+        let mut doc = opened_reaction();
+        let far = doc
+            .editor
+            .molecule
+            .add_atom("C".to_owned(), [400.0, 0.0], 0);
+        assert!(doc.editor.molecule.atom_by_id(far).is_some());
+        for _ in 0..3 {
+            frame(&ctx, &mut doc, 1200.0);
+        }
+        assert!(doc.auto_fit.is_some(), "still fitting");
+        let zoom = doc.editor.zoom;
+        assert!(zoom < 0.5, "the far atom is fitted in too: zoom {zoom}");
+
+        doc.editor.molecule.add_atom("N".to_owned(), [0.0, 0.0], 0);
+        frame(&ctx, &mut doc, 1200.0);
+        assert!(
+            doc.auto_fit.is_none(),
+            "an edit after the fit is the user's"
+        );
     }
 
     /// An opened drawing with curly arrows: as it was read until the user edits it, nothing

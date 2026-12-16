@@ -4267,7 +4267,8 @@ mod tests {
     #[test]
     fn results_left_out_of_a_package_are_said_to_be() {
         let ctx = egui::Context::default();
-        let dir = std::env::temp_dir().join(format!("odc-package-results-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("odc-app-results-left-out-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let mut app = app_with_one_untitled();
         draw_two_molecules(&mut app);
