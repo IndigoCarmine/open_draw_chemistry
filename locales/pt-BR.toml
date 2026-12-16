@@ -701,6 +701,7 @@ note_written_out = "Gerando em 3D com as repetições dos colchetes expandidas"
 [three_d.error]
 empty = "Nenhuma estrutura desenhada"
 unknown_labels = "Alguns rótulos não podem ser convertidos para 3D: {labels}"
+nested_fragments = "Os fragmentos se aninham uns nos outros profundamente demais, ou um contém a si mesmo: {labels}"
 list_separator = ", "
 quadruple_bond = "Ligações quádruplas não são compatíveis com a geração 3D"
 multiple_group = "Colchetes de grupo múltiplo que não podem ser expandidos (número de repetições não numérico, três ou mais ligações cruzando o colchete, …) não podem ser gerados em 3D. Use como rótulo um número de repetições (2, 3, …) ou remova os colchetes"

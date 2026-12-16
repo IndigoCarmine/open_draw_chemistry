@@ -700,6 +700,7 @@ note_written_out = "Generazione 3D con le ripetizioni delle parentesi esplicitat
 [three_d.error]
 empty = "Nessuna struttura disegnata"
 unknown_labels = "Alcune etichette non possono essere convertite in 3D: {labels}"
+nested_fragments = "I frammenti sono annidati troppo in profondità, o uno contiene se stesso: {labels}"
 list_separator = ", "
 quadruple_bond = "I legami quadrupli non sono supportati nella generazione 3D"
 multiple_group = "Le parentesi di gruppo multiplo che non possono essere esplicitate (numero di ripetizioni non numerico, tre o più legami che attraversano la parentesi, …) non possono essere convertite in 3D. Imposta come etichetta un numero di ripetizioni (2, 3, …) o rimuovi le parentesi"

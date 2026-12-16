@@ -700,6 +700,7 @@ note_written_out = "Se genera en 3D con las repeticiones de los corchetes desarr
 [three_d.error]
 empty = "No hay ninguna estructura dibujada"
 unknown_labels = "Algunas etiquetas no se pueden convertir a 3D: {labels}"
+nested_fragments = "Los fragmentos se anidan unos en otros demasiado, o uno se contiene a sí mismo: {labels}"
 list_separator = ", "
 quadruple_bond = "Los enlaces cuádruples no se admiten en la generación 3D"
 multiple_group = "Los corchetes de grupo múltiple que no se pueden desarrollar (un número de repeticiones no numérico, tres o más enlaces que cruzan el corchete, …) no se pueden pasar a 3D. Pon como etiqueta un número de repeticiones (2, 3, …) o quita los corchetes"

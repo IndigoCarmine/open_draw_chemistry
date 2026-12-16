@@ -697,6 +697,7 @@ note_written_out = "Passage en 3D avec les répétitions des crochets développ�
 [three_d.error]
 empty = "Aucune structure dessinée"
 unknown_labels = "Certaines étiquettes ne peuvent pas être converties en 3D : {labels}"
+nested_fragments = "Les fragments s'imbriquent trop profondément, ou l'un se contient lui-même : {labels}"
 list_separator = ", "
 quadruple_bond = "Les liaisons quadruples ne sont pas prises en charge pour la génération 3D"
 multiple_group = "Les crochets de groupe multiple qui ne peuvent pas être développés (nombre de répétitions non numérique, trois liaisons ou plus traversant le crochet…) ne peuvent pas passer en 3D. Donnez à l'étiquette un nombre de répétitions (2, 3…) ou supprimez les crochets"

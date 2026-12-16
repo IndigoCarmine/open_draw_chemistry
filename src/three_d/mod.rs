@@ -310,6 +310,9 @@ pub enum Error {
     Empty,
     /// Atom labels that are neither elements nor abbreviations the editor can expand.
     UnknownLabels(Vec<String>),
+    /// Fragment labels still unexpanded after [`molfile::MAX_NESTING`] levels of fragments in
+    /// fragments: fragments that hold themselves, directly or through others.
+    NestedFragments(Vec<String>),
     /// A quadruple bond, which a molfile cannot express.
     QuadrupleBond,
     /// A multiple-group bracket (×n) that cannot be written out (its count no number, say).
@@ -330,6 +333,10 @@ impl fmt::Display for Error {
             Error::Empty => f.write_str(t!("three_d.error.empty")),
             Error::UnknownLabels(labels) => f.write_str(&t!(
                 "three_d.error.unknown_labels",
+                labels = labels.join(t!("three_d.error.list_separator"))
+            )),
+            Error::NestedFragments(labels) => f.write_str(&t!(
+                "three_d.error.nested_fragments",
                 labels = labels.join(t!("three_d.error.list_separator"))
             )),
             Error::QuadrupleBond => f.write_str(t!("three_d.error.quadruple_bond")),
