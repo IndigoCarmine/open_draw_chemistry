@@ -6,6 +6,8 @@
 use std::sync::Arc;
 
 use chembuider_rs::config::{FragmentDef, StyleConfig};
+use chembuider_rs::molecule::Molecule;
+use chembuider_rs::render::{DisplayList, RenderOpts};
 use chembuider_rs::widget::scene::{MoleculeScene, RenderTransform};
 use chembuider_rs::widget::{DEFAULT_BOND_LENGTH, SCALE_FACTOR};
 use egui::{Color32, Rect, Stroke, vec2};
@@ -282,8 +284,10 @@ fn thumbnail_transform(
     }
 }
 
-/// A small drawing of `def` in `rect`, laid out by chembuider-rs's scene builder (the same
-/// geometry as the canvas), with the attach atom ringed in orange.
+/// A small drawing of `def` in `rect`, laid out by chembuider-rs's scene builder and painted
+/// from its display list by its egui backend, as the canvas paints a structure (the labels'
+/// cuts, the bonds' colours, the shadows, concave ring fills), with the attach atom ringed in
+/// orange.
 fn thumbnail(ui: &egui::Ui, rect: Rect, def: &FragmentDef, style: &StyleConfig) {
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 4.0, Color32::WHITE);
@@ -294,7 +298,29 @@ fn thumbnail(ui: &egui::Ui, rect: Rect, def: &FragmentDef, style: &StyleConfig) 
         egui::StrokeKind::Inside,
     );
     let mol = def.to_fragment().to_molecule();
-    let Some((min, max)) = mol
+    let Some((xf, scene)) = thumbnail_scene(&mol, rect, style, &painter) else {
+        return;
+    };
+    let list = DisplayList::from_scene(&scene, &RenderOpts::default());
+    chembuider_rs::render::egui::paint(&painter, &list, |_| None);
+    if let Some(attach) = mol.atoms.get(def.attach_idx) {
+        painter.circle_stroke(
+            xf.apply(attach.pos),
+            5.0,
+            Stroke::new(1.5, Color32::from_rgb(255, 140, 0)),
+        );
+    }
+}
+
+/// `mol` laid out to fit `rect` ([`thumbnail_transform`]), its labels laid out by `painter`;
+/// `None` when it has no atoms.
+fn thumbnail_scene(
+    mol: &Molecule,
+    rect: Rect,
+    style: &StyleConfig,
+    painter: &egui::Painter,
+) -> Option<(RenderTransform, MoleculeScene)> {
+    let (min, max) = mol
         .atoms
         .iter()
         .fold(None, |acc: Option<([f32; 2], [f32; 2])>, a| {
@@ -304,44 +330,12 @@ fn thumbnail(ui: &egui::Ui, rect: Rect, def: &FragmentDef, style: &StyleConfig) 
                 hi[k] = hi[k].max(a.pos[k]);
             }
             Some((lo, hi))
-        })
-    else {
-        return;
-    };
+        })?;
     let xf = thumbnail_transform(rect, min, max, style);
-    let scene = MoleculeScene::build(&mol, style, xf, |job| -> Arc<egui::Galley> {
+    let scene = MoleculeScene::build(mol, style, xf, |job| -> Arc<egui::Galley> {
         painter.layout_job(job)
     });
-    for poly in scene.ring_fills {
-        painter.add(egui::Shape::convex_polygon(
-            poly.points,
-            poly.color,
-            Stroke::NONE,
-        ));
-    }
-    for bond in &scene.bonds {
-        for s in &bond.strokes {
-            painter.line_segment([s.a, s.b], Stroke::new(s.width, Color32::BLACK));
-        }
-        for fill in &bond.fills {
-            painter.add(egui::Shape::convex_polygon(
-                fill.clone(),
-                Color32::BLACK,
-                Stroke::NONE,
-            ));
-        }
-    }
-    for label in scene.labels.values() {
-        painter.rect_filled(label.rect.expand(scene.label_bg_pad), 0.0, Color32::WHITE);
-        label.galley.paint(&painter, label.rect.min);
-    }
-    if let Some(attach) = mol.atoms.get(def.attach_idx) {
-        painter.circle_stroke(
-            xf.apply(attach.pos),
-            5.0,
-            Stroke::new(1.5, Color32::from_rgb(255, 140, 0)),
-        );
-    }
+    Some((xf, scene))
 }
 
 #[cfg(test)]
@@ -412,6 +406,47 @@ mod tests {
             &StyleConfig::default(),
         );
         assert!(xf.visual_scale <= old_visual_scale);
+    }
+
+    /// A thumbnail is painted as the canvas paints a structure: each label cuts away what its
+    /// letters cover, grown by the pad, not its whole line box.
+    #[test]
+    fn thumbnail_labels_cut_their_ink_not_their_line_box() {
+        let dir = std::env::temp_dir().join(format!("odc-thumb-cut-{}", std::process::id()));
+        let entries = FragmentStore::at(dir).entries();
+        let def = &entries
+            .iter()
+            .find(|entry| entry.def.name == "CO2Me")
+            .expect("a built-in CO2Me")
+            .def;
+        let style = StyleConfig::default();
+        let rect = Rect::from_min_size(egui::pos2(10.0, 10.0), THUMB);
+        let (mut cuts, mut tighter) = (Vec::new(), true);
+        let ctx = egui::Context::default();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            thumbnail(ui, rect, def, &style);
+            let mol = def.to_fragment().to_molecule();
+            let (_, scene) = thumbnail_scene(&mol, rect, &style, ui.painter()).unwrap();
+            for label in scene.labels.values() {
+                cuts.push(label.mask.expand(scene.label_bg_pad));
+                tighter &= label.rect.contains_rect(label.mask) && label.mask != label.rect;
+            }
+        });
+        assert!(!cuts.is_empty(), "CO2Me has labels");
+        let mut painted: Vec<Rect> = output
+            .shapes
+            .iter()
+            .filter_map(|c| match &c.shape {
+                egui::Shape::Rect(r) if r.fill == Color32::WHITE && r.rect != rect => Some(r.rect),
+                _ => None,
+            })
+            .collect();
+        let key = |r: &Rect| (r.min.x.to_bits(), r.min.y.to_bits());
+        painted.sort_by_key(key);
+        cuts.sort_by_key(key);
+        assert_eq!(painted, cuts);
+        assert!(tighter, "the ink, not the line box");
+        output.textures_delta.clear();
     }
 
     /// The window, with every built-in thumbnail, draws headlessly without panicking.
