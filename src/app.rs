@@ -66,6 +66,9 @@ pub struct OpenDrawApp {
     view3d: ui::view3d::View3d,
     /// The assembly view's viewer and display options (the options are remembered).
     assembly_view: ui::assembly::AssemblyView,
+    /// The background of the 3D and assembly viewers, which share it (straight RGB): dark
+    /// unless the user picks another. Only the screen's: pictures keep a transparent one.
+    background_3d: [u8; 3],
     /// The toolbar's text format controls (書式): their recently used fonts are remembered.
     text_format: ui::text_format::TextFormatBar,
     /// The 書式 menu's colours (remembered) and the shadow it is editing.
@@ -153,6 +156,7 @@ impl Default for OpenDrawApp {
             view: ViewMode::default(),
             view3d: Default::default(),
             assembly_view: Default::default(),
+            background_3d: theme::VIEWER_BACKGROUND,
             text_format: Default::default(),
             appearance: Default::default(),
             language: None,
@@ -834,6 +838,9 @@ impl OpenDrawApp {
                 ViewMode::Assembly => self.assembly_view.outline = outline,
                 _ => self.view3d.outline = outline,
             },
+            Command::SetBackground3d(rgb) => {
+                self.background_3d = rgb.unwrap_or(theme::VIEWER_BACKGROUND);
+            }
             Command::OpenScan => self.scan_window.open = true,
             Command::OpenConformers => self.conformer_window.open = true,
             Command::InsertReactionTable => {
@@ -1210,10 +1217,22 @@ impl OpenDrawApp {
                 editor.is_some_and(|e| !e.redo_stack.is_empty()),
             ),
         };
+        // In the 3D view the toolbar's undo and redo name the hand edit they act on.
+        let edit3d = job.filter(|_| self.view.is_3d()).map(|j| &j.edit);
+        let undo_tip = edit3d
+            .and_then(|e| e.undo_label())
+            .filter(|_| can_undo)
+            .map(|label| t!("three_d.view.undo_tip", label = label));
+        let redo_tip = edit3d
+            .and_then(|e| e.redo_label())
+            .filter(|_| can_redo)
+            .map(|label| t!("three_d.view.redo_tip", label = label));
         MenuState {
             has_document: editor.is_some(),
             can_undo,
             can_redo,
+            undo_tip,
+            redo_tip,
             cleaning: editor.is_some_and(|e| e.is_cleaning()),
             can_rotate: editor.is_some_and(|e| e.can_rotate_selection()),
             can_flip: editor.is_some_and(|e| e.can_flip_selection()),
@@ -1223,6 +1242,10 @@ impl OpenDrawApp {
             recent: &self.recent,
             can_generate_3d: job.is_some() && !running,
             can_optimize_3d: has_model && !running,
+            optimize_constraints: job.map_or(0, |j| {
+                j.model()
+                    .map_or(0, |m| j.edit.active_constraints(m.atoms.len()).len())
+            }),
             can_softcore_3d: !running
                 && self.active_doc().is_some_and(|d| {
                     !d.softcore.as_ref().is_some_and(softcore::Run::is_running)
@@ -1880,6 +1903,7 @@ impl eframe::App for OpenDrawApp {
                                     ui,
                                     Some(doc),
                                     &mut self.assembly_view,
+                                    self.background_3d,
                                     &mut commands,
                                 );
                             })
@@ -1890,6 +1914,7 @@ impl eframe::App for OpenDrawApp {
                                         ui,
                                         Some(doc),
                                         &mut self.view3d,
+                                        self.background_3d,
                                         &mut commands,
                                     );
                                 } else {
@@ -1940,10 +1965,10 @@ impl eframe::App for OpenDrawApp {
         if view.is_3d() {
             self.prefer_embedded_camera();
         }
-        // The central area shows one view: the drawing, or the 3D model or the assembly (dark
-        // in both themes).
+        // The central area shows one view: the drawing, or the 3D model or the assembly (on
+        // the background the user picked for them, in both themes).
         let central = if !view.is_drawing() && !self.docs.is_empty() {
-            egui::Frame::new().fill(theme::DARK_SURFACE)
+            egui::Frame::new().fill(ui::background::color(self.background_3d))
         } else {
             egui::Frame::new()
                 .fill(theme::canvas_back(dark))
@@ -1957,6 +1982,7 @@ impl eframe::App for OpenDrawApp {
                     Some(doc),
                     &mut self.view3d,
                     render_state,
+                    self.background_3d,
                     &mut commands,
                 ),
                 Some(doc) if view.is_assembly() => ui::assembly::viewer_area(
@@ -1965,6 +1991,7 @@ impl eframe::App for OpenDrawApp {
                     Some(doc),
                     &mut self.assembly_view,
                     render_state,
+                    self.background_3d,
                 ),
                 Some(doc) => editor_canvas(
                     ui,
@@ -2086,6 +2113,8 @@ mod tests {
             assert!(!app.view3d.outline, "{saved}");
             assert!(!app.assembly_view.outline, "{saved}");
             assert!(!app.show_properties, "{saved}");
+            // Saved before the background could be picked: it loads dark, as it was.
+            assert_eq!(app.background_3d, theme::VIEWER_BACKGROUND, "{saved}");
         }
         // The default looks as it did before: ball-and-stick.
         assert_eq!(Style3d::default(), Style3d::BallAndStick);
@@ -2112,6 +2141,33 @@ mod tests {
                 assert_eq!(back.assembly_view.outline, !outline);
             }
         }
+    }
+
+    /// The viewers' background is picked in the 3D and assembly views (one colour for both),
+    /// put back to the default with `None`, ignored in the drawing, and remembered.
+    #[test]
+    fn the_viewer_background_is_set_shared_and_remembered() {
+        let ctx = egui::Context::default();
+        let mut app = OpenDrawApp::default();
+        assert_eq!(app.background_3d, theme::VIEWER_BACKGROUND);
+        app.view = ViewMode::ThreeD;
+        app.run(&ctx, Command::SetBackground3d(Some([255, 255, 255])));
+        assert_eq!(app.background_3d, [255, 255, 255]);
+        app.view = ViewMode::Assembly;
+        app.run(&ctx, Command::SetBackground3d(Some([10, 20, 30])));
+        assert_eq!(app.background_3d, [10, 20, 30]);
+        app.view = ViewMode::TwoD;
+        app.run(&ctx, Command::SetBackground3d(None));
+        assert_eq!(app.background_3d, [10, 20, 30], "not from the drawing");
+
+        let mut storage = SavedState(String::new());
+        eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+        let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+        assert_eq!(back.background_3d, [10, 20, 30]);
+
+        app.view = ViewMode::ThreeD;
+        app.run(&ctx, Command::SetBackground3d(None));
+        assert_eq!(app.background_3d, theme::VIEWER_BACKGROUND);
     }
 
     #[test]
@@ -2411,6 +2467,7 @@ mod tests {
         let mut app = OpenDrawApp::default();
         app.remember(Path::new("x.cdxml"));
         app.show_properties = false;
+        app.background_3d = [0xFA, 0xF0, 0xE6];
         app.new_document();
 
         let json = serde_json::to_string(&app).expect("serialize");
@@ -2418,6 +2475,7 @@ mod tests {
 
         assert_eq!(restored.recent, vec![PathBuf::from("x.cdxml")]);
         assert!(!restored.show_properties);
+        assert_eq!(restored.background_3d, [0xFA, 0xF0, 0xE6]);
         assert!(restored.docs.is_empty(), "documents are not persisted");
     }
 
@@ -2574,13 +2632,20 @@ mod tests {
         let mut commands = Vec::new();
         let mut view = ui::view3d::View3d::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            ui::view3d::edit_panel(ui, app.docs.first_mut(), &mut view, &mut commands);
+            ui::view3d::edit_panel(
+                ui,
+                app.docs.first_mut(),
+                &mut view,
+                app.background_3d,
+                &mut commands,
+            );
             ui::view3d::viewer_area(
                 ui,
                 "test",
                 app.docs.first_mut(),
                 &mut view,
                 None,
+                app.background_3d,
                 &mut commands,
             );
         });
@@ -2816,13 +2881,20 @@ mod tests {
         // viewer (no renderer here, so it shows the summary).
         let mut commands = Vec::new();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            ui::view3d::edit_panel(ui, app.docs.first_mut(), &mut app.view3d, &mut commands);
+            ui::view3d::edit_panel(
+                ui,
+                app.docs.first_mut(),
+                &mut app.view3d,
+                app.background_3d,
+                &mut commands,
+            );
             ui::view3d::viewer_area(
                 ui,
                 "test",
                 app.docs.first_mut(),
                 &mut app.view3d,
                 None,
+                app.background_3d,
                 &mut commands,
             );
         });
@@ -2913,6 +2985,7 @@ mod tests {
                 ui,
                 app.docs.first_mut(),
                 &mut app.assembly_view,
+                app.background_3d,
                 &mut commands,
             );
             ui::assembly::viewer_area(
@@ -2921,6 +2994,7 @@ mod tests {
                 app.docs.first_mut(),
                 &mut app.assembly_view,
                 None,
+                app.background_3d,
             );
         });
         output.textures_delta.clear();
@@ -3840,7 +3914,7 @@ mod tests {
     }
 
     /// The 3D and assembly toolbars' 輪郭線 sets the outline of what the view shows (the other
-    /// view's stays as it was), as the right panel's does, and is greyed out in wireframe,
+    /// view's stays as it was), as the assembly panel's does, and is greyed out in wireframe,
     /// which draws no atoms to outline.
     #[test]
     fn the_toolbar_s_outline_follows_the_view_and_the_style() {
@@ -4243,9 +4317,30 @@ mod tests {
         let oxygen = |app: &OpenDrawApp| app.docs[0].three_d.model().unwrap().atoms[0].pos;
         assert_eq!(oxygen(&app), [0.0, 0.0, 1.0]);
         assert!(app.menu_state().can_undo);
+        // The toolbar's undo names the edit it takes back.
+        assert!(
+            app.menu_state()
+                .undo_tip
+                .is_some_and(|tip| tip.contains("move")),
+            "{:?}",
+            app.menu_state().undo_tip
+        );
+        assert_eq!(app.menu_state().redo_tip, None);
 
         app.run(&ctx, Command::Undo);
         assert_eq!(oxygen(&app), [0.0, 0.0, 0.0]);
+        assert_eq!(app.menu_state().undo_tip, None);
+        assert!(
+            app.menu_state()
+                .redo_tip
+                .is_some_and(|tip| tip.contains("move")),
+            "{:?}",
+            app.menu_state().redo_tip
+        );
+        // The drawing's undo and redo keep their plain tips.
+        app.view = ViewMode::TwoD;
+        assert_eq!(app.menu_state().redo_tip, None);
+        app.view = ViewMode::ThreeD;
         assert_eq!(app.docs[0].editor.molecule, drawing);
         assert_eq!(
             app.docs[0].editor.undo_stack.len(),
