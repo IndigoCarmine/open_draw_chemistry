@@ -66,6 +66,29 @@ Windows 版は Visual C++ ランタイム（`msvcp140.dll`・`vcruntime140.dll`�
 `()`・`[]`・`{}` は何重にも入れ子にでき、全角の括弧と数字は半角と同じに読みます。未知の基を含む
 組成式や括弧が対応していない組成式には分子量が付かず、ステータスバーにその旨が表示されます。
 
+## ファイル形式
+
+文書は 3 層で保存され、それぞれが前の層を含みます：標準 CDXML ⊂ 拡張 CDXML ⊂ `.odchem`。
+
+| 層 | 中身 | コード |
+|---|---|---|
+| 標準 CDX/CDXML（`.cdx`・`.cdxml`） | ChemDraw が読むとおりの図。エディタで表示できない ChemDraw のオブジェクトは、開いたファイルから引き継ぎます。 | `src/io.rs`（`encode`・`decode`） |
+| 拡張 CDX/CDXML（拡張子は同じ） | 標準のファイルに、文書の `objecttag`（`ODC/Molecule`）を 1 つ加えたもの。エディタの構造を JSON で持ち、残りの部分のハッシュを添えるので、図がそのまま戻ります。その後 ChemDraw で編集された（ハッシュが合わない）ときは、標準の読み込みになります。 | `src/io.rs` |
+| `.odchem`（ZIP。新しい文書の既定） | `manifest.json`（形式名・版・部品の一覧）、`drawing.cdxml`（拡張 CDXML。取り出せば ChemDraw で開けます）、`assembly.odasm`、`view.json`（ズーム・パン・表示中のビュー）。予定：`model3d/…`（3D モデルと拘束）、配座探索とスキャンの結果。 | `src/io/package.rs`、集合体の部品は `src/assembly/file.rs` |
+
+CDX/CDXML のファイルには、3D モデル・集合体（「集合体を保存…」で別の `.odasm` ファイルに保存します）・
+計算結果は入りません。これらがある文書を CDX/CDXML に保存すると、入らなかったものをステータスバーに表示します。
+
+3D と集合体の形式は文書ではなく交換用の形式です。モデルや集合体から一方向に書き出し、読み込むと
+新しい文書（2D の図は座標から作ります）か単量体になります。読むのは最初の 1 レコードだけです。
+
+| 形式 | 読み込み | 書き出し |
+|---|---|---|
+| MOL・SDF・XYZ・PDB・MOL2 | `src/three_d/read.rs` | 3D モデルから：`src/three_d/mod.rs`（`Export3d`） |
+| PDB・XYZ・MOL2・CIF（結晶） | — | 集合体から：`src/assembly/export.rs`（`AssemblyExport`） |
+
+2D の図は、`io::Export` で SMILES（Windows では PNG も）にも書き出せます。
+
 ## リリースする
 
 ```bash
