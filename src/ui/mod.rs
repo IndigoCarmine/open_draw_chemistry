@@ -12,6 +12,7 @@ use crate::three_d::{Export3d, ForceField, Solvation};
 
 pub mod appearance;
 pub mod assembly;
+pub mod background;
 pub mod canvas_tools;
 pub mod color_edit;
 pub mod conformer;
@@ -98,7 +99,9 @@ impl ViewMode {
     /// drawing in the assembly view.
     pub fn applies(self, command: &Command) -> bool {
         match command {
-            Command::SetStyle3d(_) | Command::SetOutline(_) => !self.is_drawing(),
+            Command::SetStyle3d(_) | Command::SetOutline(_) | Command::SetBackground3d(_) => {
+                !self.is_drawing()
+            }
             // A 書式 command made in the middle of a gesture applies where the command does.
             Command::Live(_, command) => self.applies(command),
             Command::Copy => !self.is_assembly(),
@@ -158,6 +161,10 @@ pub enum Command {
     /// Rim the atoms of the 3D model (in the 3D view) or of the assembly (in the assembly
     /// view), or not.
     SetOutline(bool),
+    /// Give the 3D and assembly viewers (they share it) this background colour, straight RGB
+    /// (`None`: the default, [`crate::theme::VIEWER_BACKGROUND`]). Only the screen: pictures
+    /// saved or copied keep a transparent background.
+    SetBackground3d(Option<[u8; 3]>),
     /// IUPAC 名をコピー: copy the name of the selected structures (or the whole drawing).
     CopyIupacName,
     /// IUPAC 名をテキストとして挿入: put that name on the page under the structures.

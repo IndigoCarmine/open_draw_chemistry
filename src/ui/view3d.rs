@@ -1,7 +1,9 @@
 //! The 3D view, shown instead of the drawing: the viewer showing the document's 3D model
 //! ([`super::viewport3d`]) in the central area ([`viewer_area`]), and in the right panel
-//! ([`edit_panel`]) the tools for editing it by hand ([`crate::three_d::edit`]) and the
-//! controls that generate, optimise and export it ([`crate::three_d`]).
+//! ([`edit_panel`]) the display options, the force field and the controls that generate the
+//! model ([`crate::three_d`]), the tools for editing it by hand ([`crate::three_d::edit`]) and
+//! its export. What is used most — undo, 全体表示, the style and outline, 構造最適化, 配座探索,
+//! 2D へ and saving a picture — is on the toolbar ([`super::menu`]) instead.
 //!
 //! In the viewer: drag to orbit, Shift+drag or right/middle drag to pan, wheel to zoom,
 //! double-click empty space to reframe. Click atoms to pick them (up to four: distance, angle,
@@ -164,7 +166,8 @@ impl View3d {
         Some((viewport.camera_state(), viewport.shown_points()?))
     }
 
-    /// Frame the whole model, as 視点をリセット does (nothing before the viewer has shown one).
+    /// Frame the whole model, as 全体表示 and a double-click on empty space do (nothing before
+    /// the viewer has shown one).
     pub fn reset_view(&mut self) {
         if let Some(viewport) = &mut self.viewport {
             viewport.reset_view();
@@ -203,24 +206,29 @@ impl View3d {
 
 /// The 3D view in the window's central area: the viewer and a line naming what it shows, or
 /// why there is nothing to show. The controls are in the right panel ([`edit_panel`]).
+///
+/// `background` (straight RGB) is the user's, in both themes: dark by default, as a 3D model
+/// reads best on a dark ground. What is drawn on it takes the colours that read on it.
 pub fn viewer_area(
     ui: &mut egui::Ui,
     _title: &str,
     doc: Option<&mut Document>,
     view: &mut View3d,
     render_state: Option<&RenderState>,
+    background: [u8; 3],
     out: &mut Vec<Command>,
 ) {
-    // Dark in both themes, as in the design: a 3D model reads best on a dark ground.
+    let ground = super::background::color(background);
+    let ink = theme::OnGround::of(ground);
     let rect = ui.max_rect();
-    ui.painter().rect_filled(rect, 0.0, theme::DARK_SURFACE);
-    // Dark widgets too, or the light theme's white buttons carry light text.
-    *ui.visuals_mut() = theme::dark_visuals();
-    ui.visuals_mut().override_text_color = Some(dark::TEXT);
+    ui.painter().rect_filled(rect, 0.0, ground);
+    // Widgets to suit the ground too, or the light theme's white buttons carry light text.
+    *ui.visuals_mut() = ink.visuals();
+    ui.visuals_mut().override_text_color = Some(ink.text);
 
     let running = doc.as_deref().is_some_and(|d| d.three_d.is_running());
     if running {
-        running_overlay(ui);
+        running_overlay(ui, ground, ink);
     }
 
     let has_model = doc
@@ -232,7 +240,7 @@ pub fn viewer_area(
             if ui.ctx().memory(|m| m.focused().is_none()) {
                 shortcuts(ui, doc);
             }
-            viewer(ui, doc, view, render_state, out);
+            viewer(ui, doc, view, render_state, (ground, ink), out);
         }
         (doc, _) => {
             let doc = doc.as_deref();
@@ -241,7 +249,7 @@ pub fn viewer_area(
                     ui.add_space((ui.available_height() / 2.0 - 60.0).max(0.0));
                     let state = doc.map(|d| &d.three_d.state);
                     let stale = doc.is_some_and(|d| d.three_d.is_stale(&d.editor.molecule));
-                    summary(ui, state, stale, render_state.is_some());
+                    summary(ui, state, stale, render_state.is_some(), ink);
                 });
             });
         }
@@ -249,15 +257,15 @@ pub fn viewer_area(
 }
 
 /// While generation or optimisation runs: a small spinner in the viewer's top-left corner,
-/// over the model, taking clicks only in its own area.
-fn running_overlay(ui: &egui::Ui) {
+/// over the model, taking clicks only in its own area, on a plate of the `ground`.
+fn running_overlay(ui: &egui::Ui, ground: Color32, ink: theme::OnGround) {
     let pos = ui.max_rect().left_top() + egui::vec2(10.0, 10.0);
     egui::Area::new(ui.scope_id().with("running3d"))
         .fixed_pos(pos)
         .order(egui::Order::Foreground)
         .show(ui.ctx(), |ui| {
             egui::Frame::new()
-                .fill(theme::DARK_SURFACE.gamma_multiply(0.8))
+                .fill(ground.gamma_multiply(0.8))
                 .corner_radius(4.0)
                 .inner_margin(egui::Margin::symmetric(8, 4))
                 .show(ui, |ui| {
@@ -266,19 +274,22 @@ fn running_overlay(ui: &egui::Ui) {
                         ui.label(
                             RichText::new(t!("three_d.view.working"))
                                 .size(11.0)
-                                .color(dark::TEXT),
+                                .color(ink.text),
                         );
                     });
                 });
         });
 }
 
-/// The right panel's contents in the 3D view: how the model is shown, generating and
-/// optimising it, editing it by hand, and exporting it. Drawn in the app's own theme.
+/// The right panel's contents in the 3D view: what is shown over the model and the viewer's
+/// `background` (straight RGB), the force field and generating the model, editing it by hand,
+/// and exporting it. Drawn in the app's own theme. The style, the outline, 構造最適化,
+/// 配座探索, 2D へ, undo and the picture are the toolbar's ([`super::menu`]), not repeated here.
 pub fn edit_panel(
     ui: &mut egui::Ui,
     doc: Option<&mut Document>,
     view: &mut View3d,
+    background: [u8; 3],
     out: &mut Vec<Command>,
 ) {
     let ink = Ink::of(ui);
@@ -295,32 +306,11 @@ pub fn edit_panel(
 
     section(ui, t!("three_d.view.section_display"));
     ui.horizontal_wrapped(|ui| {
-        egui::ComboBox::from_id_salt("style3d")
-            .selected_text(view.style.label())
-            .show_ui(ui, |ui| {
-                for style in Style3d::ALL {
-                    ui.selectable_value(&mut view.style, style, style.label());
-                }
-            });
-        ui.add_enabled(
-            view.style != Style3d::Wireframe,
-            egui::Checkbox::new(&mut view.outline, t!("three_d.view.outline")),
-        );
         ui.toggle_value(&mut view.numbers, t!("three_d.view.atom_numbers"))
             .on_hover_text(t!("three_d.view.atom_numbers_tip"));
     });
     contacts::toggles(ui, &mut view.interactions);
-    if ui
-        .add_enabled(
-            view.viewport.is_some(),
-            egui::Button::new(t!("three_d.view.reset_view")),
-        )
-        .on_hover_text(t!("three_d.view.reset_view_tip"))
-        .clicked()
-        && let Some(viewport) = &mut view.viewport
-    {
-        viewport.reset_view();
-    }
+    super::background::row(ui, background, ink.muted, out);
 
     section(ui, t!("three_d.view.section_model"));
     model_section(ui, doc.as_deref(), &ink, out);
@@ -348,17 +338,10 @@ pub fn edit_panel(
                 out.push(Command::Export3d(export));
             }
         }
+        // The picture (.png) is the toolbar's 画像を保存.
         let has_view = doc
             .as_deref()
             .is_some_and(|d| d.three_d.shown_model().is_some());
-        if ui
-            .add_enabled(has_view, egui::Button::new(".png"))
-            .on_hover_text(t!("three_d.view.export_image_tip"))
-            .on_disabled_hover_text(t!("three_d.view.export_no_model"))
-            .clicked()
-        {
-            out.push(Command::Export3dImage);
-        }
         // An object Office embeds and edits again here (on Windows; a picture elsewhere).
         if ui
             .add_enabled(has_view, egui::Button::new(t!("three_d.view.copy_object")))
@@ -427,6 +410,7 @@ fn viewer(
     doc: &mut Document,
     view: &mut View3d,
     render_state: &RenderState,
+    (ground, ink): (Color32, theme::OnGround),
     out: &mut Vec<Command>,
 ) {
     let job = &mut doc.three_d;
@@ -437,7 +421,7 @@ fn viewer(
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
     viewport.set_style(view.style);
     viewport.set_outline(view.outline);
-    viewport.set_background(theme::DARK_SURFACE);
+    viewport.set_background(ground);
     viewport.sync(Some(model));
     // With Ctrl held a drag draws the selection rectangle instead of turning the view; with
     // Shift or Alt, one that starts on a molecule among several moves that molecule.
@@ -498,10 +482,7 @@ fn viewer(
     let frame = match viewport.show(ui, render_state, rotor.is_some()) {
         Ok(frame) => frame,
         Err(e) => {
-            ui.label(
-                RichText::new(t!("three_d.view.render_failed", error = e))
-                    .color(theme::ORANGE_ON_DARK),
-            );
+            ui.label(RichText::new(t!("three_d.view.render_failed", error = e)).color(ink.warn));
             return;
         }
     };
@@ -527,7 +508,7 @@ fn viewer(
         &picked,
         anchor,
         &clashes,
-        view.numbers,
+        view.numbers.then_some(ink.muted),
     );
     let (down, pressed) = ui.input(|i| (i.pointer.primary_down(), i.pointer.primary_pressed()));
     if !down || pressed {
@@ -638,7 +619,7 @@ fn conformation_to_2d_button(
 }
 
 /// A 配座を保ったまま2Dへ button's tip: why it cannot be done when it is greyed out
-/// (`refusal`), what it does otherwise. The panel's button and the toolbar's both show it.
+/// (`refusal`), what it does otherwise. The viewer's context menu and the toolbar both show it.
 pub fn conformation_to_2d_tip(
     button: egui::Response,
     refusal: Option<three_d::to_2d::Refusal>,
@@ -744,7 +725,9 @@ fn react(
 }
 
 /// Labels over the viewer: picked atoms numbered in order with the measurement between them,
-/// the fixed atom, clashes, and the atom under the pointer.
+/// the fixed atom, clashes, and the atom under the pointer, each on a dark plate so it reads
+/// over any atom colour and any background; and with `numbers` every atom's number, straight
+/// on the model in that colour (one that reads on the background).
 #[allow(clippy::too_many_arguments)]
 fn overlay(
     ui: &egui::Ui,
@@ -754,7 +737,7 @@ fn overlay(
     picked: &[usize],
     anchor: Option<usize>,
     clashes: &[Clash],
-    numbers: bool,
+    numbers: Option<Color32>,
 ) {
     let painter = ui.painter_at(frame.rect);
     let at = |i: usize| {
@@ -771,15 +754,15 @@ fn overlay(
         painter.galley(pos, galley, color);
     };
 
-    if numbers {
+    if let Some(color) = numbers {
         for i in 0..model.atoms.len() {
             if let Some(p) = at(i) {
                 let galley = painter.layout_no_wrap(
                     (i + 1).to_string(),
                     egui::FontId::proportional(9.5),
-                    dark::MUTED,
+                    color,
                 );
-                painter.galley(p - galley.size() / 2.0, galley, dark::MUTED);
+                painter.galley(p - galley.size() / 2.0, galley, color);
             }
         }
     }
@@ -886,8 +869,8 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
     }
 }
 
-/// Undo (or redo) a hand edit of the 3D model, saying what was undone in the panel's report.
-/// Returns that report.
+/// Undo (or redo) a hand edit of the 3D model, saying what was undone in the panel's report:
+/// Ctrl+Z / Ctrl+Y in the viewer and the toolbar's undo and redo. Returns that report.
 pub fn history(model: &mut Model3d, edit3d: &mut three_d::Edit3d, redo: bool) -> String {
     let label = if redo {
         edit3d
@@ -909,7 +892,6 @@ fn tools(ui: &mut egui::Ui, doc: &mut Document, view: &mut View3d, ink: &Ink) {
         ui.label(ink.muted(t!("three_d.view.busy_optimizing")));
         return;
     };
-    history_row(ui, model, edit3d);
     selection_row(ui, model, edit3d, ink);
     if edit::separate_molecule(model, 0).is_some() {
         ui.label(ink.muted(t!("three_d.view.move_hint")));
@@ -947,43 +929,6 @@ fn contacts_rows(
         edit3d.picked = vec![hb.donor, hb.hydrogen, hb.acceptor];
         edit3d.report = None;
     }
-}
-
-fn history_row(ui: &mut egui::Ui, model: &mut Model3d, edit3d: &mut three_d::Edit3d) {
-    ui.horizontal(|ui| {
-        let undo_tip = edit3d
-            .undo_label()
-            .map_or(t!("three_d.view.undo_none").to_owned(), |l| {
-                t!("three_d.view.undo_tip", label = l)
-            });
-        if ui
-            .add_enabled(
-                edit3d.can_undo(),
-                egui::Button::new(t!("three_d.view.undo")).small(),
-            )
-            .on_hover_text(undo_tip)
-            .on_disabled_hover_text(t!("three_d.view.undo_none"))
-            .clicked()
-        {
-            history(model, edit3d, false);
-        }
-        let redo_tip = edit3d
-            .redo_label()
-            .map_or(t!("three_d.view.redo_none").to_owned(), |l| {
-                t!("three_d.view.redo_tip", label = l)
-            });
-        if ui
-            .add_enabled(
-                edit3d.can_redo(),
-                egui::Button::new(t!("three_d.view.redo")).small(),
-            )
-            .on_hover_text(redo_tip)
-            .on_disabled_hover_text(t!("three_d.view.redo_none"))
-            .clicked()
-        {
-            history(model, edit3d, true);
-        }
-    });
 }
 
 fn selection_row(ui: &mut egui::Ui, model: &Model3d, edit3d: &mut three_d::Edit3d, ink: &Ink) {
@@ -1331,8 +1276,8 @@ fn parse_value(text: &str) -> Option<f64> {
     normal.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
-/// Generating and optimising the model, and what it is: force field, energy, formula, and
-/// whether the drawing has changed since.
+/// Generating the model (構造最適化, 配座探索 and 2D へ are on the toolbar), and what it is:
+/// force field, energy, formula, and whether the drawing has changed since.
 fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut Vec<Command>) {
     let job = doc.map(|d| &d.three_d);
     let model = job.and_then(|j| j.shown_model());
@@ -1377,37 +1322,6 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
             {
                 out.push(Command::Generate3d);
             }
-            let constraints = job.map_or(0, |j| {
-                j.model()
-                    .map_or(0, |m| j.edit.active_constraints(m.atoms.len()).len())
-            });
-            let tip = if constraints > 0 {
-                tn!("three_d.view.optimize_constrained_tip", constraints)
-            } else {
-                t!("three_d.view.optimize_tip").to_owned()
-            };
-            let optimize = ui
-                .add_enabled(
-                    job.is_some_and(|j| j.model().is_some()),
-                    egui::Button::new(
-                        RichText::new(t!("three_d.view.optimize")).color(Color32::WHITE),
-                    )
-                    .fill(theme::ORANGE_DEEP),
-                )
-                .on_hover_text(tip);
-            if optimize.clicked() {
-                out.push(Command::Optimize3d);
-            }
-            if ui
-                .add_enabled(
-                    job.is_some_and(|j| j.model().is_some()),
-                    egui::Button::new(t!("three_d.view.conformer_search")),
-                )
-                .on_hover_text(t!("three_d.view.conformer_search_tip"))
-                .clicked()
-            {
-                out.push(Command::OpenConformers);
-            }
             let softcore_running = doc
                 .and_then(|d| d.softcore.as_ref())
                 .is_some_and(|r| r.is_running());
@@ -1430,13 +1344,6 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
             if button.clicked() {
                 out.push(Command::SoftCore3d);
             }
-            let refusal = doc
-                .and_then(|d| three_d::to_2d::availability(&d.three_d, &d.editor.molecule).err());
-            conformation_to_2d_button(
-                ui,
-                refusal.or(doc.is_none().then_some(three_d::to_2d::Refusal::NoModel)),
-                out,
-            );
         });
     });
     if let Some(run) = doc
@@ -1560,7 +1467,14 @@ pub(crate) fn solvation_picker(
 }
 
 /// The panel body when there is no model to show: why, and what to do.
-fn summary(ui: &mut egui::Ui, state: Option<&JobState>, stale: bool, can_render: bool) {
+fn summary(
+    ui: &mut egui::Ui,
+    state: Option<&JobState>,
+    stale: bool,
+    can_render: bool,
+    ink: theme::OnGround,
+) {
+    let muted = |text: &str| RichText::new(text).size(11.0).color(ink.muted);
     match state {
         None | Some(JobState::Idle) => {
             ui.label(muted(t!("three_d.view.idle_hint")));
@@ -1570,16 +1484,12 @@ fn summary(ui: &mut egui::Ui, state: Option<&JobState>, stale: bool, can_render:
             ui.label(muted(task.running_label()));
         }
         Some(JobState::Failed(message)) => {
-            ui.label(
-                RichText::new(message)
-                    .size(13.0)
-                    .color(theme::ORANGE_ON_DARK),
-            );
+            ui.label(RichText::new(message).size(13.0).color(ink.warn));
             ui.label(muted(t!("three_d.view.retry_hint")));
         }
         Some(JobState::Done(model)) => {
             let row = |ui: &mut egui::Ui, key: &str, value: String| {
-                ui.label(RichText::new(key).size(12.0).color(dark::MUTED));
+                ui.label(RichText::new(key).size(12.0).color(ink.muted));
                 ui.label(RichText::new(value).size(13.0));
                 ui.end_row();
             };
@@ -1620,7 +1530,7 @@ fn summary(ui: &mut egui::Ui, state: Option<&JobState>, stale: bool, can_render:
                 ui.label(
                     RichText::new(t!("three_d.view.stale_long"))
                         .size(12.0)
-                        .color(theme::ORANGE_ON_DARK),
+                        .color(ink.warn),
                 );
             }
             if !can_render {
@@ -1628,10 +1538,6 @@ fn summary(ui: &mut egui::Ui, state: Option<&JobState>, stale: bool, can_render:
             }
         }
     }
-}
-
-fn muted(text: &str) -> RichText {
-    RichText::new(text).size(11.0).color(dark::MUTED)
 }
 
 #[cfg(test)]
@@ -1822,7 +1728,15 @@ mod tests {
             let (doc, view, render_state) = (&mut self.doc, &mut self.view, &self.render_state);
             let commands = &mut self.commands;
             let mut output = self.ctx.run_ui(raw, |ui| {
-                viewer_area(ui, "test", Some(doc), view, Some(render_state), commands);
+                viewer_area(
+                    ui,
+                    "test",
+                    Some(doc),
+                    view,
+                    Some(render_state),
+                    crate::theme::VIEWER_BACKGROUND,
+                    commands,
+                );
             });
             output.textures_delta.clear();
             self.doc.three_d.poll();
