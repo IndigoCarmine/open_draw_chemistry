@@ -61,6 +61,77 @@ pub fn canvas_back(dark_mode: bool) -> Color32 {
     }
 }
 
+/// WCAG relative luminance of an sRGB colour.
+fn luminance(c: Color32) -> f64 {
+    let lin = |v: u8| {
+        let v = f64::from(v) / 255.0;
+        if v <= 0.04045 {
+            v / 12.92
+        } else {
+            ((v + 0.055) / 1.055).powf(2.4)
+        }
+    };
+    0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+}
+
+/// WCAG contrast ratio of two colours (1 to 21).
+fn contrast(a: Color32, b: Color32) -> f64 {
+    let (la, lb) = (luminance(a), luminance(b));
+    (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+/// Whether `ground` is a light ground: black reads on it better than white does, so what is
+/// drawn on it takes the light theme's (dark) text.
+pub fn is_light_ground(ground: Color32) -> bool {
+    contrast(ground, Color32::BLACK) > contrast(ground, Color32::WHITE)
+}
+
+/// The 3D and assembly viewers' background unless the user picks another (straight RGB):
+/// [`DARK_SURFACE`], as a model reads best on a dark ground.
+pub const VIEWER_BACKGROUND: [u8; 3] = [0x1C, 0x19, 0x16];
+
+/// The colours of what a 3D viewer draws straight on its background (not on a label's plate),
+/// readable on it: the dark theme's on a dark ground, the light theme's on a light one.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct OnGround {
+    /// The ground is light (see [`is_light_ground`]).
+    pub light: bool,
+    pub text: Color32,
+    pub muted: Color32,
+    /// Errors and warnings.
+    pub warn: Color32,
+}
+
+impl OnGround {
+    pub fn of(ground: Color32) -> Self {
+        if is_light_ground(ground) {
+            Self {
+                light: true,
+                text: light::TEXT,
+                muted: light::MUTED,
+                warn: ORANGE_TEXT,
+            }
+        } else {
+            Self {
+                light: false,
+                text: dark::TEXT,
+                muted: dark::MUTED,
+                warn: ORANGE_ON_DARK,
+            }
+        }
+    }
+
+    /// The widgets' visuals over the ground: dark ones on a dark ground, or the light theme's
+    /// white buttons would carry light text.
+    pub fn visuals(self) -> Visuals {
+        if self.light {
+            light_visuals()
+        } else {
+            dark_visuals()
+        }
+    }
+}
+
 /// Install the brand visuals for both themes; egui switches between them with the OS.
 pub fn apply(ctx: &egui::Context) {
     ctx.set_visuals_of(Theme::Light, light_visuals());
@@ -157,24 +228,6 @@ pub fn dark_visuals() -> Visuals {
 mod tests {
     use super::*;
 
-    /// WCAG relative luminance of an sRGB colour.
-    fn luminance(c: Color32) -> f64 {
-        let lin = |v: u8| {
-            let v = f64::from(v) / 255.0;
-            if v <= 0.04045 {
-                v / 12.92
-            } else {
-                ((v + 0.055) / 1.055).powf(2.4)
-            }
-        };
-        0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
-    }
-
-    fn contrast(a: Color32, b: Color32) -> f64 {
-        let (la, lb) = (luminance(a), luminance(b));
-        (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
-    }
-
     #[test]
     fn text_colours_reach_aa_contrast() {
         assert!(contrast(Color32::WHITE, ORANGE_DEEP) >= 4.5);
@@ -187,5 +240,42 @@ mod tests {
             contrast(ORANGE_ON_DARK, dark::TINT) >= 3.0,
             "selected label on dark (large UI text)"
         );
+    }
+
+    #[test]
+    fn the_viewer_background_is_dark_surface() {
+        let [r, g, b] = VIEWER_BACKGROUND;
+        assert_eq!(Color32::from_rgb(r, g, b), DARK_SURFACE);
+    }
+
+    /// Dark grounds take dark-theme text, light ones light-theme text, each readable on it.
+    #[test]
+    fn a_ground_is_told_light_or_dark_by_its_luminance() {
+        for dark_ground in [
+            DARK_SURFACE,
+            Color32::BLACK,
+            Color32::from_rgb(0x30, 0x30, 0x30),
+            Color32::from_rgb(0x00, 0x00, 0x80),
+            Color32::from_rgb(0x80, 0x00, 0x00),
+        ] {
+            assert!(!is_light_ground(dark_ground), "{dark_ground:?}");
+            let ink = OnGround::of(dark_ground);
+            assert_eq!(ink.text, dark::TEXT);
+            assert!(contrast(ink.text, dark_ground) >= 4.5, "{dark_ground:?}");
+        }
+        for light_ground in [
+            Color32::WHITE,
+            light::PANEL,
+            Color32::from_rgb(0xC0, 0xC0, 0xC0),
+            Color32::from_rgb(0xFF, 0xFF, 0x00),
+            Color32::from_rgb(0x00, 0xFF, 0x00),
+        ] {
+            assert!(is_light_ground(light_ground), "{light_ground:?}");
+            let ink = OnGround::of(light_ground);
+            assert_eq!(ink.text, light::TEXT);
+            assert!(contrast(ink.text, light_ground) >= 4.5, "{light_ground:?}");
+        }
+        assert!(OnGround::of(DARK_SURFACE).visuals().dark_mode);
+        assert!(!OnGround::of(Color32::WHITE).visuals().dark_mode);
     }
 }
