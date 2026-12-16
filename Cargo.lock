@@ -698,7 +698,7 @@ dependencies = [
 [[package]]
 name = "chembuider-rs"
 version = "0.4.4"
-source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=4f1c6b00e91c34ccaa01226778da969d98dc7c49#4f1c6b00e91c34ccaa01226778da969d98dc7c49"
+source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=b0d3595b11cb4788ed223ecd92cefa41cb1d3714#b0d3595b11cb4788ed223ecd92cefa41cb1d3714"
 dependencies = [
  "cdx-file-rs",
  "cfb",
@@ -2926,6 +2926,7 @@ dependencies = [
  "lin_alg",
  "molecule_optimizer_rs",
  "moleucle_3dview_rs",
+ "raw-window-handle",
  "rfd",
  "semver",
  "serde",
