@@ -11,7 +11,7 @@ use crate::three_d::geom::{self, Graph, Vec3};
 use crate::three_d::{Constraint, Model3d};
 
 /// One number of a building step.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum StepField {
     RingRadius,
     RingTilt,
@@ -121,7 +121,7 @@ impl StepField {
 }
 
 /// One number of a hand-placed molecule's pose.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum PoseField {
     /// The centroid's x, y or z (Å).
     Position(usize),
@@ -147,8 +147,8 @@ impl PoseField {
     }
 }
 
-/// A scanned parameter.
-#[derive(Debug, Clone, PartialEq)]
+/// A scanned parameter. Serialised as a package saves a scan (see [`super::saved`]).
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Param {
     /// A number of building step `step` (an index into [`Design::steps`]).
     Step { step: usize, field: StepField },

@@ -272,6 +272,7 @@ impl OpenDrawApp {
             return;
         }
         let format = match Kind::from_path(path) {
+            Some(Kind::Document(Format::Package)) => return self.open_package(path),
             Some(Kind::Document(format)) => format,
             Some(Kind::Structure3d(format)) => return self.open_3d(path, format),
             None => {
@@ -297,6 +298,40 @@ impl OpenDrawApp {
             }
             Err(e) => self.status = t!("app.status.open_failed", path = path.display(), error = e),
         }
+    }
+
+    /// Open the package (`.odchem`) at `path`: the document as it was saved, shown in the view
+    /// it was saved in when that view has something to show.
+    fn open_package(&mut self, path: &Path) {
+        let package = match io::package::load(path) {
+            Ok(package) => package,
+            Err(e) => {
+                self.status = t!("app.status.open_failed", path = path.display(), error = e);
+                return;
+            }
+        };
+        let summary = package.drawing.summary();
+        let unread: String = package
+            .unread
+            .iter()
+            .map(io::package::Unread::note)
+            .collect();
+        let doc = Document::from_package(&self.config, path, package);
+        let name = doc.title();
+        let view = doc.view;
+        self.add_opened(doc, path);
+        self.view = view;
+        if !self.view_has_content() {
+            self.view = ViewMode::TwoD;
+        }
+        self.docs[self.active].view = self.view;
+        let opened = if summary.is_empty() {
+            t!("app.status.opened", name = name)
+        } else {
+            t!("app.status.opened_summary", name = name, summary = summary)
+        };
+        // Results that could not be read were left out: say so.
+        self.status = opened + &unread;
     }
 
     /// Open the 3D structure file at `path`: its coordinates become the document's 3D model
@@ -350,14 +385,19 @@ impl OpenDrawApp {
     }
 
     fn open_dialog(&mut self) {
-        let chemdraw = Format::ALL.map(Format::extension);
-        let all: Vec<&str> = chemdraw
+        let chemdraw = Format::CHEMDRAW.map(Format::extension);
+        let all: Vec<&str> = Format::ALL
+            .map(Format::extension)
             .iter()
             .chain(Format3d::EXTENSIONS.iter())
             .copied()
             .collect();
         let mut dialog = rfd::FileDialog::new()
             .add_filter(t!("dialog.filter.all_supported"), &all)
+            .add_filter(
+                Format::Package.description(),
+                &[Format::Package.extension()],
+            )
             .add_filter("ChemDraw", &chemdraw)
             .add_filter(t!("dialog.filter.structure_3d"), &Format3d::EXTENSIONS);
         if let Some(dir) = self.recent.first().and_then(|p| p.parent()) {
@@ -374,15 +414,16 @@ impl OpenDrawApp {
         if self.docs[index].embedded.is_some() {
             return self.save_embedded(index);
         }
+        self.note_view(index);
         match self.docs[index].save() {
-            Ok(true) => {
+            Ok(Some(saved)) => {
                 let doc = &self.docs[index];
                 let path = doc.path.clone().expect("a saved document has a path");
-                self.status = t!("app.status.saved", name = doc.title());
+                self.status = saved_status(doc, doc.format) + &saved.note();
                 self.remember(&path);
                 true
             }
-            Ok(false) => self.save_doc_as(index),
+            Ok(None) => self.save_doc_as(index),
             Err(e) => {
                 self.status = t!("app.status.save_failed", error = e);
                 false
@@ -393,6 +434,7 @@ impl OpenDrawApp {
     /// Ask where to save the document at `index`, then save it there. Returns whether it was
     /// saved.
     fn save_doc_as(&mut self, index: usize) -> bool {
+        self.note_view(index);
         let doc = &self.docs[index];
         let stem = doc
             .path
@@ -418,8 +460,8 @@ impl OpenDrawApp {
             doc.format
         });
         match self.docs[index].save_as(&path, format) {
-            Ok(()) => {
-                self.status = t!("app.status.saved", name = self.docs[index].title());
+            Ok(saved) => {
+                self.status = saved_status(&self.docs[index], format) + &saved.note();
                 self.remember(&path);
                 true
             }
@@ -428,6 +470,26 @@ impl OpenDrawApp {
                 false
             }
         }
+    }
+
+    /// Note in the document at `index`, when it is the active one, the view it is shown in,
+    /// which a package saves.
+    fn note_view(&mut self, index: usize) {
+        if index == self.active
+            && let Some(doc) = self.docs.get_mut(index)
+        {
+            doc.view = self.view;
+        }
+    }
+
+    /// Whether Save saves only the active document's assembly, to an `.odasm` file of its own:
+    /// in the assembly view of a CDX/CDXML document, whose file cannot hold it. A package
+    /// holds it, so there Save saves the document.
+    fn save_saves_assembly(&self) -> bool {
+        self.view.is_assembly()
+            && self
+                .active_doc()
+                .is_some_and(|doc| doc.format != Format::Package)
     }
 
     fn export(&mut self, export: Export) {
@@ -664,8 +726,8 @@ impl OpenDrawApp {
             Command::Open => self.open_dialog(),
             Command::OpenPath(path) => self.open_path(&path),
             // In the assembly view, Save (the toolbar's, the menu's and Ctrl+S) saves what the
-            // view shows, the assembly, not the hidden drawing.
-            Command::Save if self.view.is_assembly() => self.save_assembly(),
+            // view shows, the assembly, not the hidden drawing; a package holds both.
+            Command::Save if self.save_saves_assembly() => self.save_assembly(),
             Command::Save => {
                 if !self.docs.is_empty() {
                     self.save_doc(self.active);
@@ -1272,9 +1334,10 @@ impl OpenDrawApp {
                 _ => self.view3d.outline,
             },
             can_save: match self.active_doc() {
-                Some(doc) if self.view.is_assembly() => !doc.assembly.is_empty(),
+                Some(doc) if self.save_saves_assembly() => !doc.assembly.is_empty(),
                 doc => doc.is_some(),
             },
+            save_saves_assembly: self.save_saves_assembly(),
             can_create_assembly: editor.is_some(),
             language: crate::i18n::language(),
             selection: editor.map(ui::appearance::Selection::of),
@@ -1602,6 +1665,25 @@ fn read_component(path: &Path) -> Result<Component, String> {
         |s| s.to_string_lossy().into_owned(),
     );
     Ok(Component::from_model(name, &model))
+}
+
+/// The status bar after `doc` was saved as `format`: that it was, and what the file leaves out
+/// (see [`Document::left_out_of`]).
+fn saved_status(doc: &Document, format: Format) -> String {
+    let left_out: Vec<String> = doc
+        .left_out_of(format)
+        .into_iter()
+        .map(|part| part.label().to_owned())
+        .collect();
+    if left_out.is_empty() {
+        t!("app.status.saved", name = doc.title())
+    } else {
+        t!(
+            "app.status.saved_left_out",
+            name = doc.title(),
+            items = io::join_list(&left_out)
+        )
+    }
 }
 
 /// What an open text box needs of the bars drawn before the canvas, after them: a press on the
@@ -1965,7 +2047,7 @@ impl eframe::App for OpenDrawApp {
         let title = self.active_doc().map(Document::title).unwrap_or_default();
         let render_state = frame.wgpu_render_state();
         if view.is_3d() {
-            self.prefer_embedded_camera();
+            self.prefer_document_camera();
         }
         // The central area shows one view: the drawing, or the 3D model or the assembly (on
         // the background the user picked for them, in both themes).
@@ -2005,7 +2087,7 @@ impl eframe::App for OpenDrawApp {
                 None => welcome(ui, &mut commands),
             }
         });
-        self.track_embedded_look();
+        self.track_3d_look();
 
         if let Some(message) = ui::scan::window(
             &ctx,
@@ -2034,6 +2116,9 @@ impl eframe::App for OpenDrawApp {
         for command in commands {
             self.run(&ctx, command);
         }
+        // The active document remembers the view it is shown in, for when it is saved later
+        // as a package (from another tab, or on quitting).
+        self.note_view(self.active);
         // After the commands: one may have just asked for the picture of the view drawn above.
         let shown = (!view.is_drawing() && self.docs.get(self.active).is_some()).then_some(view);
         self.write_view_image(shown, frame.wgpu_render_state());
@@ -2934,7 +3019,20 @@ mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: "H2O".to_owned(),
-            molfile: String::new(),
+            molfile: [
+                "water",
+                "  test",
+                "",
+                "  3  2  0  0  0  0  0  0  0  0999 V2000",
+                "    0.0000    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0",
+                "    0.9600    0.0000    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0",
+                "   -0.2400    0.9300    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0",
+                "  1  2  1  0",
+                "  1  3  1  0",
+                "M  END",
+                "",
+            ]
+            .join("\n"),
         }
     }
 
@@ -4073,6 +4171,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let drawing_file = dir.join("drawing.cdxml");
         app.docs[0].path = Some(drawing_file.clone());
+        app.docs[0].format = Format::Cdxml;
         let mut h = ui::appearance::tests::Harness::new();
         let mut bars = Bars::default();
         let save_assembly = t!("assembly.export.save");
@@ -4124,6 +4223,170 @@ mod tests {
         }
         app.run(&ctx, Command::Save);
         assert!(drawing_file.exists());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A package document's Save saves the whole document in every view, the assembly view
+    /// too (the package holds the assembly): under the document's own label, and its assembly
+    /// edits count as unsaved changes.
+    #[test]
+    fn a_package_s_save_saves_the_document_in_the_assembly_view() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let dir = std::env::temp_dir().join(format!("odc-package-save-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("drawing.odchem");
+        assert_eq!(app.docs[0].format, Format::Package, "the default format");
+        app.docs[0].path = Some(path.clone());
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&ctx, Command::CreateAssembly);
+        assert_eq!(app.view, ViewMode::Assembly);
+        let state = app.menu_state();
+        assert!(state.can_save && !state.save_saves_assembly);
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        let bar_save = format!("{} (Ctrl+S)", t!("toolbar.save"));
+        on_toolbar(&mut h, &mut app, &mut bars, |h, _| {
+            assert!(h.enabled(&bar_save));
+        });
+        with_menu_open(&app, t!("menu.file.title"), |h| {
+            assert!(item_enabled(h, t!("menu.file.save")));
+        });
+
+        app.run(&ctx, Command::Save);
+        assert!(!app.docs[0].is_dirty(), "{}", app.status);
+        let saved = io::package::load(&path).unwrap();
+        assert_eq!(saved.assembly, app.docs[0].assembly.design);
+        assert_eq!(
+            saved.view.unwrap().mode,
+            ViewMode::Assembly,
+            "the view shown"
+        );
+        app.docs[0]
+            .assembly
+            .edit(|d| d.steps.push(assembly::Step::new_ring()));
+        assert!(app.docs[0].is_dirty());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Opening a package (from the dialog, the recent files, a drop or the command line, all
+    /// through `open_path`) shows it in the view it was saved in, at the zoom and pan it was
+    /// saved at, with its 3D model; a view with nothing to show falls back to the drawing.
+    #[test]
+    fn opening_a_package_restores_its_view() {
+        let ctx = egui::Context::default();
+        let dir = std::env::temp_dir().join(format!("odc-package-open-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&ctx, Command::CreateAssembly);
+        app.docs[0].editor.zoom = 2.0;
+        app.docs[0].editor.pan = egui::vec2(10.0, -20.0);
+        // Saved with no frame drawn to note the view: Save notes it itself.
+        let with_assembly = dir.join("assembly.odchem");
+        app.docs[0].path = Some(with_assembly.clone());
+        app.run(&ctx, Command::Save);
+        app.view = ViewMode::ThreeD;
+        let in_3d = dir.join("in 3d.odchem");
+        app.docs[0].path = Some(in_3d.clone());
+        app.run(&ctx, Command::Save);
+        app.docs[0].three_d = three_d::Job::default();
+        let no_model = dir.join("no model.odchem");
+        app.docs[0].path = Some(no_model.clone());
+        app.run(&ctx, Command::Save);
+
+        let mut app = app_with_one_untitled();
+        app.view = ViewMode::TwoD;
+        app.open_path(&with_assembly);
+        assert_eq!(
+            app.docs.len(),
+            1,
+            "replaces the untouched untitled document"
+        );
+        assert_eq!(app.view, ViewMode::Assembly);
+        assert_eq!(app.docs[0].editor.zoom, 2.0);
+        assert_eq!(app.docs[0].editor.pan, egui::vec2(10.0, -20.0));
+        assert_eq!(app.recent, vec![with_assembly.clone()]);
+        assert!(!app.docs[0].is_dirty());
+        assert_eq!(app.status, "Opened assembly.odchem");
+
+        // Saved in the 3D view with its model: the model is shown.
+        app.open_path(&in_3d);
+        assert_eq!(app.docs.len(), 2);
+        assert_eq!(app.view, ViewMode::ThreeD);
+        assert_eq!(app.docs[1].three_d.model(), Some(&water_model()));
+        assert!(!app.docs[1].is_dirty());
+        // Saved in the 3D view without one: the drawing is.
+        app.open_path(&no_model);
+        assert_eq!(app.docs.len(), 3);
+        assert_eq!(app.view, ViewMode::TwoD);
+
+        // What is not a package says why.
+        let fake = dir.join("fake.odchem");
+        std::fs::write(&fake, b"not a zip").unwrap();
+        app.open_path(&fake);
+        assert_eq!(app.docs.len(), 3);
+        assert!(app.status.contains("not a ZIP"), "{}", app.status);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Saving while a scan runs says the file is without it; opening a package whose scan
+    /// cannot be read opens the rest and says the scan was left out.
+    #[test]
+    fn results_left_out_of_a_package_are_said_to_be() {
+        let ctx = egui::Context::default();
+        let dir =
+            std::env::temp_dir().join(format!("odc-app-results-left-out-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        app.docs[0].scan = Some(crate::scan::Run::running_for_test());
+        let path = dir.join("scanning.odchem");
+        app.docs[0].path = Some(path.clone());
+        app.run(&ctx, Command::Save);
+        assert!(
+            app.status
+                .ends_with(t!("io.package.saved_without_running_scan")),
+            "{}",
+            app.status
+        );
+        app.docs[0].scan.as_mut().unwrap().cancel();
+
+        // The same file with a scan.json that cannot be read.
+        let bytes = std::fs::read(&path).unwrap();
+        let mut archive = zip::ZipArchive::new(std::io::Cursor::new(bytes)).unwrap();
+        let mut writer = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+        for i in 0..archive.len() {
+            writer.raw_copy_file(archive.by_index(i).unwrap()).unwrap();
+        }
+        writer
+            .start_file(
+                io::package::part::SCAN,
+                zip::write::SimpleFileOptions::default(),
+            )
+            .unwrap();
+        std::io::Write::write_all(&mut writer, b"{}").unwrap();
+        let damaged = dir.join("damaged.odchem");
+        std::fs::write(&damaged, writer.finish().unwrap().into_inner()).unwrap();
+        let mut app = app_with_one_untitled();
+        app.open_path(&damaged);
+        assert_eq!(app.docs.len(), 1);
+        assert!(app.docs[0].scan.is_none());
+        assert!(
+            app.status.starts_with("Opened damaged.odchem"),
+            "{}",
+            app.status
+        );
+        assert!(app.status.contains("parameter scan"), "{}", app.status);
+        assert!(
+            app.status.contains(io::package::part::SCAN),
+            "{}",
+            app.status
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -4515,6 +4778,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("typed.cdxml");
         app.docs[0].path = Some(path.clone());
+        app.docs[0].format = Format::Cdxml;
         let mut h = ui::appearance::tests::Harness::new();
         let mut bars = Bars::default();
         let save = format!("{} (Ctrl+S)", t!("toolbar.save"));
@@ -4535,6 +4799,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("typed.cdxml");
         app.docs[0].path = Some(path.clone());
+        app.docs[0].format = Format::Cdxml;
         app.run(&egui::Context::default(), Command::Save);
         assert_eq!(open_box(&app), None);
         assert_eq!(page_text(&app, text), "Typed THF");

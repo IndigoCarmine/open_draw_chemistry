@@ -56,8 +56,12 @@ pub struct MenuState<'a> {
     pub style_3d: Style3d,
     /// Whether the 3D view's atoms (or, in the assembly view, the assembly's) are outlined.
     pub outline_3d: bool,
-    /// 保存 has something to save: the document, or in the assembly view its assembly.
+    /// 保存 has something to save: the document, or its assembly (see
+    /// [`MenuState::save_saves_assembly`]).
     pub can_save: bool,
+    /// 保存 saves only the assembly: the assembly view of a document whose file cannot hold
+    /// one (CDX/CDXML). A package's Save saves the whole document.
+    pub save_saves_assembly: bool,
     /// There is a document whose assembly can be started or shown.
     pub can_create_assembly: bool,
     /// The UI language, ticked in the language menu.
@@ -74,9 +78,9 @@ impl MenuState<'_> {
         self.to_2d_refusal.is_none()
     }
 
-    /// 保存's label: in the assembly view it saves the assembly, and says so.
+    /// 保存's label: when it saves the assembly, it says so.
     fn save_label(&self) -> &'static str {
-        if self.view.is_assembly() {
+        if self.save_saves_assembly {
             t!("assembly.export.save")
         } else {
             t!("menu.file.save")
@@ -157,7 +161,8 @@ pub fn menu_bar(
                 });
             });
             ui.separator();
-            // In the assembly view it is 集合体を保存, as the toolbar's Save and Ctrl+S are there.
+            // In the assembly view of a CDX/CDXML document it is 集合体を保存, as the toolbar's
+            // Save and Ctrl+S are there.
             item(
                 ui,
                 state.view,
@@ -664,9 +669,9 @@ fn left_tools(
                 &format!("{} (Ctrl+O)", t!("toolbar.open")),
             )
             .then_some(Command::Open),
-            // In the assembly view it saves the assembly, and says so.
+            // When it saves the assembly, it says so.
             ToolItem::Save => {
-                let label = if state.view.is_assembly() {
+                let label = if state.save_saves_assembly {
                     state.save_label()
                 } else {
                     t!("toolbar.save")
