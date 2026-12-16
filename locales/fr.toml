@@ -18,7 +18,7 @@ opened_summary = "{name} ouvert ({summary})"
 opened_first_record = { one = " (seule la première de {n} structure)", many = " (seule la première des {n} de structures)", other = " (seule la première des {n} structures)" }
 opened_flat = ". Les coordonnées sont planes : créez le modèle 3D avec « Générer la 3D à partir de la 2D »"
 opened_projected = ". La disposition 2D est une projection des coordonnées 3D (nettoyez-la pour la mettre en ordre)"
-opened_save_note = ". Pour enregistrer, utilisez « Enregistrer sous… » en CDX/CDXML"
+opened_save_note = ". Pour enregistrer, utilisez « Enregistrer sous… » dans un nouveau fichier"
 saved = "{name} enregistré"
 save_failed = "Impossible d'enregistrer : {error}"
 export_failed = "Impossible d'exporter : {error}"

@@ -21,7 +21,7 @@ opened_summary = "Abierto: {name} ({summary})"
 opened_first_record = { one = " (solo la primera de {n} estructura)", other = " (solo la primera de {n} estructuras)" }
 opened_flat = ". Las coordenadas son planas: crea el modelo 3D con “Generar 3D desde 2D”"
 opened_projected = ". La disposición 2D es una proyección de las coordenadas 3D (usa “Limpiar” para ordenarla)"
-opened_save_note = ". Para guardar, usa “Guardar como…” en CDX/CDXML"
+opened_save_note = ". Para guardar, usa “Guardar como…” en un archivo nuevo"
 saved = "Guardado: {name}"
 save_failed = "No se pudo guardar: {error}"
 export_failed = "No se pudo exportar: {error}"

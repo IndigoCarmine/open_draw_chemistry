@@ -4,11 +4,13 @@ use std::path::{Path, PathBuf};
 
 use chembuider_rs::{ChemStructEditor, Config, Molecule};
 
-use crate::assembly::AssemblyState;
+use crate::assembly::{AssemblyState, Design};
+use crate::io::package::{self, Package};
 use crate::io::{self, Format, Loaded};
 use crate::ole_server::model3d::{Look3d, Object3d};
 use crate::three_d::read::{Format3d, Opened3d};
 use crate::three_d::{Atom3d, Bond3d, Job};
+use crate::ui::ViewMode;
 use crate::ui::viewport3d::Picture;
 
 pub struct Document {
@@ -33,11 +35,18 @@ pub struct Document {
     /// The structure's 3D model, generated on demand.
     pub three_d: Job,
     /// Set when [`Document::path`] is a 3D structure file the document was read from. That
-    /// file is never written: saving asks for a CDX/CDXML file instead.
+    /// file is never written: saving asks for a new file instead.
     pub imported_3d: Option<Format3d>,
-    /// The molecular assembly built from the document's monomers (the 集合体 view). Saved to
-    /// its own `.odasm` file, not with the drawing.
+    /// The molecular assembly built from the document's monomers (the 集合体 view). Saved with
+    /// the drawing in a package ([`Format::Package`]); beside a CDX/CDXML drawing, to its own
+    /// `.odasm` file.
     pub assembly: AssemblyState,
+    /// The assembly as last opened or saved in a package: a package document has unsaved
+    /// changes while [`AssemblyState::design`] differs from it (see [`Document::is_dirty`]).
+    saved_assembly: Design,
+    /// The view the document is shown in (2D, 3D, 集合体): the app keeps it up to date while
+    /// the document is the active one, and a package saves it.
+    pub view: ViewMode,
     /// Set when the document is an OLE object embedded in another application's document
     /// (Word, PowerPoint, …) and opened for editing here: saving writes back into that
     /// document rather than to a file (see [`crate::ole_server`]).
@@ -112,7 +121,7 @@ impl Document {
         Self {
             editor: editor(config),
             path: None,
-            format: Format::Cdxml,
+            format: Format::Package,
             original: None,
             other_objects: 0,
             saved: Molecule::default(),
@@ -121,6 +130,8 @@ impl Document {
             three_d: Job::default(),
             imported_3d: None,
             assembly: AssemblyState::default(),
+            saved_assembly: Design::default(),
+            view: ViewMode::TwoD,
             embedded: None,
             scan: None,
             conformers: None,
@@ -147,6 +158,8 @@ impl Document {
             three_d: Job::default(),
             imported_3d: None,
             assembly: AssemblyState::default(),
+            saved_assembly: Design::default(),
+            view: ViewMode::TwoD,
             embedded: None,
             scan: None,
             conformers: None,
@@ -154,6 +167,38 @@ impl Document {
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
+        }
+    }
+
+    /// A document holding the package read from `path`: its drawing, its assembly, and the
+    /// view it was saved in. The drawing comes back at the zoom and pan it was saved at
+    /// rather than fitted to the canvas; the caller shows [`Document::view`].
+    pub fn from_package(config: &Config, path: &Path, package: Package) -> Self {
+        let mut doc = Self::from_loaded(config, path, Format::Package, package.drawing);
+        doc.assembly = AssemblyState::with_design(package.assembly.clone());
+        doc.saved_assembly = package.assembly;
+        if let Some(view) = package.view {
+            if let Some((zoom, pan)) = view.zoom_and_pan() {
+                doc.editor.zoom = zoom;
+                doc.editor.pan = pan;
+                doc.auto_fit = None;
+            }
+            doc.view = view.mode;
+        }
+        doc
+    }
+
+    /// What saving the document as a package writes (see [`package::encode`]).
+    pub fn to_package(&self) -> package::Saving<'_> {
+        package::Saving {
+            molecule: &self.editor.molecule,
+            original: self.original.as_deref(),
+            assembly: Some(&self.assembly.design),
+            view: Some(package::View {
+                zoom: self.editor.zoom,
+                pan: self.editor.pan.into(),
+                mode: self.view,
+            }),
         }
     }
 
@@ -175,7 +220,8 @@ impl Document {
     }
 
     /// A document holding the structure read from the 3D file at `path`: the file's model as
-    /// the 3D state and its 2D depiction in the editor. Saving goes to a new CDX/CDXML file.
+    /// the 3D state and its 2D depiction in the editor. Saving goes to a new file, a package
+    /// unless the user picks another format.
     pub fn from_structure_3d(
         config: &Config,
         path: &Path,
@@ -191,7 +237,7 @@ impl Document {
         Self {
             editor,
             path: Some(path.to_owned()),
-            format: Format::Cdxml,
+            format: Format::Package,
             original: None,
             other_objects: 0,
             saved: opened.drawing,
@@ -200,6 +246,8 @@ impl Document {
             three_d,
             imported_3d: Some(format),
             assembly: AssemblyState::default(),
+            saved_assembly: Design::default(),
+            view: ViewMode::TwoD,
             embedded: None,
             scan: None,
             conformers: None,
@@ -331,10 +379,12 @@ impl Document {
         std::mem::take(&mut self.paste_requested)
     }
 
-    /// Whether the structure differs from what was last opened or saved (and, for an embedded
-    /// 3D model, the model or how it is shown).
+    /// Whether the structure differs from what was last opened or saved (and, for a package,
+    /// the assembly; for an embedded 3D model, the model or how it is shown). The assembly of
+    /// a CDX/CDXML document is saved to a file of its own, so it does not count there.
     pub fn is_dirty(&self) -> bool {
         self.editor.molecule != self.saved
+            || (self.format == Format::Package && self.assembly.design != self.saved_assembly)
             || self
                 .embedded
                 .as_ref()
@@ -381,18 +431,25 @@ impl Document {
         }
     }
 
-    /// Save to `path` in `format`, which become the document's from now on.
+    /// Save to `path` in `format`, which become the document's from now on. A package holds
+    /// the assembly and the view too; CDX and CDXML only the drawing.
     pub fn save_as(&mut self, path: &Path, format: Format) -> Result<(), io::Error> {
-        io::save(
-            path,
-            format,
-            &self.editor.molecule,
-            self.original.as_deref(),
-        )?;
+        match format {
+            Format::Package => package::save(path, &self.to_package())?,
+            Format::Cdx | Format::Cdxml => io::save(
+                path,
+                format,
+                &self.editor.molecule,
+                self.original.as_deref(),
+            )?,
+        }
         self.path = Some(path.to_owned());
         self.format = format;
         self.imported_3d = None;
         self.saved = self.editor.molecule.clone();
+        if format == Format::Package {
+            self.saved_assembly = self.assembly.design.clone();
+        }
         Ok(())
     }
 
@@ -455,6 +512,221 @@ mod tests {
         assert!(!doc.is_dirty());
         assert_eq!(io::load(&path).unwrap().molecule.atoms.len(), 1);
         std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A design with one monomer placed twice by hand: something to save.
+    fn small_design() -> Design {
+        use crate::assembly::math::Rigid;
+        use crate::assembly::{Component, Instance};
+        let atom = |element: &str, pos| Atom3d {
+            element: element.into(),
+            pos,
+        };
+        let placed = |x| Instance {
+            component: 0,
+            transform: Rigid::translation([x, 0.0, 0.0]),
+        };
+        Design {
+            components: vec![Component {
+                name: "water".into(),
+                atoms: vec![
+                    atom("O", [0.0, 0.0, 0.0]),
+                    atom("H", [0.96, 0.0, 0.0]),
+                    atom("H", [-0.24, 0.93, 0.0]),
+                ],
+                bonds: vec![
+                    Bond3d {
+                        begin: 0,
+                        end: 1,
+                        order: 1,
+                    },
+                    Bond3d {
+                        begin: 0,
+                        end: 2,
+                        order: 1,
+                    },
+                ],
+                orient: None,
+            }],
+            manual: vec![placed(0.0), placed(3.0)],
+            ..Default::default()
+        }
+    }
+
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("odc-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A ChemDraw file with a hidden object, drawn on, given an assembly and a view, saved as
+    /// a package: opening it brings all of it back as it was, unedited.
+    #[test]
+    fn a_package_brings_back_the_drawing_the_hidden_objects_the_assembly_and_the_view() {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/ReactionAnalysis.cdx");
+        let loaded = io::load(&source).unwrap();
+        assert!(loaded.other_objects > 0, "the sample has a hidden object");
+        let mut doc = Document::from_loaded(&Config::default(), &source, Format::Cdx, loaded);
+        let mol = &mut doc.editor.molecule;
+        let c1 = mol.add_atom("C".to_owned(), [30.0, 0.0], 0);
+        let c2 = mol.add_atom("N".to_owned(), [31.3, 0.75], 0);
+        mol.add_bond(c1, c2, chembuider_rs::BondOrder::Double);
+        mol.add_arrow(
+            [34.0, 0.0],
+            [38.5, 0.0],
+            chembuider_rs::molecule::ArrowKind::Equilibrium,
+        );
+        mol.add_text([34.5, -0.6], "H_2O\nΔ");
+        doc.assembly.replace(small_design());
+        doc.editor.zoom = 1.75;
+        doc.editor.pan = egui::vec2(-120.5, 42.25);
+        doc.view = ViewMode::Assembly;
+
+        let dir = temp_dir("package-round-trip");
+        let path = dir.join("scheme.odchem");
+        doc.save_as(&path, Format::Package).unwrap();
+        assert!(!doc.is_dirty());
+        assert_eq!(doc.title(), "scheme.odchem");
+
+        let opened =
+            Document::from_package(&Config::default(), &path, package::load(&path).unwrap());
+        // The drawing is what its CDXML gives (CDXML does not keep everything; see
+        // `crate::io`), with ChemDraw's hidden object still there.
+        let as_cdxml = io::decode(
+            Format::Cdxml,
+            &io::encode(Format::Cdxml, &doc.editor.molecule, doc.original.as_deref()).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(opened.editor.molecule, as_cdxml.molecule);
+        assert_eq!(
+            opened.editor.molecule.atoms.len(),
+            doc.editor.molecule.atoms.len()
+        );
+        assert_eq!(
+            opened.editor.molecule.objects.len(),
+            doc.editor.molecule.objects.len()
+        );
+        assert_eq!(opened.other_objects, doc.other_objects);
+        assert_eq!(opened.assembly.design, doc.assembly.design);
+        assert_eq!(opened.view, ViewMode::Assembly);
+        assert_eq!(opened.format, Format::Package);
+        assert_eq!(opened.path.as_deref(), Some(path.as_path()));
+        assert!(!opened.is_dirty());
+        assert!(!opened.assembly.can_undo(), "opening is not an undo step");
+
+        // The view stays where it was saved: the drawing is not fitted to the canvas.
+        let mut opened = opened;
+        let ctx = egui::Context::default();
+        for width in [1200.0, 1200.0, 700.0] {
+            frame(&ctx, &mut opened, width);
+        }
+        assert_eq!(opened.editor.zoom, 1.75);
+        assert_eq!(opened.editor.pan, egui::vec2(-120.5, 42.25));
+
+        // Saved again as CDXML, the hidden object is still ChemDraw's.
+        let cdxml = dir.join("scheme.cdxml");
+        opened.save_as(&cdxml, Format::Cdxml).unwrap();
+        assert_eq!(io::load(&cdxml).unwrap().other_objects, doc.other_objects);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The assembly is part of a package document: changing it is an unsaved change, and
+    /// saving saves it. A CDX/CDXML document's assembly goes to an `.odasm` file of its own,
+    /// so there it is not.
+    #[test]
+    fn an_assembly_change_is_unsaved_in_a_package_but_not_beside_a_chemdraw_file() {
+        let dir = temp_dir("package-dirty");
+        let mut doc = Document::new(&Config::default(), 1);
+        assert_eq!(doc.format, Format::Package, "new documents are packages");
+        doc.assembly.replace(small_design());
+        assert!(doc.is_dirty());
+        let path = dir.join("a.odchem");
+        doc.save_as(&path, Format::Package).unwrap();
+        assert!(!doc.is_dirty());
+        doc.assembly.edit(|d| d.manual.pop());
+        assert!(doc.is_dirty(), "removing a molecule is an edit");
+        doc.assembly.undo();
+        assert!(!doc.is_dirty(), "undone back to what was saved");
+        doc.assembly.edit(|d| d.manual.pop());
+        assert!(doc.save().unwrap());
+        assert!(!doc.is_dirty());
+        assert_eq!(package::load(&path).unwrap().assembly.manual.len(), 1);
+
+        let cdxml = dir.join("b.cdxml");
+        let mut doc = Document::new(&Config::default(), 2);
+        doc.editor.molecule.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        doc.save_as(&cdxml, Format::Cdxml).unwrap();
+        doc.assembly.replace(small_design());
+        assert!(!doc.is_dirty(), "a CDXML file does not hold the assembly");
+        // Saved as a package from then on, it does.
+        doc.save_as(&dir.join("b.odchem"), Format::Package).unwrap();
+        doc.assembly.edit(|d| d.manual.pop());
+        assert!(doc.is_dirty());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A save that fails leaves the file it would have replaced as it was, and the document
+    /// unsaved.
+    #[test]
+    fn a_failed_save_keeps_the_file_and_the_unsaved_changes() {
+        let dir = temp_dir("package-failed-save");
+        let path = dir.join("kept.odchem");
+        let mut doc = Document::new(&Config::default(), 1);
+        doc.editor.molecule.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        doc.save_as(&path, Format::Package).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        doc.editor.molecule.add_atom("O".to_owned(), [1.3, 0.0], 0);
+
+        // Make the save fail: on Windows another program holds the file open without letting
+        // it be replaced; elsewhere the folder cannot be written to.
+        #[cfg(windows)]
+        let _held = {
+            use std::os::windows::fs::OpenOptionsExt;
+            const FILE_SHARE_READ: u32 = 1;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ)
+                .open(&path)
+                .unwrap()
+        };
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+            if std::fs::write(dir.join("probe"), b"").is_ok() {
+                // Run as root: nothing can be made to fail this way.
+                std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).ok();
+                std::fs::remove_dir_all(&dir).ok();
+                return;
+            }
+        }
+        assert!(doc.save().is_err());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert!(doc.is_dirty());
+        assert_eq!(
+            package::load(&path).unwrap().drawing.molecule.atoms.len(),
+            1
+        );
+        #[cfg(windows)]
+        drop(_held);
+        let left: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
+        assert_eq!(left.len(), 1, "no temporary file is left behind");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A 3D file is never written back: saving it goes to a new file, a package by default.
+    #[test]
+    fn a_3d_file_saves_to_a_new_package() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/ethanol.xyz");
+        let opened = io::load_3d(&path).unwrap();
+        let mut doc = Document::from_structure_3d(&Config::default(), &path, Format3d::Xyz, opened);
+        assert_eq!(doc.format, Format::Package);
+        assert!(!doc.save().unwrap(), "asks for a file");
     }
 
     /// One headless frame of `doc` on a canvas `width` × 600. egui debug-asserts that texture

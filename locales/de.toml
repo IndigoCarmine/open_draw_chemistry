@@ -18,7 +18,7 @@ opened_summary = "{name} geöffnet ({summary})"
 opened_first_record = { one = " (nur die erste von {n} Struktur)", other = " (nur die erste von {n} Strukturen)" }
 opened_flat = ". Die Koordinaten sind eben; erzeugen Sie das 3D-Modell mit „3D aus 2D erzeugen“"
 opened_projected = ". Das 2D-Layout ist eine Projektion der 3D-Koordinaten (mit Bereinigen ordnen)"
-opened_save_note = ". Zum Speichern „Speichern unter…“ als CDX/CDXML verwenden"
+opened_save_note = ". Zum Speichern „Speichern unter…“ in eine neue Datei verwenden"
 saved = "{name} gespeichert"
 save_failed = "Speichern fehlgeschlagen: {error}"
 export_failed = "Export fehlgeschlagen: {error}"
