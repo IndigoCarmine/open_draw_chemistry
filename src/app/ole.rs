@@ -141,7 +141,7 @@ impl OpenDrawApp {
     }
 
     /// Open the embedded 3D model `id` (or bring its tab to the front): its model in the 3D
-    /// view, in the style and from the camera it was shown with.
+    /// view, in the style and outline and from the camera it was shown with.
     fn open_embedded_3d(
         &mut self,
         ctx: &egui::Context,
@@ -164,6 +164,7 @@ impl OpenDrawApp {
             let (doc, error) = Document::embedded_3d(&self.config, object.as_ref(), embedded);
             if let Some(object) = &object {
                 self.view3d.style = object.look.style;
+                self.view3d.outline = object.look.outline;
             }
             if self.active_doc().is_some_and(Document::is_pristine) {
                 self.docs[self.active] = doc;
@@ -189,15 +190,7 @@ impl OpenDrawApp {
         let doc = self.docs.get(index)?;
         let model = doc.three_d.model()?;
         let look = &doc.embedded.as_ref()?.model3d.as_ref()?.look;
-        let [w, h] = look.view_points;
-        match Viewport3d::render_picture(
-            render_state,
-            model,
-            look.style,
-            look.camera.as_ref(),
-            egui::vec2(w, h),
-            look.picture_px_per_point(),
-        ) {
+        match Viewport3d::render_picture(render_state, model, look) {
             Ok(picture) => Some(picture),
             Err(e) => {
                 crate::ole_server::log(&format!("app: no picture of the 3D model: {e}"));
@@ -266,12 +259,12 @@ impl OpenDrawApp {
     }
 
     /// After the 3D view is drawn: the active embedded 3D model's look follows the view (its
-    /// style, camera and size), so writing it back draws what was on screen.
+    /// style, outline, camera and size), so writing it back draws what was on screen.
     pub(super) fn track_embedded_look(&mut self) {
         if !self.view.is_3d() {
             return;
         }
-        let style = self.view3d.style;
+        let (style, outline) = (self.view3d.style, self.view3d.outline);
         let Some((camera, points)) = self.view3d.camera() else {
             return;
         };
@@ -283,6 +276,7 @@ impl OpenDrawApp {
         }
         if let Some(embedded) = doc.embedded_3d_mut() {
             embedded.look.style = style;
+            embedded.look.outline = outline;
             embedded.look.camera = Some(camera);
             embedded.look.view_points = [points.x, points.y];
         }
@@ -373,6 +367,7 @@ mod tests {
         let model = crate::ole_server::model3d::tests::ethanol();
         let look = crate::ole_server::model3d::Look3d {
             style: crate::ui::viewport3d::Style3d::Wireframe,
+            outline: true,
             ..Default::default()
         };
         Object3d::new(&model, look, None).unwrap()
@@ -391,6 +386,7 @@ mod tests {
         assert_eq!(app.docs.len(), 1);
         assert_eq!(app.view, ViewMode::ThreeD);
         assert_eq!(app.view3d.style, crate::ui::viewport3d::Style3d::Wireframe);
+        assert!(app.view3d.outline, "with its outline");
         let doc = &app.docs[0];
         assert_eq!(doc.three_d.model().unwrap().atoms.len(), 9);
         assert_eq!(doc.title(), "Embedded in Word — 文書 1");
@@ -415,6 +411,7 @@ mod tests {
             panic!("no 3D update");
         };
         assert_eq!(object.look.style, crate::ui::viewport3d::Style3d::Spheres);
+        assert!(object.look.outline);
         let back = object.open().unwrap().model.unwrap();
         assert_eq!(back.atoms.len(), 9);
         // No GPU in the tests: no picture, so the object keeps its own.
@@ -430,6 +427,60 @@ mod tests {
         app.poll_ole(&ctx);
         assert_eq!(rx.try_recv().unwrap(), None);
         assert!(app.docs.is_empty());
+    }
+
+    #[test]
+    fn turning_the_outline_off_is_an_edit_written_back() {
+        let (mut app, side) = served_app();
+        side.send(ToApp::Open3d {
+            id: 15,
+            object: Some(Box::new(ethanol_object())),
+            host: word(),
+        });
+        let ctx = egui::Context::default();
+        app.poll_ole(&ctx);
+        assert!(!app.docs[0].is_dirty());
+        app.docs[0].embedded_3d_mut().unwrap().look.outline = false;
+        assert!(app.docs[0].is_dirty(), "the outline shows");
+        assert!(app.save_doc(0));
+        let Ok(ToServer::Update3d { id: 15, object }) = side.rx.try_recv() else {
+            panic!("no 3D update");
+        };
+        assert!(!object.look.outline);
+    }
+
+    /// The picture written back into the container is drawn from the object's look, its
+    /// outline included: what Word shows after an edit, a close or a reopen.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn an_embedded_3d_models_picture_is_drawn_with_its_outline() {
+        use crate::ui::viewport3d::tests::{headless_render_state, rim_pixels};
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let (mut app, side) = served_app();
+        app.render_state = Some(render_state);
+        let mut object = ethanol_object();
+        object.look.style = crate::ui::viewport3d::Style3d::BallAndStick;
+        side.send(ToApp::Open3d {
+            id: 16,
+            object: Some(Box::new(object)),
+            host: word(),
+        });
+        let ctx = egui::Context::default();
+        app.poll_ole(&ctx);
+        let mut rims = Vec::new();
+        for outline in [true, false] {
+            app.docs[0].embedded_3d_mut().unwrap().look.outline = outline;
+            assert!(app.save_embedded(0));
+            let Ok(ToServer::Update3d { id: 16, object }) = side.rx.try_recv() else {
+                panic!("no 3D update");
+            };
+            assert_eq!(object.look.outline, outline);
+            rims.push(rim_pixels(&object.pixels().expect("a picture").rgba));
+        }
+        assert!(rims[0] > 500 && rims[1] < 20, "{rims:?}");
     }
 
     #[test]
