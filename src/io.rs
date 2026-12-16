@@ -20,7 +20,6 @@ use chembuider_rs::molecule::cdx::{
     read_cdx, read_cdxml,
 };
 use chembuider_rs::molecule::cdx_codec;
-use chembuider_rs::molecule::mol2::to_mol2_string;
 use chembuider_rs::molecule::smiles::to_smiles;
 
 use crate::three_d::read::{self as read_3d, Format3d, Opened3d};
@@ -81,7 +80,6 @@ impl Kind {
 /// A one-way export of the structure (the file is not reopened as the document).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Export {
-    Mol2,
     Smiles,
     /// Windows only: the picture is drawn by the Windows-only image backend.
     #[cfg(windows)]
@@ -91,7 +89,6 @@ pub enum Export {
 impl Export {
     pub fn all() -> &'static [Export] {
         &[
-            Export::Mol2,
             Export::Smiles,
             #[cfg(windows)]
             Export::Png,
@@ -100,7 +97,6 @@ impl Export {
 
     pub fn extension(self) -> &'static str {
         match self {
-            Export::Mol2 => "mol2",
             Export::Smiles => "smi",
             #[cfg(windows)]
             Export::Png => "png",
@@ -109,7 +105,6 @@ impl Export {
 
     pub fn description(self) -> &'static str {
         match self {
-            Export::Mol2 => "Tripos MOL2",
             Export::Smiles => "SMILES",
             #[cfg(windows)]
             Export::Png => t!("io.export.png"),
@@ -314,13 +309,12 @@ pub fn export(export: Export, mol: &Molecule) -> Result<Vec<u8>, Error> {
     if empty {
         return Err(Error::Empty);
     }
-    // The chemical formats would write the atoms as drawn: a repeat unit's open ends as
-    // methyls, a multiple group once. Wrong chemistry is worse than none.
-    if matches!(export, Export::Mol2 | Export::Smiles) && mol.brackets().next().is_some() {
+    // SMILES would write the atoms as drawn: a repeat unit's open ends as methyls, a multiple
+    // group once. Wrong chemistry is worse than none.
+    if matches!(export, Export::Smiles) && mol.brackets().next().is_some() {
         return Err(Error::Brackets(export));
     }
     match export {
-        Export::Mol2 => Ok(to_mol2_string(mol).into_bytes()),
         Export::Smiles => Ok(format!("{}\n", to_smiles(mol)).into_bytes()),
         #[cfg(windows)]
         Export::Png => {
@@ -343,18 +337,16 @@ mod tests {
         mol
     }
 
-    /// SMILES and MOL2 would write a bracketed drawing's atoms as drawn — wrong chemistry —
-    /// so they refuse it; the ChemDraw formats keep the brackets.
+    /// SMILES would write a bracketed drawing's atoms as drawn — wrong chemistry — so it
+    /// refuses it; the ChemDraw formats keep the brackets.
     #[test]
-    fn brackets_are_not_exported_to_smiles_or_mol2() {
+    fn brackets_are_not_exported_to_smiles() {
         let mut mol = ethanol();
         let middle = mol.atoms[1].id;
         mol.add_bracket(&[middle].into(), chembuider_rs::molecule::BracketUsage::Sru);
-        for export in [Export::Smiles, Export::Mol2] {
-            let err = super::export(export, &mol).unwrap_err();
-            assert!(matches!(err, Error::Brackets(_)), "{export:?}");
-            assert!(err.to_string().contains("bracket"));
-        }
+        let err = super::export(Export::Smiles, &mol).unwrap_err();
+        assert!(matches!(err, Error::Brackets(Export::Smiles)));
+        assert!(err.to_string().contains("bracket"));
         for format in [Format::Cdx, Format::Cdxml] {
             let bytes = encode(format, &mol, None).unwrap();
             let back = match format {
