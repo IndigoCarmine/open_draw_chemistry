@@ -15,10 +15,10 @@
 //!
 //! The panel's 外力 section pushes the model out of shape while it relaxes ([`crate::push`]):
 //! a Dryer blows the selected atoms along a direction on the screen, Spin throws them out from
-//! the line of sight through a centre, Floor drops them onto a plate put against the molecule,
-//! which a drag moves and an Alt+drag turns (a drag that starts on it, not on an atom). Dryer
-//! and Spin follow the camera as the view turns; the plate stays where it was put. The model
-//! may not be edited while a push runs; Stop keeps the shape reached, one undoable step.
+//! the line of sight through a centre, Floor drops them onto a plate kept against them, which a
+//! drag that starts on it (not on an atom) brings at them from the side of the pointer. Dryer
+//! and Spin follow the camera as the view turns; the plate keeps its slant. The model may not
+//! be edited while a push runs; Stop keeps the shape reached, one undoable step.
 
 use egui::{Color32, Pos2, RichText, Stroke, vec2};
 use serde::{Deserialize, Serialize};
@@ -497,9 +497,15 @@ fn viewer(
 ) {
     // A push moves the model meanwhile: it is not edited by hand then.
     let pushing = doc.is_pushing();
-    // Floor's plate, shown while Floor is chosen: a drag that starts on it (and not on an atom)
-    // moves it, with Alt turns it — while a push runs too.
+    // Floor's plate, shown while Floor is chosen, always against the atoms pushed: a drag that
+    // starts on it (and not on an atom) brings it at them from the side of the pointer — while
+    // a push runs too.
     let plate = doc.plate.filter(|_| view.push.kind == PushKind::Floor);
+    let running_pushed = doc
+        .push
+        .as_ref()
+        .filter(|r| r.is_running())
+        .map(|r| r.pushed.clone());
     let job = &mut doc.three_d;
     let editable = !job.is_running() && !pushing;
     let Some(model) = job.shown_model() else {
@@ -627,14 +633,22 @@ fn viewer(
         view.numbers.then_some(ink.muted),
     );
     view.shown_rect = Some(frame.rect);
+    // The atoms Floor's plate is against: those of the running push, or those it would push.
+    let plate_atoms = running_pushed.unwrap_or_else(|| selected.clone());
+    let coords: Vec<[f64; 3]> = model.atoms.iter().map(|a| a.pos).collect();
     if view.push.kind == PushKind::Floor {
-        // A plate first shown against the atoms pushed, below them on the screen.
-        let coords: Vec<[f64; 3]> = model.atoms.iter().map(|a| a.pos).collect();
-        let plate = *doc.plate.get_or_insert_with(|| {
-            let (centre, _) = three_d::push::spread(&coords, &selected);
-            let basis = viewport.screen_basis(frame.rect, centre);
-            Plate::touching(&coords, &selected, geom::scale(basis.up, -1.0))
-        });
+        // Against the atoms as they now are (first below them on the screen); a running push
+        // keeps its plate where it is until it is dragged.
+        let plate = match doc.plate {
+            Some(plate) if pushing => plate,
+            Some(plate) => plate.against(&coords, &plate_atoms),
+            None => {
+                let (centre, _) = three_d::push::spread(&coords, &plate_atoms);
+                let basis = viewport.screen_basis(frame.rect, centre);
+                Plate::touching(&coords, &plate_atoms, geom::scale(basis.up, -1.0))
+            }
+        };
+        doc.plate = Some(plate);
         draw_plate(
             &ui.painter_at(frame.rect),
             |p| viewport.project(frame.rect, p),
@@ -667,14 +681,16 @@ fn viewer(
     let mut banded = Vec::new();
     let mut motion = None;
     let mut released = None;
-    let mut plate_motion = None;
-    if let Some(delta) = frame.drag
-        && plate_reach
-    {
+    let mut aimed = None;
+    if frame.drag.is_some() && plate_reach {
         view.plate_grab = true;
-        if let Some(plate) = doc.plate {
-            let basis = viewport.screen_basis(frame.rect, plate.point);
-            plate_motion = drag_motion(&basis, delta, modifiers.alt);
+        // The plate comes at the atoms from the pointer's side, across the screen.
+        let (centre, _) = three_d::push::spread(&coords, &plate_atoms);
+        let pointer = ui.input(|i| i.pointer.latest_pos());
+        if let (Some(from), Some(pointer)) = (viewport.project(frame.rect, centre), pointer) {
+            let basis = viewport.screen_basis(frame.rect, centre);
+            aimed = plate_toward(&basis, pointer - from)
+                .map(|normal| Plate::touching(&coords, &plate_atoms, normal));
         }
     } else if let Some(delta) = frame.drag {
         if view.grab.is_none()
@@ -716,12 +732,8 @@ fn viewer(
             egui::StrokeKind::Inside,
         );
     }
-    if let (Some(plate), Some(motion)) = (doc.plate, plate_motion) {
-        let next = match motion {
-            Motion::Move(by) => plate.moved(by),
-            Motion::Turn(rotation) => plate.turned(rotation),
-        };
-        set_plate(doc, next);
+    if let Some(plate) = aimed {
+        set_plate(doc, plate);
     }
     if editable {
         carry(doc, view.grab.as_mut(), motion, released);
@@ -738,7 +750,27 @@ fn set_plate(doc: &mut Document, plate: Plate) {
     }
 }
 
-/// Whether the screen point `at` is on `plate` as drawn through `project`.
+/// The normal of a plate that comes at the atoms from `offset` (screen points, y down) away
+/// from their middle on the screen seen through `basis`: across the screen, toward the
+/// pointer. `None` with the pointer on their middle.
+fn plate_toward(basis: &ScreenBasis, offset: egui::Vec2) -> Option<[f64; 3]> {
+    if offset.length() < 4.0 {
+        return None;
+    }
+    let across = geom::add(
+        geom::scale(basis.right, f64::from(offset.x)),
+        geom::scale(basis.up, -f64::from(offset.y)),
+    );
+    geom::unit(across)
+}
+
+/// How near the plate's outline or its handle (points) a press takes hold of it: seen edge
+/// on, the plate is no more than a line.
+const PLATE_REACH: f32 = 8.0;
+const HANDLE_RADIUS: f32 = 7.0;
+
+/// Whether the screen point `at` is on `plate` as drawn through `project`: inside it, near its
+/// outline, or on its handle.
 fn plate_contains(plate: &Plate, at: Pos2, project: impl Fn([f64; 3]) -> Option<Pos2>) -> bool {
     let Some(corners) = plate
         .corners()
@@ -748,6 +780,18 @@ fn plate_contains(plate: &Plate, at: Pos2, project: impl Fn([f64; 3]) -> Option<
     else {
         return false;
     };
+    if project(plate.point).is_some_and(|p| p.distance(at) <= HANDLE_RADIUS + 3.0) {
+        return true;
+    }
+    let near_edge = (0..corners.len()).any(|i| {
+        let (a, b) = (corners[i], corners[(i + 1) % corners.len()]);
+        let ab = b - a;
+        let t = ((at - a).dot(ab) / ab.length_sq().max(1e-6)).clamp(0.0, 1.0);
+        (a + ab * t).distance(at) <= PLATE_REACH
+    });
+    if near_edge {
+        return true;
+    }
     // Even-odd: a ray to the right crosses the outline an odd number of times from inside.
     let mut inside = false;
     for (i, a) in corners.iter().enumerate() {
@@ -785,10 +829,16 @@ fn draw_plate(
         fill,
         Stroke::new(width, PUSH_STROKE),
     ));
-    // The fall: an arrow onto the plate's middle, along its normal.
+    // The fall: an arrow onto the plate's middle, along its normal, and the handle there.
     let above = geom::sub(plate.point, geom::scale(plate.normal, 2.0));
     if let (Some(from), Some(to)) = (project(above), project(plate.point)) {
         painter.arrow(from, to - from, Stroke::new(2.0, PUSH_STROKE));
+        painter.circle(
+            to,
+            HANDLE_RADIUS,
+            PUSH_STROKE.gamma_multiply(if active { 0.9 } else { 0.6 }),
+            Stroke::new(1.5, Color32::WHITE),
+        );
     }
 }
 
@@ -1127,7 +1177,7 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
 /// acts on, and starting and stopping it. The strength and direction steer a running push.
 fn push_section(
     ui: &mut egui::Ui,
-    doc: &mut Document,
+    doc: &Document,
     settings: &mut crate::push::Settings,
     ink: &Ink,
     out: &mut Vec<Command>,
@@ -1155,25 +1205,6 @@ fn push_section(
     }
     if kind == PushKind::Floor {
         ui.label(ink.muted(t!("three_d.push.plate_hint")));
-        let touched = doc
-            .plate
-            .zip(doc.three_d.shown_model())
-            .map(|(plate, model)| {
-                let coords: Vec<[f64; 3]> = model.atoms.iter().map(|a| a.pos).collect();
-                let selected: Vec<usize> = doc.three_d.edit.selected.iter().copied().collect();
-                plate.against(&coords, &selected)
-            });
-        if ui
-            .add_enabled(
-                touched.is_some(),
-                egui::Button::new(t!("three_d.push.plate_touch")),
-            )
-            .on_hover_text(t!("three_d.push.plate_touch_tip"))
-            .clicked()
-            && let Some(plate) = touched
-        {
-            set_plate(doc, plate);
-        }
     }
     ui.horizontal_wrapped(|ui| {
         ui.label(ink.muted(t!("three_d.push.strength")));
@@ -2214,8 +2245,30 @@ mod tests {
         }
     }
 
-    /// A press inside the plate as drawn takes hold of it; one outside it, or with the plate
-    /// behind the camera, does not.
+    /// The plate comes at the atoms from the pointer's side, across the screen however the
+    /// camera is turned; with the pointer on their middle it stays as it is.
+    #[test]
+    fn the_plate_comes_from_the_pointer_s_side() {
+        let basis = ScreenBasis {
+            right: [0.0, 0.0, -1.0],
+            up: [0.0, 1.0, 0.0],
+            toward_viewer: [1.0, 0.0, 0.0],
+            angstrom_per_point: 0.05,
+        };
+        // Right of the atoms on the screen, and above them (screen y grows down).
+        assert_eq!(
+            plate_toward(&basis, vec2(30.0, 0.0)),
+            Some([0.0, 0.0, -1.0])
+        );
+        assert_eq!(
+            plate_toward(&basis, vec2(0.0, -30.0)),
+            Some([0.0, 1.0, 0.0])
+        );
+        assert_eq!(plate_toward(&basis, vec2(1.0, 1.0)), None);
+    }
+
+    /// A press inside the plate as drawn, or near its outline, takes hold of it; one further
+    /// out, or with the plate behind the camera, does not.
     #[test]
     fn the_plate_is_under_the_pointer_inside_its_outline() {
         let plate = Plate {
@@ -2232,7 +2285,9 @@ mod tests {
         };
         assert!(plate_contains(&plate, Pos2::new(100.0, 100.0), project));
         assert!(plate_contains(&plate, Pos2::new(118.0, 85.0), project));
-        assert!(!plate_contains(&plate, Pos2::new(125.0, 100.0), project));
+        // Just outside its edge still takes it (an edge-on plate is a line).
+        assert!(plate_contains(&plate, Pos2::new(125.0, 100.0), project));
+        assert!(!plate_contains(&plate, Pos2::new(135.0, 100.0), project));
         assert!(!plate_contains(&plate, Pos2::new(100.0, 100.0), |_| None));
     }
 

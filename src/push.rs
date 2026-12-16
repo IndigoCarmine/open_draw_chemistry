@@ -5,8 +5,8 @@
 //!
 //! Dryer and Spin are aimed by the camera — a Dryer blows along a direction on the screen,
 //! Spin turns about the line of sight — and follow it as the view is turned ([`Run::steer`]).
-//! Floor's plate is placed in the model's space instead, against the molecule and then moved
-//! or turned by hand ([`Run::set_plate`]), wherever the camera is. The whole run is one
+//! Floor's plate is placed in the model's space instead, against the atoms from the side the
+//! user brings it from ([`Run::set_plate`]), wherever the camera is. The whole run is one
 //! undoable step.
 
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -446,8 +446,8 @@ mod tests {
     }
 
     /// Floor drops the structure onto its plate, put a little below it, which it does not go
-    /// through; the plate stays where it was put whichever way the camera turns, and moves
-    /// when moved by hand.
+    /// through; the plate stays where it was put whichever way the camera turns, and goes
+    /// where it is put anew while the push runs.
     #[test]
     fn floor_drops_the_structure_onto_its_plate() {
         let model = pentane();
@@ -455,7 +455,11 @@ mod tests {
         let all: Vec<usize> = (0..before.len()).collect();
         // Slanted, and 1.5 Å clear of the molecule.
         let normal = geom::unit([0.3, -1.0, 0.2]).unwrap();
-        let plate = Plate::touching(&before, &[], normal).moved(geom::scale(normal, 1.5));
+        let touching = Plate::touching(&before, &[], normal);
+        let plate = Plate {
+            point: geom::add(touching.point, geom::scale(normal, 1.5)),
+            ..touching
+        };
         let mut run = Run::start(
             &model,
             ForceField::Uff,
@@ -487,7 +491,10 @@ mod tests {
         }
         // Let it settle on the plate a while.
         std::thread::sleep(Duration::from_millis(300));
-        let moved = plate.moved([0.0, 0.0, 1.0]);
+        let moved = Plate {
+            point: geom::add(plate.point, [0.0, 0.0, 1.0]),
+            ..plate
+        };
         run.set_plate(moved);
         assert_eq!(run.params().pull, Pull::Floor { plate: moved });
         let after = run.finish().coords.expect("the structure");

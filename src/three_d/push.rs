@@ -9,9 +9,9 @@
 //!   would blow it: `F = m/m_C · s · dir`.
 //! - **Spin** — the structure spins about an axis through `centre`: each pushed atom is thrown
 //!   out at right angles to the axis, `F = m/m_C · s · r⊥` (r⊥ its offset from the axis).
-//! - **Floor** — the pushed atoms fall onto a plate ([`Plate`]), a plane placed in the model's
-//!   space, along its normal, and cannot go through it: the plate is a one-sided harmonic
-//!   wall, `½ k (depth past it)²`.
+//! - **Floor** — the pushed atoms fall onto a plate ([`Plate`]), a plane in the model's space
+//!   put against them, along its normal, and cannot go through it: the plate is a one-sided
+//!   harmonic wall, `½ k (depth past it)²`.
 //!
 //! The force on an atom grows with its mass (`m_C` is carbon's), so the push is an
 //! acceleration, the same for every atom, and the strength `s` is the force on a carbon: in
@@ -134,9 +134,8 @@ impl Pull {
     }
 }
 
-/// Floor's plate: a plane in the model's space, put against the molecule and moved or turned
-/// from there by hand, which the pushed atoms fall onto and cannot pass. It does not follow
-/// the camera.
+/// Floor's plate: a plane in the model's space, put against the atoms pushed from the side the
+/// user brings it from, which they fall onto and cannot pass. It does not follow the camera.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Plate {
     /// A point on the plane: the middle of the plate as drawn.
@@ -176,23 +175,6 @@ impl Plate {
     /// The same plate put back against the atoms `atoms` at `coords`, keeping its slant.
     pub fn against(&self, coords: &[Vec3], atoms: &[usize]) -> Plate {
         Plate::touching(coords, atoms, self.normal)
-    }
-
-    /// The plate moved by `by` (Å).
-    pub fn moved(&self, by: Vec3) -> Plate {
-        Plate {
-            point: geom::add(self.point, by),
-            ..*self
-        }
-    }
-
-    /// The plate turned about its middle by `rotation` (a rotation matrix, by rows).
-    pub fn turned(&self, rotation: [Vec3; 3]) -> Plate {
-        let normal = rotation.map(|row| geom::dot(row, self.normal));
-        Plate {
-            normal: geom::unit(normal).unwrap_or(self.normal),
-            ..*self
-        }
     }
 
     /// The corners of the square drawn for it, in order round it.
@@ -628,27 +610,27 @@ mod tests {
         assert_eq!(&grad[6..9], &[0.0; 3]);
     }
 
-    /// A plate is put against the atom furthest along its normal, and moves and turns about
-    /// its middle.
+    /// A plate is put against the atom furthest along its normal, and put back against them
+    /// keeping its slant.
     #[test]
-    fn a_plate_touches_the_atoms_and_is_moved_and_turned_by_hand() {
+    fn a_plate_touches_the_atoms_from_its_side() {
         let coords = [[0.0, 0.0, 0.0], [2.0, -1.5, 0.0], [10.0, -9.0, 0.0]];
         let plate = Plate::touching(&coords, &[0, 1], [0.0, -2.0, 0.0]);
         assert_eq!(plate.normal, [0.0, -1.0, 0.0]);
         assert_eq!(plate.point, [1.0, -1.5, 0.0]);
         assert!(plate.half_side >= PLATE_MIN_HALF);
-        let moved = plate.moved([0.0, -1.0, 2.0]);
-        assert_eq!(moved.point, [1.0, -2.5, 2.0]);
-        // A quarter turn about z: the normal goes from -y to +x.
-        let turned = moved.turned([[0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]]);
-        assert_eq!(turned.point, moved.point);
-        assert!(geom::norm(geom::sub(turned.normal, [1.0, 0.0, 0.0])) < 1e-12);
-        // Put back against the same atoms, slanted as it is now: it touches atom 1 (x = 2).
-        assert!((turned.against(&coords, &[0, 1]).point[0] - 2.0).abs() < 1e-12);
+        // From the right: it touches atom 1 (x = 2).
+        let right = Plate::touching(&coords, &[0, 1], [1.0, 0.0, 0.0]);
+        assert_eq!(right.point, [2.0, -0.75, 0.0]);
+        // The atoms moved: put back against them, slanted as it was.
+        let moved = [[0.0, 3.0, 0.0], [2.0, 1.0, 0.0], [10.0, -9.0, 0.0]];
+        let again = plate.against(&moved, &[0, 1]);
+        assert_eq!(again.normal, plate.normal);
+        assert_eq!(again.point, [1.0, 1.0, 0.0]);
         // The corners lie in the plane, a square round its middle.
-        for corner in turned.corners() {
-            let off = geom::sub(corner, turned.point);
-            assert!(geom::dot(off, turned.normal).abs() < 1e-12);
+        for corner in right.corners() {
+            let off = geom::sub(corner, right.point);
+            assert!(geom::dot(off, right.normal).abs() < 1e-12);
         }
     }
 
