@@ -48,9 +48,17 @@ opened_first_record = { one = " (only the first of {n} structure)", other = " (o
 opened_flat = ". The coordinates are flat, so create the 3D model with “Generate 3D from 2D”"
 # Appended to "Opened {name}" when the 2D drawing was made from 3D coordinates.
 opened_projected = ". The 2D layout is a projection of the 3D coordinates (clean up to tidy it)"
-# Appended last when a 3D file was opened: it can only be saved as a ChemDraw file.
-opened_save_note = ". To save, use “Save as…” to CDX/CDXML"
+# Appended last when a 3D file was opened: it is not written back, so saving asks for a new file.
+opened_save_note = ". To save, use “Save as…” to a new file"
 saved = "Saved {name}"
+# After saving to a CDX/CDXML file that leaves parts of the document out. {items}: a list of
+# the left_out_* texts below, e.g. "the 3D model and the assembly". (The assembly is saved to
+# its own .odasm file with “Save assembly…”, so the text says “not in this file”.)
+saved_left_out = "Saved {name}. Not in this file: {items}. Save as .odchem to keep everything"
+left_out_model3d = "the 3D model"
+left_out_assembly = "the assembly"
+left_out_conformers = "the conformer search results"
+left_out_scan = "the parameter scan"
 save_failed = "Could not save: {error}"
 export_failed = "Could not export: {error}"
 exported = "Exported to {path}"
@@ -394,6 +402,45 @@ unreadable = "Could not read the file as {format}"
 empty = "No structure is drawn"
 export_failed = "Could not export {format}"
 brackets = "{format} cannot represent brackets (repeat units, multiple groups), so the drawing cannot be exported. Remove the brackets, or save as CDX/CDXML"
+
+[io.format]
+# File-dialog filter name and file type of the app's own document file (.odchem)
+package = "Open DrawChemistry document"
+
+[io.package]
+# Why an .odchem file could not be opened. {detail}: what the reader said
+not_zip = "This is not an Open DrawChemistry document (not a ZIP archive)"
+damaged = "The file is damaged ({detail})"
+no_manifest = "This ZIP file is not an Open DrawChemistry document (it has no manifest.json)"
+bad_manifest = "The file’s manifest.json cannot be read ({detail})"
+# The {detail} of bad_manifest when the manifest names another format
+other_format = "it is for “{format}”, not Open DrawChemistry"
+# {app}: the version of the app that saved the file; {version}, {supported}: format numbers
+newer = "This file was saved by a newer version of the app ({app}, format {version}; this version reads up to {supported}). Update the app to open it"
+# {part}: a file name inside the document, such as drawing.cdxml
+missing_part = "{part} is missing from the file"
+bad_part = "{part} in the file cannot be read ({detail})"
+too_large = "{part} in the file is too large to read"
+# Appended to “Saved {name}” when an .odchem file was saved while its 3D model was being generated
+saved_without_generating_3d = ". The 3D model being generated is not in the file: save again once it is done"
+# Appended to “Saved {name}” when an .odchem file was saved while its 3D model was being optimized
+saved_before_optimizing_3d = ". The 3D model is saved as it was before the optimization now running"
+# The {detail} of bad_part when the 3D model's two parts in the file do not agree
+model3d_mismatch = "the 3D model’s atoms do not match its molfile"
+# The {detail} of bad_part when a restraint or the fixed atom of the 3D model names an atom it does not have
+model3d_bad_atom = "a restraint or the fixed atom names an atom the 3D model does not have"
+# Appended to “Saved {name}” when an .odchem file was saved while a conformer search was still running
+saved_without_running_conformers = ". The conformer search still running is not in the file: save again once it is done"
+# Appended to “Saved {name}” when an .odchem file was saved while a parameter scan was still running
+saved_without_running_scan = ". The parameter scan still running is not in the file: save again once it is done"
+# Appended to “Opened {name}” when the conformer search results in an .odchem file cannot be read. {detail}: why
+unread_conformers = ". The conformer search results in the file cannot be read and were left out ({detail})"
+# Appended to “Opened {name}” when the parameter scan in an .odchem file cannot be read. {detail}: why
+unread_scan = ". The parameter scan in the file cannot be read and was left out ({detail})"
+# Why the conformer search results in an .odchem file cannot be read
+conformers_mismatch = "the conformers do not match the structure searched"
+# Why the parameter scan in an .odchem file cannot be read
+scan_mismatch = "the scan’s points or parameters do not match what was scanned"
 
 [io.summary]
 # Status bar after opening a file. {items}: a list such as "2 arrows and 1 text"
@@ -761,9 +808,12 @@ outline = "Outline"
 # Toggle button: show a number label on each atom.
 atom_numbers = "Atom numbers"
 atom_numbers_tip = "Show a number on every atom"
-reset_view = "Reset view"
-# Tooltip of "Reset view": double-clicking an empty spot of the viewer does the same.
-reset_view_tip = "Or double-click an empty spot"
+# Label of the color chip that picks the 3D and assembly viewers' background.
+background = "Background"
+# Tooltip of that color chip.
+background_tip = "Background color of the 3D and assembly views (on screen only: saved and copied pictures keep a transparent background)"
+# Small button: back to the default (dark) background.
+background_reset = "Reset to default"
 # Tooltip of an export button; {format} is a file format name such as "MDL Molfile".
 export_tip = "Export as {format}"
 export_no_model = "No 3D model to export"
@@ -778,14 +828,8 @@ no_history = "No 3D edit history"
 busy_optimizing = "Can't edit while optimizing"
 # D, H and A are the donor, hydrogen and acceptor atoms of the hydrogen bond.
 hbond_hint = "Click a hydrogen bond to select D, H and A (shows the angle)"
-# Small button; the arrow is part of the label.
-undo = "↶ Undo"
-undo_none = "Nothing to undo"
 # {label} names the step, e.g. "Change bond length".
 undo_tip = "Undo: {label} (Ctrl+Z)"
-# Small button; the arrow is part of the label.
-redo = "↷ Redo"
-redo_none = "Nothing to redo"
 # {label} names the step, e.g. "Change bond length".
 redo_tip = "Redo: {label} (Ctrl+Y)"
 pick_hint = "Click atoms to select them (up to 4) · click a bond to select both ends · right-click an atom to fix it · Ctrl+click or Ctrl+drag to select atoms to delete"
@@ -1616,6 +1660,8 @@ selection = "Selected characters"
 # What the format bar applies to: the whole text of the open text box.
 whole_text = "Whole text"
 selected_texts = { one = "{n} selected text", other = "{n} selected texts" }
+# What the format bar applies to with atoms selected: their labels (with or after the selected texts).
+selected_labels = { one = "{n} selected atom label", other = "{n} selected atom labels" }
 
 [text_format.font]
 default = "Default font"

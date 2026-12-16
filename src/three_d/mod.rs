@@ -22,10 +22,12 @@ pub mod job;
 pub mod molfile;
 pub mod part;
 pub mod read;
+pub mod saved;
 pub mod to_2d;
 
 pub use edit::{Constraint, Edit3d};
 pub use job::{Job, JobState, Task};
+pub use saved::Saved3d;
 
 /// Minimiser iterations (BFGS) spent relaxing a freshly generated model, times the engine's
 /// generate budget.

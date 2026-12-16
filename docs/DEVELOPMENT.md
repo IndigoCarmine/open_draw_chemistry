@@ -15,7 +15,7 @@ installed nothing of ChemDraw's is changed. If ChemDraw is installed later, run
 It also registers the 3D model class (`OpenDrawChemistry.Model3D.1`,
 `{35DB705A-FE80-473D-AE65-0D392D4E2B72}`), served by the same command: a copy of the 3D view is
 an object of that class. Its storage holds the model as Tripos MOL2 in `CONTENTS`, the look
-(style, camera, size) as JSON in `ODC3DView` and the picture as a PNG in `ODC3DPicture`; Office
+(style, outline, camera, size) as JSON in `ODC3DView` and the picture as a PNG in `ODC3DPicture`; Office
 shows it from an EMF holding the picture as an alpha-blended bitmap, which keeps the
 transparent background (`src/ole_server/model3d.rs`, `src/ole_server/picture.rs`).
 
@@ -69,6 +69,37 @@ group only where it stands alone, as a whole label or inside its own brackets. R
 and curly brackets nest to any depth; full-width brackets and digits read as ASCII. A formula
 with a group that is not known, or with brackets that do not match, has no weight, and the
 status bar says which.
+
+## File formats
+
+A document is saved in three layers, each holding the one before it:
+standard CDXML ⊂ extended CDXML ⊂ `.odchem`.
+
+| Layer | Holds | Code |
+|---|---|---|
+| Standard CDX/CDXML (`.cdx`, `.cdxml`) | The drawing as ChemDraw reads it; the ChemDraw objects the editor cannot show are kept from the opened file. | `src/io.rs` (`encode`, `decode`) |
+| Extended CDX/CDXML (same extensions) | The standard file plus an `ODC/Molecule` `objecttag` on the document: the editor's structure as JSON with a hash of the file's standard reading (its numbers rounded to 1/1000), so the drawing comes back exactly. The tag's structure is used while the standard reading still gives the same structures, arrows, texts, tables and brackets; once those are edited in ChemDraw, the standard reading is used. Changes only to objects the editor does not show keep the tag's structure. | `src/io.rs`, `src/io/cdx_ext.rs` |
+| `.odchem` (ZIP; new documents default to it) | `manifest.json` (format, version, parts), `drawing.cdxml` (the extended CDXML: taken out, ChemDraw opens it), `assembly.odasm`, `model3d/model.mol` and `model3d/meta.json` (the 3D model as a molfile; its energy, force field, the drawing atoms it was made from, its restraints and fixed atom), `conformers/conformers.sdf` and `conformers/meta.json` (the last conformer search: its conformers as an SD file for other programs; its settings, the structure searched, the restraints held and the conformers at full precision, which the app reads back), `scan/scan.json` (the last parameter scan: its axes, each point's energy, a relaxed scan's minimised structures, and the design or model scanned, so a point can still be applied), `view.json` (zoom, pan, the view shown, the 3D view's camera). | `src/io/package.rs`; the assembly part `src/assembly/file.rs`, the 3D model `src/three_d/saved.rs`, the conformer search `src/conformer/saved.rs`, the scan `src/scan/saved.rs` |
+
+A CDX/CDXML file has no room for the 3D model, the assembly (saved beside it to an `.odasm` file
+of its own with Save assembly…) or the calculation results; saving to one says in the status bar
+which of them were left out. Saving a package while a 3D model is being generated or optimised
+saves the model shown (none while generating) and says so in the status bar; a conformer search
+or scan is saved once it has ended (a cancelled one with what it found by then), and saving while
+one runs leaves it out and says so. A package whose conformer or scan part cannot be read opens
+without that result (it can be computed again) and says so; a damaged drawing, assembly or 3D
+model fails the whole file instead.
+
+The 3D and assembly formats are exchange formats, not documents: written one way from the model
+or the assembly, and read as a new document (its 2D drawing made from the coordinates) or a
+monomer, first record only.
+
+| Formats | Read | Written |
+|---|---|---|
+| MOL, SDF, XYZ, PDB, MOL2 | `src/three_d/read.rs` | from the 3D model: `src/three_d/mod.rs` (`Export3d`) |
+| PDB, XYZ, MOL2, CIF (crystals) | — | from the assembly: `src/assembly/export.rs` (`AssemblyExport`) |
+
+The 2D drawing is also exported as SMILES (and PNG on Windows) by `io::Export`.
 
 ## Cutting a release
 

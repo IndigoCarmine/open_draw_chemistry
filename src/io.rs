@@ -7,23 +7,35 @@
 //! objects the editor cannot show yet survive an open → edit → save round trip. CDXML is the same object tree written as XML, so
 //! both formats share one path.
 //!
+//! That tree cannot say everything a [`Molecule`] holds, so the file also carries the molecule
+//! itself, as JSON in a document-level object tag that ChemDraw keeps and ignores (see
+//! `io/cdx_ext.rs`).
+//! Opened here again, the file gives back exactly what was saved; once its structures, arrows
+//! or texts are edited elsewhere, it is read as any ChemDraw file is. The same goes for an
+//! object embedded in Word or PowerPoint, which is a CDX.
+//!
 //! 3D structure files (MOL2, PDB, XYZ, MOL, SDF) open too ([`Kind::Structure3d`], read by
 //! [`load_3d`]), but only as a starting point: they are not saved back to (see
 //! [`crate::three_d::read`]).
+//!
+//! The app's own format, `.odchem` ([`Format::Package`], see [`package`]), keeps the whole
+//! document: the drawing as CDXML, the assembly and the view.
 
 use std::fmt;
 use std::path::Path;
 
 use chembuider_rs::Molecule;
+use chembuider_rs::config::StyleConfig;
 use chembuider_rs::molecule::cdx::{
-    cdxml_document, cdxml_of_document, merge_into_cdx, molecule_to_cdx_document, molecule_to_cdxml,
-    read_cdx, read_cdxml,
+    cdxml_document, merge_into_cdx, molecule_to_cdx_document, read_cdx, read_cdxml,
 };
 use chembuider_rs::molecule::cdx_codec;
-use chembuider_rs::molecule::mol2::to_mol2_string;
 use chembuider_rs::molecule::smiles::to_smiles;
 
 use crate::three_d::read::{self as read_3d, Format3d, Opened3d};
+
+mod cdx_ext;
+pub mod package;
 
 /// A format a document can be opened from and saved to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -32,10 +44,14 @@ pub enum Format {
     Cdx,
     /// ChemDraw XML (`.cdxml`).
     Cdxml,
+    /// The app's own document file (`.odchem`, see [`package`]).
+    Package,
 }
 
 impl Format {
-    pub const ALL: [Format; 2] = [Format::Cdx, Format::Cdxml];
+    pub const ALL: [Format; 3] = [Format::Package, Format::Cdx, Format::Cdxml];
+    /// The formats ChemDraw reads.
+    pub const CHEMDRAW: [Format; 2] = [Format::Cdx, Format::Cdxml];
 
     /// The format a path's extension names, ignoring case.
     pub fn from_path(path: &Path) -> Option<Self> {
@@ -43,6 +59,7 @@ impl Format {
         match ext.as_str() {
             "cdx" => Some(Format::Cdx),
             "cdxml" => Some(Format::Cdxml),
+            package::EXTENSION => Some(Format::Package),
             _ => None,
         }
     }
@@ -51,6 +68,7 @@ impl Format {
         match self {
             Format::Cdx => "cdx",
             Format::Cdxml => "cdxml",
+            Format::Package => package::EXTENSION,
         }
     }
 
@@ -58,6 +76,7 @@ impl Format {
         match self {
             Format::Cdx => "ChemDraw (CDX)",
             Format::Cdxml => "ChemDraw XML (CDXML)",
+            Format::Package => t!("io.format.package"),
         }
     }
 }
@@ -81,7 +100,6 @@ impl Kind {
 /// A one-way export of the structure (the file is not reopened as the document).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Export {
-    Mol2,
     Smiles,
     /// Windows only: the picture is drawn by the Windows-only image backend.
     #[cfg(windows)]
@@ -91,7 +109,6 @@ pub enum Export {
 impl Export {
     pub fn all() -> &'static [Export] {
         &[
-            Export::Mol2,
             Export::Smiles,
             #[cfg(windows)]
             Export::Png,
@@ -100,7 +117,6 @@ impl Export {
 
     pub fn extension(self) -> &'static str {
         match self {
-            Export::Mol2 => "mol2",
             Export::Smiles => "smi",
             #[cfg(windows)]
             Export::Png => "png",
@@ -109,7 +125,6 @@ impl Export {
 
     pub fn description(self) -> &'static str {
         match self {
-            Export::Mol2 => "Tripos MOL2",
             Export::Smiles => "SMILES",
             #[cfg(windows)]
             Export::Png => t!("io.export.png"),
@@ -133,6 +148,8 @@ pub enum Error {
     /// The format cannot say what the drawing's brackets (a repeat unit, a multiple group)
     /// mean, so writing the atoms as drawn would give the wrong compound.
     Brackets(Export),
+    /// An `.odchem` file could not be read.
+    Package(package::Error),
 }
 
 impl fmt::Display for Error {
@@ -151,6 +168,7 @@ impl fmt::Display for Error {
             Error::Brackets(export) => {
                 f.write_str(&t!("io.error.brackets", format = export.description()))
             }
+            Error::Package(e) => write!(f, "{e}"),
         }
     }
 }
@@ -225,7 +243,7 @@ impl Loaded {
 
 /// `items` as one list in the current language: "a, b and c" in English, 「a・b・c」 in
 /// Japanese.
-fn join_list(items: &[String]) -> String {
+pub(crate) fn join_list(items: &[String]) -> String {
     match items {
         [] => String::new(),
         [only] => only.clone(),
@@ -243,25 +261,33 @@ pub fn load(path: &Path) -> Result<Loaded, Error> {
     decode(format, &std::fs::read(path)?)
 }
 
-/// Read a document from the bytes of a file in `format`.
+/// Read a document from the bytes of a file in `format`. A CDX or CDXML file this app wrote
+/// gives back the molecule it was written from, losslessly, unless it was edited elsewhere since
+/// (see `io/cdx_ext.rs`). Of a package, only its drawing (see [`package::decode`] for the rest).
 pub fn decode(format: Format, bytes: &[u8]) -> Result<Loaded, Error> {
     let unreadable = || Error::Unreadable(format);
+    let tree = match format {
+        Format::Package => return Ok(package::decode(bytes)?.drawing),
+        Format::Cdx => cdx_codec::parse(bytes),
+        Format::Cdxml => cdxml_document(std::str::from_utf8(bytes).map_err(|_| unreadable())?),
+    }
+    .ok_or_else(unreadable)?;
     let original = match format {
+        Format::Package => unreachable!("read above"),
         Format::Cdx => bytes.to_vec(),
-        Format::Cdxml => {
-            let xml = std::str::from_utf8(bytes).map_err(|_| unreadable())?;
-            cdx_codec::write(&cdxml_document(xml).ok_or_else(unreadable)?)
-        }
+        Format::Cdxml => cdx_codec::write(&tree),
     };
     let import = match format {
         Format::Cdx => read_cdx(&original),
         // Read from the XML itself rather than the re-encoded CDX: the same tree, but this is
         // the path chembuider-rs tests for CDXML.
         Format::Cdxml => read_cdxml(std::str::from_utf8(bytes).map_err(|_| unreadable())?),
+        Format::Package => unreachable!("read above"),
     }
     .ok_or_else(unreadable)?;
+    let molecule = cdx_ext::tagged_molecule(&tree, &import.molecule).unwrap_or(import.molecule);
     Ok(Loaded {
-        molecule: import.molecule,
+        molecule,
         original,
         other_objects: import.other_objects,
     })
@@ -278,33 +304,43 @@ pub fn load_3d(path: &Path) -> Result<Opened3d, Error> {
 }
 
 /// The file bytes of `mol` in `format`, merged into `original` (see [`Loaded::original`]) when
-/// the document came from a file.
+/// the document came from a file. A CDX or CDXML file carries `mol` itself in its
+/// `ODC/Molecule` tag (see `io/cdx_ext.rs`); a package holds only the drawing then (see
+/// [`package::encode`] for the rest).
 pub fn encode(format: Format, mol: &Molecule, original: Option<&[u8]>) -> Result<Vec<u8>, Error> {
-    match (format, original) {
-        (Format::Cdx, Some(original)) => Ok(merge_into_cdx(original, mol)),
-        (Format::Cdx, None) => Ok(molecule_to_cdx_document(mol)),
-        (Format::Cdxml, Some(original)) => {
-            let merged = merge_into_cdx(original, mol);
-            let doc = cdx_codec::parse(&merged).ok_or(Error::Unreadable(Format::Cdx))?;
-            Ok(cdxml_of_document(&doc).into_bytes())
-        }
-        (Format::Cdxml, None) => Ok(molecule_to_cdxml(mol).into_bytes()),
+    if format == Format::Package {
+        return package::encode(&package::Saving {
+            molecule: mol,
+            original,
+            assembly: None,
+            view: None,
+            model3d: None,
+            conformers: None,
+            scan: None,
+        });
     }
+    let standard = match original {
+        Some(original) => merge_into_cdx(original, mol),
+        None => molecule_to_cdx_document(mol),
+    };
+    let mut doc = cdx_codec::parse(&standard).ok_or(Error::Unreadable(Format::Cdx))?;
+    Ok(cdx_ext::write_tagged(format, &mut doc, mol))
 }
 
-/// Write `mol` to `path` in `format`; see [`encode`].
+/// Write `mol` to `path` in `format`; see [`encode`]. The file is replaced whole or not at all
+/// (see [`package::write_atomically`]).
 pub fn save(
     path: &Path,
     format: Format,
     mol: &Molecule,
     original: Option<&[u8]>,
 ) -> Result<(), Error> {
-    std::fs::write(path, encode(format, mol, original)?)?;
+    package::write_atomically(path, &encode(format, mol, original)?)?;
     Ok(())
 }
 
-/// The bytes of `mol` exported as `export`.
-pub fn export(export: Export, mol: &Molecule) -> Result<Vec<u8>, Error> {
+/// The bytes of `mol` exported as `export`; a picture is drawn in `style` (the canvas's).
+pub fn export(export: Export, mol: &Molecule, style: &StyleConfig) -> Result<Vec<u8>, Error> {
     // A picture of arrows and text alone is still a picture; the chemical formats need atoms.
     let empty = match export {
         #[cfg(windows)]
@@ -314,18 +350,16 @@ pub fn export(export: Export, mol: &Molecule) -> Result<Vec<u8>, Error> {
     if empty {
         return Err(Error::Empty);
     }
-    // The chemical formats would write the atoms as drawn: a repeat unit's open ends as
-    // methyls, a multiple group once. Wrong chemistry is worse than none.
-    if matches!(export, Export::Mol2 | Export::Smiles) && mol.brackets().next().is_some() {
+    // SMILES would write the atoms as drawn: a repeat unit's open ends as methyls, a multiple
+    // group once. Wrong chemistry is worse than none.
+    if matches!(export, Export::Smiles) && mol.brackets().next().is_some() {
         return Err(Error::Brackets(export));
     }
     match export {
-        Export::Mol2 => Ok(to_mol2_string(mol).into_bytes()),
         Export::Smiles => Ok(format!("{}\n", to_smiles(mol)).into_bytes()),
         #[cfg(windows)]
-        Export::Png => {
-            chembuider_rs::molecule::image::molecule_to_png(mol).ok_or(Error::ExportFailed(export))
-        }
+        Export::Png => chembuider_rs::molecule::image::molecule_to_png_styled(mol, style)
+            .ok_or(Error::ExportFailed(export)),
     }
 }
 
@@ -343,25 +377,21 @@ mod tests {
         mol
     }
 
-    /// SMILES and MOL2 would write a bracketed drawing's atoms as drawn — wrong chemistry —
-    /// so they refuse it; the ChemDraw formats keep the brackets.
+    /// SMILES would write a bracketed drawing's atoms as drawn — wrong chemistry — so it
+    /// refuses it; the ChemDraw formats keep the brackets.
     #[test]
-    fn brackets_are_not_exported_to_smiles_or_mol2() {
+    fn brackets_are_not_exported_to_smiles() {
         let mut mol = ethanol();
         let middle = mol.atoms[1].id;
         mol.add_bracket(&[middle].into(), chembuider_rs::molecule::BracketUsage::Sru);
-        for export in [Export::Smiles, Export::Mol2] {
-            let err = super::export(export, &mol).unwrap_err();
-            assert!(matches!(err, Error::Brackets(_)), "{export:?}");
-            assert!(err.to_string().contains("bracket"));
-        }
+        let err = super::export(Export::Smiles, &mol, &StyleConfig::default()).unwrap_err();
+        assert!(matches!(err, Error::Brackets(Export::Smiles)));
+        assert!(err.to_string().contains("bracket"));
         for format in [Format::Cdx, Format::Cdxml] {
             let bytes = encode(format, &mol, None).unwrap();
             let back = match format {
                 Format::Cdx => chembuider_rs::molecule::cdx::read_cdx(&bytes),
-                Format::Cdxml => {
-                    chembuider_rs::molecule::cdx::read_cdxml(std::str::from_utf8(&bytes).unwrap())
-                }
+                _ => chembuider_rs::molecule::cdx::read_cdxml(std::str::from_utf8(&bytes).unwrap()),
             }
             .unwrap();
             assert_eq!(back.molecule.brackets().count(), 1, "{format:?}");
@@ -373,6 +403,10 @@ mod tests {
     fn format_follows_the_extension_in_any_case() {
         assert_eq!(Format::from_path(Path::new("a/b.CDX")), Some(Format::Cdx));
         assert_eq!(Format::from_path(Path::new("b.cdxml")), Some(Format::Cdxml));
+        assert_eq!(
+            Format::from_path(Path::new("b.ODCHEM")),
+            Some(Format::Package)
+        );
         assert_eq!(Format::from_path(Path::new("b.mol")), None);
         assert_eq!(Format::from_path(Path::new("cdx")), None);
     }
@@ -382,6 +416,10 @@ mod tests {
         assert_eq!(
             Kind::from_path(Path::new("a.CDXML")),
             Some(Kind::Document(Format::Cdxml))
+        );
+        assert_eq!(
+            Kind::from_path(Path::new("a.odchem")),
+            Some(Kind::Document(Format::Package))
         );
         assert_eq!(
             Kind::from_path(Path::new("a.pdb")),
@@ -497,10 +535,28 @@ mod tests {
     #[test]
     fn nothing_drawn_exports_nothing() {
         assert!(matches!(
-            export(Export::Smiles, &Molecule::default()),
+            export(
+                Export::Smiles,
+                &Molecule::default(),
+                &StyleConfig::default()
+            ),
             Err(Error::Empty)
         ));
-        let smiles = String::from_utf8(export(Export::Smiles, &ethanol()).unwrap()).unwrap();
+        let smiles =
+            String::from_utf8(export(Export::Smiles, &ethanol(), &StyleConfig::default()).unwrap())
+                .unwrap();
         assert_eq!(smiles.trim(), "CCO");
+    }
+
+    /// The exported PNG is drawn in the style it is given (the canvas's), not the default one.
+    #[cfg(windows)]
+    #[test]
+    fn the_png_is_drawn_in_the_canvas_style() {
+        let wide = StyleConfig {
+            bond_width: StyleConfig::default().bond_width * 3.0,
+            ..StyleConfig::default()
+        };
+        let png = |style: &StyleConfig| export(Export::Png, &ethanol(), style).unwrap();
+        assert_ne!(png(&wide), png(&StyleConfig::default()));
     }
 }

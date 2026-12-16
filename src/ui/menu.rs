@@ -21,6 +21,10 @@ pub struct MenuState<'a> {
     pub has_document: bool,
     pub can_undo: bool,
     pub can_redo: bool,
+    /// The undo and redo buttons' tips when they should say more than 元に戻す / やり直し: in
+    /// the 3D view, the hand edit of the model they would take back or do again.
+    pub undo_tip: Option<String>,
+    pub redo_tip: Option<String>,
     pub cleaning: bool,
     /// The drawing has a selection that can be turned (two atoms or more).
     pub can_rotate: bool,
@@ -35,6 +39,8 @@ pub struct MenuState<'a> {
     pub can_generate_3d: bool,
     /// There is a 3D model to optimise or export (optimising also needs no work running).
     pub can_optimize_3d: bool,
+    /// The constraints 構造最適化 would keep (its tip says so when there are any).
+    pub optimize_constraints: usize,
     /// The 3D model can be built by soft-core λ-continuation now: two molecules or more, and
     /// nothing running.
     pub can_softcore_3d: bool,
@@ -50,8 +56,12 @@ pub struct MenuState<'a> {
     pub style_3d: Style3d,
     /// Whether the 3D view's atoms (or, in the assembly view, the assembly's) are outlined.
     pub outline_3d: bool,
-    /// 保存 has something to save: the document, or in the assembly view its assembly.
+    /// 保存 has something to save: the document, or its assembly (see
+    /// [`MenuState::save_saves_assembly`]).
     pub can_save: bool,
+    /// 保存 saves only the assembly: the assembly view of a document whose file cannot hold
+    /// one (CDX/CDXML). A package's Save saves the whole document.
+    pub save_saves_assembly: bool,
     /// There is a document whose assembly can be started or shown.
     pub can_create_assembly: bool,
     /// The UI language, ticked in the language menu.
@@ -68,9 +78,9 @@ impl MenuState<'_> {
         self.to_2d_refusal.is_none()
     }
 
-    /// 保存's label: in the assembly view it saves the assembly, and says so.
+    /// 保存's label: when it saves the assembly, it says so.
     fn save_label(&self) -> &'static str {
-        if self.view.is_assembly() {
+        if self.save_saves_assembly {
             t!("assembly.export.save")
         } else {
             t!("menu.file.save")
@@ -151,7 +161,8 @@ pub fn menu_bar(
                 });
             });
             ui.separator();
-            // In the assembly view it is 集合体を保存, as the toolbar's Save and Ctrl+S are there.
+            // In the assembly view of a CDX/CDXML document it is 集合体を保存, as the toolbar's
+            // Save and Ctrl+S are there.
             item(
                 ui,
                 state.view,
@@ -588,6 +599,8 @@ pub enum ToolItem {
     Outline,
     /// 構造最適化 of the 3D model.
     Optimize,
+    /// 配座探索: the conformational search window, for the 3D model.
+    Conformers,
     /// 配座を保ったまま2Dへ: the 3D model written into the drawing.
     ToTwoD,
     /// The 3D view or the assembly saved as a PNG.
@@ -608,7 +621,7 @@ pub fn toolbar_items(view: ViewMode) -> &'static [ToolItem] {
         ],
         ViewMode::ThreeD => &[
             New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Outline, Separator,
-            Optimize, ToTwoD, SaveImage,
+            Optimize, Conformers, ToTwoD, SaveImage,
         ],
         ViewMode::Assembly => &[
             New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Outline, Separator,
@@ -656,9 +669,9 @@ fn left_tools(
                 &format!("{} (Ctrl+O)", t!("toolbar.open")),
             )
             .then_some(Command::Open),
-            // In the assembly view it saves the assembly, and says so.
+            // When it saves the assembly, it says so.
             ToolItem::Save => {
-                let label = if state.view.is_assembly() {
+                let label = if state.save_saves_assembly {
                     state.save_label()
                 } else {
                     t!("toolbar.save")
@@ -666,20 +679,20 @@ fn left_tools(
                 tool(ui, Icon::Save, state.can_save, &format!("{label} (Ctrl+S)"))
                     .then_some(Command::Save)
             }
-            ToolItem::Undo => tool(
-                ui,
-                Icon::Undo,
-                state.can_undo,
-                &format!("{} (Ctrl+Z)", t!("toolbar.undo")),
-            )
-            .then_some(Command::Undo),
-            ToolItem::Redo => tool(
-                ui,
-                Icon::Redo,
-                state.can_redo,
-                &format!("{} (Ctrl+Y)", t!("toolbar.redo")),
-            )
-            .then_some(Command::Redo),
+            ToolItem::Undo => {
+                let tip = state
+                    .undo_tip
+                    .clone()
+                    .unwrap_or_else(|| format!("{} (Ctrl+Z)", t!("toolbar.undo")));
+                tool(ui, Icon::Undo, state.can_undo, &tip).then_some(Command::Undo)
+            }
+            ToolItem::Redo => {
+                let tip = state
+                    .redo_tip
+                    .clone()
+                    .unwrap_or_else(|| format!("{} (Ctrl+Y)", t!("toolbar.redo")));
+                tool(ui, Icon::Redo, state.can_redo, &tip).then_some(Command::Redo)
+            }
             ToolItem::Fit => {
                 // The drawing's has no tip; the views' say it frames the model.
                 let tip = (!drawing).then(|| format!("{} (Ctrl+0)", t!("toolbar.fit_model_tip")));
@@ -696,13 +709,27 @@ fn left_tools(
             }
             ToolItem::Style => style_picker(ui, state),
             ToolItem::Outline => outline_toggle(ui, state),
-            ToolItem::Optimize => text_button(
+            ToolItem::Optimize => {
+                // It keeps the model's constraints, and says how many.
+                let tip = match state.optimize_constraints {
+                    0 => t!("three_d.view.optimize_tip").to_owned(),
+                    n => tn!("three_d.view.optimize_constrained_tip", n),
+                };
+                text_button(
+                    ui,
+                    t!("three_d.view.optimize"),
+                    state.can_optimize_3d,
+                    Some(tip.as_str()),
+                )
+                .then_some(Command::Optimize3d)
+            }
+            ToolItem::Conformers => text_button(
                 ui,
-                t!("three_d.view.optimize"),
-                state.can_optimize_3d,
-                Some(t!("three_d.view.optimize_tip")),
+                t!("three_d.view.conformer_search"),
+                state.can_export_3d,
+                Some(t!("three_d.view.conformer_search_tip")),
             )
-            .then_some(Command::Optimize3d),
+            .then_some(Command::OpenConformers),
             ToolItem::ToTwoD => {
                 let button = ui.add_enabled(
                     state.can_conformation_to_2d(),
@@ -767,7 +794,7 @@ fn style_picker(ui: &mut egui::Ui, state: &MenuState<'_>) -> Option<Command> {
 }
 
 /// The 3D view's (or the assembly's) outline, as the toolbar's checkbox: greyed out in
-/// wireframe, which draws no atoms to outline, as the right panel's is.
+/// wireframe, which draws no atoms to outline (as the assembly panel's is).
 fn outline_toggle(ui: &mut egui::Ui, state: &MenuState<'_>) -> Option<Command> {
     let mut outline = state.outline_3d;
     let enabled = state.has_document && state.style_3d != Style3d::Wireframe;
@@ -864,6 +891,7 @@ pub(crate) mod tests {
             assert_eq!(has(SaveImage), !view.is_drawing(), "{view:?}");
             assert_eq!(has(Outline), !view.is_drawing(), "{view:?}");
             assert_eq!(has(Optimize), view.is_3d(), "{view:?}");
+            assert_eq!(has(Conformers), view.is_3d(), "{view:?}");
             assert_eq!(has(ToTwoD), view.is_3d(), "{view:?}");
             // The format section folds into the width left, so it comes last.
             if has(Format) {
@@ -879,12 +907,12 @@ pub(crate) mod tests {
                 New, Open, Save, Separator, Undo, Redo, Separator, Fit, Cleanup, Format
             ]
         );
-        // The outline right after the style it goes with; 2D へ after 構造最適化.
+        // The outline right after the style it goes with; 配座探索 and 2D へ after 構造最適化.
         assert_eq!(
             toolbar_items(ViewMode::ThreeD),
             [
                 New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Outline, Separator,
-                Optimize, ToTwoD, SaveImage
+                Optimize, Conformers, ToTwoD, SaveImage
             ]
         );
         assert_eq!(
@@ -933,8 +961,8 @@ pub(crate) mod tests {
         ]
     }
 
-    /// The drawing's commands do not apply outside it; the 3D style and outline only outside
-    /// it. Copy copies the 3D view in the 3D view, but not the hidden drawing from the assembly
+    /// The drawing's commands do not apply outside it; the 3D style, outline and background
+    /// only outside it. Copy copies the 3D view in the 3D view, but not the hidden drawing from the assembly
     /// view. Files, undo, 全体表示 and the 3D menu's work in every view.
     #[test]
     fn drawing_commands_apply_only_in_the_drawing() {
@@ -949,6 +977,8 @@ pub(crate) mod tests {
             for command in [
                 Command::SetStyle3d(Style3d::Spheres),
                 Command::SetOutline(true),
+                Command::SetBackground3d(Some([255, 255, 255])),
+                Command::SetBackground3d(None),
             ] {
                 assert_eq!(
                     view.applies(&command),

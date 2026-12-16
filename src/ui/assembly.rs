@@ -256,18 +256,22 @@ pub fn atom_colors(built: &Built, mode: ColorMode) -> Vec<[f32; 4]> {
     }
 }
 
-/// The central area in the assembly view.
+/// The central area in the assembly view, on the user's `background` (straight RGB), which the
+/// 3D view shares: what is drawn on it takes the colours that read on it.
 pub fn viewer_area(
     ui: &mut egui::Ui,
     _title: &str,
     doc: Option<&mut Document>,
     view: &mut AssemblyView,
     render_state: Option<&RenderState>,
+    background: [u8; 3],
 ) {
+    let ground = super::background::color(background);
+    let ink = theme::OnGround::of(ground);
     let rect = ui.max_rect();
-    ui.painter().rect_filled(rect, 0.0, theme::DARK_SURFACE);
-    *ui.visuals_mut() = theme::dark_visuals();
-    ui.visuals_mut().override_text_color = Some(dark::TEXT);
+    ui.painter().rect_filled(rect, 0.0, ground);
+    *ui.visuals_mut() = ink.visuals();
+    ui.visuals_mut().override_text_color = Some(ink.text);
 
     let Some(doc) = doc else { return };
     if ui.ctx().memory(|m| m.focused().is_none()) {
@@ -287,7 +291,7 @@ pub fn viewer_area(
             .assembly
             .built()
             .is_ok_and(|built| hides_images(view, &built));
-        measure_bar(ui, view, images_hidden);
+        measure_bar(ui, view, images_hidden, ink.muted);
     }
 
     let message = if doc.assembly.is_empty() {
@@ -300,13 +304,15 @@ pub fn viewer_area(
         None
     };
     match (message, render_state) {
-        (None, Some(render_state)) => viewer(ui, &mut doc.assembly, view, render_state),
+        (None, Some(render_state)) => {
+            viewer(ui, &mut doc.assembly, view, render_state, (ground, ink));
+        }
         (message, _) => {
             ui.centered_and_justified(|ui| {
                 ui.label(
                     RichText::new(message.unwrap_or_default())
                         .size(12.0)
-                        .color(dark::MUTED),
+                        .color(ink.muted),
                 );
             });
         }
@@ -347,8 +353,8 @@ fn orient_prompt(ui: &mut egui::Ui, state: &AssemblyState, view: &mut AssemblyVi
 }
 
 /// Over the viewer: the measuring switch and, while measuring, what to click (and that the
-/// crystal's periodic images are hidden, when they are).
-fn measure_bar(ui: &mut egui::Ui, view: &mut AssemblyView, images_hidden: bool) {
+/// crystal's periodic images are hidden, when they are, in `muted`).
+fn measure_bar(ui: &mut egui::Ui, view: &mut AssemblyView, images_hidden: bool, muted: Color32) {
     let mut on = view.is_measuring();
     ui.horizontal(|ui| {
         ui.add_space(12.0);
@@ -368,7 +374,7 @@ fn measure_bar(ui: &mut egui::Ui, view: &mut AssemblyView, images_hidden: bool) 
                 ui.label(
                     RichText::new(t!("assembly.measure.images_hidden"))
                         .size(12.0)
-                        .color(dark::MUTED),
+                        .color(muted),
                 );
             }
         }
@@ -429,11 +435,12 @@ fn viewer(
     state: &mut AssemblyState,
     view: &mut AssemblyView,
     render_state: &RenderState,
+    (ground, ink): (Color32, theme::OnGround),
 ) {
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
     viewport.set_style(view.style);
     viewport.set_outline(view.outline);
-    viewport.set_background(theme::DARK_SURFACE);
+    viewport.set_background(ground);
 
     if let Some(pick) = view.orient.clone() {
         let Some(component) = state.design.components.get(pick.component) else {
@@ -466,7 +473,7 @@ fn viewer(
         );
         let frame = match viewport.show(ui, render_state, false) {
             Ok(frame) => frame,
-            Err(e) => return failed(ui, &e),
+            Err(e) => return failed(ui, &e, ink.warn),
         };
         orient_overlay(ui, viewport, &frame, component, &pick.atoms);
         if let Some(Hit::Atom(i)) = frame.primary {
@@ -530,7 +537,7 @@ fn viewer(
     viewport.claim_drag(movable && (alt || shift));
     let frame = match viewport.show(ui, render_state, false) {
         Ok(frame) => frame,
-        Err(e) => return failed(ui, &e),
+        Err(e) => return failed(ui, &e, ink.warn),
     };
     let show = view.interactions;
     if let Some((found, _)) = view.contacts.get(ui.ctx(), state.id(), &built, show) {
@@ -686,10 +693,8 @@ fn measure_overlay(
     }
 }
 
-fn failed(ui: &mut egui::Ui, e: &str) {
-    ui.label(
-        RichText::new(t!("assembly.view.render_failed", error = e)).color(theme::ORANGE_ON_DARK),
-    );
+fn failed(ui: &mut egui::Ui, e: &str, warn: Color32) {
+    ui.label(RichText::new(t!("assembly.view.render_failed", error = e)).color(warn));
 }
 
 /// Add atom `i` to the orientation being picked; the third one sets the orientation.
@@ -866,6 +871,7 @@ pub fn panel(
     ui: &mut egui::Ui,
     doc: Option<&mut Document>,
     view: &mut AssemblyView,
+    background: [u8; 3],
     out: &mut Vec<Command>,
 ) {
     let ink = Ink::of(ui);
@@ -921,7 +927,9 @@ pub fn panel(
                         &mut changes,
                     );
                 }
-                PanelTab::Display => display_tab(ui, state, view, &look, &ink, out),
+                PanelTab::Display => {
+                    display_tab(ui, state, view, (&look, &ink), background, out);
+                }
             }
             ui.add_space(8.0);
         });
@@ -1075,13 +1083,14 @@ fn softcore_row(
     }
 }
 
-/// The 表示 tab: how the assembly is shown, what it holds, and writing it out.
+/// The 表示 tab: how the assembly is shown (the viewer's `background`, straight RGB, is the
+/// one the 3D view shares), what it holds, and writing it out.
 fn display_tab(
     ui: &mut egui::Ui,
     state: &mut AssemblyState,
     view: &mut AssemblyView,
-    look: &Look,
-    ink: &Ink,
+    (look, ink): (&Look, &Ink),
+    background: [u8; 3],
     out: &mut Vec<Command>,
 ) {
     let has_crystal = state.built().is_ok_and(|b| b.crystal.is_some());
@@ -1107,6 +1116,7 @@ fn display_tab(
                 ui.selectable_value(&mut view.color, mode, mode.label());
             }
         });
+        super::background::row(ui, background, ink.muted, out);
         crystal_display(ui, &mut view.crystal, has_crystal, ink);
         if ui
             .add_enabled(
@@ -2455,8 +2465,21 @@ mod tests {
         for atoms in [0, 3, 6, 9] {
             click(&mut doc.assembly, &mut view, &built, Hit::Atom(atoms));
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(&mut doc), &mut view, &mut commands);
-                viewer_area(ui, "test", Some(&mut doc), &mut view, None);
+                panel(
+                    ui,
+                    Some(&mut doc),
+                    &mut view,
+                    theme::VIEWER_BACKGROUND,
+                    &mut commands,
+                );
+                viewer_area(
+                    ui,
+                    "test",
+                    Some(&mut doc),
+                    &mut view,
+                    None,
+                    theme::VIEWER_BACKGROUND,
+                );
             });
             output.textures_delta.clear();
         }
@@ -2473,8 +2496,21 @@ mod tests {
         let mut commands = Vec::new();
         for round in 0..2 {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(&mut doc), &mut view, &mut commands);
-                viewer_area(ui, "test", Some(&mut doc), &mut view, None);
+                panel(
+                    ui,
+                    Some(&mut doc),
+                    &mut view,
+                    theme::VIEWER_BACKGROUND,
+                    &mut commands,
+                );
+                viewer_area(
+                    ui,
+                    "test",
+                    Some(&mut doc),
+                    &mut view,
+                    None,
+                    theme::VIEWER_BACKGROUND,
+                );
             });
             output.textures_delta.clear();
             if round == 0 {
@@ -2501,8 +2537,8 @@ mod tests {
         let mut commands = Vec::new();
         let mut frame = |doc: &mut Document, view: &mut AssemblyView| {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(doc), view, &mut commands);
-                viewer_area(ui, "test", Some(doc), view, None);
+                panel(ui, Some(doc), view, theme::VIEWER_BACKGROUND, &mut commands);
+                viewer_area(ui, "test", Some(doc), view, None, theme::VIEWER_BACKGROUND);
             });
             output.textures_delta.clear();
         };
@@ -2694,7 +2730,13 @@ mod tests {
             view.expanded = expanded;
             view.renaming = Some((1, true));
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(&mut doc), &mut view, &mut commands);
+                panel(
+                    ui,
+                    Some(&mut doc),
+                    &mut view,
+                    theme::VIEWER_BACKGROUND,
+                    &mut commands,
+                );
             });
             output.textures_delta.clear();
             assert_eq!(view.expanded, expanded);

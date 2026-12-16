@@ -13,7 +13,7 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use chembuider_rs::{Config, Molecule};
 
 use super::part::{self, Scope};
-use super::{Edit3d, Error, ForceField, Model3d, Solvation};
+use super::{Edit3d, Error, ForceField, Model3d, Saved3d, Solvation};
 
 /// What a [`Job`] is busy with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -108,6 +108,93 @@ impl Job {
         }
     }
 
+    /// What a package saves of the job ([`Saved3d`]): the finished model, or while one is
+    /// being optimised the model shown meanwhile (as it was before). The running task is
+    /// returned when its work is not in what is saved, for the caller to say so: a
+    /// generation (nothing is saved then) or an optimisation.
+    pub fn to_saved(&self) -> (Option<Saved3d>, Option<Task>) {
+        let running = match self.state {
+            JobState::Running(task) => Some(task),
+            _ => None,
+        };
+        let Some(model) = self.shown_model() else {
+            return (None, running);
+        };
+        let saved = Saved3d {
+            model: model.clone(),
+            force_field: self.force_field,
+            solvation: self.solvation,
+            source: self.source.clone(),
+            scope: self.scope.clone(),
+            atom_sources: self.sources_of(model).map(<[_]>::to_vec),
+            constraints: self.edit.constraints.clone(),
+            anchor: self.edit.anchor,
+            use_constraints: self.edit.use_constraints,
+            lock_on_set: self.edit.lock_on_set,
+            energy_stale: self.edit.energy_stale,
+        };
+        (Some(saved), running)
+    }
+
+    /// A job holding the model `saved` (see [`Job::to_saved`]): of the same part of the
+    /// drawing, stale or current as it was, with its restraints. A stale energy is computed
+    /// again by the next [`Job::poll`].
+    pub fn from_saved(saved: Saved3d) -> Self {
+        let Saved3d {
+            model,
+            force_field,
+            solvation,
+            source,
+            scope,
+            atom_sources,
+            constraints,
+            anchor,
+            use_constraints,
+            lock_on_set,
+            energy_stale,
+        } = saved;
+        let mut edit = Edit3d::default();
+        edit.constraints = constraints;
+        edit.anchor = anchor;
+        edit.use_constraints = use_constraints;
+        edit.lock_on_set = lock_on_set;
+        edit.energy_stale = energy_stale;
+        Self {
+            generated: atom_sources.as_ref().map(|_| topology(&model)),
+            atom_sources,
+            state: JobState::Done(model),
+            force_field,
+            solvation,
+            edit,
+            source,
+            scope,
+            ..Self::default()
+        }
+    }
+
+    /// Whether what [`Job::to_saved`] would save differs from `saved` in what the user made:
+    /// the model's atoms, bonds and geometry, the force field and solvent it was made in, and
+    /// the restraints, fixed atom and switches. Not the energy, which follows the geometry
+    /// (and is recomputed in the background after an edit, or after opening).
+    pub fn differs_from(&self, saved: Option<&Saved3d>) -> bool {
+        match (self.shown_model(), saved) {
+            (None, None) => false,
+            (Some(model), Some(saved)) => {
+                let m = &saved.model;
+                model.atoms != m.atoms
+                    || model.bonds != m.bonds
+                    || model.molfile != m.molfile
+                    || model.force_field != m.force_field
+                    || model.solvation != m.solvation
+                    || self.edit.constraints != saved.constraints
+                    || self.edit.anchor != saved.anchor
+                    || self.edit.use_constraints != saved.use_constraints
+                    || self.edit.lock_on_set != saved.lock_on_set
+            }
+            _ => true,
+        }
+    }
+
     pub fn is_running(&self) -> bool {
         matches!(self.state, JobState::Running(_))
     }
@@ -159,7 +246,12 @@ impl Job {
     /// from the drawing whose atoms and bonds are still the ones it was generated with.
     /// Whether the drawing has changed since is [`Job::is_stale`]'s to say.
     pub fn drawing_atoms(&self) -> Option<&[Option<u32>]> {
-        let model = self.model()?;
+        self.sources_of(self.model()?)
+    }
+
+    /// [`Job::drawing_atoms`] for `model`, the job's finished model or the one shown while it
+    /// is optimised.
+    fn sources_of(&self, model: &Model3d) -> Option<&[Option<u32>]> {
         let sources = self.atom_sources.as_deref()?;
         (self.generated.as_ref() == Some(&topology(model)) && sources.len() <= model.atoms.len())
             .then_some(sources)

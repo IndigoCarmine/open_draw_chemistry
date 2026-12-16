@@ -25,11 +25,12 @@
 
 use std::mem::ManuallyDrop;
 
+use crate::ole_server::com;
 use crate::ole_server::model3d::{self, Object3d};
 use crate::ole_server::picture::{self, Emf};
 use chembuider_rs::Molecule;
 use chembuider_rs::config::StyleConfig;
-use chembuider_rs::molecule::{cdx, image, ole};
+use chembuider_rs::molecule::{image, ole};
 use windows::Win32::Foundation::{
     CLIPBRD_E_CANT_OPEN, DATA_S_SAMEFORMATETC, DV_E_FORMATETC, DV_E_TYMED, E_INVALIDARG, E_NOTIMPL,
     E_POINTER, GlobalFree, HGLOBAL, OLE_E_ADVISENOTSUPPORTED, S_OK,
@@ -62,8 +63,8 @@ const CF_METAFILEPICT: u16 = 3;
 const CHEMDRAW_CLSID: GUID = GUID::from_u128(0x41ba6d21_a02e_11ce_8fd9_0020afd1f20c);
 
 /// Put a copy of `mol` on the clipboard: an embeddable ChemDraw object for Office, the pictures
-/// (the vector one in `style`, the canvas's, so it looks as the canvas does), the CDX for
-/// ChemDraw and `app_text` (the widget's own JSON) for pasting back here.
+/// (in `style`, the canvas's, so they look as the canvas does), the CDX for ChemDraw and
+/// `app_text` (the widget's own JSON) for pasting back here.
 pub fn set(mol: &Molecule, style: &StyleConfig, app_text: &str) -> Result<()> {
     ensure_ole()?;
     publish(DataObject::new(mol, style, app_text).into())
@@ -192,11 +193,22 @@ impl DataObject {
         let mut push = |format: u16, data: Data| entries.push(Entry { format, data });
 
         // ChemDraw's own order: CDX, then the object (Embed Source + Object Descriptor), then
-        // its pictures.
-        if let Some(cdx) = cdx::molecule_to_cdx_bytes(mol) {
-            push(registered("ChemDraw Interchange Format"), Data::Global(cdx));
+        // its pictures. Both hold the CDX a file is saved as, which carries the molecule itself
+        // (`crate::io`), so an object pasted into Word or PowerPoint and opened here again later
+        // loses nothing.
+        let cdx = (!mol.is_blank())
+            .then(|| crate::io::encode(crate::io::Format::Cdx, mol, None).ok())
+            .flatten();
+        if let Some(cdx) = &cdx {
+            push(
+                registered("ChemDraw Interchange Format"),
+                Data::Global(cdx.clone()),
+            );
         }
-        if let Some(embed) = ole::molecule_to_ole_embed(mol) {
+        let embed = cdx.as_deref().and_then(|cdx| {
+            com::storage_bytes(|stg| com::write_object(stg, &CHEMDRAW_CLSID, cdx)).ok()
+        });
+        if let Some(embed) = embed {
             push(
                 registered("Embed Source"),
                 Data::Storage(embed, CHEMDRAW_CLSID),
@@ -210,7 +222,7 @@ impl DataObject {
         // A bitmap for programs without metafile support. Deliberately no "PNG": Word pastes a
         // PNG picture in preference to the object. And no text format either: PowerPoint
         // pastes any text as a text box.
-        if let Some(dib) = image::molecule_to_dib(mol) {
+        if let Some(dib) = image::molecule_to_dib_styled(mol, style) {
             push(CF_DIB, Data::Global(dib));
         }
         // The widget's paste reads this back first (full fidelity).
@@ -522,7 +534,7 @@ fn metafile_pict(emf: HENHMETAFILE) -> Result<HGLOBAL> {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use chembuider_rs::BondOrder;
     use windows::Win32::System::Com::STATSTG;
@@ -604,6 +616,43 @@ mod tests {
         assert_eq!(unsafe { object.QueryGetData(&wrong) }, DV_E_TYMED);
     }
 
+    /// The CDX and the embedded object's `CONTENTS` are the CDX a file is saved as: opened here
+    /// again they give back the copied molecule exactly, a group's hydrogen and all.
+    #[test]
+    fn the_cdx_and_the_embedded_object_give_back_the_molecule() {
+        use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
+        unsafe { OleInitialize(None) }.unwrap();
+        let mut mol = benzene();
+        mol.name = "phenol".to_owned();
+        let c = mol.atoms[0].id;
+        let o = mol.add_atom("O".to_owned(), [3.0, 0.0], 0);
+        let h = mol.add_atom("H".to_owned(), [4.0, 0.0], 0);
+        mol.add_bond(c, o, BondOrder::Single);
+        mol.add_bond(o, h, BondOrder::Single);
+        mol.atom_by_id_mut(h).unwrap().group_h = true;
+        let object: IDataObject =
+            DataObject::new(&mol, &StyleConfig::default(), "chembuilder-mol:{}").into();
+        let read = |cdx: &[u8]| crate::io::decode(crate::io::Format::Cdx, cdx).unwrap();
+        unsafe {
+            let mut medium = object
+                .GetData(&format_of(&object, "ChemDraw Interchange Format"))
+                .unwrap();
+            let size = GlobalSize(medium.u.hGlobal);
+            let ptr = GlobalLock(medium.u.hGlobal) as *const u8;
+            let cdx = std::slice::from_raw_parts(ptr, size).to_vec();
+            let _ = GlobalUnlock(medium.u.hGlobal);
+            ReleaseStgMedium(&mut medium);
+            // The global may be rounded up past the CDX; the reader stops at its end.
+            assert_eq!(read(&cdx).molecule, mol);
+
+            let mut medium = object.GetData(&format_of(&object, "Embed Source")).unwrap();
+            let storage = medium.u.pstg.as_ref().unwrap();
+            let contents = crate::ole::paste::structure_from_storage(storage).unwrap();
+            ReleaseStgMedium(&mut medium);
+            assert_eq!(read(&contents).molecule, mol);
+        }
+    }
+
     #[test]
     fn offers_both_metafile_pictures() {
         unsafe { OleInitialize(None) }.unwrap();
@@ -626,6 +675,141 @@ mod tests {
                 ReleaseStgMedium(&mut medium);
             }
         }
+    }
+
+    /// Soft grey pixels (a blurred shadow's) in `emf` played back on white by GDI, and in the
+    /// Windows metafile CF_METAFILEPICT is made of (as [`metafile_pict`] converts it) played
+    /// back the same way. Frees `emf`.
+    pub(crate) fn shadow_pixels(emf: HENHMETAFILE) -> (usize, usize) {
+        use windows::Win32::Graphics::Gdi::{
+            BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection, DIB_RGB_COLORS,
+            DeleteDC, DeleteEnhMetaFile, DeleteMetaFile, DeleteObject, HDC, PlayEnhMetaFile,
+            PlayMetaFile, SelectObject, SetMapMode, SetViewportExtEx,
+        };
+        const SIDE: i32 = 300;
+        let grey = |draw: &dyn Fn(HDC)| unsafe {
+            let info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: SIDE,
+                    biHeight: -SIDE,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let dc = CreateCompatibleDC(None);
+            let mut bits = std::ptr::null_mut();
+            let bitmap =
+                CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
+            let len = (SIDE * SIDE * 4) as usize;
+            std::ptr::write_bytes(bits.cast::<u8>(), 0xFF, len);
+            let old = SelectObject(dc, bitmap.into());
+            draw(dc);
+            let pixels = std::slice::from_raw_parts(bits.cast::<u8>(), len);
+            let level = |p: &[u8]| (u32::from(p[0]) + u32::from(p[1]) + u32::from(p[2])) / 3;
+            let count = pixels
+                .chunks(4)
+                .filter(|p| (120..250).contains(&level(p)))
+                .count();
+            SelectObject(dc, old);
+            let _ = DeleteObject(bitmap.into());
+            let _ = DeleteDC(dc);
+            count
+        };
+        let rect = windows::Win32::Foundation::RECT {
+            left: 0,
+            top: 0,
+            right: SIDE,
+            bottom: SIDE,
+        };
+        let by_gdi = grey(&|dc| unsafe {
+            assert!(PlayEnhMetaFile(dc, emf, &rect).as_bool());
+        });
+        let pict = metafile_pict(emf).unwrap();
+        unsafe {
+            let _ = DeleteEnhMetaFile(Some(emf));
+            let p = windows::Win32::System::Memory::GlobalLock(pict).cast::<METAFILEPICT>();
+            let wmf = (*p).hMF;
+            let _ = windows::Win32::System::Memory::GlobalUnlock(pict);
+            let as_wmf = grey(&|dc| {
+                SetMapMode(dc, MM_ANISOTROPIC);
+                let _ = SetViewportExtEx(dc, SIDE, SIDE, None);
+                assert!(PlayMetaFile(dc, wmf).as_bool());
+            });
+            let _ = DeleteMetaFile(wmf);
+            let _ = GlobalFree(Some(pict));
+            (by_gdi, as_wmf)
+        }
+    }
+
+    /// Benzene, every atom casting the default (soft grey) shadow.
+    pub(crate) fn shadowed_benzene() -> Molecule {
+        let mut mol = benzene();
+        for atom in &mut mol.atoms {
+            atom.shadow = Some(Default::default());
+        }
+        mol
+    }
+
+    /// A shadow survives the copy: in the EMF (played by GDI), in the Windows metafile made
+    /// from it (CF_METAFILEPICT, which the conversion used to strip of the shadow's
+    /// alpha-blended bitmap), and in the embedded object's CDX, from which the object's server
+    /// draws the picture again (on double-click and close).
+    #[test]
+    fn a_shadow_survives_the_copy() {
+        unsafe { OleInitialize(None) }.unwrap();
+        let style = StyleConfig::default();
+        let plain = DataObject::new(&benzene(), &style, "x");
+        let (plain_emf, plain_wmf) =
+            shadow_pixels(unsafe { CopyEnhMetaFileW(plain.emf().unwrap(), None) });
+        let object = DataObject::new(&shadowed_benzene(), &style, "x");
+        let (emf, wmf) = shadow_pixels(unsafe { CopyEnhMetaFileW(object.emf().unwrap(), None) });
+        assert!(
+            emf > 2000 && emf > 20 * plain_emf.max(1),
+            "{emf} grey pixels, {plain_emf} unshadowed"
+        );
+        assert!(
+            (wmf as f32 / emf as f32 - 1.0).abs() < 0.15 && plain_wmf < emf / 20,
+            "{wmf} grey pixels in the Windows metafile, {emf} in the EMF"
+        );
+
+        let data: IDataObject = object.into();
+        let format = format_of(&data, "Embed Source");
+        unsafe {
+            let mut medium = data.GetData(&format).unwrap();
+            let storage = medium.u.pstg.as_ref().unwrap();
+            let cdx =
+                crate::ole_server::com::read_stream(storage, &HSTRING::from("CONTENTS")).unwrap();
+            let back = chembuider_rs::molecule::cdx::cdx_bytes_to_molecule(&cdx).unwrap();
+            assert!(back.atoms.iter().all(|a| a.shadow.is_some()));
+            ReleaseStgMedium(&mut medium);
+        }
+    }
+
+    /// The copy's bitmap is drawn in the copy's style (the canvas's), as its metafile is.
+    #[test]
+    fn the_dib_is_drawn_in_the_copys_style() {
+        unsafe { OleInitialize(None) }.unwrap();
+        let wide = StyleConfig {
+            bond_width: StyleConfig::default().bond_width * 3.0,
+            ..StyleConfig::default()
+        };
+        let dib = |style: &StyleConfig| {
+            let object = DataObject::new(&benzene(), style, "x");
+            let entry = object.entries.into_iter().find(|e| e.format == CF_DIB);
+            match entry.map(|e| e.data) {
+                Some(Data::Global(bytes)) => bytes,
+                _ => panic!("no DIB"),
+            }
+        };
+        let ink = |bytes: Vec<u8>| bytes[40..].iter().filter(|&&v| v < 96).count();
+        let (plain, styled) = (ink(dib(&StyleConfig::default())), ink(dib(&wide)));
+        assert!(
+            styled as f32 > 1.5 * plain as f32,
+            "{styled} dark bytes, {plain} by default"
+        );
     }
 
     fn object_3d() -> Object3d {
@@ -746,6 +930,119 @@ mod tests {
                 "the clear corner is white"
             );
             let _ = windows::Win32::System::Memory::GlobalUnlock(g);
+            ReleaseStgMedium(&mut medium);
+        }
+    }
+
+    /// A copy of the 3D view with the outline on, drawn on the GPU as Copy draws it: Word gets
+    /// the rim in every picture it may show — the alpha-blended EMF, the opaque one its
+    /// Windows metafile is made from, the DIB — and the embedded object keeps the outline in
+    /// its look, so it is drawn again with it after an edit.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn a_3d_copys_pictures_keep_the_outline() {
+        use crate::ui::viewport3d::tests::{headless_render_state, rim_pixels};
+        use crate::ui::viewport3d::{Style3d, Viewport3d};
+        use windows::Win32::Foundation::RECT;
+        use windows::Win32::Graphics::Gdi::{
+            BI_RGB, BITMAPINFO, BITMAPINFOHEADER, CreateCompatibleDC, CreateDIBSection,
+            DIB_RGB_COLORS, DeleteDC, DeleteObject, GdiFlush, PlayEnhMetaFile, SelectObject,
+        };
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        unsafe { OleInitialize(None) }.unwrap();
+        let model = crate::ole_server::model3d::tests::ethanol();
+        let look = model3d::Look3d {
+            style: Style3d::BallAndStick,
+            outline: true,
+            ..model3d::Look3d::default()
+        };
+        let picture = Viewport3d::render_picture(&render_state, &model, &look).unwrap();
+        let source = Object3d::new(&model, look, Some(&picture)).unwrap();
+        let pixels = source.pixels().unwrap();
+        let rim = rim_pixels(&pixels.rgba);
+        assert!(rim > 500, "{rim}");
+        // Dark in blue, green and red, whatever GDI leaves in the alpha byte.
+        let dark = |bgra: &[u8]| {
+            bgra.as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|p| p[0].max(p[1]).max(p[2]) < 20)
+                .count()
+        };
+        let (w, h) = (pixels.width as i32, pixels.height as i32);
+        // `emf` played onto white at the picture's size, as BGRA from the top row.
+        let play = |emf: HENHMETAFILE| unsafe {
+            let dc = CreateCompatibleDC(None);
+            let info = BITMAPINFO {
+                bmiHeader: BITMAPINFOHEADER {
+                    biSize: size_of::<BITMAPINFOHEADER>() as u32,
+                    biWidth: w,
+                    biHeight: -h,
+                    biPlanes: 1,
+                    biBitCount: 32,
+                    biCompression: BI_RGB.0,
+                    ..Default::default()
+                },
+                ..Default::default()
+            };
+            let mut bits = std::ptr::null_mut();
+            let bitmap =
+                CreateDIBSection(Some(dc), &info, DIB_RGB_COLORS, &mut bits, None, 0).unwrap();
+            let old = SelectObject(dc, bitmap.into());
+            let len = (w * h * 4) as usize;
+            std::ptr::write_bytes(bits.cast::<u8>(), 255, len);
+            let frame = RECT {
+                left: 0,
+                top: 0,
+                right: w,
+                bottom: h,
+            };
+            assert!(PlayEnhMetaFile(dc, emf, &frame).as_bool());
+            let _ = GdiFlush();
+            let out = std::slice::from_raw_parts(bits.cast::<u8>(), len).to_vec();
+            SelectObject(dc, old);
+            let _ = DeleteObject(bitmap.into());
+            let _ = DeleteDC(dc);
+            out
+        };
+        let data = DataObject::new_3d(&source).unwrap();
+        for (name, emf) in [
+            ("alpha EMF", data.emf().unwrap()),
+            ("opaque EMF", data.metafile_emf().unwrap()),
+        ] {
+            // Played back the bitmap is stretched to the frame and back (a pixel more or less,
+            // smoothed in the opaque one), which thins the rim a little.
+            let shown = dark(&play(emf));
+            assert!(shown * 4 >= rim * 3, "{name}: {shown} of {rim}");
+        }
+
+        let object: IDataObject = data.into();
+        let request = |format: u16, tymed: i32| FORMATETC {
+            cfFormat: format,
+            ptd: std::ptr::null_mut(),
+            dwAspect: DVASPECT_CONTENT.0,
+            lindex: -1,
+            tymed: tymed as u32,
+        };
+        unsafe {
+            let mut medium = object.GetData(&request(CF_DIB, TYMED_HGLOBAL.0)).unwrap();
+            let g = medium.u.hGlobal;
+            let p = GlobalLock(g).cast::<u8>();
+            let dib = std::slice::from_raw_parts(p, 40 + (w * h * 4) as usize);
+            let shown = rim_pixels(&dib[40..]);
+            assert!(shown * 10 >= rim * 9, "DIB: {shown} of {rim}");
+            let _ = GlobalUnlock(g);
+            ReleaseStgMedium(&mut medium);
+
+            let format = format_of(&object, "Embed Source");
+            let mut medium = object.GetData(&format).unwrap();
+            let storage = medium.u.pstg.as_ref().unwrap().clone();
+            let back = crate::ole_server::com::read_object_3d(&storage).unwrap();
+            assert!(back.look.outline, "the embedded object keeps the outline");
+            drop(storage);
             ReleaseStgMedium(&mut medium);
         }
     }

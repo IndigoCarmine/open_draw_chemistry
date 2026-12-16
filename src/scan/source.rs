@@ -12,7 +12,7 @@ use super::Param;
 use super::energy;
 
 /// What is scanned: the assembly's design, or the 3D model's coordinates.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Source {
     /// The design as it was when the scan started; each point is that design with the
     /// parameters set, rebuilt.

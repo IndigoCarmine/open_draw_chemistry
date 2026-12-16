@@ -4,12 +4,14 @@ use std::path::{Path, PathBuf};
 
 use chembuider_rs::{ChemStructEditor, Config, Molecule};
 
-use crate::assembly::AssemblyState;
+use crate::assembly::{AssemblyState, Design};
+use crate::io::package::{self, Package};
 use crate::io::{self, Format, Loaded};
 use crate::ole_server::model3d::{Look3d, Object3d};
 use crate::three_d::read::{Format3d, Opened3d};
-use crate::three_d::{Atom3d, Bond3d, Job};
-use crate::ui::viewport3d::Picture;
+use crate::three_d::{Atom3d, Bond3d, Job, Saved3d, Task};
+use crate::ui::ViewMode;
+use crate::ui::viewport3d::{CameraState, Picture};
 
 pub struct Document {
     pub editor: ChemStructEditor,
@@ -32,21 +34,42 @@ pub struct Document {
     untitled_number: usize,
     /// The structure's 3D model, generated on demand.
     pub three_d: Job,
+    /// The 3D model as last opened or saved in a package: a package document has unsaved
+    /// changes while [`Document::three_d`] differs from it (see [`Job::differs_from`]).
+    saved_3d: Option<Saved3d>,
+    /// Where the 3D view's camera was when it last showed the model (the app keeps it up to
+    /// date), saved in a package so the model opens as it was seen.
+    pub camera3d: Option<CameraState>,
+    /// Show the model from [`Document::camera3d`] when the 3D view first shows it, rather
+    /// than framing it: set when a package with a camera is opened, cleared once shown.
+    pub open_with_camera: bool,
     /// Set when [`Document::path`] is a 3D structure file the document was read from. That
-    /// file is never written: saving asks for a CDX/CDXML file instead.
+    /// file is never written: saving asks for a new file instead.
     pub imported_3d: Option<Format3d>,
-    /// The molecular assembly built from the document's monomers (the 集合体 view). Saved to
-    /// its own `.odasm` file, not with the drawing.
+    /// The molecular assembly built from the document's monomers (the 集合体 view). Saved with
+    /// the drawing in a package ([`Format::Package`]); beside a CDX/CDXML drawing, to its own
+    /// `.odasm` file.
     pub assembly: AssemblyState,
+    /// The assembly as last opened or saved in a package: a package document has unsaved
+    /// changes while [`AssemblyState::design`] differs from it (see [`Document::is_dirty`]).
+    saved_assembly: Design,
+    /// The view the document is shown in (2D, 3D, 集合体): the app keeps it up to date while
+    /// the document is the active one, and a package saves it.
+    pub view: ViewMode,
     /// Set when the document is an OLE object embedded in another application's document
     /// (Word, PowerPoint, …) and opened for editing here: saving writes back into that
     /// document rather than to a file (see [`crate::ole_server`]).
     pub embedded: Option<Embedded>,
     /// The last parameter scan of the assembly or the 3D model (パラメータスキャン), running or
-    /// done.
+    /// done. A package saves it once it has ended.
     pub scan: Option<crate::scan::Run>,
-    /// The last conformational search of the 3D model (配座探索), running or done.
+    /// The last conformational search of the 3D model (配座探索), running or done. A package
+    /// saves it once it has ended.
     pub conformers: Option<crate::conformer::Run>,
+    /// The runs (their [`crate::conformer::Run::id`] and [`crate::scan::Run::id`]) whose results
+    /// a package document's file holds, as last opened or saved: one that has ended since is
+    /// an unsaved change (see [`Document::is_dirty`]).
+    saved_results: SavedResults,
     /// The last soft-core build of the 3D model or the assembly (ソフトコア最適化), running or
     /// done.
     pub softcore: Option<crate::softcore::Run>,
@@ -56,6 +79,27 @@ pub struct Document {
     paste_requested: bool,
     /// The palette's ring and chain tools, which the editor widget does not have.
     pub canvas_tools: crate::ui::canvas_tools::CanvasTools,
+}
+
+/// A part of a document that a CDX/CDXML file does not hold (see [`Document::left_out_of`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum LeftOut {
+    Model3d,
+    Assembly,
+    Conformers,
+    Scan,
+}
+
+impl LeftOut {
+    /// The part's name, for a list in the status bar.
+    pub fn label(self) -> &'static str {
+        match self {
+            LeftOut::Model3d => t!("app.status.left_out_model3d"),
+            LeftOut::Assembly => t!("app.status.left_out_assembly"),
+            LeftOut::Conformers => t!("app.status.left_out_conformers"),
+            LeftOut::Scan => t!("app.status.left_out_scan"),
+        }
+    }
 }
 
 /// The OLE object a document edits, and the document it is embedded in.
@@ -112,19 +156,25 @@ impl Document {
         Self {
             editor: editor(config),
             path: None,
-            format: Format::Cdxml,
+            format: Format::Package,
             original: None,
             other_objects: 0,
             saved: Molecule::default(),
             auto_fit: None,
             untitled_number,
             three_d: Job::default(),
+            saved_3d: None,
+            camera3d: None,
+            open_with_camera: false,
             imported_3d: None,
             assembly: AssemblyState::default(),
+            saved_assembly: Design::default(),
+            view: ViewMode::TwoD,
             embedded: None,
             scan: None,
             conformers: None,
             softcore: None,
+            saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
@@ -145,15 +195,106 @@ impl Document {
             auto_fit: Some(AutoFit::default()),
             untitled_number: 0,
             three_d: Job::default(),
+            saved_3d: None,
+            camera3d: None,
+            open_with_camera: false,
             imported_3d: None,
             assembly: AssemblyState::default(),
+            saved_assembly: Design::default(),
+            view: ViewMode::TwoD,
             embedded: None,
             scan: None,
             conformers: None,
             softcore: None,
+            saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
+        }
+    }
+
+    /// A document holding the package read from `path`: its drawing, its assembly, its 3D
+    /// model, its last conformer search and scan (finished, as their windows show them) and
+    /// the view it was saved in. The drawing comes back at the zoom and pan it was
+    /// saved at rather than fitted to the canvas, and the model is shown from the camera it
+    /// was saved with; the caller shows [`Document::view`].
+    pub fn from_package(config: &Config, path: &Path, package: Package) -> Self {
+        let mut doc = Self::from_loaded(config, path, Format::Package, package.drawing);
+        doc.assembly = AssemblyState::with_design(package.assembly.clone());
+        doc.saved_assembly = package.assembly;
+        if let Some(saved) = package.model3d {
+            doc.three_d = Job::from_saved(saved.clone());
+            doc.saved_3d = Some(saved);
+        }
+        // Read and checked with the package: a search that could not be made again here was
+        // left out there (see `Package::unread`).
+        doc.conformers = package
+            .conformers
+            .and_then(|saved| crate::conformer::Run::from_saved(saved).ok());
+        doc.scan = package.scan.map(crate::scan::Run::from_saved);
+        doc.saved_results = doc.finished_results();
+        if let Some(view) = package.view {
+            if let Some((zoom, pan)) = view.zoom_and_pan() {
+                doc.editor.zoom = zoom;
+                doc.editor.pan = pan;
+                doc.auto_fit = None;
+            }
+            doc.view = view.mode;
+            doc.camera3d = view.camera3d();
+            doc.open_with_camera = doc.camera3d.is_some();
+        }
+        doc
+    }
+
+    /// What saving the document as a package writes (see [`package::encode`]), and what is
+    /// running whose work is not in it: the 3D task (see [`Job::to_saved`]), a conformer
+    /// search or a scan (left out until they end; one that failed is left out too, having
+    /// nothing to show).
+    pub fn to_package(&self) -> (package::Saving<'_>, Saved) {
+        let (model3d, running_3d) = self.three_d.to_saved();
+        let running = Saved {
+            running_3d,
+            running_conformers: self
+                .conformers
+                .as_ref()
+                .is_some_and(crate::conformer::Run::is_running),
+            running_scan: self.scan.as_ref().is_some_and(crate::scan::Run::is_running),
+        };
+        let saving = package::Saving {
+            molecule: &self.editor.molecule,
+            original: self.original.as_deref(),
+            assembly: Some(&self.assembly.design),
+            view: Some(package::View {
+                zoom: self.editor.zoom,
+                pan: self.editor.pan.into(),
+                fit: self.view_is_fitted(),
+                mode: self.view,
+                camera3d: self.camera3d,
+            }),
+            model3d,
+            conformers: self
+                .conformers
+                .as_ref()
+                .and_then(crate::conformer::Run::to_saved),
+            scan: self.scan.as_ref().and_then(crate::scan::Run::to_saved),
+        };
+        (saving, running)
+    }
+
+    /// The runs whose results a package saves now: the conformer search and the scan, each
+    /// once it has ended without failing.
+    fn finished_results(&self) -> SavedResults {
+        SavedResults {
+            conformers: self
+                .conformers
+                .as_ref()
+                .filter(|r| !r.is_running() && r.error().is_none())
+                .map(crate::conformer::Run::id),
+            scan: self
+                .scan
+                .as_ref()
+                .filter(|r| !r.is_running() && r.error.is_none())
+                .map(crate::scan::Run::id),
         }
     }
 
@@ -169,13 +310,15 @@ impl Document {
         if let Some(model) = opened.model {
             doc.three_d = Job::with_model(model, &opened.drawing);
         }
+        doc.saved_3d = doc.three_d.to_saved().0;
         doc.saved = opened.drawing;
         doc.auto_fit = Some(AutoFit::default());
         doc
     }
 
     /// A document holding the structure read from the 3D file at `path`: the file's model as
-    /// the 3D state and its 2D depiction in the editor. Saving goes to a new CDX/CDXML file.
+    /// the 3D state and its 2D depiction in the editor. Saving goes to a new file, a package
+    /// unless the user picks another format.
     pub fn from_structure_3d(
         config: &Config,
         path: &Path,
@@ -188,22 +331,30 @@ impl Document {
             Some(model) => Job::with_model(model, &opened.drawing),
             None => Job::default(),
         };
+        // Unchanged until edited: saving goes to a new package, which then holds the model.
+        let saved_3d = three_d.to_saved().0;
         Self {
             editor,
             path: Some(path.to_owned()),
-            format: Format::Cdxml,
+            format: Format::Package,
             original: None,
             other_objects: 0,
             saved: opened.drawing,
             auto_fit: Some(AutoFit::default()),
             untitled_number: 0,
             three_d,
+            saved_3d,
+            camera3d: None,
+            open_with_camera: false,
             imported_3d: Some(format),
             assembly: AssemblyState::default(),
+            saved_assembly: Design::default(),
+            view: ViewMode::TwoD,
             embedded: None,
             scan: None,
             conformers: None,
             softcore: None,
+            saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
@@ -296,15 +447,16 @@ impl Document {
         let size = ui.available_size();
         let first_pass = ui.ctx().cumulative_pass_nr() == 0;
         let mut fitting = false;
-        if let Some(fit) = &mut self.auto_fit {
-            let view = (self.editor.zoom, self.editor.pan);
-            if fit.view.is_some_and(|v| v != view) || self.editor.molecule != self.saved {
-                self.auto_fit = None;
-            } else if !first_pass && fit.size != Some(size) {
-                fit.size = Some(size);
-                fitting = true;
-                self.editor.request_fit();
-            }
+        if !self.view_is_fitted() {
+            self.auto_fit = None;
+        }
+        if let Some(fit) = &mut self.auto_fit
+            && !first_pass
+            && fit.size != Some(size)
+        {
+            fit.size = Some(size);
+            fitting = true;
+            self.editor.request_fit();
         }
         // Ctrl+C goes through the app's copy (an OLE object Office embeds), not the widget's.
         if crate::ole::take_copy_shortcut(ui.ctx()) {
@@ -321,8 +473,32 @@ impl Document {
         self.paste_shortcut.release(ui.ctx());
         if let Some(fit) = self.auto_fit.as_mut().filter(|_| fitting) {
             fit.view = Some((self.editor.zoom, self.editor.pan));
+            // Edits made before (from the 3D view) were fitted with the rest.
+            fit.drawing =
+                (self.editor.molecule != self.saved).then(|| self.editor.molecule.clone());
         }
         response
+    }
+
+    /// Whether the 2D view is still the automatic fit of [`Document::show`]: the user has not
+    /// zoomed, panned or (since the drawing was fitted) edited since it was opened. A
+    /// package saved then does not keep the zoom and pan, which are not the user's (or never
+    /// fitted, the drawing not shown yet), so that the drawing is fitted when it is opened.
+    fn view_is_fitted(&self) -> bool {
+        static OPENED: std::sync::LazyLock<(f32, egui::Vec2)> = std::sync::LazyLock::new(|| {
+            let editor = ChemStructEditor::default();
+            (editor.zoom, editor.pan)
+        });
+        let view = (self.editor.zoom, self.editor.pan);
+        self.auto_fit.as_ref().is_some_and(|fit| match fit.view {
+            Some(fitted) => {
+                fitted == view
+                    && self.editor.molecule == *fit.drawing.as_ref().unwrap_or(&self.saved)
+            }
+            // Not fitted yet, the 2D view not shown: an edit made meanwhile (from the 3D view,
+            // say, laying the model out in 2D) is fitted with the rest when it is shown.
+            None => view == *OPENED,
+        })
     }
 
     /// Whether Ctrl+V was pressed on the canvas since last asked; the caller pastes with
@@ -331,15 +507,45 @@ impl Document {
         std::mem::take(&mut self.paste_requested)
     }
 
-    /// Whether the structure differs from what was last opened or saved (and, for an embedded
-    /// 3D model, the model or how it is shown).
+    /// Whether the structure differs from what was last opened or saved (and, for a package,
+    /// the assembly, the 3D model, and the conformer search and scan: one that has ended since
+    /// is a change; for an embedded 3D model, the model or how it is shown, as [`Embedded3d`]
+    /// tells).
+    /// The assembly of a CDX/CDXML document is saved to a file of its own, and its 3D model
+    /// and results not at all, so they do not count there.
     pub fn is_dirty(&self) -> bool {
         self.editor.molecule != self.saved
+            || (self.format == Format::Package
+                && (self.assembly.design != self.saved_assembly
+                    || (self.embedded.is_none()
+                        && (self.three_d.differs_from(self.saved_3d.as_ref())
+                            || self.finished_results() != self.saved_results))))
             || self
                 .embedded
                 .as_ref()
                 .and_then(|e| e.model3d.as_ref())
                 .is_some_and(|e| e.changed(self.three_d.model()))
+    }
+
+    /// What the document has that a file in `format` does not hold, so saving it there leaves
+    /// it out (for the status bar after saving, which suggests a package). Nothing for a
+    /// package, which holds the drawing, the assembly, the 3D model and the last conformer
+    /// search and scan (once they have ended: see [`Saved::note`] for one still running). A
+    /// CDX/CDXML document's assembly is saved to an `.odasm` file of its own, but not to the
+    /// drawing's file, so it is listed.
+    pub fn left_out_of(&self, format: Format) -> Vec<LeftOut> {
+        if !Format::CHEMDRAW.contains(&format) {
+            return Vec::new();
+        }
+        [
+            (self.three_d.model().is_some(), LeftOut::Model3d),
+            (!self.assembly.is_empty(), LeftOut::Assembly),
+            (self.conformers.is_some(), LeftOut::Conformers),
+            (self.scan.is_some(), LeftOut::Scan),
+        ]
+        .into_iter()
+        .filter_map(|(has, part)| has.then_some(part))
+        .collect()
     }
 
     /// Whether a job of this document is running that quitting would end. These results are
@@ -381,30 +587,83 @@ impl Document {
         }
     }
 
-    /// Save to `path` in `format`, which become the document's from now on.
-    pub fn save_as(&mut self, path: &Path, format: Format) -> Result<(), io::Error> {
-        io::save(
-            path,
-            format,
-            &self.editor.molecule,
-            self.original.as_deref(),
-        )?;
+    /// Save to `path` in `format`, which become the document's from now on. A package holds
+    /// the assembly, the 3D model, the calculation results and the view too; CDX and CDXML
+    /// only the drawing.
+    pub fn save_as(&mut self, path: &Path, format: Format) -> Result<Saved, io::Error> {
+        let mut done = Saved::default();
+        match format {
+            Format::Package => {
+                let (saving, running) = self.to_package();
+                package::save(path, &saving)?;
+                done = running;
+                self.saved_3d = saving.model3d;
+                self.saved_results = self.finished_results();
+            }
+            Format::Cdx | Format::Cdxml => io::save(
+                path,
+                format,
+                &self.editor.molecule,
+                self.original.as_deref(),
+            )?,
+        }
         self.path = Some(path.to_owned());
         self.format = format;
         self.imported_3d = None;
         self.saved = self.editor.molecule.clone();
-        Ok(())
+        if format == Format::Package {
+            self.saved_assembly = self.assembly.design.clone();
+        }
+        Ok(done)
     }
 
-    /// Save to the document's own path; `Ok(false)` when it has none yet, or only the 3D file
+    /// Save to the document's own path; `Ok(None)` when it has none yet, or only the 3D file
     /// it was read from (ask for one).
-    pub fn save(&mut self) -> Result<bool, io::Error> {
+    pub fn save(&mut self) -> Result<Option<Saved>, io::Error> {
         let Some(path) = self.path.clone().filter(|_| self.imported_3d.is_none()) else {
-            return Ok(false);
+            return Ok(None);
         };
-        self.save_as(&path, self.format)?;
-        Ok(true)
+        self.save_as(&path, self.format).map(Some)
     }
+}
+
+/// A save that was made: what it left out, for the status bar.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Saved {
+    /// The 3D task that was running: its work is not in the file (a model being generated
+    /// is not saved; one being optimised is saved as it was before).
+    pub running_3d: Option<Task>,
+    /// A conformer search was running: the file has no conformer search (the one it ran
+    /// after is gone from the document).
+    pub running_conformers: bool,
+    /// A scan was running: the file has no scan.
+    pub running_scan: bool,
+}
+
+impl Saved {
+    /// What to add to the status bar's "Saved …": empty when the file holds everything.
+    pub fn note(&self) -> String {
+        let mut note = String::from(match self.running_3d {
+            Some(Task::Generate) => t!("io.package.saved_without_generating_3d"),
+            Some(Task::Optimize) => t!("io.package.saved_before_optimizing_3d"),
+            None => "",
+        });
+        if self.running_conformers {
+            note.push_str(t!("io.package.saved_without_running_conformers"));
+        }
+        if self.running_scan {
+            note.push_str(t!("io.package.saved_without_running_scan"));
+        }
+        note
+    }
+}
+
+/// Which conformer search and scan a package document's file holds (see
+/// [`Document::is_dirty`]): their runs' ids, `None` for none.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+struct SavedResults {
+    conformers: Option<u64>,
+    scan: Option<u64>,
 }
 
 /// The state of [`Document::show`]'s automatic fit.
@@ -414,6 +673,9 @@ struct AutoFit {
     size: Option<egui::Vec2>,
     /// The zoom and pan that fit produced; any other means the user moved the view.
     view: Option<(f32, egui::Vec2)>,
+    /// The drawing that was fitted when it was no longer the one opened or saved (edited
+    /// before the 2D view was first shown); any other drawing means the user edited it.
+    drawing: Option<Molecule>,
 }
 
 fn editor(config: &Config) -> ChemStructEditor {
@@ -423,7 +685,7 @@ fn editor(config: &Config) -> ChemStructEditor {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -437,7 +699,7 @@ mod tests {
     #[test]
     fn saving_without_a_path_asks_for_one() {
         let mut doc = Document::new(&Config::default(), 1);
-        assert!(!doc.save().unwrap());
+        assert!(doc.save().unwrap().is_none());
     }
 
     #[test]
@@ -454,6 +716,643 @@ mod tests {
         assert_eq!(doc.title(), "drawn.cdx");
         assert!(!doc.is_dirty());
         assert_eq!(io::load(&path).unwrap().molecule.atoms.len(), 1);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A design with one monomer placed twice by hand: something to save.
+    fn small_design() -> Design {
+        use crate::assembly::math::Rigid;
+        use crate::assembly::{Component, Instance};
+        let atom = |element: &str, pos| Atom3d {
+            element: element.into(),
+            pos,
+        };
+        let placed = |x| Instance {
+            component: 0,
+            transform: Rigid::translation([x, 0.0, 0.0]),
+        };
+        Design {
+            components: vec![Component {
+                name: "water".into(),
+                atoms: vec![
+                    atom("O", [0.0, 0.0, 0.0]),
+                    atom("H", [0.96, 0.0, 0.0]),
+                    atom("H", [-0.24, 0.93, 0.0]),
+                ],
+                bonds: vec![
+                    Bond3d {
+                        begin: 0,
+                        end: 1,
+                        order: 1,
+                    },
+                    Bond3d {
+                        begin: 0,
+                        end: 2,
+                        order: 1,
+                    },
+                ],
+                orient: None,
+            }],
+            manual: vec![placed(0.0), placed(3.0)],
+            ..Default::default()
+        }
+    }
+
+    /// A CDX/CDXML file holds only the drawing: what else the document has is listed as left
+    /// out, in order. Nothing is listed for a package.
+    #[test]
+    fn a_chemdraw_file_leaves_out_the_3d_model_assembly_and_results() {
+        let mut doc = Document::new(&Config::default(), 1);
+        for format in Format::ALL {
+            assert!(doc.left_out_of(format).is_empty(), "a drawing alone");
+        }
+
+        let model = crate::conformer::tests::butane(crate::three_d::ForceField::Uff);
+        doc.three_d = Job::with_model(model, &doc.editor.molecule);
+        doc.assembly.replace(small_design());
+        doc.conformers = Some(crate::conformer::Run::running_for_test());
+        doc.scan = Some(crate::scan::Run::running_for_test());
+        let all = vec![
+            LeftOut::Model3d,
+            LeftOut::Assembly,
+            LeftOut::Conformers,
+            LeftOut::Scan,
+        ];
+        assert_eq!(doc.left_out_of(Format::Cdx), all);
+        assert_eq!(doc.left_out_of(Format::Cdxml), all);
+        assert!(doc.left_out_of(Format::Package).is_empty());
+
+        doc.three_d = Job::default();
+        doc.conformers = None;
+        assert_eq!(
+            doc.left_out_of(Format::Cdxml),
+            vec![LeftOut::Assembly, LeftOut::Scan]
+        );
+    }
+
+    fn temp_dir(name: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("odc-{name}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        dir
+    }
+
+    /// A ChemDraw file with a hidden object, drawn on, given an assembly and a view, saved as
+    /// a package: opening it brings all of it back as it was, unedited.
+    #[test]
+    fn a_package_brings_back_the_drawing_the_hidden_objects_the_assembly_and_the_view() {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/ReactionAnalysis.cdx");
+        let loaded = io::load(&source).unwrap();
+        assert!(loaded.other_objects > 0, "the sample has a hidden object");
+        let mut doc = Document::from_loaded(&Config::default(), &source, Format::Cdx, loaded);
+        let mol = &mut doc.editor.molecule;
+        let c1 = mol.add_atom("C".to_owned(), [30.0, 0.0], 0);
+        let c2 = mol.add_atom("N".to_owned(), [31.3, 0.75], 0);
+        mol.add_bond(c1, c2, chembuider_rs::BondOrder::Double);
+        mol.add_arrow(
+            [34.0, 0.0],
+            [38.5, 0.0],
+            chembuider_rs::molecule::ArrowKind::Equilibrium,
+        );
+        mol.add_text([34.5, -0.6], "H_2O\nΔ");
+        doc.assembly.replace(small_design());
+        doc.editor.zoom = 1.75;
+        doc.editor.pan = egui::vec2(-120.5, 42.25);
+        doc.view = ViewMode::Assembly;
+        let before = doc.editor.molecule.clone();
+
+        let dir = temp_dir("package-round-trip");
+        let path = dir.join("scheme.odchem");
+        doc.save_as(&path, Format::Package).unwrap();
+        assert!(!doc.is_dirty());
+        assert_eq!(doc.title(), "scheme.odchem");
+
+        let opened =
+            Document::from_package(&Config::default(), &path, package::load(&path).unwrap());
+        // The drawing is exactly what was saved (its CDXML carries the molecule itself; see
+        // `crate::io`), with ChemDraw's hidden object still there.
+        assert_eq!(opened.editor.molecule, before);
+        assert_eq!(opened.other_objects, doc.other_objects);
+        assert_eq!(opened.assembly.design, doc.assembly.design);
+        assert_eq!(opened.view, ViewMode::Assembly);
+        assert_eq!(opened.format, Format::Package);
+        assert_eq!(opened.path.as_deref(), Some(path.as_path()));
+        assert!(!opened.is_dirty());
+        assert!(!opened.assembly.can_undo(), "opening is not an undo step");
+
+        // The view stays where it was saved: the drawing is not fitted to the canvas.
+        let mut opened = opened;
+        let ctx = egui::Context::default();
+        for width in [1200.0, 1200.0, 700.0] {
+            frame(&ctx, &mut opened, width);
+        }
+        assert_eq!(opened.editor.zoom, 1.75);
+        assert_eq!(opened.editor.pan, egui::vec2(-120.5, 42.25));
+
+        // Saved again as CDXML, the drawing is still exact and the hidden object still ChemDraw's.
+        let cdxml = dir.join("scheme.cdxml");
+        opened.save_as(&cdxml, Format::Cdxml).unwrap();
+        let reloaded = io::load(&cdxml).unwrap();
+        assert_eq!(reloaded.molecule, before);
+        assert_eq!(reloaded.other_objects, doc.other_objects);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The assembly is part of a package document: changing it is an unsaved change, and
+    /// saving saves it. A CDX/CDXML document's assembly goes to an `.odasm` file of its own,
+    /// so there it is not.
+    #[test]
+    fn an_assembly_change_is_unsaved_in_a_package_but_not_beside_a_chemdraw_file() {
+        let dir = temp_dir("package-dirty");
+        let mut doc = Document::new(&Config::default(), 1);
+        assert_eq!(doc.format, Format::Package, "new documents are packages");
+        doc.assembly.replace(small_design());
+        assert!(doc.is_dirty());
+        let path = dir.join("a.odchem");
+        doc.save_as(&path, Format::Package).unwrap();
+        assert!(!doc.is_dirty());
+        doc.assembly.edit(|d| d.manual.pop());
+        assert!(doc.is_dirty(), "removing a molecule is an edit");
+        doc.assembly.undo();
+        assert!(!doc.is_dirty(), "undone back to what was saved");
+        doc.assembly.edit(|d| d.manual.pop());
+        assert!(doc.save().unwrap().is_some());
+        assert!(!doc.is_dirty());
+        assert_eq!(package::load(&path).unwrap().assembly.manual.len(), 1);
+
+        let cdxml = dir.join("b.cdxml");
+        let mut doc = Document::new(&Config::default(), 2);
+        doc.editor.molecule.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        doc.save_as(&cdxml, Format::Cdxml).unwrap();
+        doc.assembly.replace(small_design());
+        assert!(!doc.is_dirty(), "a CDXML file does not hold the assembly");
+        // Saved as a package from then on, it does.
+        doc.save_as(&dir.join("b.odchem"), Format::Package).unwrap();
+        doc.assembly.edit(|d| d.manual.pop());
+        assert!(doc.is_dirty());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A save that fails leaves the file it would have replaced as it was, and the document
+    /// unsaved.
+    #[test]
+    fn a_failed_save_keeps_the_file_and_the_unsaved_changes() {
+        let dir = temp_dir("package-failed-save");
+        let path = dir.join("kept.odchem");
+        let mut doc = Document::new(&Config::default(), 1);
+        doc.editor.molecule.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        doc.save_as(&path, Format::Package).unwrap();
+        let before = std::fs::read(&path).unwrap();
+        doc.editor.molecule.add_atom("O".to_owned(), [1.3, 0.0], 0);
+
+        // Make the save fail: on Windows another program holds the file open without letting
+        // it be replaced; elsewhere the folder cannot be written to.
+        #[cfg(windows)]
+        let _held = {
+            use std::os::windows::fs::OpenOptionsExt;
+            const FILE_SHARE_READ: u32 = 1;
+            std::fs::OpenOptions::new()
+                .read(true)
+                .share_mode(FILE_SHARE_READ)
+                .open(&path)
+                .unwrap()
+        };
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o555)).unwrap();
+            if std::fs::write(dir.join("probe"), b"").is_ok() {
+                // Run as root: nothing can be made to fail this way.
+                std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).ok();
+                std::fs::remove_dir_all(&dir).ok();
+                return;
+            }
+        }
+        assert!(doc.save().is_err());
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        assert!(doc.is_dirty());
+        assert_eq!(
+            package::load(&path).unwrap().drawing.molecule.atoms.len(),
+            1
+        );
+        #[cfg(windows)]
+        drop(_held);
+        let left: Vec<_> = std::fs::read_dir(&dir).unwrap().collect();
+        assert_eq!(left.len(), 1, "no temporary file is left behind");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A 3D file is never written back: saving it goes to a new file, a package by default.
+    #[test]
+    fn a_3d_file_saves_to_a_new_package() {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/ethanol.xyz");
+        let opened = io::load_3d(&path).unwrap();
+        let mut doc = Document::from_structure_3d(&Config::default(), &path, Format3d::Xyz, opened);
+        assert_eq!(doc.format, Format::Package);
+        assert!(doc.save().unwrap().is_none(), "asks for a file");
+    }
+
+    /// Ethanol and, apart from it, ammonia, drawn after an atom since deleted (so the ids do
+    /// not start at 1, and reading the package's CDXML back numbers them afresh) and away
+    /// from the page's corner (so reading it back moves the drawing): ethanol's C, C, O and
+    /// the N.
+    fn ethanol_and_ammonia(doc: &mut Document) -> [u32; 4] {
+        let mol = &mut doc.editor.molecule;
+        let gone = mol.add_atom("S".to_owned(), [40.0, 40.0], 0);
+        let c1 = mol.add_atom("C".to_owned(), [10.25, 7.5], 0);
+        let c2 = mol.add_atom("C".to_owned(), [11.55, 8.25], 0);
+        let o = mol.add_atom("O".to_owned(), [12.85, 7.5], 0);
+        mol.add_bond(c1, c2, chembuider_rs::BondOrder::Single);
+        mol.add_bond(c2, o, chembuider_rs::BondOrder::Single);
+        let n = mol.add_atom("N".to_owned(), [16.0, 7.5], 0);
+        mol.remove_atom(gone);
+        [c1, c2, o, n]
+    }
+
+    /// Generate the model of `scope` of the drawing (all of it for `None`), as 3D化 does.
+    fn generate(doc: &mut Document, scope: Option<Vec<u32>>) {
+        doc.three_d
+            .generate_part(&doc.editor.molecule, scope, &Config::default());
+        let message = loop {
+            if let Some(message) = doc.three_d.poll() {
+                break message;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        };
+        assert!(doc.three_d.model().is_some(), "{message}");
+    }
+
+    fn reopened(path: &Path) -> Document {
+        Document::from_package(&Config::default(), path, package::load(path).unwrap())
+    }
+
+    /// A generated model with restraints, a fixed atom and its switches turned, saved in the
+    /// 3D view: opening the package brings back the same model, current with the drawing
+    /// (which the package's extended CDXML brings back with its ids), still knowing which
+    /// drawing atom each of its atoms is, and shown in the 3D view from the camera it was
+    /// saved with.
+    #[test]
+    fn a_package_brings_back_the_3d_model_its_restraints_and_its_camera() {
+        let dir = temp_dir("package-3d");
+        let mut doc = Document::new(&Config::default(), 1);
+        let [c1, ..] = ethanol_and_ammonia(&mut doc);
+        doc.three_d.force_field = crate::three_d::ForceField::Uff;
+        generate(&mut doc, None);
+        doc.three_d.force_field = crate::three_d::ForceField::Mmff94s;
+        let edit = &mut doc.three_d.edit;
+        edit.constrain(&[0, 1, 2], 109.5);
+        edit.constrain(&[1, 2], 1.43);
+        edit.constrain(&[4], 0.0);
+        edit.anchor = Some(1);
+        edit.use_constraints = false;
+        edit.lock_on_set = false;
+        doc.view = ViewMode::ThreeD;
+        let camera = CameraState {
+            center: [0.1, -0.2, 0.05],
+            rotation: [0.5, 0.5, -0.5, 0.5],
+            radius: 1.75,
+        };
+        doc.camera3d = Some(camera);
+        assert!(doc.is_dirty(), "a new model is an unsaved change");
+
+        let path = dir.join("ethanol.odchem");
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved, Saved::default(), "nothing left out");
+        assert_eq!(saved.note(), "");
+        assert!(!doc.is_dirty());
+
+        let opened = reopened(&path);
+        // The drawing comes back as it was, ids and all, so the model names the atoms it
+        // named before saving (`Saved3d::rebase` has nothing to re-point).
+        assert_eq!(opened.editor.molecule, doc.editor.molecule);
+        assert_eq!(opened.three_d.to_saved(), doc.three_d.to_saved());
+        let (model, job) = (doc.three_d.model().unwrap(), &opened.three_d);
+        assert_eq!(job.model(), Some(model), "the same model");
+        assert_eq!(job.model().unwrap().energy, model.energy);
+        assert_eq!(job.model().unwrap().force_field, model.force_field);
+        assert_eq!(job.force_field, crate::three_d::ForceField::Mmff94s);
+        assert_eq!(job.solvation, doc.three_d.solvation);
+        assert_eq!(job.edit.constraints, doc.three_d.edit.constraints);
+        assert_eq!(job.edit.anchor, Some(1));
+        assert!(!job.edit.use_constraints && !job.edit.lock_on_set);
+        assert!(!job.edit.can_undo(), "opening is not an undo step");
+        assert!(!job.is_stale(&opened.editor.molecule), "current as saved");
+        assert_eq!(
+            crate::three_d::to_2d::availability(job, &opened.editor.molecule),
+            Ok(()),
+            "the reopened model can still be laid out in 2D keeping its conformation"
+        );
+        // The model's heavy atoms are the drawing's; its hydrogens none.
+        let sources = job.drawing_atoms().expect("the drawing atoms are known");
+        let model = job.model().unwrap();
+        for (i, id) in sources.iter().enumerate() {
+            match id {
+                Some(id) => {
+                    let atom = opened.editor.molecule.atom_by_id(*id).unwrap();
+                    assert_eq!(atom.element, model.atoms[i].element);
+                }
+                None => assert_eq!(model.atoms[i].element, "H"),
+            }
+        }
+        assert_eq!(sources.iter().flatten().count(), 4, "C, C, O and N");
+        assert!(!opened.is_dirty());
+        assert_eq!(opened.view, ViewMode::ThreeD);
+        assert_eq!(opened.camera3d, Some(camera));
+        assert!(opened.open_with_camera);
+
+        // Editing the drawing makes the model stale, as before saving.
+        let first = sources[0].unwrap();
+        let mut opened = opened;
+        assert_eq!(first, c1, "the drawing keeps its ids");
+        let cl = opened
+            .editor
+            .molecule
+            .add_atom("Cl".to_owned(), [0.0, 0.0], 0);
+        opened
+            .editor
+            .molecule
+            .add_bond(first, cl, chembuider_rs::BondOrder::Single);
+        assert!(opened.three_d.is_stale(&opened.editor.molecule));
+
+        // A restraint let go is an unsaved change; so is moving an atom.
+        let mut opened = reopened(&path);
+        opened.three_d.edit.constraints.pop();
+        assert!(opened.is_dirty());
+        let mut opened = reopened(&path);
+        let model = opened.three_d.model_mut().unwrap();
+        let mut coords = crate::three_d::edit::coords(model);
+        coords[3][0] += 0.25;
+        crate::three_d::edit::set_coords(model, &coords);
+        assert!(opened.is_dirty());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A model of one molecule of the drawing is opened as the model of that molecule:
+    /// editing the other leaves it current, editing its own makes it stale.
+    #[test]
+    fn a_package_keeps_the_part_of_the_drawing_a_model_is_of() {
+        let dir = temp_dir("package-3d-part");
+        let mut doc = Document::new(&Config::default(), 1);
+        let [_, _, o, n] = ethanol_and_ammonia(&mut doc);
+        doc.three_d.force_field = crate::three_d::ForceField::Uff;
+        generate(&mut doc, Some(vec![n]));
+        assert_eq!(doc.three_d.model().unwrap().formula, "H3N");
+        assert_eq!(doc.three_d.scope(), Some(&[n][..]));
+        let path = dir.join("part.odchem");
+        doc.save_as(&path, Format::Package).unwrap();
+
+        let mut opened = reopened(&path);
+        assert_eq!(opened.three_d.to_saved(), doc.three_d.to_saved());
+        let scope = opened.three_d.scope().expect("a part").to_vec();
+        assert_eq!(scope, [n]);
+        let drawing = &opened.editor.molecule;
+        assert_eq!(drawing.atom_by_id(scope[0]).unwrap().element, "N");
+        assert!(!opened.three_d.is_stale(drawing));
+        // The ethanol is another molecule.
+        let oxygen = drawing.atoms.iter().find(|a| a.element == "O").unwrap().id;
+        assert_eq!(oxygen, o);
+        let c = opened
+            .editor
+            .molecule
+            .add_atom("C".to_owned(), [14.0, 6.0], 0);
+        opened
+            .editor
+            .molecule
+            .add_bond(oxygen, c, chembuider_rs::BondOrder::Single);
+        assert!(!opened.three_d.is_stale(&opened.editor.molecule));
+        let c = opened
+            .editor
+            .molecule
+            .add_atom("C".to_owned(), [17.0, 6.0], 0);
+        opened
+            .editor
+            .molecule
+            .add_bond(scope[0], c, chembuider_rs::BondOrder::Single);
+        assert!(opened.three_d.is_stale(&opened.editor.molecule));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A stale model is saved stale, and opens stale.
+    #[test]
+    fn a_stale_model_opens_stale() {
+        let dir = temp_dir("package-3d-stale");
+        let mut doc = Document::new(&Config::default(), 1);
+        let [_, _, o, _] = ethanol_and_ammonia(&mut doc);
+        doc.three_d.force_field = crate::three_d::ForceField::Uff;
+        generate(&mut doc, None);
+        let cl = doc
+            .editor
+            .molecule
+            .add_atom("Cl".to_owned(), [14.0, 8.0], 0);
+        doc.editor
+            .molecule
+            .add_bond(o, cl, chembuider_rs::BondOrder::Single);
+        assert!(doc.three_d.is_stale(&doc.editor.molecule));
+        let path = dir.join("stale.odchem");
+        doc.save_as(&path, Format::Package).unwrap();
+        let opened = reopened(&path);
+        assert_eq!(opened.three_d.model(), doc.three_d.model());
+        assert!(opened.three_d.is_stale(&opened.editor.molecule));
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Saving while the 3D model is being made: a generation leaves the file without a model,
+    /// an optimisation with the model as it was before; the status bar is told either way.
+    #[test]
+    fn saving_while_3d_work_runs_keeps_what_is_shown_and_says_so() {
+        let dir = temp_dir("package-3d-running");
+        let mut doc = Document::new(&Config::default(), 1);
+        ethanol_and_ammonia(&mut doc);
+        doc.three_d.force_field = crate::three_d::ForceField::Uff;
+        generate(&mut doc, None);
+        let before = doc.three_d.model().unwrap().clone();
+
+        doc.three_d.optimize();
+        assert!(doc.three_d.is_running());
+        let path = dir.join("running.odchem");
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved.running_3d, Some(Task::Optimize));
+        assert_eq!(saved.note(), t!("io.package.saved_before_optimizing_3d"));
+        assert_eq!(reopened(&path).three_d.model(), Some(&before));
+
+        doc.three_d.poll();
+        while doc.three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            doc.three_d.poll();
+        }
+        doc.three_d
+            .generate_part(&doc.editor.molecule, None, &Config::default());
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved.running_3d, Some(Task::Generate));
+        assert_eq!(saved.note(), t!("io.package.saved_without_generating_3d"));
+        assert_eq!(reopened(&path).three_d.model(), None);
+        let parts = package::load(&path).unwrap().manifest.parts;
+        assert!(
+            !parts.iter().any(|p| p.starts_with("model3d/")),
+            "{parts:?}"
+        );
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A document with butane's 3D model, its conformers searched and its C–C–C–C dihedral
+    /// scanned (relaxed), both finished.
+    pub(crate) fn with_results() -> Document {
+        use crate::three_d::ForceField;
+        let mut doc = Document::new(&Config::default(), 1);
+        let model = crate::conformer::tests::butane(ForceField::Uff);
+        doc.three_d = Job::with_model(model.clone(), &doc.editor.molecule);
+        let settings = crate::conformer::Settings {
+            starts: 6,
+            force_field: ForceField::Uff,
+            ..Default::default()
+        };
+        let mut search = crate::conformer::Run::start(&model, settings, &[]).unwrap();
+        search.wait();
+        assert!(search.conformers.len() >= 2, "anti and gauche");
+        doc.conformers = Some(search);
+        doc.scan = Some(crate::scan::saved::tests::relaxed_butane_scan(&model));
+        doc
+    }
+
+    /// The last conformer search and scan are saved finished, and come back so: the windows'
+    /// conformers, energies, settings, grid and relaxed structures as they were.
+    #[test]
+    fn a_package_brings_back_the_last_conformer_search_and_scan() {
+        let dir = temp_dir("package-results");
+        let mut doc = with_results();
+        assert!(doc.is_dirty());
+        let path = dir.join("butane.odchem");
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved, Saved::default(), "nothing left out");
+        assert_eq!(saved.note(), "");
+        assert!(!doc.is_dirty());
+        assert!(doc.left_out_of(Format::Package).is_empty());
+
+        let opened = reopened(&path);
+        assert!(!opened.is_dirty());
+        let (search, scan) = (
+            opened.conformers.as_ref().expect("the conformer search"),
+            opened.scan.as_ref().expect("the scan"),
+        );
+        let (before_search, before_scan) =
+            (doc.conformers.as_ref().unwrap(), doc.scan.as_ref().unwrap());
+        assert!(!search.is_running() && !scan.is_running());
+        assert_eq!(search.to_saved(), before_search.to_saved());
+        assert_eq!(search.conformers, before_search.conformers);
+        assert_eq!(search.settings, before_search.settings);
+        assert_eq!(search.progress().elapsed, before_search.progress().elapsed);
+        assert!(search.fits(opened.three_d.model().unwrap()));
+        assert_eq!(scan.to_saved(), before_scan.to_saved());
+        assert_eq!(scan.scan, before_scan.scan);
+        assert!(scan.scan.relaxed);
+        for i in 0..scan.scan.total() {
+            assert!(scan.structure(i).is_some());
+            assert_eq!(scan.structure(i), before_scan.structure(i));
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// In a package document a conformer search or scan run since it was opened or saved is
+    /// an unsaved change; saving saves it. Beside a CDX/CDXML file it is not (no file holds
+    /// it there).
+    #[test]
+    fn a_new_search_or_scan_is_unsaved_in_a_package() {
+        let dir = temp_dir("package-results-dirty");
+        let path = dir.join("butane.odchem");
+        let mut doc = with_results();
+        doc.save_as(&path, Format::Package).unwrap();
+        let mut opened = reopened(&path);
+        assert!(!opened.is_dirty());
+
+        let model = opened.three_d.model().unwrap().clone();
+        let mut search =
+            crate::conformer::Run::start(&model, opened.conformers.as_ref().unwrap().settings, &[])
+                .unwrap();
+        search.wait();
+        opened.conformers = Some(search);
+        assert!(opened.is_dirty(), "another search");
+        opened.save().unwrap();
+        assert!(!opened.is_dirty());
+
+        opened.scan = Some(crate::scan::saved::tests::relaxed_butane_scan(&model));
+        assert!(opened.is_dirty(), "another scan");
+        opened.save().unwrap();
+        assert!(!opened.is_dirty());
+        let again = reopened(&path);
+        assert_eq!(
+            again.scan.as_ref().unwrap().to_saved(),
+            opened.scan.as_ref().unwrap().to_saved()
+        );
+
+        let mut chemdraw = with_results();
+        chemdraw
+            .editor
+            .molecule
+            .add_atom("C".to_owned(), [0.0, 0.0], 0);
+        chemdraw
+            .save_as(&dir.join("butane.cdxml"), Format::Cdxml)
+            .unwrap();
+        chemdraw.scan = Some(crate::scan::saved::tests::relaxed_butane_scan(&model));
+        assert!(!chemdraw.is_dirty(), "a CDXML file holds no scan");
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Saving while a conformer search or a scan runs leaves it out of the file and says so;
+    /// once it ends, it is an unsaved change.
+    #[test]
+    fn saving_while_a_search_or_scan_runs_leaves_it_out_and_says_so() {
+        let dir = temp_dir("package-results-running");
+        let path = dir.join("running.odchem");
+        let mut doc = with_results();
+        doc.save_as(&path, Format::Package).unwrap();
+        doc.conformers = Some(crate::conformer::Run::running_for_test());
+        doc.scan = Some(crate::scan::Run::running_for_test());
+        assert!(
+            doc.is_dirty(),
+            "the results saved are gone from the document"
+        );
+
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert!(saved.running_conformers && saved.running_scan);
+        assert_eq!(saved.running_3d, None);
+        assert_eq!(
+            saved.note(),
+            format!(
+                "{}{}",
+                t!("io.package.saved_without_running_conformers"),
+                t!("io.package.saved_without_running_scan")
+            )
+        );
+        let parts = package::load(&path).unwrap().manifest.parts;
+        assert!(
+            !parts
+                .iter()
+                .any(|p| p.starts_with("conformers/") || p.starts_with("scan/")),
+            "{parts:?}"
+        );
+        let opened = reopened(&path);
+        assert!(opened.conformers.is_none() && opened.scan.is_none());
+        assert!(!doc.is_dirty(), "the file is what can be saved");
+
+        // Cancelled, they end with what they had: a change to save, saved as the windows show
+        // them.
+        let search = doc.conformers.as_mut().unwrap();
+        search.cancel();
+        search.wait();
+        assert!(doc.is_dirty());
+        let scan = doc.scan.as_mut().unwrap();
+        scan.cancel();
+        scan.wait();
+        let saved = doc.save().unwrap().unwrap();
+        assert_eq!(saved.note(), "");
+        assert!(!doc.is_dirty());
+        let opened = reopened(&path);
+        assert!(opened.conformers.as_ref().unwrap().was_cancelled());
+        assert!(opened.scan.as_ref().unwrap().was_cancelled());
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -617,6 +1516,60 @@ mod tests {
             frame(&ctx, &mut doc, 1200.0);
         }
         assert_eq!((doc.editor.zoom, doc.editor.pan), panned);
+    }
+
+    /// An opened drawing saved as a package before its 2D view was shown (say from the 3D
+    /// view) or while the view is still the automatic fit: opening the package fits the drawing
+    /// again, rather than bringing back a zoom and pan that were never the user's.
+    #[test]
+    fn a_package_saved_with_the_automatic_fit_is_fitted_again_when_opened() {
+        let dir = temp_dir("package-auto-fit");
+        let ctx = egui::Context::default();
+        for shown in [false, true] {
+            let mut doc = opened_reaction();
+            if shown {
+                for _ in 0..3 {
+                    frame(&ctx, &mut doc, 1200.0);
+                }
+            }
+            let path = dir.join(format!("reaction-{shown}.odchem"));
+            doc.save_as(&path, Format::Package).unwrap();
+            let mut opened = reopened(&path);
+            assert!(opened.auto_fit.is_some(), "shown {shown}");
+            for _ in 0..3 {
+                frame(&ctx, &mut opened, 1200.0);
+            }
+            let zoom = opened.editor.zoom;
+            assert!(zoom < 1.0, "fitted on opening (shown {shown}): zoom {zoom}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// An edit made before the 2D view was first shown (from the 3D view: laying the model out
+    /// in 2D) does not end the automatic fit: the drawing, edit and all, is fitted when the 2D
+    /// view comes up. Once fitted, an edit ends it, as before.
+    #[test]
+    fn an_edit_before_the_drawing_is_first_shown_is_fitted_with_it() {
+        let ctx = egui::Context::default();
+        let mut doc = opened_reaction();
+        let far = doc
+            .editor
+            .molecule
+            .add_atom("C".to_owned(), [400.0, 0.0], 0);
+        assert!(doc.editor.molecule.atom_by_id(far).is_some());
+        for _ in 0..3 {
+            frame(&ctx, &mut doc, 1200.0);
+        }
+        assert!(doc.auto_fit.is_some(), "still fitting");
+        let zoom = doc.editor.zoom;
+        assert!(zoom < 0.5, "the far atom is fitted in too: zoom {zoom}");
+
+        doc.editor.molecule.add_atom("N".to_owned(), [0.0, 0.0], 0);
+        frame(&ctx, &mut doc, 1200.0);
+        assert!(
+            doc.auto_fit.is_none(),
+            "an edit after the fit is the user's"
+        );
     }
 
     /// An opened drawing with curly arrows: as it was read until the user edits it, nothing
