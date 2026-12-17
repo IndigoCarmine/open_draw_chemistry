@@ -265,11 +265,37 @@ rename = "重新命名"
 png = "PNG 圖片（透明背景）"
 
 [io.error]
+reader_failed = "無法讀取資料：讀取時發生內部錯誤"
 unknown_format = "不支援的檔案格式"
 unreadable = "無法以 {format} 格式讀取檔案"
 empty = "尚未繪製任何結構"
 export_failed = "無法匯出 {format}"
 brackets = "{format} 無法表示括號（重複單元、多重基團），因此無法匯出此繪圖。請移除括號，或儲存為 CDX/CDXML"
+
+[recovery]
+title = "復原未儲存的工作"
+crashed_title = "應用程式意外結束"
+crashed = "{app} 上次執行時意外結束。錯誤報告已儲存在："
+offer = "{app} 上次執行時未正常關閉。以下文件有未儲存的變更："
+offer_after_crash = "以下文件有未儲存的變更："
+restore_hint = "復原的文件會帶著未儲存的變更開啟：請儲存以保留它們。"
+ok = "確定"
+restore = "復原"
+discard = "捨棄"
+discard_hint = "永久刪除這些自動儲存的副本"
+later = "稍後決定"
+later_hint = "保留副本，下次啟動應用程式時再詢問"
+never_saved = "從未儲存到檔案"
+
+[recovery.age]
+now = "不到一分鐘前自動儲存"
+minutes = "{n} 分鐘前自動儲存"
+hours = "{n} 小時前自動儲存"
+days = "{n} 天前自動儲存"
+
+[recovery.status]
+restored = "已復原 {n} 份文件及其未儲存的變更"
+restore_failed = "。無法復原「{name}」（{error}）；其副本保留在 {path}"
 
 [io.format]
 package = "Open DrawChemistry 文件"
@@ -285,6 +311,7 @@ missing_part = "檔案中缺少 {part}"
 bad_part = "無法讀取檔案中的 {part}（{detail}）"
 too_large = "檔案中的 {part} 太大，無法讀取"
 saved_without_generating_3d = "。正在產生的 3D 模型未儲存到檔案中：產生完成後請再次儲存"
+saved_before_generating_3d = "。3D 模型依正在進行的產生之前的狀態儲存"
 saved_before_optimizing_3d = "。3D 模型已按目前最佳化開始前的狀態儲存"
 model3d_mismatch = "3D 模型的原子與其 molfile 不一致"
 model3d_bad_atom = "某個約束或固定原子指向 3D 模型中不存在的原子"
@@ -781,6 +808,8 @@ start_failed = "無法開始：{error}"
 generated = "已產生 3D 模型（{formula}，{n} 個原子）"
 optimized = "已完成結構最佳化（E = {energy} {unit}）"
 undo_optimize = "結構最佳化"
+undo_generate = "從 2D 重新產生"
+regenerate_failed = "{error}（3D 模型維持不變）"
 fell_back = "{requested} 沒有此結構中某原子（如金屬）的參數，因此改用了 {used}"
 
 [three_d.molfile]
@@ -1011,6 +1040,8 @@ file_newer = "此檔案由較新版本的應用程式儲存（格式 {version}�
 file_no_version = "缺少 version"
 monomer = "單體「{name}」：{error}"
 lattice = "晶體：{error}"
+too_large = "太大，無法建構：這些步驟最多產生 {atoms} 個原子和 {bonds} 個鍵，但最多只能建構 {max_atoms} 個原子和 {max_bonds} 個鍵。請減少個數或重複次數"
+file_too_many = "步驟 {index}（{step}）要求的個數或重複次數 {count} 超過了上限 {max}"
 
 [assembly.place]
 hint_manual = "Alt+拖曳旋轉，Shift+拖曳移動（Esc 取消選取）"

@@ -83,6 +83,9 @@ pub struct Document {
     paste_requested: bool,
     /// The palette's ring and chain tools, which the editor widget does not have.
     pub canvas_tools: crate::ui::canvas_tools::CanvasTools,
+    /// The document's copy in the recovery folder, and whether it was brought back from
+    /// there (see [`crate::recovery`]).
+    pub recovery: crate::recovery::Mark,
 }
 
 /// A part of a document that a CDX/CDXML file does not hold (see [`Document::left_out_of`]).
@@ -184,6 +187,7 @@ impl Document {
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
+            recovery: Default::default(),
         }
     }
 
@@ -218,6 +222,7 @@ impl Document {
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
+            recovery: Default::default(),
         }
     }
 
@@ -254,6 +259,32 @@ impl Document {
         doc
     }
 
+    /// The document a crash left in the recovery folder, as `package` holds it (see
+    /// [`crate::recovery`]). It is shown as an unsaved change of the file it had, `path` in
+    /// `format` (`imported_3d` when that is the 3D file it was read from, which is never
+    /// written), or as untitled document `untitled_number` when it had none: saving writes
+    /// it where saving the lost document would have.
+    pub fn recovered(
+        config: &Config,
+        package: Package,
+        path: Option<PathBuf>,
+        format: Format,
+        imported_3d: bool,
+        untitled_number: usize,
+    ) -> Self {
+        // Read as the package it is, then given back the file it stands for.
+        let mut doc = Self::from_package(config, Path::new(""), package);
+        doc.imported_3d = path
+            .as_deref()
+            .filter(|_| imported_3d)
+            .and_then(Format3d::from_path);
+        doc.path = path;
+        doc.format = format;
+        doc.untitled_number = untitled_number;
+        doc.recovery.restored = true;
+        doc
+    }
+
     /// What saving the document as a package writes (see [`package::encode`]), and what is
     /// running whose work is not in it: the 3D task (see [`Job::to_saved`]), a conformer
     /// search or a scan (left out until they end; one that failed is left out too, having
@@ -262,6 +293,7 @@ impl Document {
         let (model3d, running_3d) = self.three_d.to_saved();
         let running = Saved {
             running_3d,
+            kept_previous_3d: running_3d == Some(Task::Generate) && model3d.is_some(),
             running_conformers: self
                 .conformers
                 .as_ref()
@@ -368,6 +400,7 @@ impl Document {
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
+            recovery: Default::default(),
         }
     }
 
@@ -524,7 +557,9 @@ impl Document {
     /// The assembly of a CDX/CDXML document is saved to a file of its own, and its 3D model
     /// and results not at all, so they do not count there.
     pub fn is_dirty(&self) -> bool {
-        self.editor.molecule != self.saved
+        // Brought back after a crash: nothing of it is in its file until it is saved.
+        self.recovery.restored
+            || self.editor.molecule != self.saved
             || (self.format == Format::Package
                 && (self.assembly.design != self.saved_assembly
                     || (self.embedded.is_none()
@@ -653,6 +688,7 @@ impl Document {
         self.path = Some(path.to_owned());
         self.format = format;
         self.imported_3d = None;
+        self.recovery.restored = false;
         self.saved = self.editor.molecule.clone();
         if format == Format::Package {
             self.saved_assembly = self.assembly.design.clone();
@@ -674,8 +710,11 @@ impl Document {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Saved {
     /// The 3D task that was running: its work is not in the file (a model being generated
-    /// is not saved; one being optimised is saved as it was before).
+    /// is not saved, but the one it is to replace is; one being optimised is saved as it was
+    /// before).
     pub running_3d: Option<Task>,
+    /// A generation was running and the file holds the model it is to replace.
+    pub kept_previous_3d: bool,
     /// A conformer search was running: the file has no conformer search (the one it ran
     /// after is gone from the document).
     pub running_conformers: bool,
@@ -687,6 +726,9 @@ impl Saved {
     /// What to add to the status bar's "Saved …": empty when the file holds everything.
     pub fn note(&self) -> String {
         let mut note = String::from(match self.running_3d {
+            Some(Task::Generate) if self.kept_previous_3d => {
+                t!("io.package.saved_before_generating_3d")
+            }
             Some(Task::Generate) => t!("io.package.saved_without_generating_3d"),
             Some(Task::Optimize) => t!("io.package.saved_before_optimizing_3d"),
             None => "",
@@ -1227,9 +1269,24 @@ pub(crate) mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
             doc.three_d.poll();
         }
+        // Generating again: the model it is to replace is what the file keeps.
+        let optimized = doc.three_d.model().unwrap().clone();
         doc.three_d
             .generate_part(&doc.editor.molecule, None, &Config::default());
+        assert!(doc.three_d.is_running());
         let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved.running_3d, Some(Task::Generate));
+        assert_eq!(saved.note(), t!("io.package.saved_before_generating_3d"));
+        assert_eq!(reopened(&path).three_d.model(), Some(&optimized));
+
+        // The first generation of a document has nothing to keep.
+        let mut fresh = Document::new(&Config::default(), 2);
+        ethanol_and_ammonia(&mut fresh);
+        fresh
+            .three_d
+            .generate_part(&fresh.editor.molecule, None, &Config::default());
+        let path = dir.join("first.odchem");
+        let saved = fresh.save_as(&path, Format::Package).unwrap();
         assert_eq!(saved.running_3d, Some(Task::Generate));
         assert_eq!(saved.note(), t!("io.package.saved_without_generating_3d"));
         assert_eq!(reopened(&path).three_d.model(), None);
@@ -1386,7 +1443,8 @@ pub(crate) mod tests {
         assert!(!doc.is_dirty(), "the file is what can be saved");
 
         // Cancelled, they end with what they had: a change to save, saved as the windows show
-        // them.
+        // them. A run may finish before the cancel reaches it (the search is fast in an
+        // optimised build): then it is saved finished, which is what its window shows too.
         let search = doc.conformers.as_mut().unwrap();
         search.cancel();
         search.wait();
@@ -1398,8 +1456,14 @@ pub(crate) mod tests {
         assert_eq!(saved.note(), "");
         assert!(!doc.is_dirty());
         let opened = reopened(&path);
-        assert!(opened.conformers.as_ref().unwrap().was_cancelled());
-        assert!(opened.scan.as_ref().unwrap().was_cancelled());
+        assert_eq!(
+            opened.conformers.as_ref().unwrap().was_cancelled(),
+            doc.conformers.as_ref().unwrap().was_cancelled()
+        );
+        assert_eq!(
+            opened.scan.as_ref().unwrap().was_cancelled(),
+            doc.scan.as_ref().unwrap().was_cancelled()
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 

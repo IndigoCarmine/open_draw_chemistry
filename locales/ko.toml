@@ -265,11 +265,37 @@ rename = "이름 바꾸기"
 png = "PNG 이미지 (투명 배경)"
 
 [io.error]
+reader_failed = "데이터를 읽을 수 없습니다. 읽는 중 내부 오류가 발생했습니다"
 unknown_format = "지원하지 않는 파일 형식입니다"
 unreadable = "{format} 형식으로 파일을 읽을 수 없습니다"
 empty = "그려진 구조가 없습니다"
 export_failed = "{format} 형식으로 내보낼 수 없습니다"
 brackets = "{format} 형식은 괄호(반복 단위, 다중 그룹)를 표현할 수 없어 내보낼 수 없습니다. 괄호를 제거하거나 CDX/CDXML로 저장하세요"
+
+[recovery]
+title = "저장하지 않은 작업 복구"
+crashed_title = "앱이 예기치 않게 종료되었습니다"
+crashed = "지난번 실행 때 {app}이(가) 예기치 않게 종료되었습니다. 오류 보고서를 다음 위치에 저장했습니다:"
+offer = "지난번 실행 때 {app}이(가) 정상적으로 종료되지 않았습니다. 다음 문서에 저장하지 않은 변경 사항이 있습니다:"
+offer_after_crash = "다음 문서에 저장하지 않은 변경 사항이 있습니다:"
+restore_hint = "복구한 문서는 저장하지 않은 변경 사항과 함께 열립니다. 유지하려면 저장하세요."
+ok = "확인"
+restore = "복구"
+discard = "삭제"
+discard_hint = "자동 저장된 사본을 영구히 삭제합니다"
+later = "나중에 결정"
+later_hint = "사본을 보관하고 다음에 앱을 시작할 때 다시 묻습니다"
+never_saved = "파일로 저장한 적 없음"
+
+[recovery.age]
+now = "1분 이내에 자동 저장됨"
+minutes = "{n}분 전에 자동 저장됨"
+hours = "{n}시간 전에 자동 저장됨"
+days = "{n}일 전에 자동 저장됨"
+
+[recovery.status]
+restored = "문서 {n}개를 저장하지 않은 변경 사항과 함께 복구했습니다"
+restore_failed = ". “{name}”을(를) 복구할 수 없습니다({error}). 사본은 {path}에 보관되어 있습니다"
 
 [io.format]
 package = "Open DrawChemistry 문서"
@@ -285,6 +311,7 @@ missing_part = "파일에 {part}이(가) 없습니다"
 bad_part = "파일의 {part}을(를) 읽을 수 없습니다({detail})"
 too_large = "파일의 {part}이(가) 너무 커서 읽을 수 없습니다"
 saved_without_generating_3d = ". 생성 중인 3D 모델은 파일에 저장되지 않았습니다. 생성이 끝나면 다시 저장하세요"
+saved_before_generating_3d = ". 3D 모델은 진행 중인 생성 이전 상태로 저장되었습니다"
 saved_before_optimizing_3d = ". 3D 모델은 진행 중인 최적화 이전 상태로 저장되었습니다"
 model3d_mismatch = "3D 모델의 원자가 molfile과 일치하지 않습니다"
 model3d_bad_atom = "구속 조건 또는 고정 원자가 3D 모델에 없는 원자를 가리킵니다"
@@ -781,6 +808,8 @@ start_failed = "시작할 수 없습니다: {error}"
 generated = "3D 모델을 생성했습니다({formula}, 원자 {n}개)"
 optimized = "구조를 최적화했습니다(E = {energy} {unit})"
 undo_optimize = "구조 최적화"
+undo_generate = "2D에서 다시 생성"
+regenerate_failed = "{error} (3D 모델은 그대로 유지됩니다)"
 fell_back = "{requested}에는 이 구조의 원자(금속 등)에 대한 매개변수가 없어 {used}을(를) 사용했습니다"
 
 [three_d.molfile]
@@ -1011,6 +1040,8 @@ file_newer = "더 새로운 버전의 앱에서 저장한 파일입니다(형식
 file_no_version = "version이 없습니다"
 monomer = "단량체 ‘{name}’: {error}"
 lattice = "결정: {error}"
+too_large = "너무 커서 만들 수 없습니다: 단계가 최대 원자 {atoms}개, 결합 {bonds}개를 만들지만, 만들 수 있는 것은 원자 {max_atoms}개, 결합 {max_bonds}개까지입니다. 개수나 반복을 줄이세요"
+file_too_many = "단계 {index}({step})의 개수·반복 {count}이(가) 허용 한도 {max}을(를) 넘습니다"
 
 [assembly.place]
 hint_manual = "Alt+드래그로 회전, Shift+드래그로 이동(Esc로 선택 해제)"

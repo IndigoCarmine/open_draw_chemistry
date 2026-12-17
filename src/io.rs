@@ -150,6 +150,9 @@ pub enum Error {
     Brackets(Export),
     /// An `.odchem` file could not be read.
     Package(package::Error),
+    /// Reading the file stopped on an internal error (a panic in a parser, caught by
+    /// [`guarded`]) rather than ending the app.
+    ReaderFailed,
 }
 
 impl fmt::Display for Error {
@@ -169,6 +172,7 @@ impl fmt::Display for Error {
                 f.write_str(&t!("io.error.brackets", format = export.description()))
             }
             Error::Package(e) => write!(f, "{e}"),
+            Error::ReaderFailed => f.write_str(t!("io.error.reader_failed")),
         }
     }
 }
@@ -255,6 +259,41 @@ pub(crate) fn join_list(items: &[String]) -> String {
     }
 }
 
+thread_local! {
+    /// How many [`guarded`] calls this thread is inside.
+    static GUARDS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Run `read`, the reading of a file or of the clipboard, turning a panic in it into
+/// [`Error::ReaderFailed`].
+///
+/// What is read comes from outside (a file opened or dropped, data pasted from any program),
+/// and the parsers it goes through, the structure library's CDX and CDXML readers among them,
+/// may panic on input nobody foresaw. Without this one bad file would end the app and lose
+/// every open document's unsaved work; with it, it is an ordinary "could not read". The panic
+/// hook still runs (its message reaches stderr), but sees [`panic_is_caught`] and does not
+/// report the app as ending.
+///
+/// `read` should only read: something it had half changed when it panicked stays half
+/// changed.
+pub fn guarded<T>(read: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            GUARDS.with(|g| g.set(g.get().saturating_sub(1)));
+        }
+    }
+    GUARDS.with(|g| g.set(g.get() + 1));
+    let _guard = Guard;
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).unwrap_or(Err(Error::ReaderFailed))
+}
+
+/// Whether a panic on this thread now would be caught by [`guarded`], for the panic hook:
+/// such a panic is a file that could not be read, not the app ending.
+pub fn panic_is_caught() -> bool {
+    GUARDS.with(|g| g.get() > 0)
+}
+
 /// Read a document from `path`, choosing the format by extension.
 pub fn load(path: &Path) -> Result<Loaded, Error> {
     let format = Format::from_path(path).ok_or(Error::UnknownFormat)?;
@@ -328,14 +367,50 @@ pub fn encode(format: Format, mol: &Molecule, original: Option<&[u8]>) -> Result
 }
 
 /// Write `mol` to `path` in `format`; see [`encode`]. The file is replaced whole or not at all
-/// (see [`package::write_atomically`]).
+/// (see [`write_atomically`]).
 pub fn save(
     path: &Path,
     format: Format,
     mol: &Molecule,
     original: Option<&[u8]>,
 ) -> Result<(), Error> {
-    package::write_atomically(path, &encode(format, mol, original)?)?;
+    write_atomically(path, &encode(format, mol, original)?)?;
+    Ok(())
+}
+
+/// The name every temporary file [`write_atomically`] makes starts with, so one left behind by
+/// a crash is recognisable as the app's.
+pub const TEMP_PREFIX: &str = ".odc-save-";
+
+/// Write `bytes` to `path` through a temporary file beside it, renamed over `path` once it is
+/// complete: a save that fails part way (a full disk, a lost network share, the app closed
+/// mid-write) leaves the file that was there whole, where writing it in place would leave it
+/// cut short. Every document and setting the user keeps is written this way.
+pub fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
+    use std::io::Write as _;
+
+    let dir = match path.parent() {
+        Some(dir) if !dir.as_os_str().is_empty() => dir,
+        _ => Path::new("."),
+    };
+    let mut temp = tempfile::Builder::new()
+        .prefix(TEMP_PREFIX)
+        .tempfile_in(dir)?;
+    temp.write_all(bytes)?;
+    temp.as_file().sync_all()?;
+    // The temporary file is private to the user; the saved file keeps the permissions the
+    // one it replaces had, and a new one gets the usual ones.
+    match std::fs::metadata(path) {
+        Ok(meta) => std::fs::set_permissions(temp.path(), meta.permissions())?,
+        #[cfg(unix)]
+        Err(_) => {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::set_permissions(temp.path(), std::fs::Permissions::from_mode(0o644))?;
+        }
+        #[cfg(not(unix))]
+        Err(_) => {}
+    }
+    temp.persist(path).map_err(|e| e.error)?;
     Ok(())
 }
 
@@ -523,6 +598,24 @@ mod tests {
     }
 
     #[test]
+    fn a_panic_while_reading_is_an_error_not_the_end_of_the_app() {
+        assert!(!panic_is_caught());
+        let result: Result<(), Error> = guarded(|| {
+            assert!(panic_is_caught());
+            panic!("a parser met something it did not expect")
+        });
+        assert!(matches!(result, Err(Error::ReaderFailed)));
+        assert!(!result.unwrap_err().to_string().is_empty());
+        // The guard is gone again, and what does not panic passes through as it is.
+        assert!(!panic_is_caught());
+        assert_eq!(guarded(|| Ok(2)).unwrap(), 2);
+        assert!(matches!(
+            guarded::<()>(|| Err(Error::UnknownFormat)),
+            Err(Error::UnknownFormat)
+        ));
+    }
+
+    #[test]
     fn garbage_is_reported_not_read() {
         assert!(matches!(
             decode(Format::Cdx, b"not a cdx"),
@@ -560,5 +653,32 @@ mod tests {
         };
         let png = |style: &StyleConfig| export(Export::Png, &ethanol(), style).unwrap();
         assert_ne!(png(&wide), png(&StyleConfig::default()));
+    }
+
+    #[test]
+    fn a_failed_save_leaves_the_file_that_was_there() {
+        let dir = std::env::temp_dir().join(format!("odc-atomic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("kept.odchem");
+        std::fs::write(&path, b"before").unwrap();
+        // Saving into a directory that is not there fails before anything is written.
+        let missing = dir.join("no such dir").join("kept.odchem");
+        assert!(write_atomically(&missing, b"after").is_err());
+        // Saving over a directory fails at the rename: the old one stays, and no temporary
+        // file is left behind.
+        let blocked = dir.join("blocked.odchem");
+        std::fs::create_dir_all(blocked.join("inside")).unwrap();
+        assert!(write_atomically(&blocked, b"after").is_err());
+        assert!(blocked.join("inside").is_dir());
+        assert_eq!(std::fs::read(&path).unwrap(), b"before");
+        // A save that works replaces the file whole.
+        write_atomically(&path, b"after").unwrap();
+        assert_eq!(std::fs::read(&path).unwrap(), b"after");
+        let left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert!(left.iter().all(|n| !n.starts_with(TEMP_PREFIX)), "{left:?}");
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

@@ -253,11 +253,37 @@ rename = "Renommer"
 png = "Image PNG (fond transparent)"
 
 [io.error]
+reader_failed = "Impossible de lire les données : le lecteur s’est arrêté sur une erreur interne"
 unknown_format = "Format de fichier non pris en charge"
 unreadable = "Impossible de lire le fichier au format {format}"
 empty = "Aucune structure dessinée"
 export_failed = "Impossible d'exporter en {format}"
 brackets = "{format} ne peut pas représenter les crochets (motifs de répétition, groupes multiples) : le dessin ne peut pas être exporté. Supprimez les crochets ou enregistrez en CDX/CDXML"
+
+[recovery]
+title = "Récupérer le travail non enregistré"
+crashed_title = "L’application s’est fermée de manière inattendue"
+crashed = "{app} s’est fermé de manière inattendue lors de sa dernière exécution. Un rapport sur l’erreur a été enregistré ici :"
+offer = "{app} ne s’est pas fermé normalement lors de sa dernière exécution. Ces documents avaient des modifications non enregistrées :"
+offer_after_crash = "Ces documents avaient des modifications non enregistrées :"
+restore_hint = "Les documents récupérés s’ouvrent avec leurs modifications non enregistrées : enregistrez-les pour les conserver."
+ok = "OK"
+restore = "Récupérer"
+discard = "Supprimer"
+discard_hint = "Supprimer définitivement ces copies enregistrées automatiquement"
+later = "Décider plus tard"
+later_hint = "Conserver les copies et redemander au prochain démarrage de l’application"
+never_saved = "Jamais enregistré dans un fichier"
+
+[recovery.age]
+now = "Enregistré automatiquement il y a moins d’une minute"
+minutes = { one = "Enregistré automatiquement il y a {n} minute", other = "Enregistré automatiquement il y a {n} minutes" }
+hours = { one = "Enregistré automatiquement il y a {n} heure", other = "Enregistré automatiquement il y a {n} heures" }
+days = { one = "Enregistré automatiquement il y a {n} jour", other = "Enregistré automatiquement il y a {n} jours" }
+
+[recovery.status]
+restored = { one = "{n} document récupéré avec ses modifications non enregistrées", other = "{n} documents récupérés avec leurs modifications non enregistrées" }
+restore_failed = ". Impossible de récupérer « {name} » ({error}) ; sa copie est conservée dans {path}"
 
 [io.format]
 package = "Document Open DrawChemistry"
@@ -273,6 +299,7 @@ missing_part = "{part} est absent du fichier"
 bad_part = "Impossible de lire {part} dans le fichier ({detail})"
 too_large = "{part} dans le fichier est trop volumineux pour être lu"
 saved_without_generating_3d = ". Le modèle 3D en cours de génération n’est pas dans le fichier : enregistrez à nouveau une fois qu’il est prêt"
+saved_before_generating_3d = ". Le modèle 3D est enregistré tel qu’il était avant la génération en cours"
 saved_before_optimizing_3d = ". Le modèle 3D est enregistré tel qu’il était avant l’optimisation en cours"
 model3d_mismatch = "les atomes du modèle 3D ne correspondent pas à son molfile"
 model3d_bad_atom = "une contrainte ou l’atome fixe désigne un atome que le modèle 3D n’a pas"
@@ -761,6 +788,8 @@ start_failed = "Démarrage impossible : {error}"
 generated = { one = "Modèle 3D généré ({formula}, {n} atome)", many = "Modèle 3D généré ({formula}, {n} d'atomes)", other = "Modèle 3D généré ({formula}, {n} atomes)" }
 optimized = "Structure optimisée (E = {energy} {unit})"
 undo_optimize = "Optimisation de la structure"
+undo_generate = "Régénérer depuis la 2D"
+regenerate_failed = "{error} (le modèle 3D reste tel qu'il était)"
 fell_back = "{requested} n'a pas de paramètres pour un atome de cette structure (un métal, par exemple) : {used} a été utilisé"
 
 [three_d.molfile]
@@ -988,6 +1017,8 @@ file_newer = "Ce fichier a été enregistré par une version plus récente de l'
 file_no_version = "version manquante"
 monomer = "Monomère « {name} » : {error}"
 lattice = "Cristal : {error}"
+too_large = "Trop grand pour être construit : les étapes produisent jusqu'à {atoms} atomes et {bonds} liaisons, mais au plus {max_atoms} atomes et {max_bonds} liaisons peuvent être construits. Utilisez moins de copies ou de répétitions"
+file_too_many = "l'étape {index} ({step}) demande {count} copies ou répétitions, plus que les {max} permises"
 
 [assembly.place]
 hint_manual = "Alt+glisser pour tourner, Maj+glisser pour déplacer (Échap pour désélectionner)"

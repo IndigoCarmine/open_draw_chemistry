@@ -257,11 +257,37 @@ rename = "Renomear"
 png = "Imagem PNG (fundo transparente)"
 
 [io.error]
+reader_failed = "Não foi possível ler os dados: a leitura parou por um erro interno"
 unknown_format = "Formato de arquivo não compatível"
 unreadable = "Não foi possível ler o arquivo como {format}"
 empty = "Nenhuma estrutura desenhada"
 export_failed = "Não foi possível exportar para {format}"
 brackets = "{format} não consegue representar colchetes (unidades repetitivas, grupos múltiplos), por isso o desenho não pode ser exportado. Remova os colchetes ou salve como CDX/CDXML"
+
+[recovery]
+title = "Recuperar trabalho não salvo"
+crashed_title = "O aplicativo foi fechado inesperadamente"
+crashed = "O {app} foi fechado inesperadamente na última vez em que foi executado. Um relatório do erro foi salvo aqui:"
+offer = "O {app} não foi fechado normalmente na última vez em que foi executado. Estes documentos tinham alterações não salvas:"
+offer_after_crash = "Estes documentos tinham alterações não salvas:"
+restore_hint = "Os documentos recuperados abrem com suas alterações não salvas: salve-os para mantê-los."
+ok = "OK"
+restore = "Recuperar"
+discard = "Descartar"
+discard_hint = "Excluir definitivamente estas cópias salvas automaticamente"
+later = "Decidir depois"
+later_hint = "Manter as cópias e perguntar de novo na próxima vez que o aplicativo for iniciado"
+never_saved = "Nunca salvo em um arquivo"
+
+[recovery.age]
+now = "Salvo automaticamente há menos de um minuto"
+minutes = { one = "Salvo automaticamente há {n} minuto", other = "Salvo automaticamente há {n} minutos" }
+hours = { one = "Salvo automaticamente há {n} hora", other = "Salvo automaticamente há {n} horas" }
+days = { one = "Salvo automaticamente há {n} dia", other = "Salvo automaticamente há {n} dias" }
+
+[recovery.status]
+restored = { one = "{n} documento recuperado com suas alterações não salvas", other = "{n} documentos recuperados com suas alterações não salvas" }
+restore_failed = ". Não foi possível recuperar “{name}” ({error}); a cópia está guardada em {path}"
 
 [io.format]
 package = "Documento do Open DrawChemistry"
@@ -277,6 +303,7 @@ missing_part = "Falta {part} no arquivo"
 bad_part = "Não foi possível ler {part} no arquivo ({detail})"
 too_large = "{part} no arquivo é grande demais para ser lido"
 saved_without_generating_3d = ". O modelo 3D que está sendo gerado não está no arquivo: salve novamente quando terminar"
+saved_before_generating_3d = ". O modelo 3D foi salvo como estava antes da geração em andamento"
 saved_before_optimizing_3d = ". O modelo 3D foi salvo como estava antes da otimização em andamento"
 model3d_mismatch = "os átomos do modelo 3D não correspondem ao seu molfile"
 model3d_bad_atom = "uma restrição ou o átomo fixo aponta para um átomo que o modelo 3D não tem"
@@ -765,6 +792,8 @@ start_failed = "Não foi possível iniciar: {error}"
 generated = { one = "Modelo 3D gerado ({formula}, {n} átomo)", other = "Modelo 3D gerado ({formula}, {n} átomos)" }
 optimized = "Estrutura otimizada (E = {energy} {unit})"
 undo_optimize = "Otimização da estrutura"
+undo_generate = "Regenerar a partir do 2D"
+regenerate_failed = "{error} (o modelo 3D foi mantido como estava)"
 fell_back = "{requested} não tem parâmetros para um átomo desta estrutura (um metal, por exemplo), então foi usado {used}"
 
 [three_d.molfile]
@@ -992,6 +1021,8 @@ file_newer = "Este arquivo foi salvo por uma versão mais recente do aplicativo 
 file_no_version = "a versão está ausente"
 monomer = "Monômero “{name}”: {error}"
 lattice = "Cristal: {error}"
+too_large = "Grande demais para construir: as etapas geram até {atoms} átomos e {bonds} ligações, mas só é possível construir no máximo {max_atoms} átomos e {max_bonds} ligações. Use menos cópias ou repetições"
+file_too_many = "a etapa {index} ({step}) pede {count} cópias ou repetições, mais que as {max} permitidas"
 
 [assembly.place]
 hint_manual = "Alt+arrastar para girar, Shift+arrastar para mover (Esc para desmarcar)"

@@ -114,12 +114,19 @@ pub fn take_copy_shortcut(ctx: &egui::Context) -> bool {
 /// Interchange Format" CDX, an embedded object's `CONTENTS` ("Embed Source", which is all a
 /// copy of a ChemDraw object in Word or PowerPoint carries), and last whatever else the
 /// widget's paste reads (text in our format). A CDX keeps its arrows, text and tables.
+///
+/// What is on the clipboard comes from any program, so every reading of it is
+/// [`crate::io::guarded`]: a parser's panic is a paste that failed, not the app ending.
 pub fn paste(editor: &mut ChemStructEditor) -> Result<bool, String> {
+    // The widget's own pastes read and insert in one call; a panic there may leave part of
+    // the paste in the drawing (undoable), which is still far better than losing every tab.
+    let guarded = |paste: &mut dyn FnMut() -> bool| {
+        crate::io::guarded(|| Ok(paste())).map_err(|e| e.to_string())
+    };
     #[cfg(windows)]
     if let Ok(clipboard) = paste::Clipboard::open() {
-        if clipboard
-            .app_text()
-            .is_some_and(|text| editor.paste_from_string(&text))
+        if let Some(text) = clipboard.app_text()
+            && guarded(&mut || editor.paste_from_string(&text))?
         {
             return Ok(true);
         }
@@ -127,7 +134,7 @@ pub fn paste(editor: &mut ChemStructEditor) -> Result<bool, String> {
         // Paste a CDX, or say why it cannot be read.
         let mut paste_cdx = |cdx: Result<Vec<u8>, String>| -> Result<bool, String> {
             let bytes = cdx?;
-            let loaded = crate::io::decode(crate::io::Format::Cdx, &bytes)
+            let loaded = crate::io::guarded(|| crate::io::decode(crate::io::Format::Cdx, &bytes))
                 .map_err(|_| t!("ole.paste.cdx_unreadable").to_owned())?;
             Ok(insert::paste_drawing(editor, &loaded.molecule))
         };
@@ -145,13 +152,13 @@ pub fn paste(editor: &mut ChemStructEditor) -> Result<bool, String> {
             Some(Err(message)) => error = error.or(Some(message)),
             _ => {}
         }
-        return match (editor.paste_clipboard(), error) {
+        return match (guarded(&mut || editor.paste_clipboard())?, error) {
             (true, _) => Ok(true),
             (false, Some(message)) => Err(message),
             (false, None) => Ok(false),
         };
     }
-    Ok(editor.paste_clipboard())
+    guarded(&mut || editor.paste_clipboard())
 }
 
 /// Ctrl+V on the canvas, taken from the editor widget so that [`paste`] handles it.

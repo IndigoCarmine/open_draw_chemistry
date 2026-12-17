@@ -10,7 +10,7 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use super::math::Cell;
-use super::model::{AssemblyState, Crystal, Design, OrientError};
+use super::model::{AssemblyState, Crystal, Design, MAX_ATOMS, MAX_BONDS, OrientError, SizeBound};
 use crate::three_d::{Atom3d, Bond3d};
 
 /// A built assembly. Molecules are contiguous runs of atoms, in the order the design places
@@ -83,6 +83,8 @@ pub enum BuildError {
     },
     /// A lattice step cannot be built (the reason, in the UI language).
     Lattice(String),
+    /// The steps make more than can be built ([`SizeBound::fits`]); the most they make.
+    TooLarge(SizeBound),
 }
 
 impl fmt::Display for BuildError {
@@ -94,14 +96,26 @@ impl fmt::Display for BuildError {
                 error = error
             )),
             BuildError::Lattice(e) => f.write_str(&t!("assembly.error.lattice", error = e)),
+            BuildError::TooLarge(bound) => f.write_str(&t!(
+                "assembly.error.too_large",
+                atoms = bound.atoms,
+                bonds = bound.bonds,
+                max_atoms = MAX_ATOMS,
+                max_bonds = MAX_BONDS
+            )),
         }
     }
 }
 
 impl std::error::Error for BuildError {}
 
-/// Build `design`, tagging the result with `revision`.
+/// Build `design`, tagging the result with `revision`. A design too large to build is refused
+/// before anything is placed or allocated.
 pub fn build(design: &Design, revision: u64) -> Result<Built, BuildError> {
+    let bound = design.size_bound();
+    if !bound.fits() {
+        return Err(BuildError::TooLarge(bound));
+    }
     let atom_count = design.atom_count();
     // Each component's oriented coordinates, once.
     let oriented = design
@@ -286,5 +300,102 @@ mod tests {
         let c = state.built().unwrap();
         assert_eq!(c.molecule_count(), 1);
         assert_eq!(state.selected, None, "the selection went with its molecule");
+    }
+
+    /// A stack of `n` copies of [`methanol_like`].
+    fn stack_of(n: u32) -> Step {
+        let mut step = Step::new_stack();
+        if let Step::Stack(s) = &mut step {
+            s.n = n;
+        }
+        step
+    }
+
+    #[test]
+    fn a_design_too_large_is_refused_before_anything_is_placed() {
+        use crate::assembly::model::{MAX_ATOMS, MAX_STEP_COPIES};
+        // Three steps within their own limit multiply to 10¹² copies: placing them would
+        // exhaust memory long before the build could fail, so the test finishing at all shows
+        // nothing was placed.
+        let n = MAX_STEP_COPIES;
+        let mut state = AssemblyState::with_design(Design {
+            components: vec![methanol_like()],
+            steps: vec![stack_of(n), stack_of(n), stack_of(n)],
+            ..Default::default()
+        });
+        let copies = (n as usize).pow(3);
+        let Err(BuildError::TooLarge(bound)) = state.built() else {
+            panic!("a design of {copies} molecules was built");
+        };
+        assert_eq!(bound.molecules, copies);
+        assert_eq!(bound.atoms, 3 * copies);
+        assert_eq!(bound.bonds, 2 * copies);
+        let _lang = crate::i18n::ScopedLanguage::new(crate::i18n::Lang::En);
+        let message = BuildError::TooLarge(bound).to_string();
+        assert!(message.contains(&MAX_ATOMS.to_string()), "{message}");
+        // What the panel and the footer ask of a design that is not built stays cheap.
+        assert_eq!(state.design.atom_count(), 3 * copies);
+        assert_eq!(state.design.running_counts().last(), Some(&copies));
+
+        // One fewer step builds.
+        state.edit(|d| d.steps.truncate(1));
+        assert_eq!(state.built().unwrap().molecule_count(), n as usize);
+    }
+
+    #[test]
+    fn a_crystal_too_large_is_counted_without_making_its_copies() {
+        use crate::assembly::model::MAX_REPEATS;
+        // A crystal's counts are found by making its copies (some may coincide); one this
+        // large is counted from its numbers instead, and never made.
+        let mut lattice = Step::new_lattice();
+        if let Step::Lattice(l) = &mut lattice {
+            l.reps = [MAX_REPEATS; 3];
+        }
+        let design = Design {
+            components: vec![methanol_like()],
+            steps: vec![stack_of(10_000), lattice],
+            ..Default::default()
+        };
+        let cells = (MAX_REPEATS as usize).pow(3);
+        let ops = match &design.steps[1] {
+            Step::Lattice(l) => l.symops.len(),
+            _ => unreachable!(),
+        };
+        assert_eq!(design.running_counts(), vec![10_000, 10_000 * cells * ops]);
+        assert!(design.instances().is_empty(), "no copies are made");
+        assert!(matches!(build(&design, 1), Err(BuildError::TooLarge(_))));
+    }
+
+    #[test]
+    fn the_limit_counts_atoms_bonds_and_molecules() {
+        use crate::assembly::model::{MAX_ATOMS, SizeBound};
+        let at = |molecules, atoms, bonds| SizeBound {
+            molecules,
+            atoms,
+            bonds,
+        };
+        assert!(at(MAX_ATOMS, MAX_ATOMS, 2 * MAX_ATOMS).fits());
+        assert!(!at(MAX_ATOMS, MAX_ATOMS + 1, 0).fits());
+        assert!(
+            !at(1, 1, 2 * MAX_ATOMS + 1).fits(),
+            "a monomer of many bonds"
+        );
+        assert!(
+            !at(MAX_ATOMS + 1, 0, 0).fits(),
+            "copies of a monomer without atoms"
+        );
+        // Hand-placed molecules count too.
+        let design = Design {
+            components: vec![methanol_like()],
+            manual: vec![
+                Instance {
+                    component: 0,
+                    transform: Rigid::IDENTITY,
+                };
+                2
+            ],
+            ..Default::default()
+        };
+        assert_eq!(design.size_bound(), at(3, 9, 6));
     }
 }

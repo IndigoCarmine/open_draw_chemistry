@@ -4,7 +4,8 @@
 //!
 //! Nothing here goes through egui or wgpu, which are what may have failed.
 
-use open_draw_chemistry::{APP_NAME, i18n, t};
+use open_draw_chemistry::recovery::crash;
+use open_draw_chemistry::{APP_NAME, i18n, io, t};
 
 /// Debug builds are run from a terminal (their output goes to it) and by scripts that wait for
 /// the process to exit, so only release builds stop on a dialog.
@@ -29,28 +30,42 @@ pub fn startup_failed(error: &eframe::Error) {
     message_box(&text);
 }
 
-/// Show a panic on the main thread, which ends the app, in a message box (Windows release
-/// builds; elsewhere the default hook's message on stderr is all there is).
+/// Report a panic on the main thread, which ends the app: on every OS a crash report in the
+/// user's folder (see [`crash`]), which the next start mentions; in Windows release builds
+/// also a message box at once, saying where the report is (elsewhere the default hook's
+/// message on stderr is all there is until the next start).
 ///
 /// The text is embedded rather than looked up in a catalog: a panic inside the hook aborts, and
 /// the panic being reported may have come from loading the catalogs.
 pub fn install_panic_hook() {
-    if !DIALOG || !cfg!(windows) {
-        return;
-    }
     let main_thread = std::thread::current().id();
     let default_hook = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
         default_hook(info);
-        // A worker's panic is its job's failure, which the app reports itself.
-        if std::thread::current().id() != main_thread {
+        // A worker's panic is its job's failure, which the app reports itself, and one in a
+        // guarded read is a file that could not be read: neither ends the app.
+        if std::thread::current().id() != main_thread || io::panic_is_caught() {
             return;
         }
-        let intro = match i18n::language() {
-            i18n::Lang::Ja => "内部エラーが発生したため終了します。", // i18n-allow: must not use the catalog
-            _ => "An internal error occurred and the app has to close.",
+        let report =
+            crash::default_dir().and_then(|dir| crash::record(&dir, &crash::report(info)).ok());
+        if !DIALOG || !cfg!(windows) {
+            return;
+        }
+        let (intro, saved) = match i18n::language() {
+            i18n::Lang::Ja => (
+                "内部エラーが発生したため終了します。", // i18n-allow: must not use the catalog
+                "エラーの記録を保存しました:",          // i18n-allow: must not use the catalog
+            ),
+            _ => (
+                "An internal error occurred and the app has to close.",
+                "A report was saved to:",
+            ),
         };
-        let text = format!("{APP_NAME}\n\n{intro}\n\n{info}");
+        let mut text = format!("{APP_NAME}\n\n{intro}\n\n{info}");
+        if let Some(report) = report {
+            text.push_str(&format!("\n\n{saved}\n{}", report.display()));
+        }
         // From a thread of its own: a message box on this one would dispatch the app's window
         // messages into code that is in the middle of unwinding.
         let _ = std::thread::spawn(move || message_box(&text)).join();
