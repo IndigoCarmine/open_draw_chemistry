@@ -778,6 +778,8 @@ start_failed = "無法開始：{error}"
 generated = "已產生 3D 模型（{formula}，{n} 個原子）"
 optimized = "已完成結構最佳化（E = {energy} {unit}）"
 undo_optimize = "結構最佳化"
+undo_generate = "從 2D 重新產生"
+regenerate_failed = "{error}（3D 模型維持不變）"
 fell_back = "{requested} 沒有此結構中某原子（如金屬）的參數，因此改用了 {used}"
 
 [three_d.molfile]

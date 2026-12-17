@@ -758,6 +758,8 @@ start_failed = "Start fehlgeschlagen: {error}"
 generated = { one = "3D-Modell erzeugt ({formula}, {n} Atom)", other = "3D-Modell erzeugt ({formula}, {n} Atome)" }
 optimized = "Struktur optimiert (E = {energy} {unit})"
 undo_optimize = "Strukturoptimierung"
+undo_generate = "Neu aus 2D erzeugen"
+regenerate_failed = "{error} (das 3D-Modell bleibt unverändert)"
 fell_back = "{requested} hat keine Parameter für ein Atom dieser Struktur (etwa ein Metall), daher wurde {used} verwendet"
 
 [three_d.molfile]

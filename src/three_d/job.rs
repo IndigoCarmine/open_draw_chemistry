@@ -7,6 +7,9 @@
 //!
 //! The model can also be edited by hand ([`Job::edit`], see [`super::edit`]); after an edit the
 //! energy of the new geometry is recomputed in the background too.
+//!
+//! Generating again over a model replaces it as one step of that edit history, so it can be
+//! undone; a generation that fails leaves the model there as it was.
 
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
@@ -55,8 +58,31 @@ pub struct Job {
     pub force_field: ForceField,
     /// The solvent the next generation or optimisation screens MMFF's charges by.
     pub solvation: Solvation,
-    /// Hand edits of the model: selection, restraints and the undo history.
+    /// Hand edits of the model: selection, restraints and the undo history, and where the
+    /// model came from ([`Origin`]).
     pub edit: Edit3d,
+    /// Where the running work's result arrives.
+    result: Option<Receiver<Result<Model3d, Error>>>,
+    /// The model being optimised, still shown (and restored if the optimisation fails).
+    previous: Option<Model3d>,
+    /// The model a running generation is to replace, held back meanwhile (a generation shows
+    /// no model): the new one replaces it as a step of the history, or if the generation fails
+    /// it is put back as it was.
+    replaced: Option<Model3d>,
+    /// Where the model being generated comes from, its [`Origin`] once it arrives.
+    next_origin: Option<Origin>,
+    /// A message for the status bar that the next [`Job::poll`] returns: why a regeneration
+    /// failed when the model it was to replace is kept.
+    notice: Option<String>,
+    /// The energy being computed for an edited geometry, with the edit revision it is for.
+    energy: Option<(u64, Receiver<Result<f64, Error>>)>,
+}
+
+/// Where a model came from: the part of the drawing it was generated from and which drawing
+/// atom each of its atoms is. It goes with the model, so it is kept in the edit history
+/// ([`Edit3d`]): undoing a regeneration brings back the old model's origin with the model.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub(super) struct Origin {
     /// The drawing (or the part of it, see [`Job::scope`]) the model was generated from, as
     /// chemistry and geometry ([`part::structure`]), to tell when that has since changed.
     source: Option<Molecule>,
@@ -70,12 +96,6 @@ pub struct Job {
     /// The generated model's atoms and bonds as it came: [`Self::atom_sources`] holds while the
     /// model still has them (an optimisation moves atoms; deleting some renumbers the rest).
     generated: Option<Topology>,
-    /// Where the running work's result arrives.
-    result: Option<Receiver<Result<Model3d, Error>>>,
-    /// The model being optimised, still shown (and restored if the optimisation fails).
-    previous: Option<Model3d>,
-    /// The energy being computed for an edited geometry, with the edit revision it is for.
-    energy: Option<(u64, Receiver<Result<f64, Error>>)>,
 }
 
 /// A model's elements and bonds (each atom pair, lower index first, sorted): what stays the
@@ -99,11 +119,13 @@ impl Job {
     /// A job already holding `model` (read from a file rather than generated) as the model of
     /// `drawing`, so it is not stale until the drawing's structure is edited.
     pub fn with_model(model: Model3d, drawing: &Molecule) -> Self {
+        let mut edit = Edit3d::default();
+        edit.origin.source = Some(part::structure(drawing, None));
         Self {
             force_field: model.force_field,
             solvation: model.solvation,
             state: JobState::Done(model),
-            source: Some(part::structure(drawing, None)),
+            edit,
             ..Self::default()
         }
     }
@@ -124,8 +146,8 @@ impl Job {
             model: model.clone(),
             force_field: self.force_field,
             solvation: self.solvation,
-            source: self.source.clone(),
-            scope: self.scope.clone(),
+            source: self.edit.origin.source.clone(),
+            scope: self.edit.origin.scope.clone(),
             atom_sources: self.sources_of(model).map(<[_]>::to_vec),
             constraints: self.edit.constraints.clone(),
             anchor: self.edit.anchor,
@@ -165,15 +187,17 @@ impl Job {
         edit.torsion_terms = torsion_terms;
         edit.use_torsion_terms = use_torsion_terms;
         edit.energy_stale = energy_stale;
-        Self {
+        edit.origin = Origin {
             generated: atom_sources.as_ref().map(|_| topology(&model)),
             atom_sources,
+            source,
+            scope,
+        };
+        Self {
             state: JobState::Done(model),
             force_field,
             solvation,
             edit,
-            source,
-            scope,
             ..Self::default()
         }
     }
@@ -244,10 +268,11 @@ impl Job {
         if self.model().is_none() {
             return false;
         }
-        let Some(source) = &self.source else {
+        let origin = &self.edit.origin;
+        let Some(source) = &origin.source else {
             return true;
         };
-        *source != part::structure(drawing, self.scope.as_deref())
+        *source != part::structure(drawing, origin.scope.as_deref())
     }
 
     /// The drawing atom each atom of the model is, by index (`None` for a hydrogen the model
@@ -261,8 +286,9 @@ impl Job {
     /// [`Job::drawing_atoms`] for `model`, the job's finished model or the one shown while it
     /// is optimised.
     fn sources_of(&self, model: &Model3d) -> Option<&[Option<u32>]> {
-        let sources = self.atom_sources.as_deref()?;
-        (self.generated.as_ref() == Some(&topology(model)) && sources.len() <= model.atoms.len())
+        let origin = &self.edit.origin;
+        let sources = origin.atom_sources.as_deref()?;
+        (origin.generated.as_ref() == Some(&topology(model)) && sources.len() <= model.atoms.len())
             .then_some(sources)
     }
 
@@ -272,28 +298,32 @@ impl Job {
     /// [`Job::scope`]), so molecules added since are not its own and leave it current. Call it
     /// while the model is current, with nothing added to its own molecules.
     pub fn keep_scope(&mut self, drawing: &Molecule) {
-        let Some(source) = &self.source else {
+        let origin = &mut self.edit.origin;
+        let Some(source) = &origin.source else {
             return;
         };
-        if self.scope.is_none() {
+        if origin.scope.is_none() {
             let mut atoms: Scope = source.atoms.iter().map(|a| a.id).collect();
             atoms.sort_unstable();
-            self.scope = Some(atoms);
+            origin.scope = Some(atoms);
         }
-        self.source = Some(part::structure(drawing, self.scope.as_deref()));
+        origin.source = Some(part::structure(drawing, origin.scope.as_deref()));
     }
 
     /// The part of the drawing the model is of (`None`: all of it).
     pub fn scope(&self) -> Option<&[u32]> {
-        self.scope.as_deref()
+        self.edit.origin.scope.as_deref()
     }
 
     /// Start generating a model of `drawing` in the background, replacing the current one:
     /// of the same part of the drawing as the current model while any of that part is left,
     /// else of the whole drawing. Conversion problems (unknown labels, an empty drawing) fail
-    /// at once, without a thread.
+    /// at once, without a thread. The new model replaces the current one as a step of the
+    /// edit history; a failure leaves the current one as it was (see [`Job::generate_part`]).
     pub fn generate(&mut self, drawing: &Molecule, config: &Config) {
         let scope = self
+            .edit
+            .origin
             .scope
             .clone()
             .filter(|scope| scope.iter().any(|&id| drawing.atom_by_id(id).is_some()));
@@ -302,29 +332,85 @@ impl Job {
 
     /// Start generating a model of the molecules of `drawing` holding the atoms of `scope`
     /// (all of `drawing` for `None`), as [`Job::generate`] does.
+    ///
+    /// A model already there is held back while the new one is made. Once it arrives it
+    /// replaces the old one as one step of the edit history, so undo brings the old one back
+    /// with everything tied to it. If the drawing cannot be converted or the generation fails,
+    /// the old model stays as it was, history and all, and the error goes to the status bar
+    /// and the panel; without one the job has failed ([`JobState::Failed`]).
     pub fn generate_part(&mut self, drawing: &Molecule, scope: Option<Scope>, config: &Config) {
         if self.is_running() {
             return;
         }
         let source = part::scoped(drawing, scope.as_deref());
-        let molfile = super::molfile::to_molfile(&source, config);
-        self.atom_sources = super::molfile::atom_sources(&source, config).ok();
-        self.generated = None;
-        self.source = Some(part::structure(&source, None));
-        self.scope = scope;
-        let molfile = match molfile {
+        self.next_origin = Some(Origin {
+            source: Some(part::structure(&source, None)),
+            scope,
+            atom_sources: super::molfile::atom_sources(&source, config).ok(),
+            generated: None,
+        });
+        self.previous = None;
+        self.replaced = match std::mem::take(&mut self.state) {
+            JobState::Done(model) => Some(model),
+            _ => None,
+        };
+        let molfile = match super::molfile::to_molfile(&source, config) {
             Ok(molfile) => molfile,
             Err(e) => {
-                self.state = JobState::Failed(e.to_string());
+                self.state = self.generation_failed(e.to_string());
                 return;
             }
         };
         let force_field = self.force_field;
         let solvation = self.solvation;
-        self.previous = None;
         self.spawn(Task::Generate, move || {
             super::generate_from_molfile(&molfile, force_field, solvation)
         });
+    }
+
+    /// A generation failed with `error`: the state to leave. The model it was to replace, if
+    /// any, is put back with its history and origin untouched, and the panel and the status
+    /// bar (through [`Job::notice`]) say why. Without one the job has failed, of the part of
+    /// the drawing it tried, so trying again makes that part.
+    fn generation_failed(&mut self, error: String) -> JobState {
+        let origin = self.next_origin.take();
+        match self.replaced.take() {
+            Some(model) => {
+                let message = t!("three_d.job.regenerate_failed", error = error);
+                self.edit.report = Some((message.clone(), true));
+                self.notice = Some(message);
+                JobState::Done(model)
+            }
+            None => {
+                if let Some(origin) = origin {
+                    self.edit.origin = origin;
+                }
+                JobState::Failed(error)
+            }
+        }
+    }
+
+    /// The generated `model` arrived: the state to leave. It replaces the model the generation
+    /// was to replace as one undoable step ([`Edit3d::replace`]), or with none there it starts
+    /// the history afresh.
+    fn generated(&mut self, model: Model3d) -> JobState {
+        let mut origin = self
+            .next_origin
+            .take()
+            .unwrap_or_else(|| self.edit.origin.clone());
+        origin.generated = Some(topology(&model));
+        match self.replaced.take() {
+            Some(mut current) => {
+                self.edit
+                    .replace(&mut current, model, origin, t!("three_d.job.undo_generate"));
+                JobState::Done(current)
+            }
+            None => {
+                self.edit.reset();
+                self.edit.origin = origin;
+                JobState::Done(model)
+            }
+        }
     }
 
     /// Start minimising the current model further with the chosen force field, holding the
@@ -365,7 +451,10 @@ impl Job {
             Err(e) => {
                 self.state = match self.previous.take() {
                     Some(model) => JobState::Done(model),
-                    None => JobState::Failed(t!("three_d.job.start_failed", error = e)),
+                    None => {
+                        let error = t!("three_d.job.start_failed", error = e);
+                        self.generation_failed(error)
+                    }
                 };
             }
         }
@@ -380,6 +469,9 @@ impl Job {
     /// bar when it has. Also keeps the energy of an edited model up to date.
     pub fn poll(&mut self) -> Option<String> {
         self.poll_energy();
+        if let Some(notice) = self.notice.take() {
+            return Some(notice);
+        }
         let JobState::Running(task) = self.state else {
             return None;
         };
@@ -431,16 +523,13 @@ impl Job {
                     .record_replacement(&before, &model, t!("three_d.job.undo_optimize"));
                 JobState::Done(model)
             }
-            (Ok(model), _, _) => {
-                self.edit.reset();
-                self.generated = Some(topology(&model));
-                JobState::Done(model)
-            }
+            (Ok(model), _, _) => self.generated(model),
             // A failed optimisation leaves the model as it was.
             (Err(_), Task::Optimize, Some(before)) => JobState::Done(before),
-            (Err(e), _, _) => JobState::Failed(e.to_string()),
+            (Err(e), _, _) => self.generation_failed(e.to_string()),
         };
-        Some(message)
+        // A failed regeneration says the model was kept.
+        Some(self.notice.take().unwrap_or(message))
     }
 
     /// Collect a finished energy evaluation, and start one for an edited geometry that has
@@ -519,7 +608,7 @@ mod tests {
             molfile: String::new(),
         };
         let mut job = Job::with_model(model, &part::scoped(&drawing, Some(&scope)));
-        job.scope = Some(scope.clone());
+        job.edit.origin.scope = Some(scope.clone());
         assert!(!job.is_stale(&drawing), "the part is as generated");
 
         let far = drawing.add_atom("Cl".to_owned(), [10.0, 0.0], 0);
@@ -656,6 +745,138 @@ mod tests {
 
         drawing.add_atom("N".to_owned(), [3.0, 0.0], 0);
         assert!(job.is_stale(&drawing));
+    }
+
+    /// Ethanol drawn as its heavy atoms, C–C–O.
+    fn ethanol() -> Molecule {
+        let mut drawing = Molecule::default();
+        let c1 = drawing.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        let c2 = drawing.add_atom("C".to_owned(), [1.3, 0.0], 0);
+        let o = drawing.add_atom("O".to_owned(), [2.6, 0.0], 0);
+        drawing.add_bond(c1, c2, chembuider_rs::BondOrder::Single);
+        drawing.add_bond(c2, o, chembuider_rs::BondOrder::Single);
+        drawing
+    }
+
+    /// A job holding the UFF model of `drawing`, generated and edited by hand: its first atom
+    /// moved and fixed, so there is history and restraints to lose.
+    fn generated_and_edited(drawing: &Molecule) -> Job {
+        let mut job = Job {
+            force_field: ForceField::Uff,
+            ..Job::default()
+        };
+        job.generate(drawing, &Config::default());
+        let message = finish(&mut job);
+        let (model, edit3d) = job.model_and_edit().unwrap_or_else(|| panic!("{message}"));
+        let mut coords = crate::three_d::edit::coords(model);
+        coords[0][2] += 0.5;
+        edit3d.apply(model, coords, "move");
+        edit3d.constrain(&[0], 0.0);
+        job
+    }
+
+    /// Regenerating over an edited model is one step of its history: undo brings back the old
+    /// model with its restraints and where it came from (so it is stale against the drawing
+    /// edited since), the hand edit before it still undoable; redo brings the new one back.
+    #[test]
+    fn regenerating_can_be_undone_and_redone() {
+        let mut drawing = ethanol();
+        let mut job = generated_and_edited(&drawing);
+        let old = job.model().unwrap().clone();
+        let old_atoms = job.drawing_atoms().map(<[_]>::to_vec);
+        assert!(old_atoms.is_some());
+        let old_constraints = job.edit.constraints.clone();
+
+        // An N on the O: a model with other atoms.
+        let o = drawing.atoms[2].id;
+        let n = drawing.add_atom("N".to_owned(), [3.9, 0.0], 0);
+        drawing.add_bond(o, n, chembuider_rs::BondOrder::Single);
+        assert!(job.is_stale(&drawing));
+        job.generate(&drawing, &Config::default());
+        let message = finish(&mut job);
+        let new = job.model().unwrap_or_else(|| panic!("{message}")).clone();
+        assert_ne!(new.atoms.len(), old.atoms.len());
+        assert!(!job.is_stale(&drawing));
+        assert!(job.edit.constraints.is_empty(), "they named the old atoms");
+        let new_atoms = job.drawing_atoms().map(<[_]>::to_vec);
+        assert_eq!(job.edit.undo_label(), Some(t!("three_d.job.undo_generate")));
+
+        let (model, edit3d) = job.model_and_edit().unwrap();
+        assert_eq!(
+            edit3d.undo(model).as_deref(),
+            Some(t!("three_d.job.undo_generate"))
+        );
+        assert_eq!(job.model(), Some(&old));
+        assert_eq!(job.edit.constraints, old_constraints);
+        assert_eq!(job.drawing_atoms().map(<[_]>::to_vec), old_atoms);
+        assert!(
+            job.is_stale(&drawing),
+            "the old model is of the old drawing"
+        );
+        assert_eq!(job.edit.undo_label(), Some("move"), "the edit before it");
+
+        let (model, edit3d) = job.model_and_edit().unwrap();
+        assert!(edit3d.redo(model).is_some());
+        assert_eq!(job.model(), Some(&new));
+        assert!(job.edit.constraints.is_empty());
+        assert_eq!(job.drawing_atoms().map(<[_]>::to_vec), new_atoms);
+        assert!(!job.is_stale(&drawing));
+    }
+
+    /// A drawing that cannot be converted leaves the model there as it was, with its history,
+    /// and says why in the panel and the status bar.
+    #[test]
+    fn a_regeneration_that_cannot_start_keeps_the_model() {
+        let drawing = ethanol();
+        let mut job = generated_and_edited(&drawing);
+        let before = job.model().unwrap().clone();
+        let edit = job.edit.clone();
+
+        job.generate(&Molecule::default(), &Config::default());
+        assert_eq!(job.model(), Some(&before));
+        assert!(!job.is_stale(&drawing), "still the model of the drawing");
+        assert!(job.edit.can_undo());
+        assert_eq!(job.edit.constraints, edit.constraints);
+        let expected = t!(
+            "three_d.job.regenerate_failed",
+            error = Error::Empty.to_string()
+        );
+        assert_eq!(job.edit.report, Some((expected.clone(), true)));
+        assert_eq!(job.poll(), Some(expected));
+        assert_eq!(job.poll(), None, "said once");
+    }
+
+    /// A generation that fails on its thread (here: ends without a result, as when it panics)
+    /// leaves the model there as it was, with its history.
+    #[test]
+    fn a_failed_regeneration_keeps_the_model() {
+        let mut drawing = ethanol();
+        let mut job = generated_and_edited(&drawing);
+        let before = job.model().unwrap().clone();
+        let atoms = job.drawing_atoms().map(<[_]>::to_vec);
+
+        drawing.add_atom("N".to_owned(), [9.0, 0.0], 0);
+        job.generate(&drawing, &Config::default());
+        assert!(job.is_running());
+        let (_, never) = mpsc::channel();
+        job.result = Some(never);
+        let message = finish(&mut job);
+        assert_eq!(
+            message,
+            t!(
+                "three_d.job.regenerate_failed",
+                error = Error::GenerationFailed.to_string()
+            )
+        );
+        assert_eq!(job.model(), Some(&before));
+        assert_eq!(job.edit.undo_label(), Some("move"));
+        assert_eq!(job.drawing_atoms().map(<[_]>::to_vec), atoms);
+        assert_eq!(job.scope(), None);
+        assert!(
+            job.is_stale(&drawing),
+            "of the drawing before the N was added"
+        );
+        assert_eq!(job.poll(), None);
     }
 
     /// Edit → the energy follows; optimise under a restraint → it holds, the model stays on

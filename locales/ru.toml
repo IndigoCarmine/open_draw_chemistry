@@ -758,6 +758,8 @@ start_failed = "Не удалось запустить: {error}"
 generated = { one = "3D-модель построена ({formula}, {n} атом)", few = "3D-модель построена ({formula}, {n} атома)", many = "3D-модель построена ({formula}, {n} атомов)", other = "3D-модель построена ({formula}, {n} атома)" }
 optimized = "Структура оптимизирована (E = {energy} {unit})"
 undo_optimize = "Оптимизация структуры"
+undo_generate = "Пересоздать из 2D"
+regenerate_failed = "{error} (3D-модель осталась прежней)"
 fell_back = "В {requested} нет параметров для атома этой структуры (например, металла), поэтому использовано поле {used}"
 
 [three_d.molfile]

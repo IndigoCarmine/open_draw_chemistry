@@ -775,6 +775,8 @@ start_failed = "无法开始：{error}"
 generated = "已生成 3D 模型（{formula}，{n} 个原子）"
 optimized = "已完成结构优化（E = {energy} {unit}）"
 undo_optimize = "结构优化"
+undo_generate = "从 2D 重新生成"
+regenerate_failed = "{error}（3D 模型保持不变）"
 fell_back = "{requested} 没有此结构中某原子（如金属）的参数，因此改用了 {used}"
 
 [three_d.molfile]

@@ -1095,6 +1095,10 @@ generated = { one = "Generated the 3D model ({formula}, {n} atom)", other = "Gen
 optimized = "Optimized the structure (E = {energy} {unit})"
 # Name of the step in the undo history.
 undo_optimize = "Structure optimization"
+# Name of the step in the undo history: the 3D model replaced by one generated again from the drawing.
+undo_generate = "Regenerate from 2D"
+# Status bar and 3D panel, when generating the model again failed and the existing model was kept. {error} says why.
+regenerate_failed = "{error} (the 3D model is kept as it was)"
 # {requested} and {used} are force field names (MMFF94, UFF).
 fell_back = "{requested} has no parameters for an atom of this structure (a metal, say), so {used} was used"
 
