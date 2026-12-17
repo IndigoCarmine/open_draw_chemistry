@@ -956,7 +956,7 @@ pub(crate) mod tests {
         let model = crate::ole_server::model3d::tests::ethanol();
         let look = model3d::Look3d {
             style: Style3d::BallAndStick,
-            outline: crate::ui::viewport3d::OutlineChoice::On,
+            outline: true,
             ..model3d::Look3d::default()
         };
         let picture = Viewport3d::render_picture(&render_state, &model, &look).unwrap();
@@ -1041,11 +1041,7 @@ pub(crate) mod tests {
             let mut medium = object.GetData(&format).unwrap();
             let storage = medium.u.pstg.as_ref().unwrap().clone();
             let back = crate::ole_server::com::read_object_3d(&storage).unwrap();
-            assert_eq!(
-                back.look.outline,
-                crate::ui::viewport3d::OutlineChoice::On,
-                "the embedded object keeps the outline"
-            );
+            assert!(back.look.outline, "the embedded object keeps the outline");
             drop(storage);
             ReleaseStgMedium(&mut medium);
         }

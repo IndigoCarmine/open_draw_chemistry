@@ -8,7 +8,7 @@ use super::appearance::{self, Appearance};
 use super::format_bar::{self, FormatState};
 use super::icons::{self, Frame, Icon};
 use super::text_format::TextFormatBar;
-use super::viewport3d::{OutlineChoice, Style3d, ViewLook};
+use super::viewport3d::{Style3d, ViewLook};
 use super::{Command, ViewMode};
 use crate::i18n::Lang;
 use crate::io::Export;
@@ -56,8 +56,9 @@ pub struct MenuState<'a> {
     pub style_3d: Style3d,
     /// The look (renderer and preset) the 3D view (or the assembly) is drawn in.
     pub look_3d: ViewLook,
-    /// The lines the 3D view (or, in the assembly view, the assembly) is drawn with.
-    pub outline_3d: OutlineChoice,
+    /// The 輪郭線 checkbox of the look the 3D view (or, in the assembly view, the assembly) is
+    /// drawn in.
+    pub outline_3d: bool,
     /// 保存 has something to save: the document, or its assembly (see
     /// [`MenuState::save_saves_assembly`]).
     pub can_save: bool,
@@ -810,27 +811,15 @@ fn look_picker(ui: &mut egui::Ui, state: &MenuState<'_>) -> Option<Command> {
     .map(Command::SetLook3d)
 }
 
-/// The 3D view's (or the assembly's) outline, as the toolbar's list (外観の既定, あり, なし), in
-/// every look: greyed out only in the standard renderer's wireframe, which draws no atoms to
-/// outline (as the assembly panel's is).
+/// The 3D view's (or the assembly's) outline, as the toolbar's checkbox (on or off, for the
+/// look shown), in every look: greyed out only in the standard renderer's wireframe, which
+/// draws no atoms to outline (as the assembly panel's is).
 fn outline_toggle(ui: &mut egui::Ui, state: &MenuState<'_>) -> Option<Command> {
     let enabled = state.has_document
         && state
             .look_3d
             .takes_outline(state.style_3d == Style3d::Wireframe);
-    ui.scope(|ui| {
-        // As tall as the toolbar's buttons.
-        ui.spacing_mut().interact_size.y = 32.0;
-        super::look_picker::outline(
-            ui,
-            "toolbar_outline",
-            t!("three_d.view.outline"),
-            state.outline_3d,
-            enabled,
-        )
-    })
-    .inner
-    .map(Command::SetOutline)
+    super::look_picker::outline(ui, state.outline_3d, enabled).map(Command::SetOutline)
 }
 
 /// The 2D / 3D / 集合体 segmented control.
@@ -1004,7 +993,7 @@ pub(crate) mod tests {
             for command in [
                 Command::SetStyle3d(Style3d::Spheres),
                 Command::SetLook3d(ViewLook::default()),
-                Command::SetOutline(OutlineChoice::On),
+                Command::SetOutline(true),
                 Command::SetBackground3d(Some([255, 255, 255])),
                 Command::SetBackground3d(None),
             ] {

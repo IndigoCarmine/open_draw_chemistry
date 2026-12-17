@@ -628,7 +628,7 @@ impl OpenDrawApp {
             light_background: self.light_3d_background(),
             ..crate::ole_server::model3d::Look3d::of_view(
                 self.view3d.style,
-                self.view3d.outline,
+                self.view3d.outlines.get(self.view3d.look.kind),
                 camera,
                 points,
             )
@@ -989,9 +989,12 @@ impl OpenDrawApp {
                 ViewMode::Assembly => self.assembly_view.look = look,
                 _ => self.view3d.look = look,
             },
-            Command::SetOutline(outline) => match self.view {
-                ViewMode::Assembly => self.assembly_view.outline = outline,
-                _ => self.view3d.outline = outline,
+            Command::SetOutline(on) => match self.view {
+                ViewMode::Assembly => {
+                    let kind = self.assembly_view.look.kind;
+                    self.assembly_view.outlines.set(kind, on);
+                }
+                _ => self.view3d.outlines.set(self.view3d.look.kind, on),
             },
             Command::SetBackground3d(rgb) => match self.view {
                 ViewMode::Assembly => self.assembly_view.background = rgb,
@@ -1432,8 +1435,11 @@ impl OpenDrawApp {
                 _ => self.view3d.look,
             },
             outline_3d: match self.view {
-                ViewMode::Assembly => self.assembly_view.outline,
-                _ => self.view3d.outline,
+                ViewMode::Assembly => self
+                    .assembly_view
+                    .outlines
+                    .get(self.assembly_view.look.kind),
+                _ => self.view3d.outlines.get(self.view3d.look.kind),
             },
             can_save: match self.active_doc() {
                 Some(doc) if self.save_saves_assembly() => !doc.assembly.is_empty(),
@@ -2346,7 +2352,7 @@ fn apply_softcore_model(doc: &mut Document, model: three_d::Model3d) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ui::viewport3d::{OutlineChoice, ViewLook};
+    use crate::ui::viewport3d::{LookKind, OutlineMode, Outlines, ViewLook};
 
     /// eframe's storage holding one saved state, as `app.ron` would.
     struct SavedState(String);
@@ -2387,10 +2393,10 @@ mod tests {
                 .unwrap_or_else(|| panic!("{saved}: the saved state did not load"));
             assert_eq!(app.view3d.style, expected, "{saved}");
             assert!(app.view3d.numbers, "{saved}");
-            // Saved before the outline existed: it loads with the look's own lines (none in
+            // Saved before the outline existed: each look's checkbox as it is designed (off in
             // the standard look), as it was.
-            assert_eq!(app.view3d.outline, OutlineChoice::LookDefault, "{saved}");
-            assert_eq!(app.assembly_view.outline, OutlineChoice::LookDefault);
+            assert_eq!(app.view3d.outlines, Outlines::designed(), "{saved}");
+            assert_eq!(app.assembly_view.outlines, Outlines::designed());
             assert!(!app.show_properties, "{saved}");
             // Saved before the background could be picked: the look's own, dark, as it was.
             assert_eq!(app.view3d.background, None, "{saved}");
@@ -2443,26 +2449,33 @@ mod tests {
         assert_eq!(app.assembly_view.look, schematic, "not from the drawing");
     }
 
-    /// Each 3D style and outline setting, in the 3D view and the assembly view, is saved and
-    /// restored as chosen, the two views apart.
+    /// Each 3D style and each look's 輪郭線 checkbox, in the 3D view and the assembly view, is
+    /// saved and restored as chosen, the two views apart.
     #[test]
     fn the_3d_style_round_trips() {
         use crate::ui::viewport3d::Style3d;
+        let patterns = [
+            Outlines::designed(),
+            Outlines::from_fn(|kind| !kind.designed_outline()),
+            Outlines::from_fn(|_| true),
+            Outlines::from_fn(|_| false),
+        ];
         for style in Style3d::ALL {
-            for (i, outline) in OutlineChoice::ALL.into_iter().enumerate() {
-                let other = OutlineChoice::ALL[(i + 1) % OutlineChoice::ALL.len()];
+            for (i, outlines) in patterns.into_iter().enumerate() {
+                let other = patterns[(i + 1) % patterns.len()];
                 let mut storage = SavedState(String::new());
                 let mut app = OpenDrawApp::default();
                 app.view3d.style = style;
-                app.view3d.outline = outline;
+                app.view3d.outlines = outlines;
                 app.assembly_view.style = style;
-                app.assembly_view.outline = other;
+                app.assembly_view.outlines = other;
                 eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+                assert!(!storage.0.contains("outline_mode"), "{}", storage.0);
                 let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
                 assert_eq!(back.view3d.style, style);
-                assert_eq!(back.view3d.outline, outline);
+                assert_eq!(back.view3d.outlines, outlines);
                 assert_eq!(back.assembly_view.style, style);
-                assert_eq!(back.assembly_view.outline, other);
+                assert_eq!(back.assembly_view.outlines, other);
             }
         }
     }
@@ -2530,10 +2543,10 @@ mod tests {
     /// checkbox load as they were shown. The background was shown in the standard look only:
     /// a view in that look keeps it, a view in another look keeps showing the look's own. The
     /// checkbox rimmed the standard renderer and the schematic and nothing else; it loads as
-    /// the choice that draws the same in the look saved (see `OutlineChoice::from_checkbox`).
+    /// the checkboxes that draw the same in every look, as the list after it read it (see
+    /// `Outlines::saved`).
     #[test]
     fn settings_of_earlier_versions_load_as_they_were_shown() {
-        use crate::ui::viewport3d::LookKind;
         let load = |text: String| -> OpenDrawApp {
             let storage = SavedState(text);
             eframe::get_value(&storage, eframe::APP_KEY).unwrap_or_else(|| panic!("{}", storage.0))
@@ -2546,17 +2559,17 @@ mod tests {
                      assembly_view: (look: (kind: {kind:?}), outline: {on}))"
                 ));
                 let standard = kind == LookKind::Standard;
-                for (view, look, outline, background) in [
+                for (view, look, outlines, background) in [
                     (
                         "3D",
                         app.view3d.look,
-                        app.view3d.outline,
+                        app.view3d.outlines,
                         app.view3d.background,
                     ),
                     (
                         "assembly",
                         app.assembly_view.look,
-                        app.assembly_view.outline,
+                        app.assembly_view.outlines,
                         app.assembly_view.background,
                     ),
                 ] {
@@ -2567,17 +2580,19 @@ mod tests {
                         "{view} {kind:?}"
                     );
                     assert_eq!(
-                        outline,
-                        OutlineChoice::from_checkbox(on, kind),
+                        outlines,
+                        OutlineMode::from_checkbox(on, kind).outlines(),
                         "{view} {kind:?} {on}"
                     );
                 }
-                // Saved again, the earlier keys are gone and the choices stay.
+                // Saved again, the earlier keys are gone and the checkboxes stay.
                 let mut storage = SavedState(String::new());
                 eframe::set_value(&mut storage, eframe::APP_KEY, &app);
                 assert!(!storage.0.contains("background_3d"), "{}", storage.0);
+                assert!(!storage.0.contains("outline:"), "{}", storage.0);
                 let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
-                assert_eq!(back.view3d.outline, app.view3d.outline);
+                assert_eq!(back.view3d.outlines, app.view3d.outlines);
+                assert_eq!(back.assembly_view.outlines, app.assembly_view.outlines);
                 assert_eq!(back.view3d.background, app.view3d.background);
                 assert_eq!(back.assembly_view.background, app.assembly_view.background);
             }
@@ -2593,8 +2608,52 @@ mod tests {
         )
         .unwrap();
         assert_eq!(app.view3d.background, Some([1, 2, 3]));
-        assert_eq!(app.view3d.outline, OutlineChoice::On);
+        assert_eq!(app.view3d.outlines, Outlines::from_fn(|_| true));
         assert_eq!(app.assembly_view.background, None);
+        assert_eq!(app.assembly_view.outlines, Outlines::designed());
+    }
+
+    /// Settings saved by the version with the 輪郭線 list (one setting for every look: the
+    /// look's own lines, on or off) load as the checkboxes that draw the same in every look:
+    /// the look's own as each look's designed value, on and off as on and off. The list wins
+    /// over the older checkbox; saved again, only the checkboxes are written.
+    #[test]
+    fn settings_of_the_outline_list_load_as_they_were_shown() {
+        let load = |text: String| -> OpenDrawApp {
+            let storage = SavedState(text);
+            eframe::get_value(&storage, eframe::APP_KEY).unwrap_or_else(|| panic!("{}", storage.0))
+        };
+        for kind in LookKind::ALL {
+            for (mode, other) in [
+                (OutlineMode::LookDefault, OutlineMode::On),
+                (OutlineMode::On, OutlineMode::Off),
+                (OutlineMode::Off, OutlineMode::LookDefault),
+            ] {
+                let app = load(format!(
+                    "(view3d: (look: (kind: {kind:?}), outline_mode: {mode:?}), \
+                     assembly_view: (look: (kind: {kind:?}), outline_mode: {other:?}, \
+                     outline: true))"
+                ));
+                assert_eq!(app.view3d.outlines, mode.outlines(), "{kind:?} {mode:?}");
+                assert_eq!(app.assembly_view.outlines, other.outlines());
+                // The look shown draws what it drew.
+                assert_eq!(app.view3d.outlines.get(kind), mode.draws(kind));
+                let mut storage = SavedState(String::new());
+                eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+                assert!(!storage.0.contains("outline_mode"), "{}", storage.0);
+                let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+                assert_eq!(back.view3d.outlines, app.view3d.outlines);
+                assert_eq!(back.assembly_view.outlines, app.assembly_view.outlines);
+            }
+        }
+        // The same in JSON.
+        let app: OpenDrawApp = serde_json::from_str(
+            r#"{"view3d": {"look": {"kind": "Paper"}, "outline_mode": "Off"},
+                "assembly_view": {"outline_mode": "LookDefault"}}"#,
+        )
+        .unwrap();
+        assert_eq!(app.view3d.outlines, Outlines::from_fn(|_| false));
+        assert_eq!(app.assembly_view.outlines, Outlines::designed());
     }
 
     #[test]
@@ -2964,7 +3023,7 @@ mod tests {
         app.remember(Path::new("x.cdxml"));
         app.show_properties = false;
         app.view3d.background = Some([0xFA, 0xF0, 0xE6]);
-        app.assembly_view.outline = OutlineChoice::Off;
+        app.assembly_view.outlines.set(LookKind::Paper, false);
         app.new_document();
 
         let json = serde_json::to_string(&app).expect("serialize");
@@ -2973,7 +3032,8 @@ mod tests {
         assert_eq!(restored.recent, vec![PathBuf::from("x.cdxml")]);
         assert!(!restored.show_properties);
         assert_eq!(restored.view3d.background, Some([0xFA, 0xF0, 0xE6]));
-        assert_eq!(restored.assembly_view.outline, OutlineChoice::Off);
+        assert!(!restored.assembly_view.outlines.get(LookKind::Paper));
+        assert_eq!(restored.view3d.outlines, Outlines::designed());
         assert!(restored.docs.is_empty(), "documents are not persisted");
     }
 
@@ -4388,29 +4448,25 @@ mod tests {
         assert_eq!(app.view3d.style, Style3d::Wireframe);
     }
 
-    /// The 3D and assembly toolbars' 輪郭線 list sets the lines of what the view shows (the
-    /// other view's stay as they were), as the assembly panel's does, in every look; it is
+    /// The 3D and assembly toolbars' 輪郭線 checkbox sets the lines of the look the view shows
+    /// (the other looks' and the other view's stay as they were), as the assembly panel's
+    /// does, in every look; each look comes back with its own, at first as designed. It is
     /// greyed out only in the standard look's wireframe, which draws no atoms to outline.
     #[test]
-    fn the_toolbar_s_outline_follows_the_view_and_the_style() {
-        use crate::ui::viewport3d::{LookKind, Style3d};
+    fn the_toolbar_s_outline_follows_the_view_the_look_and_the_style() {
+        use crate::ui::viewport3d::Style3d;
+        use egui::accesskit::Toggled;
 
         let ctx = egui::Context::default();
         let mut app = app_with_one_untitled();
         let mut h = ui::appearance::tests::Harness::new();
         let mut bars = Bars::default();
         let outline = t!("three_d.view.outline");
-        fn pick(
-            h: &mut ui::appearance::tests::Harness,
-            show: &mut dyn FnMut(&mut egui::Ui),
-            from: OutlineChoice,
-            to: OutlineChoice,
-        ) {
-            assert!(h.value_enabled(from.label()));
-            let at = h.value_pos(from.label());
-            h.click_at(at, egui::PointerButton::Primary, &mut *show);
-            h.click(to.label(), show);
-        }
+        let toggled = |on: bool| Some(if on { Toggled::True } else { Toggled::False });
+        let with = |kind| ViewLook {
+            kind,
+            ..ViewLook::STANDARD
+        };
 
         app.view = ViewMode::TwoD;
         on_toolbar(&mut h, &mut app, &mut bars, |_, _| {});
@@ -4418,58 +4474,82 @@ mod tests {
 
         app.view = ViewMode::ThreeD;
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
-            assert!(h.labels().iter().any(|l| l == outline));
-            pick(h, show, OutlineChoice::LookDefault, OutlineChoice::On);
+            assert_eq!(h.toggled(outline), toggled(false), "the standard look's");
+            h.click(outline, show);
         });
-        assert_eq!(app.view3d.outline, OutlineChoice::On);
-        assert_eq!(app.assembly_view.outline, OutlineChoice::LookDefault);
+        assert!(app.view3d.outlines.get(LookKind::Standard));
+        assert_eq!(app.assembly_view.outlines, Outlines::designed());
 
         app.view = ViewMode::Assembly;
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
-            pick(h, show, OutlineChoice::LookDefault, OutlineChoice::Off);
+            assert_eq!(h.toggled(outline), toggled(false));
+            h.click(outline, show);
         });
-        assert_eq!(app.assembly_view.outline, OutlineChoice::Off);
-        assert_eq!(app.view3d.outline, OutlineChoice::On, "the 3D view's stays");
+        assert!(app.assembly_view.outlines.get(LookKind::Standard));
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert_eq!(h.toggled(outline), toggled(true));
+            h.click(outline, show);
+        });
+        assert!(!app.assembly_view.outlines.get(LookKind::Standard));
+        assert!(
+            app.view3d.outlines.get(LookKind::Standard),
+            "the 3D view's stays"
+        );
+
+        // Each look shows its own checkbox, as designed until changed, and keeps it.
+        app.view = ViewMode::ThreeD;
+        for kind in LookKind::ALL {
+            app.run(&ctx, Command::SetLook3d(with(kind)));
+            let before = app.view3d.outlines.get(kind);
+            assert_eq!(
+                before,
+                kind == LookKind::Standard || kind.designed_outline(),
+                "{kind:?}"
+            );
+            on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+                assert_eq!(h.toggled(outline), toggled(before), "{kind:?}");
+                h.click(outline, show);
+            });
+            assert_eq!(app.view3d.outlines.get(kind), !before, "{kind:?}");
+        }
+        assert_eq!(
+            app.view3d.outlines,
+            Outlines::from_fn(|kind| kind != LookKind::Standard && !kind.designed_outline())
+        );
+        assert_eq!(app.assembly_view.outlines, Outlines::designed());
+        for kind in LookKind::ALL {
+            app.run(&ctx, Command::SetLook3d(with(kind)));
+            let kept = app.view3d.outlines.get(kind);
+            on_toolbar(&mut h, &mut app, &mut bars, |h, _| {
+                assert_eq!(h.toggled(outline), toggled(kept), "{kind:?} kept");
+            });
+        }
 
         // Offered in every look and style but the standard look's wireframe.
         for view in [ViewMode::ThreeD, ViewMode::Assembly] {
             app.view = view;
             for kind in LookKind::ALL {
                 for style in Style3d::ALL {
-                    app.run(
-                        &ctx,
-                        Command::SetLook3d(ViewLook {
-                            kind,
-                            ..ViewLook::STANDARD
-                        }),
-                    );
+                    app.run(&ctx, Command::SetLook3d(with(kind)));
                     app.run(&ctx, Command::SetStyle3d(style));
-                    let shown = match view {
-                        ViewMode::Assembly => app.assembly_view.outline,
-                        _ => app.view3d.outline,
-                    };
-                    let before = (app.view3d.outline, app.assembly_view.outline);
+                    let before = (app.view3d.outlines, app.assembly_view.outlines);
                     let offered = !(kind == LookKind::Standard && style == Style3d::Wireframe);
                     on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
-                        assert_eq!(
-                            h.value_enabled(shown.label()),
-                            offered,
-                            "{view:?} {kind:?} {style:?}"
-                        );
+                        assert_eq!(h.enabled(outline), offered, "{view:?} {kind:?} {style:?}");
                         if !offered {
-                            let at = h.value_pos(shown.label());
-                            h.click_at(at, egui::PointerButton::Primary, &mut *show);
+                            h.click(outline, show);
                         }
                     });
-                    assert_eq!((app.view3d.outline, app.assembly_view.outline), before);
+                    assert_eq!((app.view3d.outlines, app.assembly_view.outlines), before);
                 }
             }
         }
         // The command does nothing to the drawing's view.
         app.view = ViewMode::TwoD;
-        let before = (app.view3d.outline, app.assembly_view.outline);
-        app.run(&ctx, Command::SetOutline(OutlineChoice::LookDefault));
-        assert_eq!((app.view3d.outline, app.assembly_view.outline), before);
+        let before = (app.view3d.outlines, app.assembly_view.outlines);
+        app.run(&ctx, Command::SetOutline(true));
+        app.run(&ctx, Command::SetOutline(false));
+        assert_eq!((app.view3d.outlines, app.assembly_view.outlines), before);
     }
 
     /// The 3D view's copy is drawn and embedded with the look on screen: its style and its
@@ -4479,17 +4559,21 @@ mod tests {
         use crate::ui::viewport3d::Style3d;
         let mut app = app_with_one_untitled();
         app.view = ViewMode::ThreeD;
-        for (style, outline) in [
-            (Style3d::Spheres, OutlineChoice::On),
-            (Style3d::BallAndStick, OutlineChoice::Off),
-            (Style3d::Wireframe, OutlineChoice::LookDefault),
+        for (style, kind, outline) in [
+            (Style3d::Spheres, LookKind::Standard, true),
+            (Style3d::BallAndStick, LookKind::Standard, false),
+            (Style3d::Wireframe, LookKind::Paper, false),
+            (Style3d::BallAndStick, LookKind::Porcelain, true),
         ] {
             app.view3d.style = style;
-            app.view3d.outline = outline;
-            app.assembly_view.outline = OutlineChoice::On;
+            app.view3d.look.kind = kind;
+            // The checkbox of the look shown, not another look's nor the assembly view's.
+            app.view3d.outlines = Outlines::from_fn(|k| (k == kind) == outline);
+            app.assembly_view.outlines = Outlines::from_fn(|_| !outline);
             let look = app.shown_look_3d();
             assert_eq!((look.style, look.outline), (style, outline));
         }
+        app.view3d.look.kind = LookKind::Standard;
         // And its look, and whether its background is light (the standard colours follow it).
         let sketch = crate::ui::viewport3d::ViewLook {
             kind: crate::ui::viewport3d::LookKind::Sketch,
