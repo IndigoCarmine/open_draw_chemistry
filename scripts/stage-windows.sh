@@ -9,6 +9,8 @@
 #   open_draw_chemistry.exe
 #   msvcp140.dll, vcruntime140.dll,     the Visual C++ runtime, app-local (see below)
 #   vcruntime140_1.dll
+#   LICENSE                             the app's license (AGPL-3.0-or-later)
+#   THIRD-PARTY-LICENSES.txt            the notices the licenses of its dependencies require
 #
 # The Visual C++ runtime: the app is built with /MD, so it loads VCRUNTIME140 (and, for any
 # C++ code linked in, MSVCP140/VCRUNTIME140_1), which a clean Windows does not have. Microsoft
@@ -48,4 +50,5 @@ cp "$exe" "$dest/"
 for dll in msvcp140.dll vcruntime140.dll vcruntime140_1.dll; do
   cp "$VCRUNTIME_DIR/$dll" "$dest/"
 done
+cp "$root/LICENSE" "$root/THIRD-PARTY-LICENSES.txt" "$dest/"
 echo "Staged the Windows app in $dest (Visual C++ runtime from $VCRUNTIME_DIR)"

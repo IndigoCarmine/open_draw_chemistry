@@ -94,6 +94,9 @@ discard = "No guardar"
 
 [dialog.about]
 title = "Acerca de"
+version = "Versión {version}"
+license = "Licencia: {license}"
+third_party = "Licencias de terceros"
 
 [ole.embed]
 load_failed = "No se pudo leer el objeto incrustado: {error}"

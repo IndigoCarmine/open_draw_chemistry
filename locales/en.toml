@@ -144,6 +144,12 @@ discard = "Don't save"
 [dialog.about]
 # Title of the About window (Help menu).
 title = "About"
+# Under the app's name. {version} is like "1.0.0".
+version = "Version {version}"
+# {license} is the SPDX identifier, "AGPL-3.0-or-later".
+license = "License: {license}"
+# Button, and the title of the window it opens: the licenses of the libraries the app is built with.
+third_party = "Third-party licenses"
 
 [update]
 # In the status bar, as the browser opens. {error} says what went wrong.

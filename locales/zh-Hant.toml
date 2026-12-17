@@ -101,6 +101,9 @@ discard = "不要儲存"
 
 [dialog.about]
 title = "關於"
+version = "版本 {version}"
+license = "授權條款：{license}"
+third_party = "第三方授權條款"
 
 [ole.embed]
 load_failed = "無法讀取內嵌物件：{error}"
