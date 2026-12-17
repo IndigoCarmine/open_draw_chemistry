@@ -270,6 +270,7 @@ missing_part = "{part} fehlt in der Datei"
 bad_part = "{part} in der Datei kann nicht gelesen werden ({detail})"
 too_large = "{part} in der Datei ist zu groß zum Lesen"
 saved_without_generating_3d = ". Das 3D-Modell, das gerade erzeugt wird, ist nicht in der Datei: Speichern Sie erneut, wenn es fertig ist"
+saved_before_generating_3d = ". Das 3D-Modell ist so gespeichert, wie es vor der laufenden Erzeugung war"
 saved_before_optimizing_3d = ". Das 3D-Modell ist so gespeichert, wie es vor der laufenden Optimierung war"
 model3d_mismatch = "die Atome des 3D-Modells stimmen nicht mit seiner Molfile überein"
 model3d_bad_atom = "eine Einschränkung oder das fixierte Atom verweist auf ein Atom, das das 3D-Modell nicht hat"
@@ -758,6 +759,8 @@ start_failed = "Start fehlgeschlagen: {error}"
 generated = { one = "3D-Modell erzeugt ({formula}, {n} Atom)", other = "3D-Modell erzeugt ({formula}, {n} Atome)" }
 optimized = "Struktur optimiert (E = {energy} {unit})"
 undo_optimize = "Strukturoptimierung"
+undo_generate = "Neu aus 2D erzeugen"
+regenerate_failed = "{error} (das 3D-Modell bleibt unverändert)"
 fell_back = "{requested} hat keine Parameter für ein Atom dieser Struktur (etwa ein Metall), daher wurde {used} verwendet"
 
 [three_d.molfile]

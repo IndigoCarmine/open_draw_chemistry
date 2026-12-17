@@ -5,15 +5,17 @@
 //! into both [`Model3d::atoms`] and [`Model3d::molfile`] (see [`set_coords`]), so optimising
 //! and exporting start from what is on screen. The arithmetic is in [`super::geom`].
 //!
-//! Deleting atoms ([`delete_atoms`]) is the one edit that changes the structure: its history
-//! step holds the whole model, and what named atoms by index (the picks, the fixed atom, the
-//! restraints) is renumbered or let go.
+//! Deleting atoms ([`delete_atoms`]) changes the structure: its history step holds the whole
+//! model, and what named atoms by index (the picks, the fixed atom, the restraints) is
+//! renumbered or let go. Generating the model again from the drawing ([`Edit3d::replace`])
+//! does too, and its step also holds where the model it replaced came from ([`Origin`]).
 
 use std::collections::BTreeSet;
 use std::fmt;
 
 use super::Model3d;
 use super::geom::{self, Graph, Vec3};
+use super::job::Origin;
 
 /// The most atoms any edit needs: four, for a dihedral.
 pub const MAX_PICKED: usize = 4;
@@ -243,6 +245,10 @@ struct Structure {
     anchor: Option<usize>,
     constraints: Vec<Constraint>,
     torsion_terms: Vec<PeriodicTorsion>,
+    /// Where the model came from, for a step that replaced it by one generated again (see
+    /// [`Edit3d::replace`]); `None` for a step that kept it (deleting atoms), so undoing that
+    /// leaves the origin as it is now.
+    origin: Option<Origin>,
 }
 
 /// The editing state of one document's 3D model.
@@ -276,6 +282,9 @@ pub struct Edit3d {
     pub energy_stale: bool,
     /// The outcome of the last edit for the panel: the message, and whether it is a problem.
     pub report: Option<(String, bool)>,
+    /// Where the model came from: kept here, beside the history, so undoing a regeneration
+    /// brings back the old model's origin with it.
+    pub(super) origin: Origin,
 }
 
 impl Default for Edit3d {
@@ -294,21 +303,25 @@ impl Default for Edit3d {
             revision: 0,
             energy_stale: false,
             report: None,
+            origin: Origin::default(),
         }
     }
 }
 
 impl Edit3d {
     /// Forget everything tied to the old model (indices would point into a different
-    /// structure), keeping the user's preferences.
+    /// structure), keeping the user's preferences and where the model came from (the job sets
+    /// that, see [`Origin`]).
     pub fn reset(&mut self) {
         let (use_constraints, lock_on_set) = (self.use_constraints, self.lock_on_set);
         let use_torsion_terms = self.use_torsion_terms;
+        let origin = std::mem::take(&mut self.origin);
         *self = Self {
             use_constraints,
             lock_on_set,
             use_torsion_terms,
             revision: self.revision + 1,
+            origin,
             ..Self::default()
         };
     }
@@ -426,7 +439,7 @@ impl Edit3d {
         map: &[Option<usize>],
         label: &str,
     ) {
-        let step = self.structural_snapshot(model, label);
+        let step = self.structural_snapshot(model, label, false);
         self.push_undo(step);
         self.redo.clear();
         *model = next;
@@ -448,17 +461,46 @@ impl Edit3d {
         self.revision += 1;
     }
 
+    /// Replace `model` by `next`, a model generated again from the drawing (its atoms need
+    /// not be the old ones), as one undoable step called `label`: undoing it brings back the
+    /// old model as it was, with its picks, fixed atom, restraints, dihedral interactions and
+    /// [`Origin`]. Those name the old model's atoms by index, so the new model starts without
+    /// them; `origin` is where it came from.
+    pub(super) fn replace(
+        &mut self,
+        model: &mut Model3d,
+        next: Model3d,
+        origin: Origin,
+        label: &str,
+    ) {
+        let step = self.structural_snapshot(model, label, true);
+        self.push_undo(step);
+        self.redo.clear();
+        *model = next;
+        self.picked.clear();
+        self.selected.clear();
+        self.anchor = None;
+        self.constraints.clear();
+        self.torsion_terms.clear();
+        self.origin = origin;
+        self.energy_stale = false;
+        self.report = None;
+        self.revision += 1;
+    }
+
     /// The state now, as the other side of `step` in the history: with the whole structure
-    /// when `step` replaces it.
+    /// when `step` replaces it, and the model's origin when `step` brings back another.
     fn counterpart(&self, model: &Model3d, step: &Snapshot) -> Snapshot {
-        if step.structure.is_some() {
-            self.structural_snapshot(model, &step.label)
-        } else {
-            snapshot(model, &step.label, self.energy_stale)
+        match &step.structure {
+            Some(structure) => {
+                self.structural_snapshot(model, &step.label, structure.origin.is_some())
+            }
+            None => snapshot(model, &step.label, self.energy_stale),
         }
     }
 
-    fn structural_snapshot(&self, model: &Model3d, label: &str) -> Snapshot {
+    /// The state now with the whole structure, and the model's origin when `with_origin`.
+    fn structural_snapshot(&self, model: &Model3d, label: &str, with_origin: bool) -> Snapshot {
         Snapshot {
             structure: Some(Box::new(Structure {
                 model: model.clone(),
@@ -467,6 +509,7 @@ impl Edit3d {
                 anchor: self.anchor,
                 constraints: self.constraints.clone(),
                 torsion_terms: self.torsion_terms.clone(),
+                origin: with_origin.then(|| self.origin.clone()),
             })),
             ..snapshot(model, label, self.energy_stale)
         }
@@ -521,6 +564,9 @@ impl Edit3d {
                 self.anchor = structure.anchor;
                 self.constraints = structure.constraints;
                 self.torsion_terms = structure.torsion_terms;
+                if let Some(origin) = structure.origin {
+                    self.origin = origin;
+                }
             }
             None => set_coords(model, &step.coords),
         }

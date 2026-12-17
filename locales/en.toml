@@ -423,6 +423,8 @@ bad_part = "{part} in the file cannot be read ({detail})"
 too_large = "{part} in the file is too large to read"
 # Appended to “Saved {name}” when an .odchem file was saved while its 3D model was being generated
 saved_without_generating_3d = ". The 3D model being generated is not in the file: save again once it is done"
+# Appended to “Saved {name}” when an .odchem file was saved while its 3D model was being generated again: the previous model is in the file
+saved_before_generating_3d = ". The 3D model is saved as it was before the generation now running"
 # Appended to “Saved {name}” when an .odchem file was saved while its 3D model was being optimized
 saved_before_optimizing_3d = ". The 3D model is saved as it was before the optimization now running"
 # The {detail} of bad_part when the 3D model's two parts in the file do not agree
@@ -1095,6 +1097,10 @@ generated = { one = "Generated the 3D model ({formula}, {n} atom)", other = "Gen
 optimized = "Optimized the structure (E = {energy} {unit})"
 # Name of the step in the undo history.
 undo_optimize = "Structure optimization"
+# Name of the step in the undo history: the 3D model replaced by one generated again from the drawing.
+undo_generate = "Regenerate from 2D"
+# Status bar and 3D panel, when generating the model again failed and the existing model was kept. {error} says why.
+regenerate_failed = "{error} (the 3D model is kept as it was)"
 # {requested} and {used} are force field names (MMFF94, UFF).
 fell_back = "{requested} has no parameters for an atom of this structure (a metal, say), so {used} was used"
 
