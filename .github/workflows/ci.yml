@@ -5,6 +5,8 @@ on:
     branches: [master]
   pull_request:
   workflow_dispatch:
+  # The release workflow runs these checks too, and publishes only if they pass.
+  workflow_call:
 
 env:
   CARGO_TERM_COLOR: always
@@ -35,7 +37,7 @@ jobs:
             libgtk-3-dev libssl-dev
 
       - run: cargo fmt --all --check
-      - run: cargo clippy --all-targets -- -D warnings
+      - run: cargo clippy --locked --all-targets -- -D warnings
       - run: bash scripts/test-update-key-scripts.sh
 
       # THIRD-PARTY-LICENSES.txt must list what Cargo.lock builds in; a dependency under a
@@ -72,5 +74,5 @@ jobs:
             libxkbcommon-dev libwayland-dev libegl1-mesa-dev \
             libgtk-3-dev libssl-dev
 
-      - run: cargo test --all-targets
-      - run: cargo build --release
+      - run: cargo test --locked --all-targets
+      - run: cargo build --locked --release
