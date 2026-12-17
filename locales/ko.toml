@@ -101,6 +101,9 @@ discard = "저장 안 함"
 
 [dialog.about]
 title = "정보"
+version = "버전 {version}"
+license = "라이선스: {license}"
+third_party = "타사 라이선스"
 
 [ole.embed]
 load_failed = "포함된 개체를 읽을 수 없습니다: {error}"

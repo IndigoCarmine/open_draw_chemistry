@@ -91,6 +91,9 @@ discard = "Не сохранять"
 
 [dialog.about]
 title = "О программе"
+version = "Версия {version}"
+license = "Лицензия: {license}"
+third_party = "Сторонние лицензии"
 
 [ole.embed]
 load_failed = "Не удалось прочитать внедрённый объект: {error}"

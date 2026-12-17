@@ -194,4 +194,7 @@ assets = [
     ["target/deb-root/usr/bin/open_draw_chemistry", "usr/bin/", "755"],
     ["installer/linux/open-draw-chemistry.desktop", "usr/share/applications/", "644"],
     ["resources/icon.png", "usr/share/icons/hicolor/512x512/apps/open-draw-chemistry.png", "644"],
+    # The notices the licenses of the app's dependencies require (`license-file` above is the
+    # app's own, which cargo-deb installs as the package's copyright file).
+    ["target/deb-root/usr/share/doc/open-draw-chemistry/THIRD-PARTY-LICENSES.txt", "usr/share/doc/open-draw-chemistry/", "644"],
 ]
