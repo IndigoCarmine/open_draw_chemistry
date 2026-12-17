@@ -18,7 +18,7 @@ accepted = [
     # egui's built-in fonts.
     "OFL-1.1",
     "Ubuntu-font-1.0",
-    # The app itself; the template leaves its own license out of the notices.
+    # The app itself; scripts/third-party-licenses.py leaves its own license out of the notices.
     "AGPL-3.0-or-later",
 ]
 # Every platform released, so that each one's dependencies (windows, objc2, wayland...) are listed.

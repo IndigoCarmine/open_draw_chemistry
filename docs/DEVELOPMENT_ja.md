@@ -112,7 +112,7 @@ Release が公開されるのは、タグを付けたコミットで CI のチ�
 
 `THIRD-PARTY-LICENSES.txt` には、アプリに組み込まれているすべてのクレートのライセンスと著作権表示が入っています。MIT・BSD・Apache-2.0 など大半のライセンスは、バイナリとともにこれを配布することを求めています。どのパッケージにも `LICENSE` と並べて同梱し（Windows はアプリのフォルダ、macOS は .app の `Contents/Resources`、Linux は `/usr/share/doc/open-draw-chemistry`）、バージョン情報ウィンドウでも表示します（バイナリに埋め込み）。
 
-このファイルは [cargo-about](https://github.com/EmbarkStudios/cargo-about) が `Cargo.lock` から作ります。依存関係を変えたら作り直してください。
+このファイルは [cargo-about](https://github.com/EmbarkStudios/cargo-about) が `Cargo.lock` から作り、`scripts/third-party-licenses.py`（Python 3 が必要）がどの OS でも同じ内容に整えます。依存関係を変えたら作り直してください。
 
 ```bash
 cargo install cargo-about --locked --features cli --version 0.9.3
