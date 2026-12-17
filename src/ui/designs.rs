@@ -1,31 +1,38 @@
-//! デザイン: the designs of chembuider-rs ([`DESIGNS`]), offered as a grid of small pictures of
-//! one structure drawn in each, for slides and graphical abstracts. A click gives the
-//! structures the selection touches (every structure with nothing selected) that design, as
-//! one undo step ([`Command::ApplyDesign`]).
+//! デザイン: chembuider-rs's designs for slides and graphical abstracts, each offered as a
+//! grid of small pictures of one structure drawn in it:
 //!
-//! The pictures are drawn as the fragment palette's are ([`super::fragments::thumbnail_scene`])
-//! and the canvas paints a structure, so each shows the design as it will look. Their names
-//! are the designs' own, in English, in every language: they name a style, as a font's name
-//! does.
+//! - the preset designs ([`PRESETS`]): a line style and a colour style together, with a width
+//!   and a label face ([`Command::ApplyDesign`]);
+//! - in its 線のスタイル submenu, the line styles alone ([`LineStyle`]): how the lines are
+//!   drawn, the colours and widths left as they are ([`Command::ApplyLineStyle`]);
+//! - in its 配色 submenu, the colour styles alone ([`COLOR_STYLES`]): the colours, the line
+//!   styles and widths left as they are ([`Command::ApplyColorStyle`]).
+//!
+//! A click gives the structures the selection touches (every structure with nothing selected)
+//! what was clicked, as one undo step. The pictures are drawn as the fragment palette's are
+//! ([`super::fragments::thumbnail_scene`]) and the canvas paints a structure, so each shows
+//! what it will look like. Their names are chembuider-rs's own, in English, in every language:
+//! they name a style, as a font's name does.
 
 use std::collections::HashSet;
 use std::sync::OnceLock;
 
 use chembuider_rs::config::StyleConfig;
-use chembuider_rs::molecule::design::{DESIGNS, Design};
-use chembuider_rs::molecule::{BondOrder, Molecule};
+use chembuider_rs::molecule::design::{COLOR_STYLES, ColorStyle, PRESETS};
+use chembuider_rs::molecule::{BondOrder, LineStyle, Molecule};
 use chembuider_rs::render::{DisplayList, RenderOpts};
 use egui::{Color32, Rect, Sense, vec2};
 
 use super::Command;
-use super::appearance::Selection;
+use super::appearance::{Selection, submenu};
 
-/// The size of one design's picture.
+/// The size of one picture.
 const PICTURE: egui::Vec2 = vec2(118.0, 92.0);
-/// How many designs a row of the grid holds.
+/// How many pictures a row of a grid holds.
 const COLUMNS: usize = 5;
 
-/// What the デザイン submenu shows: what a design applies to, then the designs.
+/// What the デザイン submenu shows: what a design applies to, the line style and colour style
+/// submenus, then the preset designs.
 pub fn items(ui: &mut egui::Ui, selection: Option<Selection>, out: &mut Vec<Command>) {
     let applies = match selection {
         Some(s) if s.everything => Some(t!("format.design_scope_all")),
@@ -35,31 +42,89 @@ pub fn items(ui: &mut egui::Ui, selection: Option<Selection>, out: &mut Vec<Comm
     ui.weak(applies.unwrap_or(t!("format.shadow_scope_none")));
     ui.weak(t!("format.design_hint"));
     ui.add_enabled_ui(applies.is_some(), |ui| {
-        egui::Grid::new("designs")
-            .spacing(vec2(6.0, 6.0))
-            .show(ui, |ui| {
-                for (i, design) in DESIGNS.iter().enumerate() {
-                    if tile(ui, design).clicked() {
-                        out.push(Command::ApplyDesign(design.id));
-                        ui.close();
-                    }
-                    if (i + 1) % COLUMNS == 0 {
-                        ui.end_row();
-                    }
-                }
-            });
+        submenu(ui, t!("format.line_style"), |ui| {
+            ui.weak(t!("format.line_style_hint"));
+            grid(
+                ui,
+                "line_styles",
+                LineStyle::ALL.iter(),
+                |ui, &style| {
+                    tile(ui, style.title(), |ui, rect| {
+                        picture(ui, rect, |mol, atoms| line_style_sample(style, mol, atoms))
+                    })
+                    .clicked()
+                    .then_some(Command::ApplyLineStyle(style))
+                },
+                out,
+            );
+        });
+        submenu(ui, t!("format.color_style"), |ui| {
+            ui.weak(t!("format.color_style_hint"));
+            grid(
+                ui,
+                "color_styles",
+                COLOR_STYLES.iter(),
+                |ui, &style| {
+                    tile(ui, style.name, |ui, rect| {
+                        picture(ui, rect, |mol, atoms| color_style_sample(style, mol, atoms))
+                    })
+                    .clicked()
+                    .then_some(Command::ApplyColorStyle(style.id))
+                },
+                out,
+            );
+        });
+        ui.separator();
+        grid(
+            ui,
+            "designs",
+            PRESETS.iter(),
+            |ui, design| {
+                let caption = format!("{:02} {}", design.number, design.name);
+                tile(ui, &caption, |ui, rect| {
+                    picture(ui, rect, |mol, atoms| {
+                        design.apply(mol, atoms, true);
+                    })
+                })
+                .clicked()
+                .then_some(Command::ApplyDesign(design.id))
+            },
+            out,
+        );
     });
 }
 
-/// One design: its picture over its number and name, as a button.
-fn tile(ui: &mut egui::Ui, design: &Design) -> egui::Response {
-    let caption = format!("{:02} {}", design.number, design.name);
+/// `items` as a grid of [`COLUMNS`] a row, each drawn by `cell`, whose command (when it was
+/// clicked) goes into `out` and closes the menu.
+fn grid<'a, T: 'a>(
+    ui: &mut egui::Ui,
+    id: &str,
+    items: impl Iterator<Item = &'a T>,
+    mut cell: impl FnMut(&mut egui::Ui, &'a T) -> Option<Command>,
+    out: &mut Vec<Command>,
+) {
+    egui::Grid::new(id).spacing(vec2(6.0, 6.0)).show(ui, |ui| {
+        for (i, item) in items.enumerate() {
+            if let Some(command) = cell(ui, item) {
+                out.push(command);
+                ui.close();
+            }
+            if (i + 1) % COLUMNS == 0 {
+                ui.end_row();
+            }
+        }
+    });
+}
+
+/// One choice: its picture (drawn by `draw` in the picture's rect) over its caption, as a
+/// button.
+fn tile(ui: &mut egui::Ui, caption: &str, draw: impl FnOnce(&egui::Ui, Rect)) -> egui::Response {
     let height = PICTURE.y + ui.text_style_height(&egui::TextStyle::Small) + 6.0;
     let (rect, response) = ui.allocate_exact_size(vec2(PICTURE.x, height), Sense::click());
     if ui.is_rect_visible(rect) {
         let visuals = ui.style().interact(&response);
         let picture = Rect::from_min_size(rect.min, PICTURE);
-        picture_of(ui, picture, design);
+        draw(ui, picture);
         let stroke = if response.hovered() {
             visuals.bg_stroke
         } else {
@@ -75,22 +140,43 @@ fn tile(ui: &mut egui::Ui, design: &Design) -> egui::Response {
             visuals.text_color(),
         );
     }
-    response.on_hover_text(design.name)
+    response.on_hover_text(caption)
 }
 
-/// [`sample`] in `design`, drawn in `rect` on white.
-fn picture_of(ui: &egui::Ui, rect: Rect, design: &Design) {
+/// [`sample`] formatted by `format` (given all its atoms), drawn in `rect` on white.
+fn picture(ui: &egui::Ui, rect: Rect, format: impl FnOnce(&mut Molecule, &HashSet<u32>)) {
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 4.0, Color32::WHITE);
     let mut mol = sample().clone();
     let atoms: HashSet<u32> = mol.atoms.iter().map(|a| a.id).collect();
-    design.apply(&mut mol, &atoms, true);
+    format(&mut mol, &atoms);
     let style = StyleConfig::default();
     let Some((_, scene)) = super::fragments::thumbnail_scene(&mol, rect, &style, &painter) else {
         return;
     };
     let list = DisplayList::from_scene(&scene, &RenderOpts::default());
     chembuider_rs::render::egui::paint(&painter, &list, |_| None);
+}
+
+/// How a line style is shown on its own: in black, as wide as the first preset in it draws
+/// (a brush or a crayon needs a broader line than ChemDraw's to show).
+fn line_style_sample(style: LineStyle, mol: &mut Molecule, atoms: &HashSet<u32>) {
+    let width = PRESETS
+        .iter()
+        .find(|p| p.line == style)
+        .map_or(1.0, |p| p.width);
+    style.apply(mol, atoms);
+    for bond in &mut mol.bonds {
+        bond.width = Some(width);
+    }
+}
+
+/// How a colour style is shown on its own: on plain lines a little heavier than ChemDraw's.
+fn color_style_sample(style: &ColorStyle, mol: &mut Molecule, atoms: &HashSet<u32>) {
+    style.apply(mol, atoms);
+    for bond in &mut mol.bonds {
+        bond.width = Some(0.9);
+    }
 }
 
 /// The structure the designs are shown on: caffeine, two rings with N and O labels, double
@@ -161,7 +247,7 @@ mod tests {
     use super::*;
     use crate::ui::appearance;
     use chembuider_rs::ChemStructEditor;
-    use chembuider_rs::molecule::StrokeLook;
+    use chembuider_rs::molecule::LineStyle;
 
     #[test]
     fn the_sample_is_caffeine() {
@@ -194,7 +280,7 @@ mod tests {
                 .molecule
                 .bonds
                 .iter()
-                .all(|b| b.look == StrokeLook::Chalk)
+                .all(|b| b.line_style == LineStyle::Chalk)
         );
         assert_eq!(
             appearance::run(&mut editor, &command),
@@ -206,13 +292,60 @@ mod tests {
                 .molecule
                 .bonds
                 .iter()
-                .all(|b| b.look == StrokeLook::Plain)
+                .all(|b| b.line_style == LineStyle::Plain)
         );
         let unknown = appearance::run(&mut editor, &Command::ApplyDesign("no_such_design"));
         assert_eq!(unknown, Some(t!("format.status.design_unchanged")));
     }
 
-    /// Every design's picture is drawn without a panic, in a menu as it opens.
+    /// A line style and a colour style each apply on their own, as one undo step, and say so.
+    #[test]
+    fn line_style_and_colour_style_commands_apply_on_their_own() {
+        let mut editor = ChemStructEditor::default();
+        appearance::tests::phenol(&mut editor);
+        let line = Command::ApplyLineStyle(LineStyle::Pencil);
+        assert_eq!(
+            appearance::run(&mut editor, &line),
+            Some(t!("format.status.line_style_applied"))
+        );
+        assert!(
+            editor
+                .molecule
+                .bonds
+                .iter()
+                .all(|b| b.line_style == LineStyle::Pencil && b.color.is_none())
+        );
+        assert_eq!(
+            appearance::run(&mut editor, &line),
+            Some(t!("format.status.style_unchanged"))
+        );
+
+        let colour = Command::ApplyColorStyle("navy");
+        assert_eq!(
+            appearance::run(&mut editor, &colour),
+            Some(t!("format.status.color_style_applied"))
+        );
+        let navy = ColorStyle::by_id("navy").unwrap();
+        assert!(
+            editor
+                .molecule
+                .bonds
+                .iter()
+                .all(|b| b.line_style == LineStyle::Pencil && b.color == Some(navy.ink))
+        );
+        editor.undo();
+        assert!(
+            editor
+                .molecule
+                .bonds
+                .iter()
+                .all(|b| b.line_style == LineStyle::Pencil && b.color.is_none())
+        );
+        let unknown = appearance::run(&mut editor, &Command::ApplyColorStyle("no_such_style"));
+        assert_eq!(unknown, Some(t!("format.status.style_unchanged")));
+    }
+
+    /// Every picture is drawn without a panic, in a menu as it opens.
     #[test]
     fn every_design_is_pictured() {
         let ctx = egui::Context::default();

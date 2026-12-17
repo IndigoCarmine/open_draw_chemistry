@@ -1796,6 +1796,12 @@ design = "Design"
 design_scope_all = "For every structure (nothing is selected)"
 design_scope_selection = "For the structures in the selection"
 design_hint = "Sets the lines, colours and label font at once; atoms drawn later keep the default look"
+# Submenu of Design: how the lines are drawn, alone.
+line_style = "Line style"
+line_style_hint = "How the lines are drawn; their colours and widths stay"
+# Submenu of Design: the colours, alone.
+color_style = "Colors"
+color_style_hint = "The colours of the lines and labels; how the lines are drawn stays"
 # Tooltip of the offset and blur fields.
 shadow_length_tip = "In drawing units: a bond is 1.5"
 # The eyedropper button beside a color's code, and its tooltip.
@@ -1856,6 +1862,9 @@ shadow_removed = "Removed the shadow"
 shadow_unchanged = "The shadow did not change"
 design_applied = "Applied the design"
 design_unchanged = "The structures already have this design"
+line_style_applied = "Applied the line style"
+color_style_applied = "Applied the colors"
+style_unchanged = "The structures already have this style"
 
 [conformer.method]
 etkdg = "ETKDG embedding"

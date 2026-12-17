@@ -717,6 +717,8 @@ impl OpenDrawApp {
                 | Command::TextColor(_)
                 | Command::Shadow(_)
                 | Command::ApplyDesign(_)
+                | Command::ApplyLineStyle(_)
+                | Command::ApplyColorStyle(_)
                 | Command::Live(..)
         );
         if !formats && let Some(doc) = self.docs.get_mut(self.active) {
@@ -964,7 +966,9 @@ impl OpenDrawApp {
             | Command::LineWidth(_)
             | Command::TextColor(_)
             | Command::Shadow(_)
-            | Command::ApplyDesign(_) => {
+            | Command::ApplyDesign(_)
+            | Command::ApplyLineStyle(_)
+            | Command::ApplyColorStyle(_) => {
                 if let Some(doc) = self.active_doc_mut()
                     && let Some(message) = ui::appearance::run(&mut doc.editor, &command)
                 {
