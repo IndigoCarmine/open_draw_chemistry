@@ -94,8 +94,10 @@ pub fn from_str(text: &str) -> Result<Design, Error> {
     Ok(contents.design)
 }
 
+/// Write `design` to `path`, replacing the file whole or not at all (see
+/// [`crate::io::write_atomically`]).
 pub fn save(path: &Path, design: &Design) -> Result<(), Error> {
-    std::fs::write(path, to_string(design)).map_err(Error::Io)
+    crate::io::write_atomically(path, to_string(design).as_bytes()).map_err(Error::Io)
 }
 
 pub fn open(path: &Path) -> Result<Design, Error> {
@@ -445,5 +447,36 @@ mod tests {
         // A damaged operation is reported, not ignored.
         let broken = text.replace("-x,y+1/2,-z+1/2", "-x,y+1/2");
         assert!(matches!(from_str(&broken), Err(Error::Invalid(_))));
+    }
+
+    #[test]
+    fn a_failed_save_leaves_the_assembly_that_was_there() {
+        let dir = std::env::temp_dir().join(format!("odasm-atomic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("kept.odasm");
+        let before = Design {
+            steps: vec![Step::new_ring()],
+            ..Default::default()
+        };
+        save(&path, &before).unwrap();
+        // A save that cannot replace the file (here: a directory is in the way) fails whole.
+        let blocked = dir.join("blocked.odasm");
+        std::fs::create_dir_all(blocked.join("inside")).unwrap();
+        assert!(matches!(save(&blocked, &before), Err(Error::Io(_))));
+        assert!(blocked.join("inside").is_dir());
+        assert_eq!(open(&path).unwrap(), before);
+        // A save that works replaces it, and leaves no temporary file behind.
+        let after = Design::default();
+        save(&path, &after).unwrap();
+        assert_eq!(open(&path).unwrap(), after);
+        let left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert!(
+            left.iter().all(|n| !n.starts_with(crate::io::TEMP_PREFIX)),
+            "{left:?}"
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

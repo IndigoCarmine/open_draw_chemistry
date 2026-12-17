@@ -405,7 +405,7 @@ fn save_sdf(run: &Run) -> (String, bool) {
     else {
         return (t!("conformer.export.cancelled").into(), false);
     };
-    match std::fs::write(&path, run.to_sdf()) {
+    match crate::io::write_atomically(&path, run.to_sdf().as_bytes()) {
         Ok(()) => (t!("conformer.export.done", path = path.display()), false),
         Err(e) => (t!("conformer.export.failed", error = e), true),
     }
