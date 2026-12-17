@@ -1008,6 +1008,8 @@ file_newer = "此文件由更新版本的应用保存（格式 {version}；本�
 file_no_version = "缺少 version"
 monomer = "单体“{name}”：{error}"
 lattice = "晶体：{error}"
+too_large = "太大，无法构建：这些步骤最多生成 {atoms} 个原子和 {bonds} 个键，但最多只能构建 {max_atoms} 个原子和 {max_bonds} 个键。请减少个数或重复次数"
+file_too_many = "步骤 {index}（{step}）要求的个数或重复次数 {count} 超过了上限 {max}"
 
 [assembly.place]
 hint_manual = "Alt+拖动旋转，Shift+拖动移动（Esc 取消选择）"

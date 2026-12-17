@@ -1663,7 +1663,9 @@ fn count(ui: &mut egui::Ui, label: &str, value: &mut u32, tip: &str) -> bool {
     field_row(ui, label, tip, |ui| {
         ui.add_sized(
             vec2(share(ui, 1), FIELD_HEIGHT),
-            DragValue::new(value).speed(0.1).range(1..=10_000),
+            DragValue::new(value)
+                .speed(0.1)
+                .range(1..=crate::assembly::model::MAX_STEP_COPIES),
         )
         .on_hover_text(tip)
         .changed()
@@ -2028,7 +2030,7 @@ fn lattice_params(ui: &mut egui::Ui, l: &mut Lattice, ink: &Ink) -> bool {
                         vec2(width, FIELD_HEIGHT),
                         DragValue::new(n)
                             .speed(0.05)
-                            .range(1..=100)
+                            .range(1..=crate::assembly::model::MAX_REPEATS)
                             .prefix(format!("{axis} ")),
                     )
                     .on_hover_text(tip)

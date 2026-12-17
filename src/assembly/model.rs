@@ -16,6 +16,29 @@ use crate::three_d::{Atom3d, Bond3d, Model3d};
 /// How many undo steps are kept.
 pub const HISTORY_LIMIT: usize = 100;
 
+/// The most copies one ring, stack or row step makes: what its count field goes up to. A file
+/// asking for more is refused as damaged ([`super::file::from_str`]).
+pub const MAX_STEP_COPIES: u32 = 10_000;
+
+/// The most repeats a crystal step makes along one cell edge: what its repeat fields go up to.
+/// A file asking for more is refused as damaged.
+pub const MAX_REPEATS: u32 = 100;
+
+/// The most atoms an assembly is built with ([`SizeBound::fits`]).
+///
+/// The steps multiply: within each step's own limit, a few of them (or one crystal with many
+/// repeats) reach billions of copies, which the build would try to allocate at once, on the UI
+/// thread, before failing. A million atoms is past any assembly built by hand, and still
+/// light: the build holds about 100 bytes an atom (100 MB here), and the 3D viewer draws
+/// atoms and bonds as impostors of a few dozen bytes each, well inside the 240 MB buffers its
+/// renderer allows.
+pub const MAX_ATOMS: usize = 1_000_000;
+
+/// The most bonds an assembly is built with: twice [`MAX_ATOMS`], above the one or so bond an
+/// atom real molecules have, so the atom limit is the one met in practice. A crafted monomer
+/// with far more bonds than atoms is caught here.
+pub const MAX_BONDS: usize = 2 * MAX_ATOMS;
+
 /// A monomer: atoms and bonds in its own frame, with an optional orientation by three atoms.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Component {
@@ -719,6 +742,26 @@ pub struct Design {
     pub detached: Vec<(u64, usize)>,
 }
 
+/// The most molecules, atoms and bonds a design builds, counted from the steps' counts without
+/// placing anything ([`Design::size_bound`]). Saturating: an absurd design reads `usize::MAX`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct SizeBound {
+    /// Every copy the steps make (the excluded ones too, which are made before they are left
+    /// out) and the hand-placed molecules.
+    pub molecules: usize,
+    pub atoms: usize,
+    pub bonds: usize,
+}
+
+impl SizeBound {
+    /// Whether a design this large can be built: within [`MAX_ATOMS`] and [`MAX_BONDS`], and
+    /// with no more molecules than [`MAX_ATOMS`] (each is an entry of its own, even a monomer
+    /// without atoms).
+    pub fn fits(&self) -> bool {
+        self.molecules <= MAX_ATOMS && self.atoms <= MAX_ATOMS && self.bonds <= MAX_BONDS
+    }
+}
+
 impl Design {
     /// How many copies the steps make, counting the excluded ones. Saturates instead of
     /// overflowing on absurd step counts.
@@ -738,21 +781,34 @@ impl Design {
             return vec![0; self.steps.len()];
         }
         // A lattice step drops symmetry copies that coincide (special positions), so its
-        // `copies()` is only an upper bound: count what the steps really make.
+        // `copies()` is only an upper bound: count what the steps really make — unless that is
+        // too many to make, when the bound is all there is.
         if self
             .steps
             .iter()
             .any(|s| s.enabled() && matches!(s, Step::Lattice(_)))
+            && self.size_bound().fits()
         {
             let mut counts = vec![0; self.steps.len()];
             self.trace_step_copies(|i, n| counts[i] = n);
             return counts;
         }
+        self.step_copy_bounds()
+    }
+
+    /// The most copies there are after each step, from the counts alone: a crystal step as
+    /// if no copy fell on a special position. Steps the build skips (disabled ones, crystals
+    /// that cannot be built) leave the count as it was. Saturates instead of overflowing.
+    fn step_copy_bounds(&self) -> Vec<usize> {
         let mut n = 1usize;
         self.steps
             .iter()
             .map(|s| {
-                if s.enabled() {
+                let skipped = match s {
+                    Step::Lattice(l) => !l.enabled || l.check().is_err(),
+                    _ => !s.enabled(),
+                };
+                if !skipped {
                     n = n.saturating_mul(s.copies());
                 }
                 n
@@ -760,10 +816,35 @@ impl Design {
             .collect()
     }
 
+    /// The most molecules, atoms and bonds the design builds, without placing anything: cheap
+    /// enough to ask before every build, and what decides whether it may be built at all
+    /// ([`SizeBound::fits`]).
+    pub fn size_bound(&self) -> SizeBound {
+        let mut bound = SizeBound::default();
+        let mut add = |component: &Component, copies: usize| {
+            bound.molecules = bound.molecules.saturating_add(copies);
+            bound.atoms = bound
+                .atoms
+                .saturating_add(component.atoms.len().saturating_mul(copies));
+            bound.bonds = bound
+                .bonds
+                .saturating_add(component.bonds.len().saturating_mul(copies));
+        };
+        if let Some(base) = self.components.get(self.base) {
+            add(base, self.step_copy_bounds().last().copied().unwrap_or(1));
+        }
+        for m in &self.manual {
+            if let Some(component) = self.components.get(m.component) {
+                add(component, 1);
+            }
+        }
+        bound
+    }
+
     /// How many molecules the steps make, the excluded ones left out.
     pub fn step_molecule_count(&self) -> usize {
         let all = self.all_step_copies();
-        all - self.excluded.iter().filter(|&&i| i < all).count()
+        all.saturating_sub(self.excluded.iter().filter(|&&i| i < all).count())
     }
 
     /// How many molecules the steps and the hand-placed ones make, without making them.
@@ -818,13 +899,16 @@ impl Design {
 
     /// [`Design::step_copies_with_crystal`], telling `after` how many copies there are after
     /// each step, by the step's index (disabled steps included).
+    ///
+    /// A design too large to build ([`SizeBound::fits`]) makes no copies: making them is what
+    /// would hang or exhaust memory. The build refuses it with the reason before it gets here.
     fn trace_step_copies(
         &self,
         mut after: impl FnMut(usize, usize),
     ) -> (Vec<Instance>, Option<Crystal>) {
         let mut set = Vec::new();
         let mut crystal = None;
-        if self.components.get(self.base).is_some() {
+        if self.components.get(self.base).is_some() && self.size_bound().fits() {
             set.push(Instance {
                 component: self.base,
                 transform: Rigid::IDENTITY,

@@ -970,7 +970,7 @@ fn save_csv(scan: &Scan) -> (String, bool) {
     };
     // A BOM so that Excel reads the Japanese header as UTF-8.
     let text = format!("\u{feff}{}", scan.to_csv());
-    match std::fs::write(&path, text) {
+    match crate::io::write_atomically(&path, text.as_bytes()) {
         Ok(()) => (t!("scan.export.done", path = path.display()), false),
         Err(e) => (t!("scan.export.failed", error = e), true),
     }

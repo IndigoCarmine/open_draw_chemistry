@@ -988,6 +988,8 @@ file_newer = "Diese Datei wurde mit einer neueren Version der App gespeichert (F
 file_no_version = "Version fehlt"
 monomer = "Monomer „{name}“: {error}"
 lattice = "Kristall: {error}"
+too_large = "Zu groß zum Aufbauen: Die Schritte ergeben bis zu {atoms} Atome und {bonds} Bindungen, aufgebaut werden können höchstens {max_atoms} Atome und {max_bonds} Bindungen. Verwenden Sie weniger Kopien oder Wiederholungen"
+file_too_many = "Schritt {index} ({step}) verlangt {count} Kopien oder Wiederholungen, mehr als die erlaubten {max}"
 
 [assembly.place]
 hint_manual = "Alt+Ziehen zum Drehen, Shift+Ziehen zum Verschieben (Esc hebt Auswahl auf)"

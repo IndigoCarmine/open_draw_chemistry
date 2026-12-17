@@ -991,6 +991,8 @@ file_newer = "Questo file è stato salvato da una versione più recente dell’a
 file_no_version = "versione mancante"
 monomer = "Monomero “{name}”: {error}"
 lattice = "Cristallo: {error}"
+too_large = "Troppo grande per essere costruito: i passaggi producono fino a {atoms} atomi e {bonds} legami, ma se ne possono costruire al massimo {max_atoms} atomi e {max_bonds} legami. Usa meno copie o ripetizioni"
+file_too_many = "il passaggio {index} ({step}) chiede {count} copie o ripetizioni, più delle {max} consentite"
 
 [assembly.place]
 hint_manual = "Alt+trascina per ruotare, Maiusc+trascina per spostare (Esc per deselezionare)"

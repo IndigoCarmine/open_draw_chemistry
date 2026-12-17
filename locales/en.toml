@@ -1396,6 +1396,10 @@ file_no_version = "version is missing"
 monomer = "Monomer \"{name}\": {error}"
 # {error}: why the crystal step cannot be built
 lattice = "Crystal: {error}"
+# {atoms}, {bonds}: the most the assembly's steps make; {max_atoms}, {max_bonds}: what can be built
+too_large = "Too large to build: the steps make up to {atoms} atoms and {bonds} bonds, but at most {max_atoms} atoms and {max_bonds} bonds can be built. Use fewer copies or repeats"
+# Detail of file_invalid. {index}: the step's number; {step}: its kind (Ring, Stack, …); {count}: the copies or repeats it asks for; {max}: the most allowed
+file_too_many = "step {index} ({step}) asks for {count} copies or repeats, more than the {max} allowed"
 
 [assembly.place]
 # Shown at the bottom of the 3D view while a hand-placed molecule is selected.

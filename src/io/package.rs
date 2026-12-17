@@ -533,33 +533,9 @@ pub fn load(path: &Path) -> Result<Package, super::Error> {
     decode(&std::fs::read(path)?)
 }
 
-/// Write `bytes` to `path` through a temporary file beside it, renamed over `path` once it is
-/// complete: a save that fails part way leaves the file that was there whole.
-pub fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    let dir = match path.parent() {
-        Some(dir) if !dir.as_os_str().is_empty() => dir,
-        _ => Path::new("."),
-    };
-    let mut temp = tempfile::Builder::new()
-        .prefix(".odchem-save-")
-        .tempfile_in(dir)?;
-    temp.write_all(bytes)?;
-    temp.as_file().sync_all()?;
-    // The temporary file is private to the user; the saved file keeps the permissions the
-    // one it replaces had, and a new one gets the usual ones.
-    match std::fs::metadata(path) {
-        Ok(meta) => std::fs::set_permissions(temp.path(), meta.permissions())?,
-        #[cfg(unix)]
-        Err(_) => {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(temp.path(), std::fs::Permissions::from_mode(0o644))?;
-        }
-        #[cfg(not(unix))]
-        Err(_) => {}
-    }
-    temp.persist(path).map_err(|e| e.error)?;
-    Ok(())
-}
+/// The app's atomic write, which packages were the first to use; kept here under its old
+/// path for callers that name it so.
+pub use super::write_atomically;
 
 #[cfg(test)]
 mod tests {
@@ -1029,34 +1005,5 @@ mod tests {
         .unwrap();
         assert_eq!(package.conformers, Some(conformers));
         assert!(package.unread.is_empty());
-    }
-
-    #[test]
-    fn a_failed_save_leaves_the_file_that_was_there() {
-        let dir = std::env::temp_dir().join(format!("odchem-atomic-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let path = dir.join("kept.odchem");
-        std::fs::write(&path, b"before").unwrap();
-        // Saving into a directory that is not there fails before anything is written.
-        let missing = dir.join("no such dir").join("kept.odchem");
-        assert!(write_atomically(&missing, b"after").is_err());
-        // Saving over a directory fails at the rename: the old one stays, and no temporary
-        // file is left behind.
-        let blocked = dir.join("blocked.odchem");
-        std::fs::create_dir_all(blocked.join("inside")).unwrap();
-        assert!(write_atomically(&blocked, b"after").is_err());
-        assert!(blocked.join("inside").is_dir());
-        // A save that works replaces the file whole.
-        write_atomically(&path, b"after").unwrap();
-        assert_eq!(std::fs::read(&path).unwrap(), b"after");
-        let left: Vec<_> = std::fs::read_dir(&dir)
-            .unwrap()
-            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
-            .collect();
-        assert!(
-            left.iter().all(|n| !n.starts_with(".odchem-save-")),
-            "{left:?}"
-        );
-        std::fs::remove_dir_all(&dir).ok();
     }
 }

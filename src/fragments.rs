@@ -397,9 +397,13 @@ fn parse_def(text: &str) -> Result<FragmentDef, String> {
     Ok(def)
 }
 
+/// Write `def` to `path`, replacing the file whole or not at all (see
+/// [`crate::io::write_atomically`]): a rename rewrites the old file before moving it, so a
+/// failed write must not leave it cut short.
 fn write_def(path: &Path, def: &FragmentDef) -> Result<(), String> {
     let json = serde_json::to_string_pretty(def).map_err(|e| e.to_string())?;
-    std::fs::write(path, json).map_err(|e| t!("fragments.error.save", error = e))
+    crate::io::write_atomically(path, json.as_bytes())
+        .map_err(|e| t!("fragments.error.save", error = e))
 }
 
 /// [`Fragment::validate_name`], with the library's (English) reason under a Japanese message.

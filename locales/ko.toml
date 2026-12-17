@@ -1011,6 +1011,8 @@ file_newer = "더 새로운 버전의 앱에서 저장한 파일입니다(형식
 file_no_version = "version이 없습니다"
 monomer = "단량체 ‘{name}’: {error}"
 lattice = "결정: {error}"
+too_large = "너무 커서 만들 수 없습니다: 단계가 최대 원자 {atoms}개, 결합 {bonds}개를 만들지만, 만들 수 있는 것은 원자 {max_atoms}개, 결합 {max_bonds}개까지입니다. 개수나 반복을 줄이세요"
+file_too_many = "단계 {index}({step})의 개수·반복 {count}이(가) 허용 한도 {max}을(를) 넘습니다"
 
 [assembly.place]
 hint_manual = "Alt+드래그로 회전, Shift+드래그로 이동(Esc로 선택 해제)"
