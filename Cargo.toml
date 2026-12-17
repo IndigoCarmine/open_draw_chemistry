@@ -121,6 +121,12 @@ raw-window-handle = "0.6.2"
 winit = { git = "https://github.com/IndigoCarmine/winit", branch = "wayland-native-dnd" }
 egui-winit = { git = "https://github.com/IndigoCarmine/egui-winit", branch = "main" }
 
+# TEMP: build against the local library branch feat/background-outline-overrides (the host
+# background and outline overrides). Replace with a rev bump of moleucle_3dview_rs above once
+# that branch is merged, and drop this section.
+[patch."https://github.com/IndigoCarmine/moleucle_3dview_rs"]
+moleucle_3dview_rs = { path = "C:/repos/for_open_draw_chemistry_improvement/moleucle_3dview_rs-bg-outline" }
+
 [build-dependencies]
 winresource = "0.1.34"
 
