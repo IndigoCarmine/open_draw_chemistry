@@ -130,6 +130,21 @@ git push origin v0.1.0
 
 手動実行（**Actions → Release → Run workflow**）した場合は、すべて `0.0.0-dev` としてビルドし、Release を作らずに成果物だけをアップロードします。ワークフロー自体の動作確認に便利です。
 
+Release が公開されるのは、タグを付けたコミットで CI のチェック（`ci.yml`：フォーマット、clippy、ライセンス表記、3 OS でのテスト）が通ったときだけです。チェックはビルドと並行して走ります。`v1.1.0-rc.1` のように後ろに付記のあるタグはプレリリースとして公開され、「Latest」にはならず、アプリの更新確認にも出ません。ビルドはすべて `--locked` なので、`Cargo.lock` は最新の状態でコミットしておく必要があります。
+
+## 第三者ライセンス
+
+`THIRD-PARTY-LICENSES.txt` には、アプリに組み込まれているすべてのクレートのライセンスと著作権表示が入っています。MIT・BSD・Apache-2.0 など大半のライセンスは、バイナリとともにこれを配布することを求めています。どのパッケージにも `LICENSE` と並べて同梱し（Windows はアプリのフォルダ、macOS は .app の `Contents/Resources`、Linux は `/usr/share/doc/open-draw-chemistry`）、バージョン情報ウィンドウでも表示します（バイナリに埋め込み）。
+
+このファイルは [cargo-about](https://github.com/EmbarkStudios/cargo-about) が `Cargo.lock` から作り、`scripts/third-party-licenses.py`（Python 3 が必要）がどの OS でも同じ内容に整えます。依存関係を変えたら作り直してください。
+
+```bash
+cargo install cargo-about --locked --features cli --version 0.9.3
+bash scripts/third-party-licenses.sh
+```
+
+ファイルが古いとき（`--check`）、または `about.toml` の `accepted` に無いライセンスの依存があるとき、CI は失敗します。新しいライセンスを `accepted` に足す前に、AGPL と両立するか確認してください。
+
 ## 更新の署名
 
 アプリは起動時に GitHub の最新の Release を確認します（`src/update/`）。自動でインストールするのは、

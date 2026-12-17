@@ -68,7 +68,8 @@ Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{
 [Files]
 ; The staged app (scripts/stage-windows.sh), the same files as the portable zip: the executable
 ; and msvcp140, vcruntime140 and vcruntime140_1.dll, the Visual C++ runtime deployed app-local,
-; so that neither a clean machine nor a per-user (non-admin) install needs vc_redist.x64.exe.
+; so that neither a clean machine nor a per-user (non-admin) install needs vc_redist.x64.exe;
+; and LICENSE and THIRD-PARTY-LICENSES.txt, the notices the licenses require to go with the app.
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\resources\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion

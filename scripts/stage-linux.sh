@@ -3,6 +3,7 @@
 # .deb (root = target/deb-root, see [package.metadata.deb] in Cargo.toml) are made from:
 #
 #   usr/bin/open_draw_chemistry
+#   usr/share/doc/open-draw-chemistry/LICENSE, THIRD-PARTY-LICENSES.txt
 #
 # Its libraries (glibc and the like) come from the system. The release workflow adds the
 # .desktop file and the icon to the AppImage itself; the .deb takes them straight from the
@@ -23,6 +24,10 @@ exe="$target_dir/release/open_draw_chemistry"
 usr="$dest/usr"
 mkdir -p "$usr/bin"
 install -m 755 "$exe" "$usr/bin/open_draw_chemistry"
+# The app's license and the notices the licenses of its dependencies require.
+doc="$usr/share/doc/open-draw-chemistry"
+mkdir -p "$doc"
+install -m 644 "$root_dir/LICENSE" "$root_dir/THIRD-PARTY-LICENSES.txt" "$doc/"
 
 # Every library the binary needs must resolve on this system.
 missing="$(ldd "$usr/bin/open_draw_chemistry" | grep 'not found' | sort -u || true)"

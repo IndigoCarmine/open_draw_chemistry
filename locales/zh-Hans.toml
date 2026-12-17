@@ -98,6 +98,9 @@ discard = "不保存"
 
 [dialog.about]
 title = "关于"
+version = "版本 {version}"
+license = "许可证：{license}"
+third_party = "第三方许可证"
 
 [ole.embed]
 load_failed = "无法读取嵌入对象：{error}"

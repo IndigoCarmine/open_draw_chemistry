@@ -1,8 +1,10 @@
 name: Release
 
 # Pushing a `v*` tag builds installers for all three platforms and publishes
-# them as a GitHub Release. `workflow_dispatch` builds the same artifacts
-# without releasing, which is handy for testing changes to this file.
+# them as a GitHub Release, once the CI checks (ci.yml) pass on the tagged
+# commit. A tag with a suffix (v1.1.0-rc.1) is published as a pre-release.
+# `workflow_dispatch` builds the same artifacts without releasing, which is
+# handy for testing changes to this file.
 on:
   push:
     tags:
@@ -15,6 +17,13 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # ------------------------------------------------------------------- CI --
+  # Format, clippy, the license notices and the tests on all three platforms. They run beside
+  # the builds; the release is published only once both are done.
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
   # ---------------------------------------------------------------- Windows --
   windows:
     name: Windows installer
@@ -44,7 +53,7 @@ jobs:
       - name: Build
         env:
           APP_VERSION: ${{ steps.version.outputs.app_version }}
-        run: cargo build --release
+        run: cargo build --locked --release
 
       # The executable needs the Visual C++ runtime (msvcp140 & co., deployed app-local) beside
       # it, so the portable build is a zip of this folder rather than a lone .exe; the installer
@@ -115,8 +124,8 @@ jobs:
         env:
           APP_VERSION: ${{ steps.version.outputs.app_version }}
         run: |
-          cargo build --release --target x86_64-apple-darwin
-          cargo build --release --target aarch64-apple-darwin
+          cargo build --locked --release --target x86_64-apple-darwin
+          cargo build --locked --release --target aarch64-apple-darwin
 
       - name: Bundle .app
         env:
@@ -221,7 +230,7 @@ jobs:
       - name: Build
         env:
           APP_VERSION: ${{ steps.version.outputs.app_version }}
-        run: cargo build --release
+        run: cargo build --locked --release
 
       # The .deb (from target/deb-root, see [package.metadata.deb] in Cargo.toml) and the
       # AppImage (from AppDir) are both made from the tree scripts/stage-linux.sh lays out.
@@ -286,7 +295,7 @@ jobs:
   # ---------------------------------------------------------------- Release --
   release:
     name: Publish release
-    needs: [windows, macos, linux]
+    needs: [ci, windows, macos, linux]
     runs-on: ubuntu-latest
     # Only tags produce a release; workflow_dispatch runs stop after building.
     if: github.ref_type == 'tag'
@@ -320,3 +329,6 @@ jobs:
           files: artifacts/*
           generate_release_notes: true
           fail_on_unmatched_files: true
+          # v1.1.0-rc.1 and the like: a pre-release, never "Latest". The app's update check
+          # skips pre-releases as well.
+          prerelease: ${{ contains(github.ref_name, '-') }}

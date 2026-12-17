@@ -128,6 +128,9 @@ stranded = "インストールを完了も取り消しもできませんでし�
 
 [dialog.about]
 title = "バージョン情報"
+version = "バージョン {version}"
+license = "ライセンス: {license}"
+third_party = "サードパーティーのライセンス"
 
 [ole.embed]
 load_failed = "埋め込みオブジェクトを読み込めませんでした: {error}"

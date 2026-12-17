@@ -120,6 +120,9 @@ pub struct OpenDrawApp {
     quit_confirmed: bool,
     #[serde(skip)]
     show_about: bool,
+    /// The third-party licenses window, opened from the About window.
+    #[serde(skip)]
+    show_licenses: bool,
     /// The window title last sent, so it is only sent when it changes.
     #[serde(skip)]
     window_title: String,
@@ -196,6 +199,7 @@ impl Default for OpenDrawApp {
             pending_close: None,
             quit_confirmed: false,
             show_about: false,
+            show_licenses: false,
             window_title: String::new(),
             fragment_store: FragmentStore::default(),
             fragment_entries: Vec::new(),
@@ -1849,13 +1853,51 @@ impl OpenDrawApp {
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| {
                 ui.heading(crate::APP_NAME);
-                ui.label(format!("Version {}", crate::APP_VERSION));
+                ui.label(t!("dialog.about.version", version = crate::APP_VERSION));
                 ui.separator();
                 ui.label(env!("CARGO_PKG_DESCRIPTION"));
-                ui.label("License: AGPL-3.0-or-later");
+                ui.label(t!(
+                    "dialog.about.license",
+                    license = env!("CARGO_PKG_LICENSE")
+                ));
                 ui.hyperlink(env!("CARGO_PKG_REPOSITORY"));
+                if ui.button(t!("dialog.about.third_party")).clicked() {
+                    self.show_licenses = true;
+                }
             });
         self.show_about = open;
+        self.licenses_window(ctx);
+    }
+
+    /// The third-party licenses ([`crate::THIRD_PARTY_LICENSES`]), as the text file reads.
+    fn licenses_window(&mut self, ctx: &egui::Context) {
+        if !self.show_licenses {
+            return;
+        }
+        // Some ten thousand lines: only those in view are laid out.
+        static LINES: std::sync::OnceLock<Vec<&'static str>> = std::sync::OnceLock::new();
+        let lines = LINES.get_or_init(|| crate::THIRD_PARTY_LICENSES.lines().collect());
+        let mut open = true;
+        egui::Window::new(t!("dialog.about.third_party"))
+            .open(&mut open)
+            // About 80 columns, the width the license texts are written to.
+            .default_size([720.0, 480.0])
+            .show(ctx, |ui| {
+                let row_height = ui.text_style_height(&egui::TextStyle::Monospace);
+                egui::ScrollArea::both().auto_shrink(false).show_rows(
+                    ui,
+                    row_height,
+                    lines.len(),
+                    |ui, range| {
+                        for line in &lines[range] {
+                            ui.add(
+                                egui::Label::new(egui::RichText::new(*line).monospace()).extend(),
+                            );
+                        }
+                    },
+                );
+            });
+        self.show_licenses = open;
     }
 }
 

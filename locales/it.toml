@@ -94,6 +94,9 @@ discard = "Non salvare"
 
 [dialog.about]
 title = "Informazioni"
+version = "Versione {version}"
+license = "Licenza: {license}"
+third_party = "Licenze di terze parti"
 
 [ole.embed]
 load_failed = "Impossibile leggere l’oggetto incorporato: {error}"
