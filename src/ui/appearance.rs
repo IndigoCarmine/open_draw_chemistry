@@ -21,6 +21,7 @@
 //! survive saving.
 
 use chembuider_rs::ChemStructEditor;
+use chembuider_rs::molecule::design::Design;
 use chembuider_rs::molecule::{Bond, Shadow};
 use egui::PopupCloseBehavior;
 use egui::containers::menu::{MenuConfig, SubMenuButton};
@@ -420,6 +421,9 @@ pub fn items(
         submenu_picking(ui, t!("format.shadow"), picking, |ui| {
             shadow_items(ui, appearance, selection, out);
         });
+        submenu(ui, t!("format.design"), |ui| {
+            super::designs::items(ui, selection, out)
+        });
     });
 }
 
@@ -691,6 +695,10 @@ pub fn run(editor: &mut ChemStructEditor, command: &Command) -> Option<&'static 
             (true, Some(_)) => t!("format.status.shadow_set"),
             (true, None) => t!("format.status.shadow_removed"),
             (false, _) => t!("format.status.shadow_unchanged"),
+        },
+        Command::ApplyDesign(id) => match Design::by_id(id) {
+            Some(design) if editor.apply_design(design) => t!("format.status.design_applied"),
+            _ => t!("format.status.design_unchanged"),
         },
         _ => return None,
     };

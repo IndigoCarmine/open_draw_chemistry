@@ -1790,6 +1790,12 @@ shadow_opacity = "Opacity"
 shadow_offset_x = "Offset X"
 shadow_offset_y = "Offset Y"
 shadow_blur = "Blur"
+# Submenu: ready-made looks (line style, width, colours, label font) for slides and graphical abstracts.
+design = "Design"
+# What a design applies to, shown at the top of the design submenu.
+design_scope_all = "For every structure (nothing is selected)"
+design_scope_selection = "For the structures in the selection"
+design_hint = "Sets the lines, colours and label font at once; atoms drawn later keep the default look"
 # Tooltip of the offset and blur fields.
 shadow_length_tip = "In drawing units: a bond is 1.5"
 # The eyedropper button beside a color's code, and its tooltip.
@@ -1848,6 +1854,8 @@ no_texts = "Select atom labels or texts to change their color"
 shadow_set = "Set the shadow"
 shadow_removed = "Removed the shadow"
 shadow_unchanged = "The shadow did not change"
+design_applied = "Applied the design"
+design_unchanged = "The structures already have this design"
 
 [conformer.method]
 etkdg = "ETKDG embedding"
