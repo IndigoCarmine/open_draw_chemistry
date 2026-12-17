@@ -21,6 +21,7 @@
 //! survive saving.
 
 use chembuider_rs::ChemStructEditor;
+use chembuider_rs::molecule::design::{ColorStyle, PresetDesign};
 use chembuider_rs::molecule::{Bond, Shadow};
 use egui::PopupCloseBehavior;
 use egui::containers::menu::{MenuConfig, SubMenuButton};
@@ -70,6 +71,9 @@ pub struct Appearance {
     /// What the submenus last took from the selection.
     #[serde(skip)]
     follow: Following,
+    /// The controls of the right panel's デザイン tab.
+    #[serde(skip)]
+    pub(crate) design: super::design_panel::DesignDraft,
 }
 
 /// What a control shows: the selection's value where it has one, else the value last chosen.
@@ -149,11 +153,20 @@ impl Default for Appearance {
             shadow: ShadowDraft::default(),
             eyedropper: Eyedropper::default(),
             follow: Following::default(),
+            design: Default::default(),
         }
     }
 }
 
 impl Appearance {
+    /// The デザイン tab's controls and the eyedropper, together (its colour controls pick
+    /// with it).
+    pub(crate) fn design_and_eyedropper(
+        &mut self,
+    ) -> (&mut super::design_panel::DesignDraft, &mut Eyedropper) {
+        (&mut self.design, &mut self.eyedropper)
+    }
+
     /// At the start of a frame, before the bars: see [`Eyedropper::begin_frame`].
     pub fn begin_frame(&mut self, ctx: &egui::Context) {
         self.eyedropper.begin_frame(ctx);
@@ -177,6 +190,7 @@ impl Appearance {
     ) {
         let [r, g, b] = rgb;
         match target {
+            ColorTarget::Design(target) => self.design.picked(target, rgb, out),
             ColorTarget::RingFill => {
                 self.ring_fill.set_rgb(rgb);
                 self.follow.ring_fill.chose(self.ring_fill.rgba);
@@ -419,6 +433,9 @@ pub fn items(
         ui.separator();
         submenu_picking(ui, t!("format.shadow"), picking, |ui| {
             shadow_items(ui, appearance, selection, out);
+        });
+        submenu(ui, t!("format.design"), |ui| {
+            super::designs::items(ui, selection, out)
         });
     });
 }
@@ -691,6 +708,21 @@ pub fn run(editor: &mut ChemStructEditor, command: &Command) -> Option<&'static 
             (true, Some(_)) => t!("format.status.shadow_set"),
             (true, None) => t!("format.status.shadow_removed"),
             (false, _) => t!("format.status.shadow_unchanged"),
+        },
+        Command::ApplyDesign(id) => match PresetDesign::by_id(id) {
+            Some(design) if editor.apply_design(design) => t!("format.status.design_applied"),
+            _ => t!("format.status.design_unchanged"),
+        },
+        Command::ApplyLineStyle(style) => match editor.apply_line_style(style) {
+            true => t!("format.status.line_style_applied"),
+            false => t!("format.status.style_unchanged"),
+        },
+        Command::Design(change) => super::design_panel::run(editor, change),
+        Command::ApplyColorStyle(id) => match ColorStyle::by_id(id) {
+            Some(style) if editor.apply_color_style(style) => {
+                t!("format.status.color_style_applied")
+            }
+            _ => t!("format.status.style_unchanged"),
         },
         _ => return None,
     };

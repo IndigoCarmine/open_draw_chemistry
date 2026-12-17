@@ -147,6 +147,9 @@ pub fn structure(drawing: &Molecule, scope: Option<&[u32]>) -> Molecule {
             double_position: DoublePosition::default(),
             color: None,
             width: None,
+            line_style: Default::default(),
+            line_params: Default::default(),
+            underlay: None,
         })
         .collect();
     built.objects = part

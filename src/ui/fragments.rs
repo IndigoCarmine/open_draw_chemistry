@@ -314,7 +314,7 @@ fn thumbnail(ui: &egui::Ui, rect: Rect, def: &FragmentDef, style: &StyleConfig) 
 
 /// `mol` laid out to fit `rect` ([`thumbnail_transform`]), its labels laid out by `painter`;
 /// `None` when it has no atoms.
-fn thumbnail_scene(
+pub(crate) fn thumbnail_scene(
     mol: &Molecule,
     rect: Rect,
     style: &StyleConfig,

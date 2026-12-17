@@ -16,6 +16,8 @@ pub mod background;
 pub mod canvas_tools;
 pub mod color_edit;
 pub mod conformer;
+pub mod design_panel;
+pub mod designs;
 pub mod eyedropper;
 pub mod format_bar;
 pub mod fragments;
@@ -129,6 +131,10 @@ impl ViewMode {
             | Command::LineWidth(_)
             | Command::TextColor(_)
             | Command::Shadow(_)
+            | Command::ApplyDesign(_)
+            | Command::ApplyLineStyle(_)
+            | Command::ApplyColorStyle(_)
+            | Command::Design(_)
             | Command::TextFormat(_) => self.is_drawing(),
             _ => true,
         }
@@ -271,6 +277,18 @@ pub enum Command {
     /// Give the structures the selection touches (or every structure) this drop shadow, or
     /// none.
     Shadow(Option<chembuider_rs::molecule::Shadow>),
+    /// デザイン: give the structures the selection touches (or every structure) the preset
+    /// design of this id ([`chembuider_rs::molecule::design::PresetDesign::id`]).
+    ApplyDesign(&'static str),
+    /// 線のスタイル: give the structures the selection touches (or every structure) this line
+    /// style; their colours and widths stay.
+    ApplyLineStyle(chembuider_rs::molecule::LineStyle),
+    /// 配色: give the structures the selection touches (or every structure) the colour style of
+    /// this id ([`chembuider_rs::molecule::design::ColorStyle::id`]); their line styles stay.
+    ApplyColorStyle(&'static str),
+    /// A change made in the right panel's デザイン tab to the structures the selection touches
+    /// (or every structure).
+    Design(design_panel::DesignChange),
     /// Format what the text controls apply to (see [`text_format`]).
     TextFormat(chembuider_rs::widget::text_format::FormatChange),
     /// A 書式 command made in the middle of a gesture (a drag, typing in a field): the

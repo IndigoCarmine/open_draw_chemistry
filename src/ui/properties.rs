@@ -30,6 +30,32 @@ pub fn title(view: ViewMode) -> &'static str {
     }
 }
 
+/// What the right panel shows with the drawing.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub enum Tab {
+    /// 解析: the analysis of the selection.
+    #[default]
+    Analysis,
+    /// デザイン: the design settings of the structures the selection touches.
+    Design,
+}
+
+/// The tabs at the top of the panel with the drawing (they stand in for its heading).
+pub fn tabs(ui: &mut egui::Ui, tab: &mut Tab) {
+    ui.horizontal(|ui| {
+        for (value, name) in [
+            (Tab::Analysis, t!("properties.title.analysis")),
+            (Tab::Design, t!("design_panel.title")),
+        ] {
+            let text = egui::RichText::new(name).heading();
+            if ui.selectable_label(*tab == value, text).clicked() {
+                *tab = value;
+            }
+        }
+    });
+    ui.separator();
+}
+
 /// The atoms the 解析 panel analyses: the selection, or `None` while nothing is selected. The
 /// whole drawing is never analysed: on a big file that is both noise and work on every frame.
 pub fn analysed_selection(selection: &HashSet<u32>) -> Option<&HashSet<u32>> {
@@ -47,7 +73,6 @@ pub fn analysis(
     config: &Config,
 ) {
     let Some(selection) = analysed_selection(selection) else {
-        ui.heading(title(ViewMode::TwoD));
         ui.weak(t!("properties.select_hint"));
         return;
     };
@@ -182,9 +207,10 @@ mod tests {
         let hint = t!("properties.select_hint");
         assert_eq!(hint, "Select a structure to analyse it");
 
-        // Nothing selected: the heading and the hint, and no value of the drawing.
+        // Nothing selected: the hint, and no value of the drawing (the panel's 解析 tab is its
+        // heading).
         let texts = analysis_texts(&mol, &HashSet::new());
-        assert_eq!(texts, ["Analysis", hint]);
+        assert_eq!(texts, [hint]);
 
         // One atom selected: the analysis of its structure, and no hint.
         let texts = analysis_texts(&mol, &[a].into());
