@@ -1008,6 +1008,8 @@ file_newer = "此檔案由較新版本的應用程式儲存（格式 {version}�
 file_no_version = "缺少 version"
 monomer = "單體「{name}」：{error}"
 lattice = "晶體：{error}"
+too_large = "太大，無法建構：這些步驟最多產生 {atoms} 個原子和 {bonds} 個鍵，但最多只能建構 {max_atoms} 個原子和 {max_bonds} 個鍵。請減少個數或重複次數"
+file_too_many = "步驟 {index}（{step}）要求的個數或重複次數 {count} 超過了上限 {max}"
 
 [assembly.place]
 hint_manual = "Alt+拖曳旋轉，Shift+拖曳移動（Esc 取消選取）"

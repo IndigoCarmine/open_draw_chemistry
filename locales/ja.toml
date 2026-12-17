@@ -1081,6 +1081,8 @@ file_newer = "新しい版のアプリで保存されたファイルです（形
 file_no_version = "version がありません"
 monomer = "単量体「{name}」: {error}"
 lattice = "結晶: {error}"
+too_large = "大きすぎて組み立てられません：手順で最大 原子 {atoms}・結合 {bonds} になりますが、組み立てられるのは 原子 {max_atoms}・結合 {max_bonds} までです。個数か繰り返しを減らしてください"
+file_too_many = "手順 {index}（{step}）の個数・繰り返し {count} が上限の {max} を超えています"
 
 [assembly.place]
 hint_manual = "Alt+ドラッグで回転、Shift+ドラッグで移動（Esc で選択解除）"

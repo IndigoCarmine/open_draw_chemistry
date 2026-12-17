@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::model::{Design, Step};
+use super::model::{Design, MAX_REPEATS, MAX_STEP_COPIES, Step};
 
 /// The file extension.
 pub const EXTENSION: &str = "odasm";
@@ -91,7 +91,39 @@ pub fn from_str(text: &str) -> Result<Design, Error> {
     }
     let contents: FileContents =
         serde_json::from_str(text).map_err(|e| Error::Invalid(e.to_string()))?;
-    Ok(contents.design)
+    let mut design = contents.design;
+    check_counts(&design)?;
+    // The build looks excluded copies up by binary search and counts them once each.
+    design.excluded.sort_unstable();
+    design.excluded.dedup();
+    Ok(design)
+}
+
+/// Refuse a design that no copy of the app saves: a step asking for more copies, or a crystal
+/// for more repeats, than its field goes up to. Such a file is damaged or made by hand, and
+/// opening it would only lead to a build too large to make; refused here, it says so as a
+/// damaged file does. (Steps within their limits can still multiply past what can be built:
+/// that design opens, and the build says it is too large, so it can be made smaller.)
+fn check_counts(design: &Design) -> Result<(), Error> {
+    for (k, step) in design.steps.iter().enumerate() {
+        let (count, max) = match step {
+            Step::Ring(s) => (s.n, MAX_STEP_COPIES),
+            Step::Stack(s) => (s.n, MAX_STEP_COPIES),
+            Step::Array(s) => (s.n, MAX_STEP_COPIES),
+            Step::Lattice(l) => (l.reps.into_iter().max().unwrap_or(1), MAX_REPEATS),
+            Step::Transform(_) | Step::Bend(_) => continue,
+        };
+        if count > max {
+            return Err(Error::Invalid(t!(
+                "assembly.error.file_too_many",
+                index = k + 1,
+                step = step.label(),
+                count = count,
+                max = max
+            )));
+        }
+    }
+    Ok(())
 }
 
 /// Write `design` to `path`, replacing the file whole or not at all (see
@@ -447,6 +479,39 @@ mod tests {
         // A damaged operation is reported, not ignored.
         let broken = text.replace("-x,y+1/2,-z+1/2", "-x,y+1/2");
         assert!(matches!(from_str(&broken), Err(Error::Invalid(_))));
+    }
+
+    #[test]
+    fn a_file_asking_for_absurd_counts_is_refused() {
+        let _lang = crate::i18n::ScopedLanguage::new(crate::i18n::Lang::En);
+        let component =
+            r#"{"name": "c", "atoms": [{"element": "C", "pos": [0, 0, 0]}], "bonds": []}"#;
+        let with_steps = |steps: &str| {
+            format!(r#"{{"version": 2, "components": [{component}], "steps": [{steps}]}}"#)
+        };
+        let ring = r#"{"Ring": {"enabled": true, "n": 4294967295, "radius": 5, "tilt_deg": 0}}"#;
+        let err = from_str(&with_steps(ring)).unwrap_err();
+        assert!(matches!(err, Error::Invalid(_)), "{err}");
+        assert!(err.to_string().contains("4294967295"), "{err}");
+        let crystal = r#"{"Lattice": {"enabled": true, "cell": {"a": 5, "b": 5, "c": 5, "alpha": 90, "beta": 90, "gamma": 90}, "reps": [1, 4000000000, 1], "symops": ["x,y,z"]}}"#;
+        assert!(matches!(
+            from_str(&with_steps(crystal)),
+            Err(Error::Invalid(_))
+        ));
+        // At the fields' limits the file opens.
+        let ring = ring.replace("4294967295", &MAX_STEP_COPIES.to_string());
+        assert!(from_str(&with_steps(&ring)).is_ok());
+        let reps = format!("[1, {MAX_REPEATS}, 1]");
+        let crystal = crystal.replace("[1, 4000000000, 1]", &reps);
+        assert!(from_str(&with_steps(&crystal)).is_ok());
+    }
+
+    #[test]
+    fn excluded_copies_are_read_sorted_once_each() {
+        let text = r#"{"version": 2, "components": [{"name": "c", "atoms": [{"element": "C", "pos": [0, 0, 0]}], "bonds": []}], "steps": [{"Ring": {"enabled": true, "n": 3, "radius": 5, "tilt_deg": 0}}], "excluded": [2, 0, 2, 2, 2]}"#;
+        let design = from_str(text).unwrap();
+        assert_eq!(design.excluded, vec![0, 2]);
+        assert_eq!(design.molecule_count(), 1);
     }
 
     #[test]

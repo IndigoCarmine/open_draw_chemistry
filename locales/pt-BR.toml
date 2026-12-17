@@ -989,6 +989,8 @@ file_newer = "Este arquivo foi salvo por uma versão mais recente do aplicativo 
 file_no_version = "a versão está ausente"
 monomer = "Monômero “{name}”: {error}"
 lattice = "Cristal: {error}"
+too_large = "Grande demais para construir: as etapas geram até {atoms} átomos e {bonds} ligações, mas só é possível construir no máximo {max_atoms} átomos e {max_bonds} ligações. Use menos cópias ou repetições"
+file_too_many = "a etapa {index} ({step}) pede {count} cópias ou repetições, mais que as {max} permitidas"
 
 [assembly.place]
 hint_manual = "Alt+arrastar para girar, Shift+arrastar para mover (Esc para desmarcar)"
