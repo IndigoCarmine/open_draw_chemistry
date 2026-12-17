@@ -27,7 +27,8 @@ use serde::{Deserialize, Serialize};
 use super::Command;
 use super::interactions::{self as contacts, ShowInteractions};
 use super::viewport3d::{
-    CameraState, Frame3d, Hit, OutlineChoice, Style3d, ViewLook, Viewport3d, exclusive_groups,
+    CameraState, Frame3d, Hit, OutlineMode, Outlines, Style3d, ViewLook, Viewport3d,
+    exclusive_groups,
 };
 use crate::assembly::place::{self, ScreenBasis};
 use crate::document::Document;
@@ -71,21 +72,29 @@ const LABEL_BACK: Color32 = Color32::from_rgba_premultiplied(0x14, 0x12, 0x10, 0
 
 /// The 3D panel's state shared by every document: the viewer (one GPU target, reloaded when
 /// the active model changes) and the display options, which are remembered. Settings saved by
-/// earlier versions load as they were shown (see [`OutlineChoice::from_checkbox`]).
+/// earlier versions load as they were shown (see [`Outlines::saved`]).
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, remote = "Self")]
 pub struct View3d {
     pub style: Style3d,
     /// Which renderer and preset draws the model (the standard one unless chosen).
     pub look: ViewLook,
-    /// The lines drawn: the look's own, or on or off whatever the look (none in the standard
-    /// renderer's wireframe, which draws no atoms).
-    #[serde(rename = "outline_mode")]
-    pub outline: OutlineChoice,
+    /// The 輪郭線 checkbox of each look: lines on or off (none in the standard renderer's
+    /// wireframe, which draws no atoms).
+    pub outlines: Outlines,
     /// The background colour the user picked (straight RGB), shown in any look; `None` shows
     /// the look's own ([`ViewLook::screen_background`]).
     pub background: Option<[u8; 3]>,
-    /// The 輪郭線 checkbox as earlier versions saved it: read, never written.
+    /// The 輪郭線 list of the version before the checkbox, as it saved it: read, never
+    /// written.
+    #[serde(
+        rename = "outline_mode",
+        skip_serializing,
+        deserialize_with = "super::viewport3d::deserialize_saved"
+    )]
+    saved_mode: Option<OutlineMode>,
+    /// The 輪郭線 checkbox of the versions before that, for every look at once, as they saved
+    /// it: read, never written.
     #[serde(
         rename = "outline",
         skip_serializing,
@@ -148,8 +157,9 @@ impl Serialize for View3d {
 impl<'de> Deserialize<'de> for View3d {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut view = View3d::deserialize(deserializer)?;
-        if let Some(on) = view.saved_checkbox.take() {
-            view.outline = OutlineChoice::from_checkbox(on, view.look.kind);
+        let (mode, checkbox) = (view.saved_mode.take(), view.saved_checkbox.take());
+        if let Some(outlines) = Outlines::saved(mode, checkbox, view.look.kind) {
+            view.outlines = outlines;
         }
         Ok(view)
     }
@@ -513,7 +523,7 @@ fn viewer(
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
     viewport.set_style(view.style);
     viewport.set_look(view.look);
-    viewport.set_outline(view.outline);
+    viewport.set_outline(view.outlines.get(view.look.kind));
     viewport.set_background(ground, view.background.is_some());
     viewport.sync(Some(model));
     // With Ctrl held a drag draws the selection rectangle instead of turning the view; with

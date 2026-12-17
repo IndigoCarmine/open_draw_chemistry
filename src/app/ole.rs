@@ -164,8 +164,9 @@ impl OpenDrawApp {
             let (doc, error) = Document::embedded_3d(&self.config, object.as_ref(), embedded);
             if let Some(object) = &object {
                 self.view3d.style = object.look.style;
-                self.view3d.outline = object.look.outline;
                 self.view3d.look = object.look.look;
+                let kind = object.look.look.kind;
+                self.view3d.outlines.set(kind, object.look.outline);
             }
             if self.active_doc().is_some_and(Document::is_pristine) {
                 self.docs[self.active] = doc;
@@ -267,7 +268,8 @@ impl OpenDrawApp {
         if !self.view.is_3d() {
             return;
         }
-        let (style, outline, look) = (self.view3d.style, self.view3d.outline, self.view3d.look);
+        let (style, look) = (self.view3d.style, self.view3d.look);
+        let outline = self.view3d.outlines.get(look.kind);
         let light_background = self.light_3d_background();
         let Some((camera, points)) = self.view3d.camera() else {
             return;
@@ -362,7 +364,6 @@ impl OpenDrawApp {
 mod tests {
     use super::*;
     use crate::ole_server::{self, ServerSide, script::Script};
-    use crate::ui::viewport3d::OutlineChoice;
 
     fn served_app() -> (OpenDrawApp, ServerSide) {
         let (bridge, side) = ole_server::channel(Box::new(|| {}), true);
@@ -376,7 +377,7 @@ mod tests {
         let model = crate::ole_server::model3d::tests::ethanol();
         let look = crate::ole_server::model3d::Look3d {
             style: crate::ui::viewport3d::Style3d::Wireframe,
-            outline: OutlineChoice::On,
+            outline: true,
             ..Default::default()
         };
         Object3d::new(&model, look, None).unwrap()
@@ -395,7 +396,8 @@ mod tests {
         assert_eq!(app.docs.len(), 1);
         assert_eq!(app.view, ViewMode::ThreeD);
         assert_eq!(app.view3d.style, crate::ui::viewport3d::Style3d::Wireframe);
-        assert_eq!(app.view3d.outline, OutlineChoice::On, "with its outline");
+        let standard = crate::ui::viewport3d::LookKind::Standard;
+        assert!(app.view3d.outlines.get(standard), "with its outline");
         let doc = &app.docs[0];
         assert_eq!(doc.three_d.model().unwrap().atoms.len(), 9);
         assert_eq!(doc.title(), "Embedded in Word — 文書 1");
@@ -420,7 +422,7 @@ mod tests {
             panic!("no 3D update");
         };
         assert_eq!(object.look.style, crate::ui::viewport3d::Style3d::Spheres);
-        assert_eq!(object.look.outline, OutlineChoice::On);
+        assert!(object.look.outline);
         let back = object.open().unwrap().model.unwrap();
         assert_eq!(back.atoms.len(), 9);
         // No GPU in the tests: no picture, so the object keeps its own.
@@ -449,13 +451,13 @@ mod tests {
         let ctx = egui::Context::default();
         app.poll_ole(&ctx);
         assert!(!app.docs[0].is_dirty());
-        app.docs[0].embedded_3d_mut().unwrap().look.outline = OutlineChoice::Off;
+        app.docs[0].embedded_3d_mut().unwrap().look.outline = false;
         assert!(app.docs[0].is_dirty(), "the outline shows");
         assert!(app.save_doc(0));
         let Ok(ToServer::Update3d { id: 15, object }) = side.rx.try_recv() else {
             panic!("no 3D update");
         };
-        assert_eq!(object.look.outline, OutlineChoice::Off);
+        assert!(!object.look.outline);
     }
 
     /// The picture written back into the container is drawn from the object's look, its
@@ -480,7 +482,7 @@ mod tests {
         let ctx = egui::Context::default();
         app.poll_ole(&ctx);
         let mut rims = Vec::new();
-        for outline in [OutlineChoice::On, OutlineChoice::Off] {
+        for outline in [true, false] {
             app.docs[0].embedded_3d_mut().unwrap().look.outline = outline;
             assert!(app.save_embedded(0));
             let Ok(ToServer::Update3d { id: 16, object }) = side.rx.try_recv() else {

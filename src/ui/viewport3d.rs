@@ -35,7 +35,7 @@ mod pick;
 
 use look::{ActiveRenderer, theme_for};
 pub use look::{
-    LookKind, OutlineChoice, Paint, RingStyle, SchematicColors, SketchMedium, ViewLook,
+    LookKind, OutlineMode, Outlines, Paint, RingStyle, SchematicColors, SketchMedium, ViewLook,
     deserialize_saved,
 };
 
@@ -268,10 +268,9 @@ pub struct Viewport3d {
     /// Frame the model on the next draw, once the view's aspect ratio is known.
     reframe: bool,
     style: Style3d,
-    /// The lines drawn: the look's own, or on ([`OUTLINE`] for the standard renderer) or off
-    /// whatever the look. The standard renderer's wireframe, which draws no atoms, never has
-    /// any.
-    outline: OutlineChoice,
+    /// The 輪郭線 checkbox of the look shown: lines on ([`OUTLINE`] for the standard renderer)
+    /// or off. The standard renderer's wireframe, which draws no atoms, never has any.
+    outline: bool,
     /// The display scale of the last [`Viewport3d::show`]: the view renders at physical
     /// pixels, so a rim given in points is this many pixels wide on screen.
     pixels_per_point: f32,
@@ -360,7 +359,7 @@ impl Viewport3d {
             shown: None,
             reframe: false,
             style: Style3d::default(),
-            outline: OutlineChoice::LookDefault,
+            outline: false,
             pixels_per_point: 1.0,
             clear_color: DEFAULT_BACKGROUND,
             picked_background: false,
@@ -518,25 +517,21 @@ impl Viewport3d {
         }
     }
 
-    /// Draw the lines `outline` says, in any look: a thin dark rim ([`OUTLINE`]) around every
-    /// atom of the standard renderer, the schematic's capsules rimmed in its ink, a
+    /// Draw lines (`outline` on) or none, in any look: a thin dark rim ([`OUTLINE`]) around
+    /// every atom of the standard renderer, the schematic's capsules rimmed in its ink, a
     /// presentation look's ink line, the sketch's pen ([`ActiveRenderer::scaled_outline`]).
     /// The standard renderer's wireframe draws no atoms and so has none; the setting is kept
     /// for the next style that does.
-    pub fn set_outline(&mut self, outline: OutlineChoice) {
+    pub fn set_outline(&mut self, outline: bool) {
         if outline != self.outline {
             self.outline = outline;
             self.set_outline_scale(self.pixels_per_point);
         }
     }
 
-    /// The lines the current style, look and setting draw.
-    fn outline(&self) -> OutlineChoice {
-        if self.look.takes_outline(self.style == Style3d::Wireframe) {
-            self.outline
-        } else {
-            OutlineChoice::Off
-        }
+    /// Whether the current style, look and setting draw lines.
+    fn outline(&self) -> bool {
+        self.outline && self.look.takes_outline(self.style == Style3d::Wireframe)
     }
 
     /// Hand the renderer its lines at `pixels_per_point` pixels of the render target a logical
@@ -1414,7 +1409,7 @@ pub(crate) mod tests {
         let mut view = Viewport3d::new();
         assert_eq!(rim(&view), None);
         view.pixels_per_point = 2.0;
-        view.set_outline(OutlineChoice::On);
+        view.set_outline(true);
         let shown = Outline {
             width_px: OUTLINE.width_px * 2.0,
             ..OUTLINE
@@ -1432,12 +1427,10 @@ pub(crate) mod tests {
         assert_eq!(rim(&view), None);
         view.set_style(Style3d::BallAndStick);
         assert_eq!(rim(&view), Some(shown));
-        for none in [OutlineChoice::Off, OutlineChoice::LookDefault] {
-            view.set_outline(none);
-            assert_eq!(rim(&view), None);
-            view.set_style(Style3d::Spheres);
-            assert_eq!(rim(&view), None);
-        }
+        view.set_outline(false);
+        assert_eq!(rim(&view), None);
+        view.set_style(Style3d::Spheres);
+        assert_eq!(rim(&view), None);
     }
 
     /// Spheres draws each atom at its van der Waals radius and ball-and-stick at the small
@@ -1778,11 +1771,7 @@ pub(crate) mod tests {
     ) -> (Viewport3d, Vec<u8>) {
         let mut view = Viewport3d::new();
         view.set_style(style);
-        view.set_outline(if outline {
-            OutlineChoice::On
-        } else {
-            OutlineChoice::LookDefault
-        });
+        view.set_outline(outline);
         view.sync(Some(model));
         let ctx = egui::Context::default();
         let raw = egui::RawInput {
@@ -2111,7 +2100,7 @@ pub(crate) mod tests {
                 look: chosen,
                 ..Look3d::of_view(
                     Style3d::BallAndStick,
-                    OutlineChoice::LookDefault,
+                    chosen.kind.designed_outline(),
                     Some(view.camera_state()),
                     [points.x, points.y],
                 )
@@ -2146,14 +2135,14 @@ pub(crate) mod tests {
     }
 
     /// `view` in `look` on `background` (the look's own with `None`, as the 3D view gives it)
-    /// with the lines `outline`, drawn on screen as the last of three frames (the looks that
+    /// with its 輪郭線 checkbox `outline`, drawn on screen as the last of three frames (the looks that
     /// refine a frame have then refined it).
     fn shown_as(
         render_state: &egui_wgpu::RenderState,
         view: &mut Viewport3d,
         look: ViewLook,
         background: Option<[u8; 3]>,
-        outline: OutlineChoice,
+        outline: bool,
     ) -> Vec<u8> {
         view.set_look(look);
         view.set_outline(outline);
@@ -2198,27 +2187,16 @@ pub(crate) mod tests {
         let model = crate::ole_server::model3d::tests::ethanol();
         for look in every_look() {
             let kind = look.kind;
-            // A view as the look always drew it.
+            // A view as the look always drew it, with its lines as designed.
+            let designed = kind.designed_outline();
             let mut fresh = Viewport3d::new();
             fresh.sync(Some(&model));
-            let before = shown_as(
-                &render_state,
-                &mut fresh,
-                look,
-                None,
-                OutlineChoice::LookDefault,
-            );
+            let before = shown_as(&render_state, &mut fresh, look, None, designed);
             fresh.free(&render_state);
 
             let mut view = Viewport3d::new();
             view.sync(Some(&model));
-            let picked = shown_as(
-                &render_state,
-                &mut view,
-                look,
-                Some(PICKED),
-                OutlineChoice::LookDefault,
-            );
+            let picked = shown_as(&render_state, &mut view, look, Some(PICKED), designed);
             let corners = [(1, 1), (478, 1), (1, 358), (478, 358)];
             for (x, y) in corners {
                 let p = pixel(&picked, x, y);
@@ -2238,18 +2216,12 @@ pub(crate) mod tests {
                 .count();
             assert!(model_px > 2_000, "{kind:?}: {model_px}");
 
-            // Every choice of lines, then back to the look's own background and lines.
-            for outline in [OutlineChoice::On, OutlineChoice::Off] {
+            // The checkbox on and off, then back to the look's own background and lines.
+            for outline in [true, false] {
                 shown_as(&render_state, &mut view, look, Some(PICKED), outline);
                 shown_as(&render_state, &mut view, look, None, outline);
             }
-            let back = shown_as(
-                &render_state,
-                &mut view,
-                look,
-                None,
-                OutlineChoice::LookDefault,
-            );
+            let back = shown_as(&render_state, &mut view, look, None, designed);
             assert_eq!(
                 differing(&before, &back),
                 0,
@@ -2269,13 +2241,14 @@ pub(crate) mod tests {
         }
     }
 
-    /// The three choices of lines in every look: on and off differ; the look's default draws
-    /// exactly what on or off draws where its lines are those (the standard look and the
-    /// schematic: none; paper, stage, editorial and the sketch: their own, which on keeps;
-    /// porcelain, titanium, frosted glass: none, where on adds one), on any background.
+    /// The 輪郭線 checkbox in every look, on any background: on and off draw differently, each
+    /// the lines [`ActiveRenderer::scaled_outline`] gives (the same lines as the list of the
+    /// version before drew with on and off, see `look::tests`); the look's designed value
+    /// draws exactly what on or off draws, whichever it is, and a fresh view of the look with
+    /// it draws the same.
     #[test]
     #[ignore = "draws on a GPU: run with --ignored"]
-    fn every_look_draws_its_lines_on_off_or_its_own() {
+    fn every_look_draws_its_lines_on_or_off() {
         let Some(render_state) = headless_render_state() else {
             eprintln!("no GPU: skipped");
             return;
@@ -2283,42 +2256,34 @@ pub(crate) mod tests {
         let model = crate::ole_server::model3d::tests::ethanol();
         for look in every_look() {
             let kind = look.kind;
+            let designed = kind.designed_outline();
             for background in [None, Some(PICKED)] {
                 let mut view = Viewport3d::new();
                 view.set_style(Style3d::Spheres);
                 view.sync(Some(&model));
-                let mut drawn = Vec::new();
-                for outline in OutlineChoice::ALL {
-                    drawn.push(shown_as(
-                        &render_state,
-                        &mut view,
-                        look,
-                        background,
-                        outline,
-                    ));
-                }
-                let [default, on, off] = [&drawn[0], &drawn[1], &drawn[2]];
-                let lines = |choice| {
-                    view.renderer
-                        .scaled_outline(choice, OUTLINE, 2.0)
-                        .filter(|o| o.width_px > 0.0)
-                };
-                let on_off = differing(on, off);
-                eprintln!(
-                    "{kind:?} on {background:?}: on/off {on_off} px, default/on {} px, \
-                     default/off {} px",
-                    differing(default, on),
-                    differing(default, off)
-                );
+                let on = shown_as(&render_state, &mut view, look, background, true);
+                let lines_on = view.renderer.outline();
+                let off = shown_as(&render_state, &mut view, look, background, false);
+                let lines_off = view.renderer.outline();
+                assert_eq!(lines_on, view.renderer.scaled_outline(true, OUTLINE, 2.0));
+                assert_eq!(lines_off, view.renderer.scaled_outline(false, OUTLINE, 2.0));
+                let as_designed = shown_as(&render_state, &mut view, look, background, designed);
+                let mut fresh = Viewport3d::new();
+                fresh.set_style(Style3d::Spheres);
+                fresh.sync(Some(&model));
+                let fresh_designed =
+                    shown_as(&render_state, &mut fresh, look, background, designed);
+                let on_off = differing(&on, &off);
+                eprintln!("{kind:?} on {background:?}: on/off {on_off} px");
                 assert!(on_off > 100, "{kind:?} {background:?}: {on_off}");
-                for (other, choice) in [(on, OutlineChoice::On), (off, OutlineChoice::Off)] {
-                    let same_lines = lines(OutlineChoice::LookDefault) == lines(choice);
-                    assert_eq!(
-                        differing(default, other) == 0,
-                        same_lines,
-                        "{kind:?} {background:?}: the default against {choice:?}"
-                    );
-                }
+                let same = if designed { &on } else { &off };
+                assert_eq!(differing(&as_designed, same), 0, "{kind:?} {background:?}");
+                assert_eq!(
+                    differing(&fresh_designed, same),
+                    0,
+                    "{kind:?} {background:?}"
+                );
+                fresh.free(&render_state);
                 view.free(&render_state);
             }
         }
@@ -2339,7 +2304,7 @@ pub(crate) mod tests {
             let mut view = Viewport3d::new();
             view.sync(Some(&model));
             for background in [None, Some(PICKED), Some([255; 3]), Some([0; 3])] {
-                for outline in OutlineChoice::ALL {
+                for outline in [false, true] {
                     shown_as(&render_state, &mut view, look, background, outline);
                     let what = format!("{kind:?} on {background:?}, {outline:?}");
                     let png = view.render_png(&render_state).unwrap();
@@ -2381,7 +2346,7 @@ pub(crate) mod tests {
                 &mut view,
                 look,
                 Some(PICKED),
-                OutlineChoice::LookDefault,
+                kind.designed_outline(),
             );
             let corner = pixel(&shown, 1, 1);
             assert!(

@@ -170,9 +170,9 @@ pub enum Command {
     /// Draw the 3D model (in the 3D view) or the assembly (in the assembly view) in this look:
     /// the standard renderer, a presentation look, the schematic or the sketch.
     SetLook3d(viewport3d::ViewLook),
-    /// Draw the 3D model (in the 3D view) or the assembly (in the assembly view) with these
-    /// lines: the look's own, or on or off whatever the look.
-    SetOutline(viewport3d::OutlineChoice),
+    /// Check or clear the 輪郭線 checkbox of the look the 3D model (in the 3D view) or the
+    /// assembly (in the assembly view) is drawn in: lines on or off.
+    SetOutline(bool),
     /// Give the 3D viewer (in the 3D view) or the assembly viewer (in the assembly view) this
     /// background colour, straight RGB, in any look (`None`: the look's own). Only the screen:
     /// pictures saved or copied keep a transparent background.

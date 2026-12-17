@@ -1,42 +1,23 @@
 //! The look list of the 3D and assembly views (see [`super::viewport3d::ViewLook`]): which
 //! renderer and preset draws the model, and beside it, for the schematic and the sketch, a
 //! second list with their options (ring mode and palette; the medium). Also their 輪郭線
-//! list, which works in every look.
+//! checkbox, which works in every look.
 
-use super::viewport3d::{
-    LookKind, OutlineChoice, RingStyle, SchematicColors, SketchMedium, ViewLook,
-};
+use super::viewport3d::{LookKind, RingStyle, SchematicColors, SketchMedium, ViewLook};
 
-/// 輪郭線: `label`, then the list of [`OutlineChoice`]s with `choice` shown, `id` telling it apart
-/// from another view's; the choice picked, if one was. Greyed out unless `enabled` (in the
-/// standard renderer's wireframe, which draws no atoms to outline).
-pub fn outline(
-    ui: &mut egui::Ui,
-    id: &str,
-    label: impl Into<egui::WidgetText>,
-    choice: OutlineChoice,
-    enabled: bool,
-) -> Option<OutlineChoice> {
-    let mut picked = None;
-    ui.add_enabled_ui(enabled, |ui| {
-        ui.label(label);
-        egui::ComboBox::from_id_salt((id, "outline"))
-            .selected_text(choice.label())
-            .show_ui(ui, |ui| {
-                for option in OutlineChoice::ALL {
-                    if ui
-                        .selectable_label(option == choice, option.label())
-                        .clicked()
-                    {
-                        picked = Some(option);
-                    }
-                }
-            })
-            .response
-            .on_hover_text(t!("three_d.view.outline_tip"))
-            .on_disabled_hover_text(t!("three_d.view.outline_wireframe_tip"));
-    });
-    picked.filter(|p| *p != choice)
+/// The 輪郭線 checkbox, checked when `on` (the setting of the look shown); its new state, if
+/// it was clicked. Greyed out unless `enabled` (in the standard renderer's wireframe, which
+/// draws no atoms to outline).
+pub fn outline(ui: &mut egui::Ui, on: bool, enabled: bool) -> Option<bool> {
+    let mut checked = on;
+    ui.add_enabled(
+        enabled,
+        egui::Checkbox::new(&mut checked, t!("three_d.view.outline")),
+    )
+    .on_hover_text(t!("three_d.view.outline_tip"))
+    .on_disabled_hover_text(t!("three_d.view.outline_wireframe_tip"))
+    .changed()
+    .then_some(checked)
 }
 
 /// The lists for `look`, `id` telling them apart from another view's; the look picked, if

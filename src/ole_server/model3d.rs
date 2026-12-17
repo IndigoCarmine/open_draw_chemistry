@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::three_d::read::{self, Format3d, Opened3d};
 use crate::three_d::{self, Export3d, Model3d};
-use crate::ui::viewport3d::{CameraState, OutlineChoice, Picture, Style3d, ViewLook, encode_png};
+use crate::ui::viewport3d::{CameraState, OutlineMode, Picture, Style3d, ViewLook, encode_png};
 
 /// The stream holding the MOL2.
 pub const CONTENTS: &str = "CONTENTS";
@@ -47,18 +47,23 @@ const CROP_MARGIN_PX: u32 = 8;
 /// How the model was shown: enough to draw it again as it was.
 ///
 /// Its JSON is read leniently ([`Look3d`]'s `Deserialize`): what is missing takes its default,
-/// and the 輪郭線 checkbox of earlier versions (`"outline": true`) is read as the choice that
-/// draws what it drew ([`OutlineChoice::from_checkbox`]).
+/// and the 輪郭線 of earlier versions is read as the checkbox that draws what it drew (see
+/// [`Look3d::outline`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, remote = "Self")]
 pub struct Look3d {
     /// The layout of this record; raised when it changes incompatibly.
     pub version: u32,
     pub style: Style3d,
-    /// The lines drawn (the 3D view's 輪郭線). Objects written before it was kept have none
-    /// and load with the look's own lines, as their pictures were drawn.
-    #[serde(rename = "outline_mode")]
-    pub outline: OutlineChoice,
+    /// The 3D view's 輪郭線 checkbox: lines on or off, in the look drawn. Written as
+    /// `outline_mode` (`On` or `Off`, the list of the version before the checkbox) and as
+    /// `outline` (the checkbox of the versions before that), so each of them draws the object
+    /// as it can. Read from `outline_mode` (its `LookDefault` as the look's designed lines,
+    /// [`crate::ui::viewport3d::LookKind::designed_outline`]), or else from the first
+    /// checkbox as the list read it ([`OutlineMode::from_checkbox`]); objects written before
+    /// either have the look's designed lines, as their pictures were drawn.
+    #[serde(skip)]
+    pub outline: bool,
     /// `None` frames the model as a newly loaded one is.
     pub camera: Option<CameraState>,
     /// The view's size in points when the picture was taken (its aspect is the camera's).
@@ -78,7 +83,7 @@ impl Default for Look3d {
         Self {
             version: 1,
             style: Style3d::default(),
-            outline: OutlineChoice::LookDefault,
+            outline: false,
             camera: None,
             view_points: [480.0, 360.0],
             look: ViewLook::STANDARD,
@@ -88,9 +93,9 @@ impl Default for Look3d {
     }
 }
 
-/// The key earlier versions kept the 輪郭線 checkbox under. Still written (on when the lines
-/// are [`OutlineChoice::On`]), so a document opened in an earlier version rims the model as
-/// it can; read only when the choice itself is missing.
+/// The key the list of the version before the checkbox kept the 輪郭線 under.
+const MODE_KEY: &str = "outline_mode";
+/// The key the first 輪郭線 checkbox was kept under.
 const CHECKBOX_KEY: &str = "outline";
 
 impl Serialize for Look3d {
@@ -98,10 +103,10 @@ impl Serialize for Look3d {
         let mut value = Look3d::serialize(self, serde_json::value::Serializer)
             .map_err(serde::ser::Error::custom)?;
         if let Some(map) = value.as_object_mut() {
-            map.insert(
-                CHECKBOX_KEY.to_owned(),
-                (self.outline == OutlineChoice::On).into(),
-            );
+            let mode = serde_json::to_value(OutlineMode::of(self.outline))
+                .map_err(serde::ser::Error::custom)?;
+            map.insert(MODE_KEY.to_owned(), mode);
+            map.insert(CHECKBOX_KEY.to_owned(), self.outline.into());
         }
         value.serialize(serializer)
     }
@@ -110,25 +115,24 @@ impl Serialize for Look3d {
 impl<'de> Deserialize<'de> for Look3d {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let value = serde_json::Value::deserialize(deserializer)?;
-        let checkbox = value
-            .get("outline_mode")
-            .is_none()
-            .then(|| value.get(CHECKBOX_KEY).and_then(serde_json::Value::as_bool))
-            .flatten();
+        let mode = value
+            .get(MODE_KEY)
+            .and_then(|mode| OutlineMode::deserialize(mode).ok());
+        let checkbox = value.get(CHECKBOX_KEY).and_then(serde_json::Value::as_bool);
         let mut look = Look3d::deserialize(value).map_err(serde::de::Error::custom)?;
-        if let Some(on) = checkbox {
-            look.outline = OutlineChoice::from_checkbox(on, look.look.kind);
-        }
+        let kind = look.look.kind;
+        look.outline = crate::ui::viewport3d::Outlines::saved(mode, checkbox, kind)
+            .map_or_else(|| kind.designed_outline(), |outlines| outlines.get(kind));
         Ok(look)
     }
 }
 
 impl Look3d {
-    /// The look of a view showing `style` (with the lines `outline`) from `camera`, `points`
-    /// large.
+    /// The look of a view showing `style` (with its 輪郭線 checkbox `outline`) from `camera`,
+    /// `points` large.
     pub fn of_view(
         style: Style3d,
-        outline: OutlineChoice,
+        outline: bool,
         camera: Option<CameraState>,
         points: [f32; 2],
     ) -> Self {
@@ -536,7 +540,7 @@ pub(crate) mod tests {
     fn the_streams_round_trip_the_look_and_the_picture() {
         let look = Look3d {
             style: Style3d::Spheres,
-            outline: OutlineChoice::On,
+            outline: true,
             camera: Some(CameraState {
                 center: [0.1, -0.2, 0.3],
                 rotation: [0.9, 0.1, 0.3, -0.2],
@@ -559,7 +563,7 @@ pub(crate) mod tests {
         let back = Object3d::from_streams(read).unwrap();
         assert_eq!(back, object);
         assert_eq!(back.look.style, Style3d::Spheres);
-        assert_eq!(back.look.outline, OutlineChoice::On, "the outline is kept");
+        assert!(back.look.outline, "the outline is kept");
         assert_eq!(back.look.camera, look.camera);
 
         // The JSON is readable as such (a version and the style by name).
@@ -569,10 +573,19 @@ pub(crate) mod tests {
         // And, for earlier versions, as their checkbox.
         assert!(json.contains("\"outline\": true"), "{json}");
         assert!(json.contains("\"version\": 1"), "{json}");
+        // Off, as off for both.
+        let off = Look3d {
+            outline: false,
+            ..look
+        };
+        let json = serde_json::to_string(&off).unwrap();
+        assert!(json.contains("\"outline_mode\":\"Off\""), "{json}");
+        assert!(json.contains("\"outline\":false"), "{json}");
+        assert_eq!(serde_json::from_str::<Look3d>(&json).unwrap(), off);
     }
 
     /// An object written before the outline was kept loads with its look whole and the look's
-    /// own lines: none in the standard look (its picture has none).
+    /// designed lines: none in the standard look (its picture has none), its own in another.
     #[test]
     fn a_look_written_without_the_outline_loads_without_one() {
         let mol2 = Object3d::new(&ethanol(), Look3d::default(), None)
@@ -589,45 +602,63 @@ pub(crate) mod tests {
         assert_eq!(look.style, Style3d::Spheres);
         assert_eq!(look.view_points, [640.0, 400.0]);
         assert_eq!(look.extent, [4000, 3000]);
-        assert_eq!(look.outline, OutlineChoice::LookDefault);
+        assert!(!look.outline);
         // Nor did it keep a look or its background: the standard renderer, on the dark
         // default, as it was drawn.
         assert_eq!(look.look, ViewLook::STANDARD);
         assert!(!look.light_background);
+        for kind in crate::ui::viewport3d::LookKind::ALL {
+            let json = format!(r#"{{"version": 1, "look": {{"kind": "{kind:?}"}}}}"#);
+            let look: Look3d = serde_json::from_str(&json).unwrap();
+            assert_eq!(look.outline, kind.designed_outline(), "{kind:?}");
+        }
     }
 
-    /// An object written by a version with the 輪郭線 checkbox loads with the lines its picture
-    /// was drawn with, in every look: the checkbox rimmed the standard renderer and the
-    /// schematic only (see `OutlineChoice::from_checkbox`). Written again, the choice is kept
-    /// and the checkbox written for those versions.
+    /// An object written by a version with the first 輪郭線 checkbox (`outline`), or with the
+    /// list after it (`outline_mode`: on, off or the look's own), loads as the checkbox that
+    /// draws its lines in its look (see `look::tests` for the lines): the first checkbox as
+    /// the list read it (`OutlineMode::from_checkbox`), the list's on and off as on and off,
+    /// the look's own as its designed lines. Written again, the checkbox is kept, with the
+    /// list's on or off and the first checkbox written for those versions.
     #[test]
-    fn a_look_written_with_the_checkbox_loads_as_it_was_drawn() {
+    fn a_look_written_by_earlier_versions_loads_as_it_was_drawn() {
         use crate::ui::viewport3d::LookKind;
         for kind in LookKind::ALL {
+            let mut written = Vec::new();
             for on in [false, true] {
+                written.push((
+                    format!(r#""outline": {on}"#),
+                    OutlineMode::from_checkbox(on, kind).draws(kind),
+                ));
+            }
+            for (mode, expected) in [
+                ("On", true),
+                ("Off", false),
+                ("LookDefault", kind.designed_outline()),
+                ("Dashed", kind.designed_outline()),
+            ] {
+                written.push((format!(r#""outline_mode": "{mode}""#), expected));
+                // The list wins over the first checkbox written beside it.
+                for on in [false, true] {
+                    written.push((
+                        format!(r#""outline_mode": "{mode}", "outline": {on}"#),
+                        expected,
+                    ));
+                }
+            }
+            for (outline, expected) in written {
                 let json = format!(
-                    r#"{{"version": 1, "style": "BallAndStick", "outline": {on},
+                    r#"{{"version": 1, "style": "BallAndStick", {outline},
                         "look": {{"kind": "{kind:?}"}}, "light_background": false}}"#
                 );
                 let look: Look3d = serde_json::from_str(&json).unwrap();
                 assert_eq!(look.look.kind, kind);
-                let expected = OutlineChoice::from_checkbox(on, kind);
-                assert_eq!(look.outline, expected, "{kind:?} {on}");
+                assert_eq!(look.outline, expected, "{json}");
                 let again = serde_json::to_string(&look).unwrap();
                 let back: Look3d = serde_json::from_str(&again).unwrap();
                 assert_eq!(back, look, "{again}");
             }
         }
-        // The choice wins over the checkbox written beside it.
-        let look: Look3d =
-            serde_json::from_str(r#"{"outline_mode": "Off", "outline": true}"#).unwrap();
-        assert_eq!(look.outline, OutlineChoice::Off);
-        let look: Look3d =
-            serde_json::from_str(r#"{"outline_mode": "LookDefault", "outline": true}"#).unwrap();
-        assert_eq!(look.outline, OutlineChoice::LookDefault);
-        // A choice a later version adds is the look's own lines.
-        let look: Look3d = serde_json::from_str(r#"{"outline_mode": "Dashed"}"#).unwrap();
-        assert_eq!(look.outline, OutlineChoice::LookDefault);
         // Unreadable JSON is no look.
         assert!(serde_json::from_str::<Look3d>("[1, 2]").is_err());
     }
@@ -752,12 +783,7 @@ pub(crate) mod tests {
             rotation: [0.6, 0.0, 0.8, 0.0],
             radius: 3.0,
         };
-        let look = Look3d::of_view(
-            Style3d::BallAndStick,
-            OutlineChoice::On,
-            Some(camera),
-            [400.0, 300.0],
-        );
+        let look = Look3d::of_view(Style3d::BallAndStick, true, Some(camera), [400.0, 300.0]);
         let mut other = look.clone();
         other.view_points = [800.0, 600.0];
         other.extent = [1, 1];
@@ -778,10 +804,8 @@ pub(crate) mod tests {
         styled.style = Style3d::Spheres;
         assert!(look.differs_visibly(&styled));
         let mut plain = look.clone();
-        for outline in [OutlineChoice::Off, OutlineChoice::LookDefault] {
-            plain.outline = outline;
-            assert!(look.differs_visibly(&plain), "the outline shows");
-        }
+        plain.outline = false;
+        assert!(look.differs_visibly(&plain), "the outline shows");
     }
 
     #[test]
@@ -808,22 +832,12 @@ pub(crate) mod tests {
 
     #[test]
     fn a_view_too_large_is_drawn_at_fewer_pixels_a_point() {
-        let small = Look3d::of_view(Style3d::Wireframe, OutlineChoice::Off, None, [400.0, 300.0]);
+        let small = Look3d::of_view(Style3d::Wireframe, false, None, [400.0, 300.0]);
         assert_eq!(small.picture_px_per_point(), PX_PER_POINT);
-        let large = Look3d::of_view(
-            Style3d::Wireframe,
-            OutlineChoice::Off,
-            None,
-            [1600.0, 900.0],
-        );
+        let large = Look3d::of_view(Style3d::Wireframe, false, None, [1600.0, 900.0]);
         assert_eq!(large.picture_px_per_point(), 1.0);
         // A size that is no size keeps the default.
-        let odd = Look3d::of_view(
-            Style3d::Wireframe,
-            OutlineChoice::Off,
-            None,
-            [f32::NAN, 0.0],
-        );
+        let odd = Look3d::of_view(Style3d::Wireframe, false, None, [f32::NAN, 0.0]);
         assert_eq!(odd.view_points, Look3d::default().view_points);
     }
 }

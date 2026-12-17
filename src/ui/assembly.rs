@@ -22,7 +22,7 @@ use style::Look;
 
 use super::Command;
 use super::viewport3d::{
-    CellImages, Frame3d, Hit, OutlineChoice, Paint, Scene, Style3d, ViewLook, Viewport3d,
+    CellImages, Frame3d, Hit, OutlineMode, Outlines, Paint, Scene, Style3d, ViewLook, Viewport3d,
     exclusive_groups,
 };
 use crate::assembly::measure::{self, AtomRef, MeasurePick};
@@ -132,21 +132,29 @@ pub enum PanelTab {
 
 /// The assembly view's state shared by every document: the viewer and the display options
 /// (remembered between runs), and the orientation being picked. Settings saved by earlier
-/// versions load as they were shown (see [`OutlineChoice::from_checkbox`]).
+/// versions load as they were shown (see [`Outlines::saved`]).
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, remote = "Self")]
 pub struct AssemblyView {
     pub style: Style3d,
     /// Which renderer and preset draws the assembly (the standard one unless chosen).
     pub look: ViewLook,
-    /// The lines drawn: the look's own, or on or off whatever the look (none in the standard
-    /// renderer's wireframe, which draws no atoms).
-    #[serde(rename = "outline_mode")]
-    pub outline: OutlineChoice,
+    /// The 輪郭線 checkbox of each look: lines on or off (none in the standard renderer's
+    /// wireframe, which draws no atoms).
+    pub outlines: Outlines,
     /// The background colour the user picked (straight RGB), shown in any look; `None` shows
     /// the look's own ([`ViewLook::screen_background`]).
     pub background: Option<[u8; 3]>,
-    /// The 輪郭線 checkbox as earlier versions saved it: read, never written.
+    /// The 輪郭線 list of the version before the checkbox, as it saved it: read, never
+    /// written.
+    #[serde(
+        rename = "outline_mode",
+        skip_serializing,
+        deserialize_with = "super::viewport3d::deserialize_saved"
+    )]
+    saved_mode: Option<OutlineMode>,
+    /// The 輪郭線 checkbox of the versions before that, for every look at once, as they saved
+    /// it: read, never written.
     #[serde(
         rename = "outline",
         skip_serializing,
@@ -194,8 +202,9 @@ impl Serialize for AssemblyView {
 impl<'de> Deserialize<'de> for AssemblyView {
     fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
         let mut view = AssemblyView::deserialize(deserializer)?;
-        if let Some(on) = view.saved_checkbox.take() {
-            view.outline = OutlineChoice::from_checkbox(on, view.look.kind);
+        let (mode, checkbox) = (view.saved_mode.take(), view.saved_checkbox.take());
+        if let Some(outlines) = Outlines::saved(mode, checkbox, view.look.kind) {
+            view.outlines = outlines;
         }
         Ok(view)
     }
@@ -457,7 +466,7 @@ fn viewer(
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
     viewport.set_style(view.style);
     viewport.set_look(view.look);
-    viewport.set_outline(view.outline);
+    viewport.set_outline(view.outlines.get(view.look.kind));
     viewport.set_background(ground, view.background.is_some());
 
     if let Some(pick) = view.orient.clone() {
@@ -1115,14 +1124,12 @@ fn display_tab(
                         ui.selectable_value(&mut view.style, style, style.label());
                     }
                 });
-            if let Some(outline) = super::look_picker::outline(
+            if let Some(on) = super::look_picker::outline(
                 ui,
-                "assembly",
-                ink.muted(t!("three_d.view.outline")),
-                view.outline,
+                view.outlines.get(view.look.kind),
                 view.look.takes_outline(view.style == Style3d::Wireframe),
             ) {
-                view.outline = outline;
+                view.outlines.set(view.look.kind, on);
             }
         });
         ui.horizontal_wrapped(|ui| {

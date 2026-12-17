@@ -15,9 +15,10 @@ installed nothing of ChemDraw's is changed. If ChemDraw is installed later, run
 It also registers the 3D model class (`OpenDrawChemistry.Model3D.1`,
 `{35DB705A-FE80-473D-AE65-0D392D4E2B72}`), served by the same command: a copy of the 3D view is
 an object of that class. Its storage holds the model as Tripos MOL2 in `CONTENTS`, the look
-(style, outline, look, camera, size) as JSON in `ODC3DView` (the outline as `outline_mode`; the
-`outline` checkbox of earlier versions is still written for them, and read when `outline_mode` is
-missing) and the picture as a PNG in `ODC3DPicture`; Office
+(style, outline, look, camera, size) as JSON in `ODC3DView` (the outline checkbox as
+`outline_mode`, `On` or `Off`, and as the `outline` boolean of earlier versions, both still written
+for them; read from `outline_mode`, whose `LookDefault` is the look's designed lines, or else from
+`outline`) and the picture as a PNG in `ODC3DPicture`; Office
 shows it from an EMF holding the picture as an alpha-blended bitmap, which keeps the
 transparent background (`src/ole_server/model3d.rs`, `src/ole_server/picture.rs`).
 
