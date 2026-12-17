@@ -1965,3 +1965,48 @@ not_from_drawing = "The 3D model was not generated from this drawing (or atoms w
 stale = "The drawing has changed since the 3D model was generated: regenerate it first"
 # Status bar after it. {atoms}: how many atoms the new structure has.
 done = "The 3D conformation ({atoms} atoms) was added beside the original as a new structure; turn it further with the 3D rotate tool"
+
+# The Design tab of the right panel: every setting of a design, for the structures the
+# selection touches.
+[design_panel]
+title = "Design"
+# Shown when there is no structure to set (an empty drawing, or only texts or arrows selected).
+nothing = "Draw a structure, or select atoms or bonds of one"
+line = "Lines"
+colors = "Colors"
+shadow = "Shadow and glow"
+labels = "Labels"
+# Above the values the line style {style} is tuned by.
+tuning = "Tuning of {style}"
+# The random variation shown, counted from 1.
+variation = "Variation {n}"
+reroll = "Another"
+reroll_tip = "Draw the same style with other randomness"
+reset = "Reset values"
+ink = "Line color"
+# The color of the labels of the element {element} (N, O, …).
+label_color = "{element} labels"
+gradient = "Gradient"
+gradient_hint = "Colors the lines and labels from left to right"
+gradient_from = "Left"
+gradient_to = "Right"
+gradient_apply = "Apply gradient"
+underlay = "Marker band"
+underlay_on = "Draw a band under the lines"
+bold = "Bold"
+font = "Font"
+font_default = "Document font"
+
+[design_panel.param]
+wobble = "Wobble"
+roughness = "Roughness"
+grain = "Grain size"
+density = "Density"
+dryness = "Dryness"
+taper = "Taper"
+nib_angle = "Nib angle"
+contrast = "Thick and thin"
+
+[design_panel.status]
+changed = "Changed the design"
+unchanged = "The design did not change"

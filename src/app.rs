@@ -73,6 +73,8 @@ pub struct OpenDrawApp {
     text_format: ui::text_format::TextFormatBar,
     /// The 書式 menu's colours (remembered) and the shadow it is editing.
     appearance: ui::appearance::Appearance,
+    /// Which tab the right panel shows with the drawing: 解析 or デザイン.
+    properties_tab: ui::properties::Tab,
     /// The UI language the user picked; `None` (until they pick one) follows the OS locale.
     #[serde(deserialize_with = "crate::i18n::deserialize_lenient")]
     language: Option<Lang>,
@@ -153,6 +155,7 @@ impl Default for OpenDrawApp {
         Self {
             recent: Vec::new(),
             show_properties: true,
+            properties_tab: Default::default(),
             view: ViewMode::default(),
             view3d: Default::default(),
             assembly_view: Default::default(),
@@ -719,6 +722,7 @@ impl OpenDrawApp {
                 | Command::ApplyDesign(_)
                 | Command::ApplyLineStyle(_)
                 | Command::ApplyColorStyle(_)
+                | Command::Design(_)
                 | Command::Live(..)
         );
         if !formats && let Some(doc) = self.docs.get_mut(self.active) {
@@ -968,7 +972,8 @@ impl OpenDrawApp {
             | Command::Shadow(_)
             | Command::ApplyDesign(_)
             | Command::ApplyLineStyle(_)
-            | Command::ApplyColorStyle(_) => {
+            | Command::ApplyColorStyle(_)
+            | Command::Design(_) => {
                 if let Some(doc) = self.active_doc_mut()
                     && let Some(message) = ui::appearance::run(&mut doc.editor, &command)
                 {
@@ -2080,7 +2085,10 @@ impl eframe::App for OpenDrawApp {
             }
             // The right panel follows the view: 解析 of the drawing, 3D 編集 of the model, or
             // the 集合体 panel.
-            let title = ui::properties::title(view);
+            let title = match (view, self.properties_tab) {
+                (ViewMode::TwoD, ui::properties::Tab::Design) => t!("design_panel.title"),
+                _ => ui::properties::title(view),
+            };
             if self.show_properties {
                 egui::Panel::right("properties")
                     .frame(bar(visuals.panel_fill, 14, 12))
@@ -2110,14 +2118,23 @@ impl eframe::App for OpenDrawApp {
                                         &mut commands,
                                     );
                                 } else {
-                                    // Of the selection only: nothing is analysed without one.
-                                    ui::properties::analysis(
-                                        ui,
-                                        &mut self.analysis,
-                                        &doc.editor.molecule,
-                                        &doc.editor.selected_atoms,
-                                        &self.config,
-                                    );
+                                    ui::properties::tabs(ui, &mut self.properties_tab);
+                                    match self.properties_tab {
+                                        // Of the selection only: nothing is analysed without one.
+                                        ui::properties::Tab::Analysis => ui::properties::analysis(
+                                            ui,
+                                            &mut self.analysis,
+                                            &doc.editor.molecule,
+                                            &doc.editor.selected_atoms,
+                                            &self.config,
+                                        ),
+                                        ui::properties::Tab::Design => ui::design_panel::panel(
+                                            ui,
+                                            &doc.editor,
+                                            &mut self.appearance,
+                                            &mut commands,
+                                        ),
+                                    }
                                 }
                             })
                         };

@@ -148,6 +148,7 @@ pub fn structure(drawing: &Molecule, scope: Option<&[u32]>) -> Molecule {
             color: None,
             width: None,
             line_style: Default::default(),
+            line_params: Default::default(),
             underlay: None,
         })
         .collect();

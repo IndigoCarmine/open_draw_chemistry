@@ -18,6 +18,8 @@ use super::appearance::{Appearance, Selection};
 /// What a picked colour is for: the colour control the eyedropper was started from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum ColorTarget {
+    /// A colour of the right panel's デザイン tab.
+    Design(super::design_panel::DesignColor),
     RingFill,
     Line,
     Text,
