@@ -8,7 +8,7 @@ use super::appearance::{self, Appearance};
 use super::format_bar::{self, FormatState};
 use super::icons::{self, Frame, Icon};
 use super::text_format::TextFormatBar;
-use super::viewport3d::Style3d;
+use super::viewport3d::{Style3d, ViewLook};
 use super::{Command, ViewMode};
 use crate::i18n::Lang;
 use crate::io::Export;
@@ -54,6 +54,8 @@ pub struct MenuState<'a> {
     pub can_save_image: bool,
     /// How the 3D view (or, in the assembly view, the assembly) is drawn.
     pub style_3d: Style3d,
+    /// The look (renderer and preset) the 3D view (or the assembly) is drawn in.
+    pub look_3d: ViewLook,
     /// Whether the 3D view's atoms (or, in the assembly view, the assembly's) are outlined.
     pub outline_3d: bool,
     /// 保存 has something to save: the document, or its assembly (see
@@ -595,6 +597,9 @@ pub enum ToolItem {
     Cleanup,
     /// How the 3D model or the assembly is drawn.
     Style,
+    /// The look the 3D model or the assembly is drawn in, with the schematic's or the sketch's
+    /// options beside it.
+    Look,
     /// The atoms of the 3D model or the assembly outlined, or not.
     Outline,
     /// 構造最適化 of the 3D model.
@@ -620,12 +625,12 @@ pub fn toolbar_items(view: ViewMode) -> &'static [ToolItem] {
             New, Open, Save, Separator, Undo, Redo, Separator, Fit, Cleanup, Format,
         ],
         ViewMode::ThreeD => &[
-            New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Outline, Separator,
-            Optimize, Conformers, ToTwoD, SaveImage,
+            New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Look, Outline,
+            Separator, Optimize, Conformers, ToTwoD, SaveImage,
         ],
         ViewMode::Assembly => &[
-            New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Outline, Separator,
-            SaveImage,
+            New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Look, Outline,
+            Separator, SaveImage,
         ],
     }
 }
@@ -708,6 +713,7 @@ fn left_tools(
                 text_button(ui, label, state.has_document, None).then_some(Command::ToggleCleanup)
             }
             ToolItem::Style => style_picker(ui, state),
+            ToolItem::Look => look_picker(ui, state),
             ToolItem::Outline => outline_toggle(ui, state),
             ToolItem::Optimize => {
                 // It keeps the model's constraints, and says how many.
@@ -793,11 +799,26 @@ fn style_picker(ui: &mut egui::Ui, state: &MenuState<'_>) -> Option<Command> {
     chosen
 }
 
-/// The 3D view's (or the assembly's) outline, as the toolbar's checkbox: greyed out in
-/// wireframe, which draws no atoms to outline (as the assembly panel's is).
+/// The look the 3D model or the assembly is drawn in, as the toolbar's lists.
+fn look_picker(ui: &mut egui::Ui, state: &MenuState<'_>) -> Option<Command> {
+    ui.add_enabled_ui(state.has_document, |ui| {
+        // As tall as the toolbar's buttons.
+        ui.spacing_mut().interact_size.y = 32.0;
+        super::look_picker::show(ui, "toolbar_look", state.look_3d)
+    })
+    .inner
+    .map(Command::SetLook3d)
+}
+
+/// The 3D view's (or the assembly's) outline, as the toolbar's checkbox: greyed out where the
+/// look draws no rim — in wireframe, which draws no atoms to outline (as the assembly panel's
+/// is), and in the looks that bring their own lines.
 fn outline_toggle(ui: &mut egui::Ui, state: &MenuState<'_>) -> Option<Command> {
     let mut outline = state.outline_3d;
-    let enabled = state.has_document && state.style_3d != Style3d::Wireframe;
+    let enabled = state.has_document
+        && state
+            .look_3d
+            .takes_outline(state.style_3d == Style3d::Wireframe);
     ui.add_enabled(
         enabled,
         egui::Checkbox::new(&mut outline, t!("three_d.view.outline")),
@@ -911,15 +932,15 @@ pub(crate) mod tests {
         assert_eq!(
             toolbar_items(ViewMode::ThreeD),
             [
-                New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Outline, Separator,
-                Optimize, Conformers, ToTwoD, SaveImage
+                New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Look, Outline,
+                Separator, Optimize, Conformers, ToTwoD, SaveImage
             ]
         );
         assert_eq!(
             toolbar_items(ViewMode::Assembly),
             [
-                New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Outline, Separator,
-                SaveImage
+                New, Open, Save, Separator, Undo, Redo, Separator, Fit, Style, Look, Outline,
+                Separator, SaveImage
             ]
         );
     }
@@ -976,6 +997,7 @@ pub(crate) mod tests {
             }
             for command in [
                 Command::SetStyle3d(Style3d::Spheres),
+                Command::SetLook3d(ViewLook::default()),
                 Command::SetOutline(true),
                 Command::SetBackground3d(Some([255, 255, 255])),
                 Command::SetBackground3d(None),

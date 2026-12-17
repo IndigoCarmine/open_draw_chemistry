@@ -8,6 +8,7 @@ use egui::widgets::color_picker::{self, Alpha};
 use egui::{Color32, PopupCloseBehavior, RichText, Sense, Stroke, vec2};
 
 use super::Command;
+use super::viewport3d::{LookKind, ViewLook};
 use crate::theme;
 
 /// The colours offered as swatches above the picker: the default (dark), black, mid grey and
@@ -26,8 +27,24 @@ pub fn color([r, g, b]: [u8; 3]) -> Color32 {
 
 /// 背景: a chip of the `current` colour that opens the swatches and the picker, and 既定に戻す.
 /// What is picked comes out as [`Command::SetBackground3d`]. `muted` colours the label, as the
-/// panel's other labels.
-pub fn row(ui: &mut egui::Ui, current: [u8; 3], muted: Color32, out: &mut Vec<Command>) {
+/// panel's other labels. Greyed out while the view's `look` brings its own background (the
+/// colour picked here is the standard look's).
+pub fn row(
+    ui: &mut egui::Ui,
+    current: [u8; 3],
+    look: ViewLook,
+    muted: Color32,
+    out: &mut Vec<Command>,
+) {
+    let own = look.kind != LookKind::Standard;
+    let row = ui.add_enabled_ui(!own, |ui| inner_row(ui, current, muted, out));
+    if own {
+        row.response
+            .on_disabled_hover_text(t!("three_d.look.background_of_look"));
+    }
+}
+
+fn inner_row(ui: &mut egui::Ui, current: [u8; 3], muted: Color32, out: &mut Vec<Command>) {
     ui.horizontal_wrapped(|ui| {
         ui.label(
             RichText::new(t!("three_d.view.background"))

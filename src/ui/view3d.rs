@@ -26,7 +26,9 @@ use serde::{Deserialize, Serialize};
 
 use super::Command;
 use super::interactions::{self as contacts, ShowInteractions};
-use super::viewport3d::{CameraState, Frame3d, Hit, Style3d, Viewport3d, exclusive_groups};
+use super::viewport3d::{
+    CameraState, Frame3d, Hit, Style3d, ViewLook, Viewport3d, exclusive_groups,
+};
 use crate::assembly::place::{self, ScreenBasis};
 use crate::document::Document;
 use crate::theme::{self, dark};
@@ -73,6 +75,8 @@ const LABEL_BACK: Color32 = Color32::from_rgba_premultiplied(0x14, 0x12, 0x10, 0
 #[serde(default)]
 pub struct View3d {
     pub style: Style3d,
+    /// Which renderer and preset draws the model (the standard one unless chosen).
+    pub look: ViewLook,
     /// A thin dark rim around every atom (not in wireframe, which draws none).
     pub outline: bool,
     /// Show atom numbers on every atom, not only the picked ones.
@@ -297,7 +301,8 @@ pub fn viewer_area(
     background: [u8; 3],
     out: &mut Vec<Command>,
 ) {
-    let ground = super::background::color(background);
+    // The look's own background, or the one picked for the standard renderer.
+    let ground = super::background::color(view.look.screen_background(background));
     let ink = theme::OnGround::of(ground);
     let rect = ui.max_rect();
     ui.painter().rect_filled(rect, 0.0, ground);
@@ -389,7 +394,7 @@ pub fn edit_panel(
             .on_hover_text(t!("three_d.view.atom_numbers_tip"));
     });
     contacts::toggles(ui, &mut view.interactions);
-    super::background::row(ui, background, ink.muted, out);
+    super::background::row(ui, background, view.look, ink.muted, out);
 
     section(ui, t!("three_d.view.section_model"));
     model_section(ui, doc.as_deref(), &ink, out);
@@ -479,6 +484,7 @@ fn viewer(
     };
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
     viewport.set_style(view.style);
+    viewport.set_look(view.look);
     viewport.set_outline(view.outline);
     viewport.set_background(ground);
     viewport.sync(Some(model));

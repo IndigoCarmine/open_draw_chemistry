@@ -23,6 +23,7 @@ pub mod hover_slider;
 pub mod icons;
 pub mod interactions;
 pub mod live;
+pub mod look_picker;
 pub mod menu;
 pub mod palette;
 pub mod periodic_table;
@@ -100,9 +101,10 @@ impl ViewMode {
     /// drawing in the assembly view.
     pub fn applies(self, command: &Command) -> bool {
         match command {
-            Command::SetStyle3d(_) | Command::SetOutline(_) | Command::SetBackground3d(_) => {
-                !self.is_drawing()
-            }
+            Command::SetStyle3d(_)
+            | Command::SetLook3d(_)
+            | Command::SetOutline(_)
+            | Command::SetBackground3d(_) => !self.is_drawing(),
             // A 書式 command made in the middle of a gesture applies where the command does.
             Command::Live(_, command) => self.applies(command),
             Command::Copy => !self.is_assembly(),
@@ -159,6 +161,9 @@ pub enum Command {
     ToggleCleanup,
     /// Show the 3D model (in the 3D view) or the assembly (in the assembly view) in this style.
     SetStyle3d(viewport3d::Style3d),
+    /// Draw the 3D model (in the 3D view) or the assembly (in the assembly view) in this look:
+    /// the standard renderer, a presentation look, the schematic or the sketch.
+    SetLook3d(viewport3d::ViewLook),
     /// Rim the atoms of the 3D model (in the 3D view) or of the assembly (in the assembly
     /// view), or not.
     SetOutline(bool),

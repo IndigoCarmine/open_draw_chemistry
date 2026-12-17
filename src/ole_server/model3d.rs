@@ -18,7 +18,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::three_d::read::{self, Format3d, Opened3d};
 use crate::three_d::{self, Export3d, Model3d};
-use crate::ui::viewport3d::{CameraState, Picture, Style3d, encode_png};
+use crate::ui::viewport3d::{CameraState, Picture, Style3d, ViewLook, encode_png};
 
 /// The stream holding the MOL2.
 pub const CONTENTS: &str = "CONTENTS";
@@ -58,6 +58,12 @@ pub struct Look3d {
     pub camera: Option<CameraState>,
     /// The view's size in points when the picture was taken (its aspect is the camera's).
     pub view_points: [f32; 2],
+    /// The look it was drawn in (renderer and preset). Objects written before looks existed
+    /// have none and draw with the standard renderer, as they were.
+    pub look: ViewLook,
+    /// The view's background was light, so the standard renderer took the light
+    /// background's atom colours. Absent (false) from older objects, drawn on the dark default.
+    pub light_background: bool,
     /// The picture's size on the page, in HIMETRIC.
     pub extent: [i32; 2],
 }
@@ -70,6 +76,8 @@ impl Default for Look3d {
             outline: false,
             camera: None,
             view_points: [480.0, 360.0],
+            look: ViewLook::STANDARD,
+            light_background: false,
             extent: [5080, 3810],
         }
     }
@@ -116,7 +124,11 @@ impl Look3d {
             }
             _ => false,
         };
-        self.style != other.style || self.outline != other.outline || !same_camera
+        self.style != other.style
+            || self.outline != other.outline
+            || self.look != other.look
+            || self.light_background != other.light_background
+            || !same_camera
     }
 
     /// The pixels a point spans when the view is drawn for a picture: [`PX_PER_POINT`], less
@@ -536,6 +548,36 @@ pub(crate) mod tests {
         assert_eq!(look.view_points, [640.0, 400.0]);
         assert_eq!(look.extent, [4000, 3000]);
         assert!(!look.outline);
+        // Nor did it keep a look or its background: the standard renderer, on the dark
+        // default, as it was drawn.
+        assert_eq!(look.look, ViewLook::STANDARD);
+        assert!(!look.light_background);
+    }
+
+    /// The look and the light background are kept with the object, and count as a visible
+    /// change.
+    #[test]
+    fn the_look_round_trips_and_changes_the_picture() {
+        use crate::ui::viewport3d::{LookKind, SketchMedium};
+        let look = Look3d {
+            look: ViewLook {
+                kind: LookKind::Sketch,
+                sketch: SketchMedium::Marker,
+                ..ViewLook::STANDARD
+            },
+            light_background: true,
+            ..Look3d::default()
+        };
+        let json = serde_json::to_string(&look).unwrap();
+        assert_eq!(serde_json::from_str::<Look3d>(&json).unwrap(), look);
+        assert!(look.differs_visibly(&Look3d {
+            look: ViewLook::STANDARD,
+            ..look.clone()
+        }));
+        assert!(look.differs_visibly(&Look3d {
+            light_background: false,
+            ..look.clone()
+        }));
     }
 
     #[test]

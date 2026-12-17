@@ -22,7 +22,7 @@ use style::Look;
 
 use super::Command;
 use super::viewport3d::{
-    CellImages, Frame3d, Hit, Scene, Style3d, Viewport3d, element_color, exclusive_groups,
+    CellImages, Frame3d, Hit, Paint, Scene, Style3d, ViewLook, Viewport3d, exclusive_groups,
 };
 use crate::assembly::measure::{self, AtomRef, MeasurePick};
 use crate::assembly::model::{
@@ -135,6 +135,8 @@ pub enum PanelTab {
 #[serde(default)]
 pub struct AssemblyView {
     pub style: Style3d,
+    /// Which renderer and preset draws the assembly (the standard one unless chosen).
+    pub look: ViewLook,
     /// A thin dark rim around every atom (not in wireframe, which draws none).
     pub outline: bool,
     pub color: ColorMode,
@@ -222,36 +224,21 @@ impl AssemblyView {
     }
 }
 
-/// A distinct, readable colour for item `i` (golden-angle hues).
-pub fn palette_color(i: usize) -> [f32; 4] {
-    let hue = (i as f32 * 0.618_034).fract();
-    let c = Color32::from(egui::ecolor::Hsva::new(hue, 0.55, 0.95, 1.0));
-    let [r, g, b, _] = c.to_array();
-    [
-        f32::from(r) / 255.0,
-        f32::from(g) / 255.0,
-        f32::from(b) / 255.0,
-        1.0,
-    ]
-}
-
-/// Each atom's colour in `mode`.
-pub fn atom_colors(built: &Built, mode: ColorMode) -> Vec<[f32; 4]> {
+/// What each atom is coloured by in `mode`: its element, or its molecule's or its monomer's
+/// unit. The viewer takes the colours from the look's palette (moleucle_3dview_rs's unit
+/// colouring: a unit's carbons in its colour, hydrogens lighter, heteroatoms by element).
+pub fn atom_paints(built: &Built, mode: ColorMode) -> Vec<Paint> {
     match mode {
-        ColorMode::Element => built
-            .atoms
-            .iter()
-            .map(|a| element_color(&a.element))
-            .collect(),
+        ColorMode::Element => vec![Paint::Element; built.atoms.len()],
         ColorMode::Molecule => built
             .molecule_of_atom
             .iter()
-            .map(|&m| palette_color(m))
+            .map(|&m| Paint::Unit(m))
             .collect(),
         ColorMode::Component => built
             .molecule_of_atom
             .iter()
-            .map(|&m| palette_color(built.component_of_molecule[m]))
+            .map(|&m| Paint::Unit(built.component_of_molecule[m]))
             .collect(),
     }
 }
@@ -266,7 +253,8 @@ pub fn viewer_area(
     render_state: Option<&RenderState>,
     background: [u8; 3],
 ) {
-    let ground = super::background::color(background);
+    // The look's own background, or the one picked for the standard renderer.
+    let ground = super::background::color(view.look.screen_background(background));
     let ink = theme::OnGround::of(ground);
     let rect = ui.max_rect();
     ui.painter().rect_filled(rect, 0.0, ground);
@@ -439,6 +427,7 @@ fn viewer(
 ) {
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
     viewport.set_style(view.style);
+    viewport.set_look(view.look);
     viewport.set_outline(view.outline);
     viewport.set_background(ground);
 
@@ -456,13 +445,7 @@ fn viewer(
                 bonds: &component.bonds,
             }),
             0,
-            || {
-                component
-                    .atoms
-                    .iter()
-                    .map(|a| element_color(&a.element))
-                    .collect()
-            },
+            || vec![Paint::Element; component.atoms.len()],
         );
         viewport.set_highlights(
             vec![moleucle_3dview_rs::AtomGroup {
@@ -492,7 +475,7 @@ fn viewer(
             bonds: &built.bonds,
         }),
         color as u64,
-        || atom_colors(&built, color),
+        || atom_paints(&built, color),
     );
     // A crystal: the unit cell's outline and periodic images of the whole build (clicking an
     // image selects the molecule it is a copy of: the renderer reports primary indices; while
@@ -1106,9 +1089,15 @@ fn display_tab(
                     }
                 });
             ui.add_enabled(
-                view.style != Style3d::Wireframe,
+                view.look.takes_outline(view.style == Style3d::Wireframe),
                 egui::Checkbox::new(&mut view.outline, t!("three_d.view.outline")),
             );
+        });
+        ui.horizontal_wrapped(|ui| {
+            ui.label(ink.muted(t!("three_d.look.label")));
+            if let Some(look) = super::look_picker::show(ui, "assembly_look", view.look) {
+                view.look = look;
+            }
         });
         ui.horizontal_wrapped(|ui| {
             ui.label(ink.muted(t!("assembly.view.color")));
@@ -1116,7 +1105,7 @@ fn display_tab(
                 ui.selectable_value(&mut view.color, mode, mode.label());
             }
         });
-        super::background::row(ui, background, ink.muted, out);
+        super::background::row(ui, background, view.look, ink.muted, out);
         crystal_display(ui, &mut view.crystal, has_crystal, ink);
         if ui
             .add_enabled(
@@ -2185,13 +2174,21 @@ mod tests {
             ..Default::default()
         });
         let built = state.built().unwrap();
-        let by_element = atom_colors(&built, ColorMode::Element);
-        assert_eq!(by_element[0], element_color("O"));
-        let by_molecule = atom_colors(&built, ColorMode::Molecule);
-        assert_eq!(by_molecule[0], by_molecule[2], "one molecule, one colour");
-        assert_ne!(by_molecule[0], by_molecule[3], "the next molecule differs");
-        let by_component = atom_colors(&built, ColorMode::Component);
-        assert!(by_component.iter().all(|c| *c == by_component[0]));
+        let by_element = atom_paints(&built, ColorMode::Element);
+        assert!(by_element.iter().all(|p| *p == Paint::Element));
+        assert_eq!(by_element.len(), built.atoms.len());
+        let by_molecule = atom_paints(&built, ColorMode::Molecule);
+        assert_eq!(by_molecule[0], by_molecule[2], "one molecule, one unit");
+        assert_ne!(
+            by_molecule[0], by_molecule[3],
+            "the next molecule is another"
+        );
+        assert_eq!(by_molecule[0], Paint::Unit(0));
+        let by_component = atom_paints(&built, ColorMode::Component);
+        assert!(
+            by_component.iter().all(|c| *c == Paint::Unit(0)),
+            "one monomer"
+        );
     }
 
     #[test]
