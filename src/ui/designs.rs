@@ -23,7 +23,7 @@ use super::appearance::Selection;
 /// The size of one design's picture.
 const PICTURE: egui::Vec2 = vec2(118.0, 92.0);
 /// How many designs a row of the grid holds.
-const COLUMNS: usize = 4;
+const COLUMNS: usize = 5;
 
 /// What the デザイン submenu shows: what a design applies to, then the designs.
 pub fn items(ui: &mut egui::Ui, selection: Option<Selection>, out: &mut Vec<Command>) {
