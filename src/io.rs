@@ -150,6 +150,9 @@ pub enum Error {
     Brackets(Export),
     /// An `.odchem` file could not be read.
     Package(package::Error),
+    /// Reading the file stopped on an internal error (a panic in a parser, caught by
+    /// [`guarded`]) rather than ending the app.
+    ReaderFailed,
 }
 
 impl fmt::Display for Error {
@@ -169,6 +172,7 @@ impl fmt::Display for Error {
                 f.write_str(&t!("io.error.brackets", format = export.description()))
             }
             Error::Package(e) => write!(f, "{e}"),
+            Error::ReaderFailed => f.write_str(t!("io.error.reader_failed")),
         }
     }
 }
@@ -253,6 +257,41 @@ pub(crate) fn join_list(items: &[String]) -> String {
             t!("io.summary.list_last_separator")
         ),
     }
+}
+
+thread_local! {
+    /// How many [`guarded`] calls this thread is inside.
+    static GUARDS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
+}
+
+/// Run `read`, the reading of a file or of the clipboard, turning a panic in it into
+/// [`Error::ReaderFailed`].
+///
+/// What is read comes from outside (a file opened or dropped, data pasted from any program),
+/// and the parsers it goes through, the structure library's CDX and CDXML readers among them,
+/// may panic on input nobody foresaw. Without this one bad file would end the app and lose
+/// every open document's unsaved work; with it, it is an ordinary "could not read". The panic
+/// hook still runs (its message reaches stderr), but sees [`panic_is_caught`] and does not
+/// report the app as ending.
+///
+/// `read` should only read: something it had half changed when it panicked stays half
+/// changed.
+pub fn guarded<T>(read: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
+    struct Guard;
+    impl Drop for Guard {
+        fn drop(&mut self) {
+            GUARDS.with(|g| g.set(g.get().saturating_sub(1)));
+        }
+    }
+    GUARDS.with(|g| g.set(g.get() + 1));
+    let _guard = Guard;
+    std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).unwrap_or(Err(Error::ReaderFailed))
+}
+
+/// Whether a panic on this thread now would be caught by [`guarded`], for the panic hook:
+/// such a panic is a file that could not be read, not the app ending.
+pub fn panic_is_caught() -> bool {
+    GUARDS.with(|g| g.get() > 0)
 }
 
 /// Read a document from `path`, choosing the format by extension.
@@ -556,6 +595,24 @@ mod tests {
             assert!(tables[0].reactants[0].limiting, "{format:?}");
             assert_eq!(back.other_objects, 1, "{format:?}");
         }
+    }
+
+    #[test]
+    fn a_panic_while_reading_is_an_error_not_the_end_of_the_app() {
+        assert!(!panic_is_caught());
+        let result: Result<(), Error> = guarded(|| {
+            assert!(panic_is_caught());
+            panic!("a parser met something it did not expect")
+        });
+        assert!(matches!(result, Err(Error::ReaderFailed)));
+        assert!(!result.unwrap_err().to_string().is_empty());
+        // The guard is gone again, and what does not panic passes through as it is.
+        assert!(!panic_is_caught());
+        assert_eq!(guarded(|| Ok(2)).unwrap(), 2);
+        assert!(matches!(
+            guarded::<()>(|| Err(Error::UnknownFormat)),
+            Err(Error::UnknownFormat)
+        ));
     }
 
     #[test]

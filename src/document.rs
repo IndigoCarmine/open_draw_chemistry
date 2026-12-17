@@ -83,6 +83,9 @@ pub struct Document {
     paste_requested: bool,
     /// The palette's ring and chain tools, which the editor widget does not have.
     pub canvas_tools: crate::ui::canvas_tools::CanvasTools,
+    /// The document's copy in the recovery folder, and whether it was brought back from
+    /// there (see [`crate::recovery`]).
+    pub recovery: crate::recovery::Mark,
 }
 
 /// A part of a document that a CDX/CDXML file does not hold (see [`Document::left_out_of`]).
@@ -184,6 +187,7 @@ impl Document {
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
+            recovery: Default::default(),
         }
     }
 
@@ -218,6 +222,7 @@ impl Document {
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
+            recovery: Default::default(),
         }
     }
 
@@ -251,6 +256,32 @@ impl Document {
             doc.camera3d = view.camera3d();
             doc.open_with_camera = doc.camera3d.is_some();
         }
+        doc
+    }
+
+    /// The document a crash left in the recovery folder, as `package` holds it (see
+    /// [`crate::recovery`]). It is shown as an unsaved change of the file it had, `path` in
+    /// `format` (`imported_3d` when that is the 3D file it was read from, which is never
+    /// written), or as untitled document `untitled_number` when it had none: saving writes
+    /// it where saving the lost document would have.
+    pub fn recovered(
+        config: &Config,
+        package: Package,
+        path: Option<PathBuf>,
+        format: Format,
+        imported_3d: bool,
+        untitled_number: usize,
+    ) -> Self {
+        // Read as the package it is, then given back the file it stands for.
+        let mut doc = Self::from_package(config, Path::new(""), package);
+        doc.imported_3d = path
+            .as_deref()
+            .filter(|_| imported_3d)
+            .and_then(Format3d::from_path);
+        doc.path = path;
+        doc.format = format;
+        doc.untitled_number = untitled_number;
+        doc.recovery.restored = true;
         doc
     }
 
@@ -369,6 +400,7 @@ impl Document {
             paste_shortcut: Default::default(),
             paste_requested: false,
             canvas_tools: Default::default(),
+            recovery: Default::default(),
         }
     }
 
@@ -525,7 +557,9 @@ impl Document {
     /// The assembly of a CDX/CDXML document is saved to a file of its own, and its 3D model
     /// and results not at all, so they do not count there.
     pub fn is_dirty(&self) -> bool {
-        self.editor.molecule != self.saved
+        // Brought back after a crash: nothing of it is in its file until it is saved.
+        self.recovery.restored
+            || self.editor.molecule != self.saved
             || (self.format == Format::Package
                 && (self.assembly.design != self.saved_assembly
                     || (self.embedded.is_none()
@@ -654,6 +688,7 @@ impl Document {
         self.path = Some(path.to_owned());
         self.format = format;
         self.imported_3d = None;
+        self.recovery.restored = false;
         self.saved = self.editor.molecule.clone();
         if format == Format::Package {
             self.saved_assembly = self.assembly.design.clone();

@@ -104,6 +104,31 @@ monomer, first record only.
 
 The 2D drawing is also exported as SMILES (and PNG on Windows) by `io::Export`.
 
+## Per-user files, autosave and crash reports
+
+The app keeps its own files in a per-user folder (`crate::user_dir`): `%APPDATA%\OpenDrawChemistry`
+on Windows, `~/Library/Application Support/OpenDrawChemistry` on macOS and
+`~/.config/open-draw-chemistry` elsewhere. Settings are eframe's own storage, not this folder.
+
+| Folder | Holds | Code |
+|---|---|---|
+| `fragments/` | The user's fragments (Manage Fragments). | `src/fragments.rs` |
+| `recovery/` | Autosaved copies of documents with unsaved changes: one `session-<pid>-<time>/` folder per running app, holding `<n>.odchem` (the package Save would write) and `<n>.json` (the file it belongs to, its title, when it was written). `unreadable/` keeps copies that could not be restored. | `src/recovery/`, `src/app/recovery.rs` |
+| `crash-reports/` | One `crash-<time>-<pid>.log` per panic that ended the app (message, place, version, stack), the newest 20 kept. | `src/recovery/crash.rs`, `src/fatal.rs` |
+
+Documents with unsaved changes are copied every 60 seconds (encoded and written on a thread of
+their own); a copy goes when its document is saved, closed or quit with "Don't save". Each
+running app holds a lock on its session's `session.lock` (the OS releases it when the process
+ends, however it ends), so several apps can run at once: a start takes over only the sessions
+whose lock it can take, and offers their copies in a dialog (Restore / Discard / Decide later).
+A restored document opens as the unsaved changes of its original file and keeps its copy until
+it is saved. The OLE server (embedded objects) does not autosave.
+
+Reading a file (opening or dropping it) and pasting go through `io::guarded`, so a panic in a
+parser is a "could not read" error instead of the end of the app. A panic on the main thread
+otherwise writes a crash report, on every OS; the next start says the app ended unexpectedly and
+where the report is (Windows release builds also show a message box at once).
+
 ## Cutting a release
 
 ```bash

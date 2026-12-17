@@ -259,11 +259,37 @@ rename = "重命名"
 png = "PNG 图像（透明背景）"
 
 [io.error]
+reader_failed = "无法读取数据：读取时发生内部错误"
 unknown_format = "不支持的文件格式"
 unreadable = "无法以 {format} 格式读取文件"
 empty = "未绘制任何结构"
 export_failed = "无法导出 {format}"
 brackets = "{format} 无法表示括号（重复单元、多重基团），因此无法导出此绘图。请删除括号，或保存为 CDX/CDXML"
+
+[recovery]
+title = "恢复未保存的工作"
+crashed_title = "应用意外退出"
+crashed = "{app} 上次运行时意外退出。错误报告已保存在："
+offer = "{app} 上次运行时未正常关闭。以下文档有未保存的更改："
+offer_after_crash = "以下文档有未保存的更改："
+restore_hint = "恢复的文档会带着未保存的更改打开：请保存以保留它们。"
+ok = "确定"
+restore = "恢复"
+discard = "丢弃"
+discard_hint = "永久删除这些自动保存的副本"
+later = "稍后决定"
+later_hint = "保留副本，下次启动应用时再询问"
+never_saved = "从未保存到文件"
+
+[recovery.age]
+now = "不到一分钟前自动保存"
+minutes = "{n} 分钟前自动保存"
+hours = "{n} 小时前自动保存"
+days = "{n} 天前自动保存"
+
+[recovery.status]
+restored = "已恢复 {n} 个文档及其未保存的更改"
+restore_failed = "。无法恢复“{name}”（{error}）；其副本保存在 {path}"
 
 [io.format]
 package = "Open DrawChemistry 文档"

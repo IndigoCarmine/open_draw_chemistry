@@ -24,6 +24,7 @@ use crate::update::flow::{Event, UpdateFlow};
 use crate::update::{self, http, install, signature::PublicKey};
 
 mod ole;
+mod recovery;
 #[cfg(windows)]
 mod window_size;
 
@@ -156,6 +157,17 @@ pub struct OpenDrawApp {
     /// copy of the 3D view, an embedded model written back).
     #[serde(skip)]
     render_state: Option<eframe::egui_wgpu::RenderState>,
+    /// Autosave, and the copies found at start waiting for the user's answer (see
+    /// [`crate::recovery`]); `None` in the OLE server, and when the recovery folder cannot be
+    /// used.
+    #[serde(skip)]
+    autosave: Option<crate::recovery::Autosave>,
+    /// The crash reports written since the last start, to tell the user about.
+    #[serde(skip)]
+    crash_reports: Vec<PathBuf>,
+    /// The start-up recovery dialog is open (see [`OpenDrawApp::recovery_dialog`]).
+    #[serde(skip)]
+    show_recovery: bool,
 }
 
 impl Default for OpenDrawApp {
@@ -196,6 +208,9 @@ impl Default for OpenDrawApp {
             update: UpdateFlow::default(),
             pending_image: None,
             render_state: None,
+            autosave: None,
+            crash_reports: Vec::new(),
+            show_recovery: false,
         }
     }
 }
@@ -325,7 +340,8 @@ impl OpenDrawApp {
                 return;
             }
         };
-        match io::load(path) {
+        // What is read comes from anywhere: a parser's panic is a file that cannot be read.
+        match io::guarded(|| io::load(path)) {
             Ok(loaded) => {
                 let summary = loaded.summary();
                 let doc = Document::from_loaded(&self.config, path, format, loaded);
@@ -344,7 +360,7 @@ impl OpenDrawApp {
     /// Open the package (`.odchem`) at `path`: the document as it was saved, shown in the view
     /// it was saved in when that view has something to show.
     fn open_package(&mut self, path: &Path) {
-        let package = match io::package::load(path) {
+        let package = match io::guarded(|| io::package::load(path)) {
             Ok(package) => package,
             Err(e) => {
                 self.status = t!("app.status.open_failed", path = path.display(), error = e);
@@ -378,7 +394,7 @@ impl OpenDrawApp {
     /// Open the 3D structure file at `path`: its coordinates become the document's 3D model
     /// and a 2D depiction goes into the editor. The 3D view is shown when there is a model.
     fn open_3d(&mut self, path: &Path, format: Format3d) {
-        let opened = match io::load_3d(path) {
+        let opened = match io::guarded(|| io::load_3d(path)) {
             Ok(opened) => opened,
             Err(e) => {
                 self.status = t!("app.status.open_failed", path = path.display(), error = e);
@@ -462,6 +478,7 @@ impl OpenDrawApp {
                 let path = doc.path.clone().expect("a saved document has a path");
                 self.status = saved_status(doc, doc.format) + &saved.note();
                 self.remember(&path);
+                self.forget_recovery(index);
                 true
             }
             Ok(None) => self.save_doc_as(index),
@@ -504,6 +521,7 @@ impl OpenDrawApp {
             Ok(saved) => {
                 self.status = saved_status(&self.docs[index], format) + &saved.note();
                 self.remember(&path);
+                self.forget_recovery(index);
                 true
             }
             Err(e) => {
@@ -739,6 +757,8 @@ impl OpenDrawApp {
     }
 
     fn remove_tab(&mut self, index: usize) {
+        // Saved or given up: its autosaved copy goes with it.
+        self.forget_recovery(index);
         self.docs.remove(index);
         if self.active > index || self.active >= self.docs.len() {
             self.active = self.active.saturating_sub(1);
@@ -2022,6 +2042,7 @@ impl eframe::App for OpenDrawApp {
 
     /// The last thing the app does: the installer needs it gone.
     fn on_exit(&mut self) {
+        self.finish_recovery();
         self.update.cancel();
         if self.quit_confirmed
             && let Some((prepared, release_page)) = self.update.take_for_exit()
@@ -2035,6 +2056,7 @@ impl eframe::App for OpenDrawApp {
     /// Runs every frame, also while the window is hidden: the OLE server's messages.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
         self.poll_ole(ctx);
+        self.autosave_tick(ctx);
     }
 
     fn ui(&mut self, ui: &mut egui::Ui, frame: &mut eframe::Frame) {
@@ -2320,8 +2342,12 @@ impl eframe::App for OpenDrawApp {
         self.write_view_image(shown, frame.wgpu_render_state());
         self.unsaved_changes_dialog(&ctx);
         self.about_window(&ctx);
+        self.recovery_dialog(&ctx);
         self.fragment_window(&ctx);
-        self.update_update(&ctx);
+        // The work lost last time comes first: the update's prompt waits for that answer.
+        if !self.show_recovery {
+            self.update_update(&ctx);
+        }
         self.update_window_title(&ctx);
     }
 }

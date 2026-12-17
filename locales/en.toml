@@ -396,12 +396,57 @@ rename = "Rename"
 png = "PNG image (transparent background)"
 
 [io.error]
+# A file or the clipboard could not be read because a reader crashed on it (a panic caught
+# by the app). Shown after "Could not open {path}: ".
+reader_failed = "The data could not be read: the reader stopped on an internal error"
 unknown_format = "Unsupported file format"
 # {format}: a file format name such as "ChemDraw (CDX)"
 unreadable = "Could not read the file as {format}"
 empty = "No structure is drawn"
 export_failed = "Could not export {format}"
 brackets = "{format} cannot represent brackets (repeat units, multiple groups), so the drawing cannot be exported. Remove the brackets, or save as CDX/CDXML"
+
+[recovery]
+# The start-up dialog offering back the work an app that did not close normally left unsaved.
+title = "Recover unsaved work"
+# Its title when the app ended on an internal error last time.
+crashed_title = "The app quit unexpectedly"
+# {app} is the app's name. The crash report's file path is shown below this text.
+crashed = "{app} quit unexpectedly the last time it ran. A report of what went wrong was saved here:"
+# {app} is the app's name. The documents are listed below this text.
+offer = "{app} did not close normally the last time it ran. These documents had unsaved changes:"
+# After `crashed` and the report's path, when there is unsaved work to offer.
+offer_after_crash = "These documents had unsaved changes:"
+# Below the list of documents.
+restore_hint = "Restored documents open with their unsaved changes: save them to keep them."
+# Button: close the dialog (only a crash report to tell about).
+ok = "OK"
+# Button: open every listed document again, with its unsaved changes.
+restore = "Restore"
+# Button: delete every listed document's autosaved copy.
+discard = "Discard"
+# Tooltip of the Discard button.
+discard_hint = "Delete these autosaved copies for good"
+# Button: close the dialog, keeping the copies to offer at the next start.
+later = "Decide later"
+# Tooltip of the Decide later button.
+later_hint = "Keep the copies and ask again the next time the app starts"
+# Shown instead of a file path for a document that was never saved.
+never_saved = "Never saved to a file"
+
+[recovery.age]
+# How long ago a listed document was autosaved. {n} is the count.
+now = "Autosaved less than a minute ago"
+minutes = { one = "Autosaved {n} minute ago", other = "Autosaved {n} minutes ago" }
+hours = { one = "Autosaved {n} hour ago", other = "Autosaved {n} hours ago" }
+days = { one = "Autosaved {n} day ago", other = "Autosaved {n} days ago" }
+
+[recovery.status]
+# Status bar after restoring. {n} is the number of documents restored.
+restored = { one = "Restored {n} document with its unsaved changes", other = "Restored {n} documents with their unsaved changes" }
+# Added for a document that could not be restored. {name}: its title; {error}: why; {path}: where
+# its copy was moved.
+restore_failed = ". Could not restore “{name}” ({error}); its copy is kept at {path}"
 
 [io.format]
 # File-dialog filter name and file type of the app's own document file (.odchem)

@@ -288,11 +288,37 @@ rename = "名前変更"
 png = "PNG 画像（背景透過）"
 
 [io.error]
+reader_failed = "読み込み中に内部エラーが発生したため、読み込めませんでした"
 unknown_format = "対応していないファイル形式です"
 unreadable = "{format} として読み込めませんでした"
 empty = "構造が描かれていません"
 export_failed = "{format} を書き出せませんでした"
 brackets = "{format} は括弧（繰り返し単位・多重基）を表せないため書き出せません。括弧を外すか、CDX/CDXML で保存してください"
+
+[recovery]
+title = "保存されていない作業の復元"
+crashed_title = "アプリが予期せず終了しました"
+crashed = "前回 {app} は予期せず終了しました。エラーの記録を次の場所に保存しました:"
+offer = "前回 {app} は正常に終了しませんでした。次の文書に保存されていない変更があります:"
+offer_after_crash = "次の文書に保存されていない変更があります:"
+restore_hint = "復元した文書は未保存の変更として開きます。残すには保存してください。"
+ok = "OK"
+restore = "復元"
+discard = "破棄"
+discard_hint = "自動保存したコピーを完全に削除します"
+later = "後で決める"
+later_hint = "コピーを残し、次回の起動時にもう一度確認します"
+never_saved = "ファイルに保存されていません"
+
+[recovery.age]
+now = "1 分以内に自動保存"
+minutes = "{n} 分前に自動保存"
+hours = "{n} 時間前に自動保存"
+days = "{n} 日前に自動保存"
+
+[recovery.status]
+restored = "{n} 件の文書を未保存の変更とともに復元しました"
+restore_failed = "。「{name}」は復元できませんでした（{error}）。コピーは {path} に残しています"
 
 [io.format]
 package = "Open DrawChemistry 文書"
