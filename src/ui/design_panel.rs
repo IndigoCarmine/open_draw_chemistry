@@ -1,6 +1,8 @@
-//! The デザイン tab of the right panel: every setting of a design, finely, for the structures
-//! the selection touches (every structure when nothing is selected):
+//! The デザイン tab of the right panel: a preset design to start from, then every setting of
+//! a design, finely, for the structures the selection touches (every structure when nothing is
+//! selected):
 //!
+//! - プリセット: the preset designs, as in the 書式 → デザイン menu;
 //! - 線: the line style, the line width, the values the style is tuned by (its wobble, grain,
 //!   density, …, [`LineStyle::params`]) and another of its random variations;
 //! - 色: the lines' colour, each element's label colour, a gradient across the structure, and
@@ -322,9 +324,21 @@ pub fn panel(
     } else {
         t!("format.design_scope_selection")
     });
+    ui.add_space(4.0);
+
+    egui::CollapsingHeader::new(t!("design_panel.presets"))
+        .default_open(true)
+        .show(ui, |ui| {
+            ui.weak(t!("design_panel.presets_hint"));
+            // As many to a row as the panel's width takes.
+            let size = egui::vec2(84.0, 64.0);
+            let columns = ((ui.available_width() + 6.0) / (size.x + 6.0))
+                .floor()
+                .max(1.0) as usize;
+            super::designs::presets(ui, "panel_presets", size, columns, out);
+        });
     let draft = &mut appearance.design;
     draft.follow(&state);
-    ui.add_space(4.0);
 
     egui::CollapsingHeader::new(t!("design_panel.line"))
         .default_open(true)

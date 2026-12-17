@@ -1495,6 +1495,8 @@ done = "3D の配座（原子 {atoms} 個）を元の構造の横に新しい構
 
 [design_panel]
 title = "デザイン"
+presets = "プリセット"
+presets_hint = "プリセットを選んでから、下の欄で細かく調整できます"
 nothing = "構造を描くか、構造の原子・結合を選択してください"
 line = "線"
 colors = "色"

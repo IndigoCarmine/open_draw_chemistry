@@ -47,6 +47,7 @@ pub fn items(ui: &mut egui::Ui, selection: Option<Selection>, out: &mut Vec<Comm
             grid(
                 ui,
                 "line_styles",
+                COLUMNS,
                 LineStyle::ALL.iter(),
                 |ui, &style| {
                     tile(ui, style.title(), |ui, rect| {
@@ -63,6 +64,7 @@ pub fn items(ui: &mut egui::Ui, selection: Option<Selection>, out: &mut Vec<Comm
             grid(
                 ui,
                 "color_styles",
+                COLUMNS,
                 COLOR_STYLES.iter(),
                 |ui, &style| {
                     tile(ui, style.name, |ui, rect| {
@@ -75,23 +77,36 @@ pub fn items(ui: &mut egui::Ui, selection: Option<Selection>, out: &mut Vec<Comm
             );
         });
         ui.separator();
-        grid(
-            ui,
-            "designs",
-            PRESETS.iter(),
-            |ui, design| {
-                let caption = format!("{:02} {}", design.number, design.name);
-                tile(ui, &caption, |ui, rect| {
-                    picture(ui, rect, |mol, atoms| {
-                        design.apply(mol, atoms, true);
-                    })
-                })
-                .clicked()
-                .then_some(Command::ApplyDesign(design.id))
-            },
-            out,
-        );
+        presets(ui, "designs", PICTURE, COLUMNS, out);
     });
+}
+
+/// The preset designs as a grid of `columns` pictures of `size` a row (the menu's, or the
+/// right panel's smaller ones), each applying its design when clicked.
+pub fn presets(
+    ui: &mut egui::Ui,
+    id: &str,
+    size: egui::Vec2,
+    columns: usize,
+    out: &mut Vec<Command>,
+) {
+    grid(
+        ui,
+        id,
+        columns,
+        PRESETS.iter(),
+        |ui, design| {
+            let caption = format!("{:02} {}", design.number, design.name);
+            tile_sized(ui, &caption, size, |ui, rect| {
+                picture(ui, rect, |mol, atoms| {
+                    design.apply(mol, atoms, true);
+                })
+            })
+            .clicked()
+            .then_some(Command::ApplyDesign(design.id))
+        },
+        out,
+    );
 }
 
 /// `items` as a grid of [`COLUMNS`] a row, each drawn by `cell`, whose command (when it was
@@ -99,6 +114,7 @@ pub fn items(ui: &mut egui::Ui, selection: Option<Selection>, out: &mut Vec<Comm
 fn grid<'a, T: 'a>(
     ui: &mut egui::Ui,
     id: &str,
+    columns: usize,
     items: impl Iterator<Item = &'a T>,
     mut cell: impl FnMut(&mut egui::Ui, &'a T) -> Option<Command>,
     out: &mut Vec<Command>,
@@ -109,7 +125,7 @@ fn grid<'a, T: 'a>(
                 out.push(command);
                 ui.close();
             }
-            if (i + 1) % COLUMNS == 0 {
+            if (i + 1) % columns.max(1) == 0 {
                 ui.end_row();
             }
         }
@@ -119,11 +135,22 @@ fn grid<'a, T: 'a>(
 /// One choice: its picture (drawn by `draw` in the picture's rect) over its caption, as a
 /// button.
 fn tile(ui: &mut egui::Ui, caption: &str, draw: impl FnOnce(&egui::Ui, Rect)) -> egui::Response {
-    let height = PICTURE.y + ui.text_style_height(&egui::TextStyle::Small) + 6.0;
-    let (rect, response) = ui.allocate_exact_size(vec2(PICTURE.x, height), Sense::click());
+    tile_sized(ui, caption, PICTURE, draw)
+}
+
+/// [`tile`] with a picture of `size`; a caption longer than the picture is cut at its edges
+/// (the whole of it is the tile's tooltip).
+fn tile_sized(
+    ui: &mut egui::Ui,
+    caption: &str,
+    size: egui::Vec2,
+    draw: impl FnOnce(&egui::Ui, Rect),
+) -> egui::Response {
+    let height = size.y + ui.text_style_height(&egui::TextStyle::Small) + 6.0;
+    let (rect, response) = ui.allocate_exact_size(vec2(size.x, height), Sense::click());
     if ui.is_rect_visible(rect) {
         let visuals = ui.style().interact(&response);
-        let picture = Rect::from_min_size(rect.min, PICTURE);
+        let picture = Rect::from_min_size(rect.min, size);
         draw(ui, picture);
         let stroke = if response.hovered() {
             visuals.bg_stroke
@@ -132,13 +159,15 @@ fn tile(ui: &mut egui::Ui, caption: &str, draw: impl FnOnce(&egui::Ui, Rect)) ->
         };
         ui.painter()
             .rect_stroke(picture, 4.0, stroke, egui::StrokeKind::Inside);
-        ui.painter().text(
-            egui::pos2(rect.center().x, picture.max.y + 3.0),
-            egui::Align2::CENTER_TOP,
-            caption,
-            egui::TextStyle::Small.resolve(ui.style()),
-            visuals.text_color(),
-        );
+        ui.painter()
+            .with_clip_rect(rect.intersect(ui.clip_rect()))
+            .text(
+                egui::pos2(rect.center().x, picture.max.y + 3.0),
+                egui::Align2::CENTER_TOP,
+                caption,
+                egui::TextStyle::Small.resolve(ui.style()),
+                visuals.text_color(),
+            );
     }
     response.on_hover_text(caption)
 }

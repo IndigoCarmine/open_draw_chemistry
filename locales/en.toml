@@ -1970,6 +1970,8 @@ done = "The 3D conformation ({atoms} atoms) was added beside the original as a n
 # selection touches.
 [design_panel]
 title = "Design"
+presets = "Presets"
+presets_hint = "Start from a preset, then adjust it below"
 # Shown when there is no structure to set (an empty drawing, or only texts or arrows selected).
 nothing = "Draw a structure, or select atoms or bonds of one"
 line = "Lines"
