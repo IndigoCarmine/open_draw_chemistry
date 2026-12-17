@@ -860,6 +860,16 @@ pub(crate) mod tests {
             })
         }
 
+        /// Whether the (first) combo box showing `value` is enabled.
+        pub fn value_enabled(&self, value: &str) -> bool {
+            !self
+                .nodes()
+                .into_iter()
+                .find(|n| n.role() == egui::accesskit::Role::ComboBox && n.value() == Some(value))
+                .unwrap_or_else(|| panic!("no combo box showing {value:?}"))
+                .is_disabled()
+        }
+
         /// Where the text box with the placeholder `hint` is.
         pub fn hint_pos(&self, hint: &str) -> egui::Pos2 {
             self.pos_where(&format!("text box {hint:?}"), |n| {

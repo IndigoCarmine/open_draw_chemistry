@@ -13,6 +13,7 @@ use lin_alg::f32::Vec3;
 use moleucle_3dview_rs::look::{self, Look, Theme};
 use moleucle_3dview_rs::presentation::Quality;
 use moleucle_3dview_rs::schematic::{PalettePreset, RingMode, UnitColoring};
+use moleucle_3dview_rs::sketch::SketchBackground;
 use moleucle_3dview_rs::{
     AdditionalRender, MoleculeRenderer, OffscreenRenderer, Outline, PresentationRenderer,
     PresentationStyle, RenderFrameState, RenderStyle, SchematicRenderer, SchematicStyle,
@@ -220,6 +221,71 @@ impl SketchMedium {
     }
 }
 
+/// The view's 輪郭線, for any look: the look's own lines, or lines on or off whatever the look.
+/// Names saved by a later version that this one does not know load as
+/// [`OutlineChoice::LookDefault`].
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum OutlineChoice {
+    /// Lines in every look: the standard rim, the schematic's in its ink, a presentation
+    /// look's own ink line (or one in its theme's ink where it has none), the sketch's pen.
+    On,
+    /// No lines in any look (the sketch keeps its pixel scale).
+    Off,
+    /// What the look draws by itself: the presentation looks' and the sketch's own lines;
+    /// none for the standard renderer and the schematic. Last, as serde requires of the
+    /// catch-all.
+    #[default]
+    #[serde(other)]
+    LookDefault,
+}
+
+impl OutlineChoice {
+    /// In menu order.
+    pub const ALL: [OutlineChoice; 3] = [
+        OutlineChoice::LookDefault,
+        OutlineChoice::On,
+        OutlineChoice::Off,
+    ];
+
+    pub fn label(self) -> &'static str {
+        match self {
+            OutlineChoice::LookDefault => t!("three_d.view.outline_look_default"),
+            OutlineChoice::On => t!("three_d.view.outline_on"),
+            OutlineChoice::Off => t!("three_d.view.outline_off"),
+        }
+    }
+
+    /// The choice that draws what the 輪郭線 checkbox of earlier versions (`on`) drew in a view
+    /// of `kind`. That box rimmed the standard renderer's atoms and the schematic's capsules,
+    /// and nothing else: the presentation looks and the sketch drew their own lines whatever
+    /// it said. So off is the look's default everywhere, and on is [`OutlineChoice::On`] —
+    /// except in the presentation looks without lines of their own (porcelain, titanium,
+    /// frosted glass), where on would now add a line they did not have: there it is the
+    /// look's default too. In the looks with their own line (paper, stage, editorial) and the
+    /// sketch, on draws exactly that line, so the setting is kept for the other looks.
+    pub fn from_checkbox(on: bool, kind: LookKind) -> Self {
+        let lineless = kind
+            .presentation()
+            .is_some_and(|look| look.silhouette.width_px <= 0.0);
+        if on && !lineless {
+            OutlineChoice::On
+        } else {
+            OutlineChoice::LookDefault
+        }
+    }
+}
+
+/// For a field earlier versions saved as a plain `T` and this one only reads (`None` when it
+/// is missing, with `#[serde(default)]`): RON writes an `Option` as `Some(..)`, so the plain
+/// value would not read as one.
+pub fn deserialize_saved<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+    T: Deserialize<'de>,
+{
+    T::deserialize(deserializer).map(Some)
+}
+
 /// The look chosen for a view: its kind, and the schematic's and the sketch's options (kept
 /// while another kind is shown, so they come back with it). Settings saved before looks
 /// existed have none and load as the standard renderer.
@@ -244,19 +310,18 @@ impl ViewLook {
         sketch: SketchMedium::Graphite,
     };
 
-    /// The background the view shows on screen: the one the user picked (`user`) in the
-    /// standard look; the look's own in the others, which are designed with it. Text and
-    /// marks drawn over the view take their colours from this.
-    pub fn screen_background(self, user: [u8; 3]) -> [u8; 3] {
+    /// The background the look is designed with: the dark default of the standard renderer,
+    /// the schematic palette's, the sketch's paper, a presentation look's own.
+    pub fn own_background(self) -> [u8; 3] {
         let to_u8 = |c: [f32; 3]| c.map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
         match self.kind {
-            LookKind::Standard => user,
+            LookKind::Standard => crate::theme::VIEWER_BACKGROUND,
             LookKind::Schematic => self
                 .palette
                 .preset()
                 .palette()
                 .background
-                .map_or(user, to_u8),
+                .map_or(crate::theme::VIEWER_BACKGROUND, to_u8),
             LookKind::Sketch => SKETCH_PAPER,
             kind => {
                 let look = kind.presentation().expect("a presentation look");
@@ -266,20 +331,23 @@ impl ViewLook {
         }
     }
 
-    /// Whether the view's 輪郭線 setting means something in this look with `style`: the
-    /// standard renderer rims the atoms (none in wireframe), the schematic its capsules. The
-    /// presentation and sketch looks draw their own lines.
+    /// The background the view shows on screen: the colour the user picked (`chosen`), in any
+    /// look, or the look's own ([`ViewLook::own_background`]) with `None`. Text and marks
+    /// drawn over the view take their colours from this.
+    pub fn screen_background(self, chosen: Option<[u8; 3]>) -> [u8; 3] {
+        chosen.unwrap_or_else(|| self.own_background())
+    }
+
+    /// Whether the view's 輪郭線 setting means something in this look with `style`: in every
+    /// look but the standard renderer's wireframe, which draws no atoms to rim.
     pub fn takes_outline(self, wireframe: bool) -> bool {
-        match self.kind {
-            LookKind::Standard => !wireframe,
-            LookKind::Schematic => true,
-            _ => false,
-        }
+        !(self.kind == LookKind::Standard && wireframe)
     }
 
     /// The schematic's style: the palette and ring mode chosen, unit colouring by the frame's
-    /// per-atom colours when `units`, and its halo `scale` times the screen's.
-    fn schematic_style(self, units: bool, scale: f32) -> SchematicStyle {
+    /// per-atom colours when `units`, its halo `scale` times the screen's, and the palette's
+    /// background unless `own_background` is false (the frame's clear colour is then shown).
+    fn schematic_style(self, units: bool, scale: f32, own_background: bool) -> SchematicStyle {
         let mut style = SchematicStyle::with_preset(self.palette.preset());
         style.skeleton.ring_mode = self.rings.mode();
         style.unit_coloring = if units {
@@ -288,6 +356,9 @@ impl ViewLook {
             UnitColoring::Off
         };
         style.halo_px *= scale;
+        if !own_background {
+            style.palette.background = None;
+        }
         style
     }
 }
@@ -342,7 +413,7 @@ impl ActiveRenderer {
         match look.kind {
             LookKind::Standard => ActiveRenderer::Standard(Box::new(OffscreenRenderer::new())),
             LookKind::Schematic => ActiveRenderer::Schematic(Box::new(
-                SchematicRenderer::with_style(look.schematic_style(false, 1.0)),
+                SchematicRenderer::with_style(look.schematic_style(false, 1.0, true)),
             )),
             LookKind::Sketch => {
                 ActiveRenderer::Sketch(Box::new(SketchRenderer::with_style(look.sketch.style())))
@@ -366,9 +437,11 @@ impl ActiveRenderer {
     }
 
     /// Bring the renderer's settings to `look` (one it [`Self::draws`]), with `units` saying
-    /// whether the atoms are coloured by unit and `scale` the pixels of the target a point of
-    /// the screen spans (the schematic's halo is in pixels).
-    pub fn configure(&mut self, look: ViewLook, units: bool, scale: f32) {
+    /// whether the atoms are coloured by unit, `scale` the pixels of the target a point of
+    /// the screen spans (the schematic's halo is in pixels), and `own_background` whether the
+    /// look shows its own background on screen or the frame's clear colour (the colour the
+    /// user picked). Pictures are transparent either way.
+    pub fn configure(&mut self, look: ViewLook, units: bool, scale: f32, own_background: bool) {
         match self {
             ActiveRenderer::Standard(_) => {}
             ActiveRenderer::Presentation(r) => {
@@ -377,47 +450,79 @@ impl ActiveRenderer {
                 {
                     r.set_look(preset);
                 }
+                r.set_use_look_background(own_background);
             }
-            ActiveRenderer::Schematic(r) => r.set_style(look.schematic_style(units, scale)),
-            ActiveRenderer::Sketch(r) => r.set_style(look.sketch.style()),
+            ActiveRenderer::Schematic(r) => {
+                r.set_style(look.schematic_style(units, scale, own_background));
+            }
+            ActiveRenderer::Sketch(r) => {
+                r.set_style(look.sketch.style());
+                r.set_background(if own_background {
+                    SketchBackground::Paper
+                } else {
+                    SketchBackground::FrameClearColor
+                });
+            }
         }
     }
 
-    /// The renderer's own lines at `scale` pixels of its target a point: the standard rim
-    /// `rim` (in points) for the standard renderer; the same width in the palette's ink for
-    /// the schematic's capsules; the presentation look's ink lines; the sketch medium's
-    /// outline, which carries the sketch's pixel scale.
-    pub fn scaled_outline(&self, rim: Option<Outline>, scale: f32) -> Option<Outline> {
+    /// The lines `choice` draws with this renderer, at `scale` pixels of its target a point:
+    ///
+    /// | | [`OutlineChoice::LookDefault`] | [`OutlineChoice::On`] | [`OutlineChoice::Off`] |
+    /// |---|---|---|---|
+    /// | standard | none | `rim` (in points) | none |
+    /// | schematic | none | `rim`'s width in the palette's ink | none |
+    /// | presentation | the preset's ink line, if any | `Look::outline_when_on` | none |
+    /// | sketch | the medium's pen | the same | hidden (a negative width) |
+    ///
+    /// The sketch's line is there in every case: it carries the sketch's pixel scale.
+    pub fn scaled_outline(
+        &self,
+        choice: OutlineChoice,
+        rim: Outline,
+        scale: f32,
+    ) -> Option<Outline> {
         let scaled = |o: Outline| Outline {
             width_px: o.width_px * scale,
             ..o
         };
         match self {
-            ActiveRenderer::Standard(_) => rim.map(scaled),
-            ActiveRenderer::Schematic(r) => rim.map(|o| {
+            ActiveRenderer::Standard(_) => (choice == OutlineChoice::On).then(|| scaled(rim)),
+            ActiveRenderer::Schematic(r) => (choice == OutlineChoice::On).then(|| {
                 scaled(Outline {
                     color: r.style().palette.ink,
-                    ..o
+                    ..rim
                 })
             }),
             ActiveRenderer::Presentation(r) => {
-                // The preset's line, whatever an earlier scale made of it.
+                // The preset's line, whatever an earlier scale or choice made of it.
                 let preset = LookKind::ALL
                     .into_iter()
                     .filter_map(LookKind::presentation)
                     .find(|l| l.name == r.look().name)?;
-                let line = preset.silhouette;
-                (line.width_px > 0.0).then(|| {
-                    scaled(Outline {
-                        width_px: line.width_px,
-                        color: line.color,
-                    })
+                let line = match choice {
+                    OutlineChoice::Off => return None,
+                    OutlineChoice::On => preset.outline_when_on(),
+                    OutlineChoice::LookDefault => Outline {
+                        width_px: preset.silhouette.width_px,
+                        color: preset.silhouette.color,
+                    },
+                };
+                (line.width_px > 0.0).then(|| scaled(line))
+            }
+            ActiveRenderer::Sketch(r) => {
+                let pen = scaled(Outline {
+                    width_px: r.style().base_outline_px(),
+                    color: r.style().outline_color(),
+                });
+                Some(match choice {
+                    OutlineChoice::Off => Outline {
+                        width_px: -pen.width_px,
+                        ..pen
+                    },
+                    OutlineChoice::On | OutlineChoice::LookDefault => pen,
                 })
             }
-            ActiveRenderer::Sketch(r) => Some(scaled(Outline {
-                width_px: r.style().base_outline_px(),
-                color: r.style().outline_color(),
-            })),
         }
     }
 
@@ -762,29 +867,87 @@ mod tests {
         }
     }
 
-    /// On screen a look shows its own background; the standard one the user's.
+    /// On screen a look shows its own background, or the colour picked, in any look.
     #[test]
-    fn a_look_brings_its_background() {
+    fn a_look_brings_its_background_unless_one_is_picked() {
         let user = [1, 2, 3];
         let with = |kind| ViewLook {
             kind,
             ..ViewLook::STANDARD
         };
-        assert_eq!(with(LookKind::Standard).screen_background(user), user);
-        assert_eq!(with(LookKind::Paper).screen_background(user), [255; 3]);
-        assert_eq!(with(LookKind::Stage).screen_background(user), [0; 3]);
+        assert_eq!(
+            with(LookKind::Standard).screen_background(None),
+            crate::theme::VIEWER_BACKGROUND
+        );
+        assert_eq!(with(LookKind::Paper).screen_background(None), [255; 3]);
+        assert_eq!(with(LookKind::Stage).screen_background(None), [0; 3]);
         let schematic = ViewLook {
             palette: SchematicColors::DeepOcean,
             ..with(LookKind::Schematic)
         };
-        assert_eq!(schematic.screen_background(user), [0x10, 0x1C, 0x2D]);
-        assert_eq!(with(LookKind::Sketch).screen_background(user), SKETCH_PAPER);
+        assert_eq!(schematic.screen_background(None), [0x10, 0x1C, 0x2D]);
+        assert_eq!(with(LookKind::Sketch).screen_background(None), SKETCH_PAPER);
+        for kind in LookKind::ALL {
+            assert_eq!(with(kind).screen_background(Some(user)), user, "{kind:?}");
+            assert_eq!(
+                with(kind).screen_background(None),
+                with(kind).own_background()
+            );
+        }
     }
 
-    /// The rim is the standard renderer's and the schematic's (in its ink); the presentation
-    /// looks and the sketch draw their own lines, all at the scale asked.
+    /// The renderers show the look's own background, or the frame's clear colour (the colour
+    /// picked) when told to: the presentation renderer stops replacing it, the schematic's
+    /// palette has none, the sketch draws it flat.
     #[test]
-    fn lines_follow_the_look_and_the_scale() {
+    fn a_picked_background_reaches_every_renderer() {
+        for kind in LookKind::ALL {
+            let look = ViewLook {
+                kind,
+                ..ViewLook::STANDARD
+            };
+            let mut renderer = ActiveRenderer::new(look);
+            for own in [false, true] {
+                renderer.configure(look, false, 1.0, own);
+                match &renderer {
+                    ActiveRenderer::Standard(_) => {}
+                    ActiveRenderer::Presentation(r) => {
+                        assert_eq!(r.uses_look_background(), own, "{kind:?}");
+                    }
+                    ActiveRenderer::Schematic(r) => {
+                        assert_eq!(r.style().palette.background.is_some(), own);
+                    }
+                    ActiveRenderer::Sketch(r) => assert_eq!(
+                        r.background(),
+                        if own {
+                            SketchBackground::Paper
+                        } else {
+                            SketchBackground::FrameClearColor
+                        }
+                    ),
+                }
+            }
+            // A new renderer starts on the look's own, as before.
+            let fresh = ActiveRenderer::new(look);
+            match &fresh {
+                ActiveRenderer::Presentation(r) => assert!(r.uses_look_background()),
+                ActiveRenderer::Schematic(r) => {
+                    assert!(r.style().palette.background.is_some());
+                }
+                ActiveRenderer::Sketch(r) => assert_eq!(r.background(), SketchBackground::Paper),
+                ActiveRenderer::Standard(_) => {}
+            }
+        }
+    }
+
+    /// The lines of each choice in each look, at the scale asked: on, the standard rim (the
+    /// schematic's in its ink), the presentation look's own line or one in its theme's ink,
+    /// the sketch's pen; off, none (the sketch's pen hidden, keeping the scale); the look's
+    /// default, what each drew before the choice existed with the old checkbox off — none for
+    /// the standard renderer and the schematic, the preset's line, the sketch's pen.
+    #[test]
+    fn lines_follow_the_choice_the_look_and_the_scale() {
+        use OutlineChoice::{LookDefault, Off, On};
         let rim = Outline {
             width_px: 1.5,
             color: [0.05; 3],
@@ -795,36 +958,175 @@ mod tests {
         };
         let standard = ActiveRenderer::new(with(LookKind::Standard));
         assert_eq!(
-            standard.scaled_outline(Some(rim), 2.0).unwrap().width_px,
-            3.0
+            standard.scaled_outline(On, rim, 2.0),
+            Some(Outline {
+                width_px: 3.0,
+                ..rim
+            })
         );
-        assert_eq!(standard.scaled_outline(None, 2.0), None);
+        assert_eq!(standard.scaled_outline(LookDefault, rim, 2.0), None);
+        assert_eq!(standard.scaled_outline(Off, rim, 2.0), None);
 
         let schematic = ActiveRenderer::new(with(LookKind::Schematic));
-        let line = schematic.scaled_outline(Some(rim), 2.0).unwrap();
+        let line = schematic.scaled_outline(On, rim, 2.0).unwrap();
         assert_eq!(line.width_px, 3.0);
         assert_eq!(line.color, SchematicStyle::default().palette.ink);
-        assert_eq!(schematic.scaled_outline(None, 2.0), None);
+        assert_eq!(schematic.scaled_outline(LookDefault, rim, 2.0), None);
+        assert_eq!(schematic.scaled_outline(Off, rim, 2.0), None);
 
-        // Paper's ink line, whatever the app's rim, at twice its width.
-        let mut paper = ActiveRenderer::new(with(LookKind::Paper));
-        let line = paper.scaled_outline(None, 2.0).unwrap();
-        assert_eq!(line.width_px, Look::paper().silhouette.width_px * 2.0);
-        // Set and read again: the preset's width is the base, not the last scaled one.
-        paper.set_outline(Some(line));
-        assert_eq!(paper.scaled_outline(None, 2.0), Some(line));
+        for kind in LookKind::ALL {
+            let Some(preset) = kind.presentation() else {
+                continue;
+            };
+            let mut renderer = ActiveRenderer::new(with(kind));
+            let own = preset.silhouette;
+            // The look's default: its own line at twice its width, whatever the app's rim.
+            let default = renderer.scaled_outline(LookDefault, rim, 2.0);
+            assert_eq!(
+                default,
+                (own.width_px > 0.0).then_some(Outline {
+                    width_px: own.width_px * 2.0,
+                    color: own.color,
+                }),
+                "{kind:?}"
+            );
+            // On: the line `outline_when_on` gives, at the same scale; its own where it has one.
+            let on = renderer.scaled_outline(On, rim, 2.0).unwrap();
+            let when_on = preset.outline_when_on();
+            assert_eq!(on.width_px, when_on.width_px * 2.0, "{kind:?}");
+            assert_eq!(on.color, when_on.color, "{kind:?}");
+            if own.width_px > 0.0 {
+                assert_eq!(Some(on), default, "{kind:?}: on is its own line");
+            } else {
+                assert_eq!(
+                    when_on.width_px,
+                    moleucle_3dview_rs::look::FORCED_OUTLINE_WIDTH_PX
+                );
+            }
+            assert_eq!(renderer.scaled_outline(Off, rim, 2.0), None, "{kind:?}");
+            // Set and read again: the preset's width is the base, not the last scaled one.
+            renderer.set_outline(Some(on));
+            assert_eq!(renderer.scaled_outline(LookDefault, rim, 2.0), default);
+            renderer.set_outline(None);
+            assert_eq!(renderer.scaled_outline(On, rim, 2.0), Some(on));
+        }
 
-        let sketch = ActiveRenderer::new(with(LookKind::Sketch));
-        let line = sketch.scaled_outline(None, 4.0).unwrap();
+        let mut sketch = ActiveRenderer::new(with(LookKind::Sketch));
+        let pen = sketch.scaled_outline(LookDefault, rim, 4.0).unwrap();
         assert_eq!(
-            line.width_px,
+            pen.width_px,
             SketchStyle::GraphitePencil.base_outline_px() * 4.0
         );
-        assert!(with(LookKind::Standard).takes_outline(false));
-        assert!(!with(LookKind::Standard).takes_outline(true));
-        assert!(with(LookKind::Schematic).takes_outline(true));
-        assert!(!with(LookKind::Sketch).takes_outline(false));
-        assert!(!with(LookKind::Editorial).takes_outline(false));
+        assert_eq!(sketch.scaled_outline(On, rim, 4.0), Some(pen));
+        let hidden = sketch.scaled_outline(Off, rim, 4.0).unwrap();
+        assert_eq!(hidden.width_px, -pen.width_px, "hidden, at the same scale");
+        sketch.set_outline(Some(hidden));
+        assert_eq!(sketch.outline(), Some(hidden), "the sketch keeps both");
+        sketch.set_outline(Some(pen));
+        assert_eq!(sketch.outline(), Some(pen));
+
+        // Every look takes the setting but the standard renderer's wireframe.
+        for kind in LookKind::ALL {
+            assert!(with(kind).takes_outline(false), "{kind:?}");
+            assert_eq!(
+                with(kind).takes_outline(true),
+                kind != LookKind::Standard,
+                "{kind:?}"
+            );
+        }
+    }
+
+    /// The old checkbox loads as the choice that draws what it drew in the look saved: its
+    /// lines (the renderer's own outline at any scale) are the same either way.
+    #[test]
+    fn the_old_checkbox_loads_as_the_lines_it_drew() {
+        let rim = Outline {
+            width_px: 1.5,
+            color: [0.05; 3],
+        };
+        // What each look drew with the checkbox `on`, before the choice existed.
+        let before = |renderer: &ActiveRenderer, on: bool, scale: f32| -> Option<Outline> {
+            let scaled = |o: Outline| Outline {
+                width_px: o.width_px * scale,
+                ..o
+            };
+            match renderer {
+                ActiveRenderer::Standard(_) => on.then(|| scaled(rim)),
+                ActiveRenderer::Schematic(r) => on.then(|| {
+                    scaled(Outline {
+                        color: r.style().palette.ink,
+                        ..rim
+                    })
+                }),
+                ActiveRenderer::Presentation(r) => {
+                    let preset = LookKind::ALL
+                        .into_iter()
+                        .filter_map(LookKind::presentation)
+                        .find(|l| l.name == r.look().name)?;
+                    (preset.silhouette.width_px > 0.0).then(|| {
+                        scaled(Outline {
+                            width_px: preset.silhouette.width_px,
+                            color: preset.silhouette.color,
+                        })
+                    })
+                }
+                ActiveRenderer::Sketch(r) => Some(scaled(Outline {
+                    width_px: r.style().base_outline_px(),
+                    color: r.style().outline_color(),
+                })),
+            }
+        };
+        for kind in LookKind::ALL {
+            let renderer = ActiveRenderer::new(ViewLook {
+                kind,
+                ..ViewLook::STANDARD
+            });
+            for on in [false, true] {
+                let choice = OutlineChoice::from_checkbox(on, kind);
+                for scale in [1.0, 2.0, 8.0] {
+                    assert_eq!(
+                        renderer.scaled_outline(choice, rim, scale),
+                        before(&renderer, on, scale),
+                        "{kind:?} {on} {scale}"
+                    );
+                }
+                // Off was always the look's own lines.
+                if !on {
+                    assert_eq!(choice, OutlineChoice::LookDefault);
+                }
+            }
+        }
+        // On stays on where it draws the same, so it comes with the user to another look.
+        assert_eq!(
+            OutlineChoice::from_checkbox(true, LookKind::Paper),
+            OutlineChoice::On
+        );
+        assert_eq!(
+            OutlineChoice::from_checkbox(true, LookKind::Sketch),
+            OutlineChoice::On
+        );
+        assert_eq!(
+            OutlineChoice::from_checkbox(true, LookKind::Porcelain),
+            OutlineChoice::LookDefault
+        );
+    }
+
+    /// Choices saved by a later version that this one does not know load as the look's own
+    /// lines; the known ones as saved.
+    #[test]
+    fn saved_outline_choices_load_as_saved() {
+        for choice in OutlineChoice::ALL {
+            let text = serde_json::to_string(&choice).unwrap();
+            assert_eq!(
+                serde_json::from_str::<OutlineChoice>(&text).unwrap(),
+                choice
+            );
+        }
+        assert_eq!(
+            serde_json::from_str::<OutlineChoice>(r#""Dashed""#).unwrap(),
+            OutlineChoice::LookDefault
+        );
+        assert_eq!(OutlineChoice::default(), OutlineChoice::LookDefault);
     }
 
     /// Wireframe is the presentation renderer's licorice, spheres its space-filling spheres

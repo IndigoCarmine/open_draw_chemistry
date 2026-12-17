@@ -34,7 +34,10 @@ mod look;
 mod pick;
 
 use look::{ActiveRenderer, theme_for};
-pub use look::{LookKind, Paint, RingStyle, SchematicColors, SketchMedium, ViewLook};
+pub use look::{
+    LookKind, OutlineChoice, Paint, RingStyle, SchematicColors, SketchMedium, ViewLook,
+    deserialize_saved,
+};
 
 /// Å → nm, the viewer's unit.
 const NM_PER_ANGSTROM: f32 = 0.1;
@@ -265,12 +268,17 @@ pub struct Viewport3d {
     /// Frame the model on the next draw, once the view's aspect ratio is known.
     reframe: bool,
     style: Style3d,
-    /// Rim the atoms ([`OUTLINE`]); wireframe, which draws no atoms, never has one.
-    outline: bool,
+    /// The lines drawn: the look's own, or on ([`OUTLINE`] for the standard renderer) or off
+    /// whatever the look. The standard renderer's wireframe, which draws no atoms, never has
+    /// any.
+    outline: OutlineChoice,
     /// The display scale of the last [`Viewport3d::show`]: the view renders at physical
     /// pixels, so a rim given in points is this many pixels wide on screen.
     pixels_per_point: f32,
     clear_color: [f32; 4],
+    /// The clear colour is one the user picked, shown in any look; otherwise each look shows
+    /// its own background on screen.
+    picked_background: bool,
     /// The [`Scene`] shown (source, revision) and the key of its colours.
     scene: Option<(u64, u64)>,
     scene_colors: Option<u64>,
@@ -352,9 +360,10 @@ impl Viewport3d {
             shown: None,
             reframe: false,
             style: Style3d::default(),
-            outline: false,
+            outline: OutlineChoice::LookDefault,
             pixels_per_point: 1.0,
             clear_color: DEFAULT_BACKGROUND,
+            picked_background: false,
             scene: None,
             scene_colors: None,
             cell: None,
@@ -498,38 +507,49 @@ impl Viewport3d {
             .atom_colors(self.theme, &elements, &self.paints);
         // The schematic takes unit hues from the colours only when told to.
         let units = self.by_unit();
-        self.renderer
-            .configure(self.look, units, self.pixels_per_point);
+        self.renderer.configure(
+            self.look,
+            units,
+            self.pixels_per_point,
+            !self.picked_background,
+        );
         if self.viewer.atom_colors != colors {
             self.viewer.set_atom_colors(colors);
         }
     }
 
-    /// Draw a thin dark rim ([`OUTLINE`]) around every atom of the model, or not. Wireframe
-    /// draws no atoms and so has none; the setting is kept for the next style that does.
-    pub fn set_outline(&mut self, outline: bool) {
+    /// Draw the lines `outline` says, in any look: a thin dark rim ([`OUTLINE`]) around every
+    /// atom of the standard renderer, the schematic's capsules rimmed in its ink, a
+    /// presentation look's ink line, the sketch's pen ([`ActiveRenderer::scaled_outline`]).
+    /// The standard renderer's wireframe draws no atoms and so has none; the setting is kept
+    /// for the next style that does.
+    pub fn set_outline(&mut self, outline: OutlineChoice) {
         if outline != self.outline {
             self.outline = outline;
             self.set_outline_scale(self.pixels_per_point);
         }
     }
 
-    /// The rim the current style, look and setting draw, in logical points.
-    fn outline(&self) -> Option<Outline> {
-        (self.outline && self.look.takes_outline(self.style == Style3d::Wireframe))
-            .then_some(OUTLINE)
+    /// The lines the current style, look and setting draw.
+    fn outline(&self) -> OutlineChoice {
+        if self.look.takes_outline(self.style == Style3d::Wireframe) {
+            self.outline
+        } else {
+            OutlineChoice::Off
+        }
     }
 
     /// Hand the renderer its lines at `pixels_per_point` pixels of the render target a logical
     /// point, so they keep their width in points whatever the display scale or the export's
-    /// magnification: the rim (the schematic's in its ink), or the look's own lines (the
-    /// sketch's marks follow the same scale). The schematic's halo is in pixels too.
+    /// magnification: the rim (the schematic's in its ink), or the look's lines (the sketch's
+    /// marks follow the same scale). The schematic's halo is in pixels too.
     fn set_outline_scale(&mut self, pixels_per_point: f32) {
         let units = self.by_unit();
-        self.renderer.configure(self.look, units, pixels_per_point);
+        self.renderer
+            .configure(self.look, units, pixels_per_point, !self.picked_background);
         let outline = self
             .renderer
-            .scaled_outline(self.outline(), pixels_per_point);
+            .scaled_outline(self.outline(), OUTLINE, pixels_per_point);
         self.renderer.set_outline(outline);
     }
 
@@ -549,10 +569,16 @@ impl Viewport3d {
         }
     }
 
-    /// The colour behind the model, as egui paints it (the renderer wants linear values). The
-    /// standard renderer's atom colours follow it: the light background's palette on a light
-    /// one, the dark one's on a dark one.
-    pub fn set_background(&mut self, color: egui::Color32) {
+    /// The colour behind the model, as egui paints it (the renderer wants linear values), and
+    /// whether the user `picked` it: a picked colour is shown in any look, otherwise each look
+    /// shows its own background (the colour given is then that one). The standard renderer's
+    /// atom colours follow it: the light background's palette on a light one, the dark one's
+    /// on a dark one. The other looks keep their own palettes.
+    pub fn set_background(&mut self, color: egui::Color32, picked: bool) {
+        if picked != self.picked_background {
+            self.picked_background = picked;
+            self.set_outline_scale(self.pixels_per_point);
+        }
         let theme = theme_for(color);
         if theme != self.theme {
             self.theme = theme;
@@ -1388,7 +1414,7 @@ pub(crate) mod tests {
         let mut view = Viewport3d::new();
         assert_eq!(rim(&view), None);
         view.pixels_per_point = 2.0;
-        view.set_outline(true);
+        view.set_outline(OutlineChoice::On);
         let shown = Outline {
             width_px: OUTLINE.width_px * 2.0,
             ..OUTLINE
@@ -1406,10 +1432,12 @@ pub(crate) mod tests {
         assert_eq!(rim(&view), None);
         view.set_style(Style3d::BallAndStick);
         assert_eq!(rim(&view), Some(shown));
-        view.set_outline(false);
-        assert_eq!(rim(&view), None);
-        view.set_style(Style3d::Spheres);
-        assert_eq!(rim(&view), None);
+        for none in [OutlineChoice::Off, OutlineChoice::LookDefault] {
+            view.set_outline(none);
+            assert_eq!(rim(&view), None);
+            view.set_style(Style3d::Spheres);
+            assert_eq!(rim(&view), None);
+        }
     }
 
     /// Spheres draws each atom at its van der Waals radius and ball-and-stick at the small
@@ -1750,7 +1778,11 @@ pub(crate) mod tests {
     ) -> (Viewport3d, Vec<u8>) {
         let mut view = Viewport3d::new();
         view.set_style(style);
-        view.set_outline(outline);
+        view.set_outline(if outline {
+            OutlineChoice::On
+        } else {
+            OutlineChoice::LookDefault
+        });
         view.sync(Some(model));
         let ctx = egui::Context::default();
         let raw = egui::RawInput {
@@ -1838,7 +1870,7 @@ pub(crate) mod tests {
                 // The copy's picture, from the look of the view.
                 let look = Look3d::of_view(
                     style,
-                    outline,
+                    view.outline,
                     Some(view.camera_state()),
                     [points.x, points.y],
                 );
@@ -1955,7 +1987,7 @@ pub(crate) mod tests {
         assert_eq!(view.viewer.atom_colors.clone().unwrap(), standard);
         assert_eq!(view.retired.len(), 4);
         // On a light background the light background's colours.
-        view.set_background(egui::Color32::WHITE);
+        view.set_background(egui::Color32::WHITE, true);
         assert_eq!(
             view.viewer.atom_colors.clone().unwrap()[0],
             moleucle_3dview_rs::look::element_color(Theme::Paper, "C")
@@ -2079,7 +2111,7 @@ pub(crate) mod tests {
                 look: chosen,
                 ..Look3d::of_view(
                     Style3d::BallAndStick,
-                    false,
+                    OutlineChoice::LookDefault,
                     Some(view.camera_state()),
                     [points.x, points.y],
                 )
@@ -2097,5 +2129,266 @@ pub(crate) mod tests {
             assert!(drawn.count() > 500, "{kind:?}: the copy shows the model");
         }
         view.free(&render_state);
+    }
+
+    /// A background colour none of the looks has, to pick.
+    const PICKED: [u8; 3] = [0x30, 0x90, 0x60];
+
+    /// Every look with the options [`every_look_draws_the_overlays_and_exports_without_a_background`]
+    /// uses.
+    fn every_look() -> impl Iterator<Item = ViewLook> {
+        LookKind::ALL.into_iter().map(|kind| ViewLook {
+            kind,
+            rings: RingStyle::Plate,
+            palette: SchematicColors::Nordic,
+            sketch: SketchMedium::Crosshatch,
+        })
+    }
+
+    /// `view` in `look` on `background` (the look's own with `None`, as the 3D view gives it)
+    /// with the lines `outline`, drawn on screen as the last of three frames (the looks that
+    /// refine a frame have then refined it).
+    fn shown_as(
+        render_state: &egui_wgpu::RenderState,
+        view: &mut Viewport3d,
+        look: ViewLook,
+        background: Option<[u8; 3]>,
+        outline: OutlineChoice,
+    ) -> Vec<u8> {
+        view.set_look(look);
+        view.set_outline(outline);
+        let ground = look.screen_background(background);
+        view.set_background(
+            super::super::background::color(ground),
+            background.is_some(),
+        );
+        let mut rgba = Vec::new();
+        for _ in 0..3 {
+            rgba = shown_in(render_state, view, Vec::new());
+        }
+        rgba
+    }
+
+    /// How many pixels of two pictures of one size differ by more than a little.
+    fn differing(a: &[u8], b: &[u8]) -> usize {
+        a.as_chunks::<4>()
+            .0
+            .iter()
+            .zip(b.as_chunks::<4>().0)
+            .filter(|(p, q)| p.iter().zip(*q).any(|(x, y)| x.abs_diff(*y) > 8))
+            .count()
+    }
+
+    /// The pixel at (`x`, `y`) of the 480 × 360 view.
+    fn pixel(rgba: &[u8], x: usize, y: usize) -> [u8; 3] {
+        let i = (y * 480 + x) * 4;
+        [rgba[i], rgba[i + 1], rgba[i + 2]]
+    }
+
+    /// Every look shows a picked background on screen, flat in the corners, around the model
+    /// (drawn as before); without one it shows its own, exactly as a view never given one does
+    /// (with every choice of lines tried in between).
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn every_look_shows_a_picked_background_and_otherwise_its_own() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        for look in every_look() {
+            let kind = look.kind;
+            // A view as the look always drew it.
+            let mut fresh = Viewport3d::new();
+            fresh.sync(Some(&model));
+            let before = shown_as(
+                &render_state,
+                &mut fresh,
+                look,
+                None,
+                OutlineChoice::LookDefault,
+            );
+            fresh.free(&render_state);
+
+            let mut view = Viewport3d::new();
+            view.sync(Some(&model));
+            let picked = shown_as(
+                &render_state,
+                &mut view,
+                look,
+                Some(PICKED),
+                OutlineChoice::LookDefault,
+            );
+            let corners = [(1, 1), (478, 1), (1, 358), (478, 358)];
+            for (x, y) in corners {
+                let p = pixel(&picked, x, y);
+                let off = p.iter().zip(PICKED).map(|(a, b)| a.abs_diff(b)).max();
+                eprintln!("{kind:?}: picked corner {x} {y} {p:?}");
+                assert!(off <= Some(6), "{kind:?}: corner {x} {y} is {p:?}");
+            }
+            let changed = differing(&before, &picked);
+            eprintln!("{kind:?}: the picked background changes {changed} px");
+            assert!(changed > 480 * 360 / 2, "{kind:?}: {changed}");
+            // The model is still there, on it.
+            let model_px = picked
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|p| p[..3].iter().zip(PICKED).any(|(a, b)| a.abs_diff(b) > 30))
+                .count();
+            assert!(model_px > 2_000, "{kind:?}: {model_px}");
+
+            // Every choice of lines, then back to the look's own background and lines.
+            for outline in [OutlineChoice::On, OutlineChoice::Off] {
+                shown_as(&render_state, &mut view, look, Some(PICKED), outline);
+                shown_as(&render_state, &mut view, look, None, outline);
+            }
+            let back = shown_as(
+                &render_state,
+                &mut view,
+                look,
+                None,
+                OutlineChoice::LookDefault,
+            );
+            assert_eq!(
+                differing(&before, &back),
+                0,
+                "{kind:?}: the look's own background and lines, as before"
+            );
+            let own = look.own_background();
+            for (x, y) in corners {
+                let p = pixel(&back, x, y);
+                let off = p.iter().zip(own).map(|(a, b)| a.abs_diff(b)).max();
+                eprintln!("{kind:?}: own corner {x} {y} {p:?}, the look's {own:?}");
+                assert!(
+                    off <= Some(16),
+                    "{kind:?}: corner {x} {y} is {p:?}, not {own:?}"
+                );
+            }
+            view.free(&render_state);
+        }
+    }
+
+    /// The three choices of lines in every look: on and off differ; the look's default draws
+    /// exactly what on or off draws where its lines are those (the standard look and the
+    /// schematic: none; paper, stage, editorial and the sketch: their own, which on keeps;
+    /// porcelain, titanium, frosted glass: none, where on adds one), on any background.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn every_look_draws_its_lines_on_off_or_its_own() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        for look in every_look() {
+            let kind = look.kind;
+            for background in [None, Some(PICKED)] {
+                let mut view = Viewport3d::new();
+                view.set_style(Style3d::Spheres);
+                view.sync(Some(&model));
+                let mut drawn = Vec::new();
+                for outline in OutlineChoice::ALL {
+                    drawn.push(shown_as(
+                        &render_state,
+                        &mut view,
+                        look,
+                        background,
+                        outline,
+                    ));
+                }
+                let [default, on, off] = [&drawn[0], &drawn[1], &drawn[2]];
+                let lines = |choice| {
+                    view.renderer
+                        .scaled_outline(choice, OUTLINE, 2.0)
+                        .filter(|o| o.width_px > 0.0)
+                };
+                let on_off = differing(on, off);
+                eprintln!(
+                    "{kind:?} on {background:?}: on/off {on_off} px, default/on {} px, \
+                     default/off {} px",
+                    differing(default, on),
+                    differing(default, off)
+                );
+                assert!(on_off > 100, "{kind:?} {background:?}: {on_off}");
+                for (other, choice) in [(on, OutlineChoice::On), (off, OutlineChoice::Off)] {
+                    let same_lines = lines(OutlineChoice::LookDefault) == lines(choice);
+                    assert_eq!(
+                        differing(default, other) == 0,
+                        same_lines,
+                        "{kind:?} {background:?}: the default against {choice:?}"
+                    );
+                }
+                view.free(&render_state);
+            }
+        }
+    }
+
+    /// Whatever the look, the background picked and the lines, the PNG export and the copy's
+    /// picture have no background: transparent corners around an opaque model.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn exports_stay_transparent_with_any_background_and_lines() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        for look in every_look() {
+            let kind = look.kind;
+            let mut view = Viewport3d::new();
+            view.sync(Some(&model));
+            for background in [None, Some(PICKED), Some([255; 3]), Some([0; 3])] {
+                for outline in OutlineChoice::ALL {
+                    shown_as(&render_state, &mut view, look, background, outline);
+                    let what = format!("{kind:?} on {background:?}, {outline:?}");
+                    let png = view.render_png(&render_state).unwrap();
+                    let image = image::load_from_memory(&png).unwrap().to_rgba8();
+                    let (w, h) = image.dimensions();
+                    for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)] {
+                        assert_eq!(image.get_pixel(x, y).0[3], 0, "{what}: corner {x} {y}");
+                    }
+                    let drawn = image.pixels().filter(|p| p.0[3] >= 64).count();
+                    let clear = image.pixels().filter(|p| p.0[3] == 0).count();
+                    assert!(drawn > 2_000, "{what}: the model is drawn ({drawn})");
+                    assert!(
+                        clear > (w * h) as usize / 2,
+                        "{what}: no background ({clear})"
+                    );
+
+                    let points = view.shown_points().unwrap();
+                    let copied = Look3d {
+                        look,
+                        light_background: background == Some([255; 3]),
+                        ..Look3d::of_view(
+                            Style3d::BallAndStick,
+                            outline,
+                            Some(view.camera_state()),
+                            [points.x, points.y],
+                        )
+                    };
+                    let picture =
+                        Viewport3d::render_picture(&render_state, &model, &copied).unwrap();
+                    let alpha =
+                        |x: u32, y: u32| picture.rgba[((y * picture.width + x) * 4 + 3) as usize];
+                    assert_eq!(alpha(0, 0), 0, "{what}: the copy has no background");
+                    assert_eq!(alpha(picture.width - 1, picture.height - 1), 0, "{what}");
+                }
+            }
+            // The screen shows the picked background again after the exports.
+            let shown = shown_as(
+                &render_state,
+                &mut view,
+                look,
+                Some(PICKED),
+                OutlineChoice::LookDefault,
+            );
+            let corner = pixel(&shown, 1, 1);
+            assert!(
+                corner.iter().zip(PICKED).all(|(a, b)| a.abs_diff(b) <= 6),
+                "{kind:?}: {corner:?}"
+            );
+            view.free(&render_state);
+        }
     }
 }

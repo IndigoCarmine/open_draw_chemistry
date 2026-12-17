@@ -27,7 +27,7 @@ use serde::{Deserialize, Serialize};
 use super::Command;
 use super::interactions::{self as contacts, ShowInteractions};
 use super::viewport3d::{
-    CameraState, Frame3d, Hit, Style3d, ViewLook, Viewport3d, exclusive_groups,
+    CameraState, Frame3d, Hit, OutlineChoice, Style3d, ViewLook, Viewport3d, exclusive_groups,
 };
 use crate::assembly::place::{self, ScreenBasis};
 use crate::document::Document;
@@ -70,15 +70,28 @@ const TERM_ON_LIGHT: Color32 = Color32::from_rgb(0x6A, 0x3C, 0xB8);
 const LABEL_BACK: Color32 = Color32::from_rgba_premultiplied(0x14, 0x12, 0x10, 0xD8);
 
 /// The 3D panel's state shared by every document: the viewer (one GPU target, reloaded when
-/// the active model changes) and the display options. Only the style is remembered.
+/// the active model changes) and the display options, which are remembered. Settings saved by
+/// earlier versions load as they were shown (see [`OutlineChoice::from_checkbox`]).
 #[derive(Default, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, remote = "Self")]
 pub struct View3d {
     pub style: Style3d,
     /// Which renderer and preset draws the model (the standard one unless chosen).
     pub look: ViewLook,
-    /// A thin dark rim around every atom (not in wireframe, which draws none).
-    pub outline: bool,
+    /// The lines drawn: the look's own, or on or off whatever the look (none in the standard
+    /// renderer's wireframe, which draws no atoms).
+    #[serde(rename = "outline_mode")]
+    pub outline: OutlineChoice,
+    /// The background colour the user picked (straight RGB), shown in any look; `None` shows
+    /// the look's own ([`ViewLook::screen_background`]).
+    pub background: Option<[u8; 3]>,
+    /// The 輪郭線 checkbox as earlier versions saved it: read, never written.
+    #[serde(
+        rename = "outline",
+        skip_serializing,
+        deserialize_with = "super::viewport3d::deserialize_saved"
+    )]
+    saved_checkbox: Option<bool>,
     /// Show atom numbers on every atom, not only the picked ones.
     pub numbers: bool,
     /// Which hydrogen bonds and π-stacks are drawn.
@@ -124,6 +137,22 @@ pub struct View3d {
     /// Floor's plate is being dragged.
     #[serde(skip)]
     plate_grab: bool,
+}
+
+impl Serialize for View3d {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        View3d::serialize(self, serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for View3d {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut view = View3d::deserialize(deserializer)?;
+        if let Some(on) = view.saved_checkbox.take() {
+            view.outline = OutlineChoice::from_checkbox(on, view.look.kind);
+        }
+        Ok(view)
+    }
 }
 
 /// The dihedral interaction the panel offers to add: refilled whenever the picked atoms change,
@@ -290,19 +319,19 @@ impl View3d {
 /// The 3D view in the window's central area: the viewer and a line naming what it shows, or
 /// why there is nothing to show. The controls are in the right panel ([`edit_panel`]).
 ///
-/// `background` (straight RGB) is the user's, in both themes: dark by default, as a 3D model
-/// reads best on a dark ground. What is drawn on it takes the colours that read on it.
+/// The background is the view's, in both themes: the look's own (the standard look's is dark,
+/// as a 3D model reads best on a dark ground) or the colour picked. What is drawn on it takes
+/// the colours that read on it.
 pub fn viewer_area(
     ui: &mut egui::Ui,
     _title: &str,
     doc: Option<&mut Document>,
     view: &mut View3d,
     render_state: Option<&RenderState>,
-    background: [u8; 3],
     out: &mut Vec<Command>,
 ) {
-    // The look's own background, or the one picked for the standard renderer.
-    let ground = super::background::color(view.look.screen_background(background));
+    // The look's own background, or the one picked.
+    let ground = super::background::color(view.look.screen_background(view.background));
     let ink = theme::OnGround::of(ground);
     let rect = ui.max_rect();
     ui.painter().rect_filled(rect, 0.0, ground);
@@ -366,15 +395,14 @@ fn running_overlay(ui: &egui::Ui, ground: Color32, ink: theme::OnGround) {
 }
 
 /// The right panel's contents in the 3D view: what is shown over the model and the viewer's
-/// `background` (straight RGB), the force field and generating the model, and editing it by
-/// hand. Drawn in the app's own theme. The style, the outline, 構造最適化, 配座探索, 2D へ, undo
-/// and the picture are the toolbar's ([`super::menu`]), and exporting and copying the model the
-/// menu bar's, not repeated here.
+/// background, the force field and generating the model, and editing it by hand. Drawn in the
+/// app's own theme. The style, the look, the outline, 構造最適化, 配座探索, 2D へ, undo and the
+/// picture are the toolbar's ([`super::menu`]), and exporting and copying the model the menu
+/// bar's, not repeated here.
 pub fn edit_panel(
     ui: &mut egui::Ui,
     doc: Option<&mut Document>,
     view: &mut View3d,
-    background: [u8; 3],
     out: &mut Vec<Command>,
 ) {
     let ink = Ink::of(ui);
@@ -394,7 +422,7 @@ pub fn edit_panel(
             .on_hover_text(t!("three_d.view.atom_numbers_tip"));
     });
     contacts::toggles(ui, &mut view.interactions);
-    super::background::row(ui, background, view.look, ink.muted, out);
+    super::background::row(ui, view.background, view.look, ink.muted, out);
 
     section(ui, t!("three_d.view.section_model"));
     model_section(ui, doc.as_deref(), &ink, out);
@@ -486,7 +514,7 @@ fn viewer(
     viewport.set_style(view.style);
     viewport.set_look(view.look);
     viewport.set_outline(view.outline);
-    viewport.set_background(ground);
+    viewport.set_background(ground, view.background.is_some());
     viewport.sync(Some(model));
     // With Ctrl held a drag draws the selection rectangle instead of turning the view; with
     // Shift or Alt, one that starts on a molecule among several moves that molecule.
@@ -2390,15 +2418,7 @@ mod tests {
             let (doc, view, render_state) = (&mut self.doc, &mut self.view, &self.render_state);
             let commands = &mut self.commands;
             let mut output = self.ctx.run_ui(raw, |ui| {
-                viewer_area(
-                    ui,
-                    "test",
-                    Some(doc),
-                    view,
-                    Some(render_state),
-                    crate::theme::VIEWER_BACKGROUND,
-                    commands,
-                );
+                viewer_area(ui, "test", Some(doc), view, Some(render_state), commands);
             });
             output.textures_delta.clear();
             self.doc.three_d.poll();
