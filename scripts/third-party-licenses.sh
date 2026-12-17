@@ -6,7 +6,7 @@
 # window shows it.
 #
 #   scripts/third-party-licenses.sh            # rewrite the file
-#   scripts/third-party-licenses.sh --check    # fail if it is out of date (CI)
+#   scripts/third-party-licenses.sh --check    # fail if it lists other crates than are built in (CI)
 #
 # Run it after changing dependencies (Cargo.lock). Needs Python 3 and cargo-about 0.9.3 (`cargo
 # install cargo-about --locked --features cli --version 0.9.3`); another version may find the
@@ -30,17 +30,15 @@ done
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 cargo about generate --locked --format json -o "$tmp/about.json"
-"$python" scripts/third-party-licenses.py "$tmp/about.json" "$tmp/out.txt"
-tmp="$tmp/out.txt"
 
 if [ "${1:-}" = "--check" ]; then
-  if ! diff -q "$out" "$tmp" > /dev/null; then
-    diff -u "$out" "$tmp" | head -n 40 >&2 || true
+  # The crates and their licenses, not the bytes: see scripts/third-party-licenses.py.
+  if ! "$python" scripts/third-party-licenses.py check "$tmp/about.json" "$out"; then
     echo "error: THIRD-PARTY-LICENSES.txt is out of date; run scripts/third-party-licenses.sh" >&2
     exit 1
   fi
   echo "THIRD-PARTY-LICENSES.txt is up to date"
 else
-  cp "$tmp" "$out"
+  "$python" scripts/third-party-licenses.py render "$tmp/about.json" "$out"
   echo "Wrote $out"
 fi
