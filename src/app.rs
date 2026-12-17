@@ -582,12 +582,23 @@ impl OpenDrawApp {
             Some((camera, points)) if self.view.is_3d() => (Some(camera), [points.x, points.y]),
             _ => (None, [0.0, 0.0]),
         };
-        crate::ole_server::model3d::Look3d::of_view(
-            self.view3d.style,
-            self.view3d.outline,
-            camera,
-            points,
-        )
+        crate::ole_server::model3d::Look3d {
+            look: self.view3d.look,
+            light_background: self.light_3d_background(),
+            ..crate::ole_server::model3d::Look3d::of_view(
+                self.view3d.style,
+                self.view3d.outline,
+                camera,
+                points,
+            )
+        }
+    }
+
+    /// Whether the 3D view shows its model on a light background (its look's, or the one
+    /// picked): the standard renderer then takes the light background's atom colours.
+    fn light_3d_background(&self) -> bool {
+        let shown = self.view3d.look.screen_background(self.background_3d);
+        theme::is_light_ground(ui::background::color(shown))
     }
 
     /// Ask where to save `view` (the 3D view or the assembly) as a transparent PNG. The
@@ -917,6 +928,10 @@ impl OpenDrawApp {
             Command::SetStyle3d(style) => match self.view {
                 ViewMode::Assembly => self.assembly_view.style = style,
                 _ => self.view3d.style = style,
+            },
+            Command::SetLook3d(look) => match self.view {
+                ViewMode::Assembly => self.assembly_view.look = look,
+                _ => self.view3d.look = look,
             },
             Command::SetOutline(outline) => match self.view {
                 ViewMode::Assembly => self.assembly_view.outline = outline,
@@ -1350,6 +1365,10 @@ impl OpenDrawApp {
             style_3d: match self.view {
                 ViewMode::Assembly => self.assembly_view.style,
                 _ => self.view3d.style,
+            },
+            look_3d: match self.view {
+                ViewMode::Assembly => self.assembly_view.look,
+                _ => self.view3d.look,
             },
             outline_3d: match self.view {
                 ViewMode::Assembly => self.assembly_view.outline,
@@ -2258,6 +2277,7 @@ fn apply_softcore_model(doc: &mut Document, model: three_d::Model3d) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::ui::viewport3d::ViewLook;
 
     /// eframe's storage holding one saved state, as `app.ron` would.
     struct SavedState(String);
@@ -2304,9 +2324,48 @@ mod tests {
             assert!(!app.show_properties, "{saved}");
             // Saved before the background could be picked: it loads dark, as it was.
             assert_eq!(app.background_3d, theme::VIEWER_BACKGROUND, "{saved}");
+            // Saved before looks existed: the standard renderer in both views.
+            assert_eq!(app.view3d.look, ViewLook::STANDARD, "{saved}");
+            assert_eq!(app.assembly_view.look, ViewLook::STANDARD, "{saved}");
         }
         // The default looks as it did before: ball-and-stick.
         assert_eq!(Style3d::default(), Style3d::BallAndStick);
+    }
+
+    /// Each look, with the schematic's and the sketch's options, is saved and restored as
+    /// chosen in the 3D view and the assembly view, the two apart; the toolbar's command sets
+    /// the one the view shows.
+    #[test]
+    fn the_3d_look_round_trips() {
+        use crate::ui::viewport3d::{LookKind, RingStyle, SchematicColors, SketchMedium};
+        for kind in LookKind::ALL {
+            let look = ViewLook {
+                kind,
+                rings: RingStyle::Loop,
+                palette: SchematicColors::WarmGraphite,
+                sketch: SketchMedium::ColoredPencil,
+            };
+            let mut storage = SavedState(String::new());
+            let mut app = OpenDrawApp::default();
+            app.view3d.look = look;
+            eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+            let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+            assert_eq!(back.view3d.look, look);
+            assert_eq!(back.assembly_view.look, ViewLook::STANDARD);
+        }
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let schematic = ViewLook {
+            kind: LookKind::Schematic,
+            ..ViewLook::STANDARD
+        };
+        app.view = ViewMode::Assembly;
+        app.run(&ctx, Command::SetLook3d(schematic));
+        assert_eq!(app.assembly_view.look, schematic);
+        assert_eq!(app.view3d.look, ViewLook::STANDARD);
+        app.view = ViewMode::TwoD;
+        app.run(&ctx, Command::SetLook3d(ViewLook::STANDARD));
+        assert_eq!(app.assembly_view.look, schematic, "not from the drawing");
     }
 
     /// Each 3D style and outline setting, in the 3D view and the assembly view, is saved and
@@ -4235,6 +4294,19 @@ mod tests {
             let look = app.shown_look_3d();
             assert_eq!((look.style, look.outline), (style, outline));
         }
+        // And its look, and whether its background is light (the standard colours follow it).
+        let sketch = crate::ui::viewport3d::ViewLook {
+            kind: crate::ui::viewport3d::LookKind::Sketch,
+            ..crate::ui::viewport3d::ViewLook::STANDARD
+        };
+        app.view3d.look = sketch;
+        let look = app.shown_look_3d();
+        assert_eq!(look.look, sketch);
+        assert!(look.light_background, "the sketch's paper");
+        app.view3d.look = crate::ui::viewport3d::ViewLook::STANDARD;
+        assert!(!app.shown_look_3d().light_background, "the dark default");
+        app.background_3d = [255, 255, 255];
+        assert!(app.shown_look_3d().light_background);
     }
 
     /// The 3D toolbar's 配座を保ったまま2Dへ: greyed out with the reason as its tip, as the right

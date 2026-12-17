@@ -165,6 +165,7 @@ impl OpenDrawApp {
             if let Some(object) = &object {
                 self.view3d.style = object.look.style;
                 self.view3d.outline = object.look.outline;
+                self.view3d.look = object.look.look;
             }
             if self.active_doc().is_some_and(Document::is_pristine) {
                 self.docs[self.active] = doc;
@@ -266,7 +267,8 @@ impl OpenDrawApp {
         if !self.view.is_3d() {
             return;
         }
-        let (style, outline) = (self.view3d.style, self.view3d.outline);
+        let (style, outline, look) = (self.view3d.style, self.view3d.outline, self.view3d.look);
+        let light_background = self.light_3d_background();
         let Some((camera, points)) = self.view3d.camera() else {
             return;
         };
@@ -281,6 +283,8 @@ impl OpenDrawApp {
         if let Some(embedded) = doc.embedded_3d_mut() {
             embedded.look.style = style;
             embedded.look.outline = outline;
+            embedded.look.look = look;
+            embedded.look.light_background = light_background;
             embedded.look.camera = Some(camera);
             embedded.look.view_points = [points.x, points.y];
         }

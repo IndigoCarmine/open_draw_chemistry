@@ -950,6 +950,43 @@ no_wgpu = "The 3D view needs the wgpu renderer (not available here)"
 export_image_tip = "Save the view as a PNG image with a transparent background"
 
 # The solvents MMFF's charges can be screened by (shown with their dielectric constant ε).
+[three_d.look]
+# Label of the list that picks how the 3D model or the assembly is rendered (its look)
+label = "Look"
+# Tooltip of that list
+tip = "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch"
+# Looks. The numbered ones keep their numbers (they name presets).
+standard = "Standard"
+paper = "Paper"
+stage = "Stage"
+porcelain = "06 Porcelain"
+titanium = "07 Titanium"
+frosted_glass = "08 Frosted glass"
+editorial = "09 Editorial"
+# An abstract drawing: rings, chains and polar groups as rounded capsules
+schematic = "Schematic"
+sketch = "Sketch"
+# Tooltip of the schematic's options list (ring mode and palette)
+schematic_tip = "How the schematic draws rings, and its colors"
+# Heading in that list; then how rings are drawn: strokes of two bonds each, one closed loop, a filled plate
+rings = "Rings"
+rings_pairs = "Pairs"
+rings_loop = "Loop"
+rings_plate = "Plate"
+# Heading in that list; the palettes after it (Light, Dark, then six named designs kept in English)
+palette = "Colors"
+palette_light = "Light"
+palette_dark = "Dark"
+# Tooltip of the sketch's medium list
+sketch_tip = "The sketch's drawing medium"
+sketch_graphite = "Graphite pencil"
+sketch_colored_pencil = "Colored pencil"
+sketch_stipple = "Stipple (technical pen)"
+sketch_crosshatch = "Crosshatch ink"
+sketch_marker = "Marker"
+# Tooltip of the greyed-out background row while a look with its own background is chosen
+background_of_look = "This look has its own background; the color picked here is the Standard look's"
+
 [three_d.solvent]
 vacuum = "Vacuum"
 hexane = "Hexane"

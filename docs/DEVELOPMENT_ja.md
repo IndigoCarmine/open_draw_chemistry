@@ -14,7 +14,7 @@ ChemDraw がある PC では ChemDraw の設定は一切変更しません。後
 
 3D モデルのクラス（`OpenDrawChemistry.Model3D.1`、`{35DB705A-FE80-473D-AE65-0D392D4E2B72}`）も同じコマンドで
 登録されます。3D ビューのコピーはこのクラスのオブジェクトです。ストレージには `CONTENTS` にモデルの Tripos MOL2、
-`ODC3DView` に表示（スタイル・輪郭線・視点・大きさ）の JSON、`ODC3DPicture` に図の PNG が入ります。Office での表示は、
+`ODC3DView` に表示（スタイル・輪郭線・外観・視点・大きさ）の JSON、`ODC3DPicture` に図の PNG が入ります。Office での表示は、
 図をアルファブレンドのビットマップとして持つ EMF で、背景の透過が保たれます（`src/ole_server/model3d.rs`、
 `src/ole_server/picture.rs`）。
 
