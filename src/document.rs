@@ -1443,7 +1443,8 @@ pub(crate) mod tests {
         assert!(!doc.is_dirty(), "the file is what can be saved");
 
         // Cancelled, they end with what they had: a change to save, saved as the windows show
-        // them.
+        // them. A run may finish before the cancel reaches it (the search is fast in an
+        // optimised build): then it is saved finished, which is what its window shows too.
         let search = doc.conformers.as_mut().unwrap();
         search.cancel();
         search.wait();
@@ -1455,8 +1456,14 @@ pub(crate) mod tests {
         assert_eq!(saved.note(), "");
         assert!(!doc.is_dirty());
         let opened = reopened(&path);
-        assert!(opened.conformers.as_ref().unwrap().was_cancelled());
-        assert!(opened.scan.as_ref().unwrap().was_cancelled());
+        assert_eq!(
+            opened.conformers.as_ref().unwrap().was_cancelled(),
+            doc.conformers.as_ref().unwrap().was_cancelled()
+        );
+        assert_eq!(
+            opened.scan.as_ref().unwrap().was_cancelled(),
+            doc.scan.as_ref().unwrap().was_cancelled()
+        );
         std::fs::remove_dir_all(&dir).ok();
     }
 
