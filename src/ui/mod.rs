@@ -170,12 +170,12 @@ pub enum Command {
     /// Draw the 3D model (in the 3D view) or the assembly (in the assembly view) in this look:
     /// the standard renderer, a presentation look, the schematic or the sketch.
     SetLook3d(viewport3d::ViewLook),
-    /// Rim the atoms of the 3D model (in the 3D view) or of the assembly (in the assembly
-    /// view), or not.
-    SetOutline(bool),
-    /// Give the 3D and assembly viewers (they share it) this background colour, straight RGB
-    /// (`None`: the default, [`crate::theme::VIEWER_BACKGROUND`]). Only the screen: pictures
-    /// saved or copied keep a transparent background.
+    /// Draw the 3D model (in the 3D view) or the assembly (in the assembly view) with these
+    /// lines: the look's own, or on or off whatever the look.
+    SetOutline(viewport3d::OutlineChoice),
+    /// Give the 3D viewer (in the 3D view) or the assembly viewer (in the assembly view) this
+    /// background colour, straight RGB, in any look (`None`: the look's own). Only the screen:
+    /// pictures saved or copied keep a transparent background.
     SetBackground3d(Option<[u8; 3]>),
     /// IUPAC 名をコピー: copy the name of the selected structures (or the whole drawing).
     CopyIupacName,

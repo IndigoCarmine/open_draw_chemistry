@@ -362,6 +362,7 @@ impl OpenDrawApp {
 mod tests {
     use super::*;
     use crate::ole_server::{self, ServerSide, script::Script};
+    use crate::ui::viewport3d::OutlineChoice;
 
     fn served_app() -> (OpenDrawApp, ServerSide) {
         let (bridge, side) = ole_server::channel(Box::new(|| {}), true);
@@ -375,7 +376,7 @@ mod tests {
         let model = crate::ole_server::model3d::tests::ethanol();
         let look = crate::ole_server::model3d::Look3d {
             style: crate::ui::viewport3d::Style3d::Wireframe,
-            outline: true,
+            outline: OutlineChoice::On,
             ..Default::default()
         };
         Object3d::new(&model, look, None).unwrap()
@@ -394,7 +395,7 @@ mod tests {
         assert_eq!(app.docs.len(), 1);
         assert_eq!(app.view, ViewMode::ThreeD);
         assert_eq!(app.view3d.style, crate::ui::viewport3d::Style3d::Wireframe);
-        assert!(app.view3d.outline, "with its outline");
+        assert_eq!(app.view3d.outline, OutlineChoice::On, "with its outline");
         let doc = &app.docs[0];
         assert_eq!(doc.three_d.model().unwrap().atoms.len(), 9);
         assert_eq!(doc.title(), "Embedded in Word — 文書 1");
@@ -419,7 +420,7 @@ mod tests {
             panic!("no 3D update");
         };
         assert_eq!(object.look.style, crate::ui::viewport3d::Style3d::Spheres);
-        assert!(object.look.outline);
+        assert_eq!(object.look.outline, OutlineChoice::On);
         let back = object.open().unwrap().model.unwrap();
         assert_eq!(back.atoms.len(), 9);
         // No GPU in the tests: no picture, so the object keeps its own.
@@ -448,13 +449,13 @@ mod tests {
         let ctx = egui::Context::default();
         app.poll_ole(&ctx);
         assert!(!app.docs[0].is_dirty());
-        app.docs[0].embedded_3d_mut().unwrap().look.outline = false;
+        app.docs[0].embedded_3d_mut().unwrap().look.outline = OutlineChoice::Off;
         assert!(app.docs[0].is_dirty(), "the outline shows");
         assert!(app.save_doc(0));
         let Ok(ToServer::Update3d { id: 15, object }) = side.rx.try_recv() else {
             panic!("no 3D update");
         };
-        assert!(!object.look.outline);
+        assert_eq!(object.look.outline, OutlineChoice::Off);
     }
 
     /// The picture written back into the container is drawn from the object's look, its
@@ -479,7 +480,7 @@ mod tests {
         let ctx = egui::Context::default();
         app.poll_ole(&ctx);
         let mut rims = Vec::new();
-        for outline in [true, false] {
+        for outline in [OutlineChoice::On, OutlineChoice::Off] {
             app.docs[0].embedded_3d_mut().unwrap().look.outline = outline;
             assert!(app.save_embedded(0));
             let Ok(ToServer::Update3d { id: 16, object }) = side.rx.try_recv() else {

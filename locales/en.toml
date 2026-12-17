@@ -804,15 +804,21 @@ style_ball_and_stick = "Ball-and-stick"
 style_spheres = "Spheres"
 style_wireframe = "Wireframe"
 outline = "Outline"
+outline_look_default = "Look's default"
+outline_on = "On"
+outline_off = "Off"
+outline_tip = "Lines around the atoms, in any look: Look's default draws the look's own (none in Standard and Schematic); On and Off override it. Saved and copied pictures are drawn with them too"
+outline_wireframe_tip = "Wireframe draws no atoms to outline"
 # Toggle button: show a number label on each atom.
 atom_numbers = "Atom numbers"
 atom_numbers_tip = "Show a number on every atom"
 # Label of the color chip that picks the 3D and assembly viewers' background.
 background = "Background"
 # Tooltip of that color chip.
-background_tip = "Background color of the 3D and assembly views (on screen only: saved and copied pictures keep a transparent background)"
+background_tip = "Background color of this view, in any look (on screen only: saved and copied pictures keep a transparent background)"
 # Small button: back to the default (dark) background.
-background_reset = "Reset to default"
+background_look = "Look's default"
+background_look_tip = "Back to the look's own background"
 # {error} is the renderer's error message.
 render_failed = "The 3D view failed: {error}"
 # Short tag next to an atom fixed in place (anchor), and the label of that atom in the panel.
@@ -985,7 +991,6 @@ sketch_stipple = "Stipple (technical pen)"
 sketch_crosshatch = "Crosshatch ink"
 sketch_marker = "Marker"
 # Tooltip of the greyed-out background row while a look with its own background is chosen
-background_of_look = "This look has its own background; the color picked here is the Standard look's"
 
 [three_d.solvent]
 vacuum = "Vacuum"
