@@ -250,11 +250,37 @@ rename = "Umbenennen"
 png = "PNG-Bild (transparenter Hintergrund)"
 
 [io.error]
+reader_failed = "Die Daten konnten nicht gelesen werden: Beim Lesen trat ein interner Fehler auf"
 unknown_format = "Nicht unterstütztes Dateiformat"
 unreadable = "Die Datei konnte nicht als {format} gelesen werden"
 empty = "Es ist keine Struktur gezeichnet"
 export_failed = "{format}-Export fehlgeschlagen"
 brackets = "{format} kann keine Klammern (Wiederholeinheiten, Mehrfachgruppen) darstellen; die Zeichnung kann nicht exportiert werden. Entfernen Sie die Klammern oder speichern Sie als CDX/CDXML"
+
+[recovery]
+title = "Nicht gespeicherte Arbeit wiederherstellen"
+crashed_title = "Die App wurde unerwartet beendet"
+crashed = "{app} wurde beim letzten Mal unerwartet beendet. Ein Bericht über den Fehler wurde hier gespeichert:"
+offer = "{app} wurde beim letzten Mal nicht normal beendet. Diese Dokumente hatten nicht gespeicherte Änderungen:"
+offer_after_crash = "Diese Dokumente hatten nicht gespeicherte Änderungen:"
+restore_hint = "Wiederhergestellte Dokumente öffnen sich mit ihren nicht gespeicherten Änderungen: Speichern Sie sie, um sie zu behalten."
+ok = "OK"
+restore = "Wiederherstellen"
+discard = "Verwerfen"
+discard_hint = "Diese automatisch gespeicherten Kopien endgültig löschen"
+later = "Später entscheiden"
+later_hint = "Die Kopien behalten und beim nächsten Start erneut fragen"
+never_saved = "Nie in einer Datei gespeichert"
+
+[recovery.age]
+now = "Vor weniger als einer Minute automatisch gespeichert"
+minutes = { one = "Vor {n} Minute automatisch gespeichert", other = "Vor {n} Minuten automatisch gespeichert" }
+hours = { one = "Vor {n} Stunde automatisch gespeichert", other = "Vor {n} Stunden automatisch gespeichert" }
+days = { one = "Vor {n} Tag automatisch gespeichert", other = "Vor {n} Tagen automatisch gespeichert" }
+
+[recovery.status]
+restored = { one = "{n} Dokument mit seinen nicht gespeicherten Änderungen wiederhergestellt", other = "{n} Dokumente mit ihren nicht gespeicherten Änderungen wiederhergestellt" }
+restore_failed = ". „{name}“ konnte nicht wiederhergestellt werden ({error}); die Kopie liegt unter {path}"
 
 [io.format]
 package = "Open DrawChemistry-Dokument"

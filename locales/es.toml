@@ -253,11 +253,37 @@ rename = "Renombrar"
 png = "Imagen PNG (fondo transparente)"
 
 [io.error]
+reader_failed = "No se pudieron leer los datos: el lector se detuvo por un error interno"
 unknown_format = "Formato de archivo no compatible"
 unreadable = "No se pudo leer el archivo como {format}"
 empty = "No hay ninguna estructura dibujada"
 export_failed = "No se pudo exportar a {format}"
 brackets = "{format} no puede representar corchetes (unidades repetitivas, grupos múltiples), así que el dibujo no se puede exportar. Quita los corchetes o guarda como CDX/CDXML"
+
+[recovery]
+title = "Recuperar el trabajo sin guardar"
+crashed_title = "La aplicación se cerró inesperadamente"
+crashed = "{app} se cerró inesperadamente la última vez que se ejecutó. Se guardó un informe del error aquí:"
+offer = "{app} no se cerró correctamente la última vez que se ejecutó. Estos documentos tenían cambios sin guardar:"
+offer_after_crash = "Estos documentos tenían cambios sin guardar:"
+restore_hint = "Los documentos recuperados se abren con sus cambios sin guardar: guárdelos para conservarlos."
+ok = "Aceptar"
+restore = "Recuperar"
+discard = "Descartar"
+discard_hint = "Eliminar definitivamente estas copias guardadas automáticamente"
+later = "Decidir más tarde"
+later_hint = "Conservar las copias y volver a preguntar la próxima vez que se inicie la aplicación"
+never_saved = "Nunca se guardó en un archivo"
+
+[recovery.age]
+now = "Guardado automáticamente hace menos de un minuto"
+minutes = { one = "Guardado automáticamente hace {n} minuto", other = "Guardado automáticamente hace {n} minutos" }
+hours = { one = "Guardado automáticamente hace {n} hora", other = "Guardado automáticamente hace {n} horas" }
+days = { one = "Guardado automáticamente hace {n} día", other = "Guardado automáticamente hace {n} días" }
+
+[recovery.status]
+restored = { one = "Se recuperó {n} documento con sus cambios sin guardar", other = "Se recuperaron {n} documentos con sus cambios sin guardar" }
+restore_failed = ". No se pudo recuperar «{name}» ({error}); su copia se conserva en {path}"
 
 [io.format]
 package = "Documento de Open DrawChemistry"

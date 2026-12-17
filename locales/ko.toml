@@ -262,11 +262,37 @@ rename = "이름 바꾸기"
 png = "PNG 이미지 (투명 배경)"
 
 [io.error]
+reader_failed = "데이터를 읽을 수 없습니다. 읽는 중 내부 오류가 발생했습니다"
 unknown_format = "지원하지 않는 파일 형식입니다"
 unreadable = "{format} 형식으로 파일을 읽을 수 없습니다"
 empty = "그려진 구조가 없습니다"
 export_failed = "{format} 형식으로 내보낼 수 없습니다"
 brackets = "{format} 형식은 괄호(반복 단위, 다중 그룹)를 표현할 수 없어 내보낼 수 없습니다. 괄호를 제거하거나 CDX/CDXML로 저장하세요"
+
+[recovery]
+title = "저장하지 않은 작업 복구"
+crashed_title = "앱이 예기치 않게 종료되었습니다"
+crashed = "지난번 실행 때 {app}이(가) 예기치 않게 종료되었습니다. 오류 보고서를 다음 위치에 저장했습니다:"
+offer = "지난번 실행 때 {app}이(가) 정상적으로 종료되지 않았습니다. 다음 문서에 저장하지 않은 변경 사항이 있습니다:"
+offer_after_crash = "다음 문서에 저장하지 않은 변경 사항이 있습니다:"
+restore_hint = "복구한 문서는 저장하지 않은 변경 사항과 함께 열립니다. 유지하려면 저장하세요."
+ok = "확인"
+restore = "복구"
+discard = "삭제"
+discard_hint = "자동 저장된 사본을 영구히 삭제합니다"
+later = "나중에 결정"
+later_hint = "사본을 보관하고 다음에 앱을 시작할 때 다시 묻습니다"
+never_saved = "파일로 저장한 적 없음"
+
+[recovery.age]
+now = "1분 이내에 자동 저장됨"
+minutes = "{n}분 전에 자동 저장됨"
+hours = "{n}시간 전에 자동 저장됨"
+days = "{n}일 전에 자동 저장됨"
+
+[recovery.status]
+restored = "문서 {n}개를 저장하지 않은 변경 사항과 함께 복구했습니다"
+restore_failed = ". “{name}”을(를) 복구할 수 없습니다({error}). 사본은 {path}에 보관되어 있습니다"
 
 [io.format]
 package = "Open DrawChemistry 문서"

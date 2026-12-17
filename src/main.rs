@@ -107,7 +107,13 @@ fn run() -> eframe::Result<()> {
     eframe::run_native(
         APP_NAME,
         native_options(),
-        Box::new(|cc| Ok(Box::new(OpenDrawApp::new(cc, files).with_update_check()))),
+        Box::new(|cc| {
+            Ok(Box::new(
+                OpenDrawApp::new(cc, files)
+                    .with_update_check()
+                    .with_recovery(),
+            ))
+        }),
     )
 }
 

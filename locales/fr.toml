@@ -250,11 +250,37 @@ rename = "Renommer"
 png = "Image PNG (fond transparent)"
 
 [io.error]
+reader_failed = "Impossible de lire les données : le lecteur s’est arrêté sur une erreur interne"
 unknown_format = "Format de fichier non pris en charge"
 unreadable = "Impossible de lire le fichier au format {format}"
 empty = "Aucune structure dessinée"
 export_failed = "Impossible d'exporter en {format}"
 brackets = "{format} ne peut pas représenter les crochets (motifs de répétition, groupes multiples) : le dessin ne peut pas être exporté. Supprimez les crochets ou enregistrez en CDX/CDXML"
+
+[recovery]
+title = "Récupérer le travail non enregistré"
+crashed_title = "L’application s’est fermée de manière inattendue"
+crashed = "{app} s’est fermé de manière inattendue lors de sa dernière exécution. Un rapport sur l’erreur a été enregistré ici :"
+offer = "{app} ne s’est pas fermé normalement lors de sa dernière exécution. Ces documents avaient des modifications non enregistrées :"
+offer_after_crash = "Ces documents avaient des modifications non enregistrées :"
+restore_hint = "Les documents récupérés s’ouvrent avec leurs modifications non enregistrées : enregistrez-les pour les conserver."
+ok = "OK"
+restore = "Récupérer"
+discard = "Supprimer"
+discard_hint = "Supprimer définitivement ces copies enregistrées automatiquement"
+later = "Décider plus tard"
+later_hint = "Conserver les copies et redemander au prochain démarrage de l’application"
+never_saved = "Jamais enregistré dans un fichier"
+
+[recovery.age]
+now = "Enregistré automatiquement il y a moins d’une minute"
+minutes = { one = "Enregistré automatiquement il y a {n} minute", other = "Enregistré automatiquement il y a {n} minutes" }
+hours = { one = "Enregistré automatiquement il y a {n} heure", other = "Enregistré automatiquement il y a {n} heures" }
+days = { one = "Enregistré automatiquement il y a {n} jour", other = "Enregistré automatiquement il y a {n} jours" }
+
+[recovery.status]
+restored = { one = "{n} document récupéré avec ses modifications non enregistrées", other = "{n} documents récupérés avec leurs modifications non enregistrées" }
+restore_failed = ". Impossible de récupérer « {name} » ({error}) ; sa copie est conservée dans {path}"
 
 [io.format]
 package = "Document Open DrawChemistry"

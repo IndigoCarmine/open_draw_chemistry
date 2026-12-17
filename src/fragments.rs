@@ -168,17 +168,11 @@ struct UserFile {
     path: PathBuf,
 }
 
-/// The per-user fragment directory: `%APPDATA%\OpenDrawChemistry\fragments` on Windows,
-/// `~/Library/Application Support/OpenDrawChemistry/fragments` on macOS and
-/// `~/.config/open-draw-chemistry/fragments` elsewhere. `None` when the OS reports no
+/// The per-user fragment directory: `fragments` in the app's [`crate::user_dir`]
+/// (`%APPDATA%\OpenDrawChemistry\fragments` on Windows). `None` when the OS reports no
 /// configuration directory.
 pub fn default_dir() -> Option<PathBuf> {
-    let app = if cfg!(any(windows, target_os = "macos")) {
-        "OpenDrawChemistry"
-    } else {
-        "open-draw-chemistry"
-    };
-    dirs::config_dir().map(|d| d.join(app).join("fragments"))
+    crate::user_dir().map(|d| d.join("fragments"))
 }
 
 /// The user's fragments, in one directory (injectable, so tests never touch the real one).
