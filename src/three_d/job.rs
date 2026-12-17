@@ -139,7 +139,10 @@ impl Job {
             JobState::Running(task) => Some(task),
             _ => None,
         };
-        let Some(model) = self.shown_model() else {
+        // While a generation runs, the model it is to replace is saved: the file keeps the work
+        // that is there rather than losing it to one that has not arrived (its history and
+        // origin are still the old model's).
+        let Some(model) = self.shown_model().or(self.replaced.as_ref()) else {
             return (None, running);
         };
         let saved = Saved3d {

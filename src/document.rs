@@ -262,6 +262,7 @@ impl Document {
         let (model3d, running_3d) = self.three_d.to_saved();
         let running = Saved {
             running_3d,
+            kept_previous_3d: running_3d == Some(Task::Generate) && model3d.is_some(),
             running_conformers: self
                 .conformers
                 .as_ref()
@@ -674,8 +675,11 @@ impl Document {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Saved {
     /// The 3D task that was running: its work is not in the file (a model being generated
-    /// is not saved; one being optimised is saved as it was before).
+    /// is not saved, but the one it is to replace is; one being optimised is saved as it was
+    /// before).
     pub running_3d: Option<Task>,
+    /// A generation was running and the file holds the model it is to replace.
+    pub kept_previous_3d: bool,
     /// A conformer search was running: the file has no conformer search (the one it ran
     /// after is gone from the document).
     pub running_conformers: bool,
@@ -687,6 +691,9 @@ impl Saved {
     /// What to add to the status bar's "Saved …": empty when the file holds everything.
     pub fn note(&self) -> String {
         let mut note = String::from(match self.running_3d {
+            Some(Task::Generate) if self.kept_previous_3d => {
+                t!("io.package.saved_before_generating_3d")
+            }
             Some(Task::Generate) => t!("io.package.saved_without_generating_3d"),
             Some(Task::Optimize) => t!("io.package.saved_before_optimizing_3d"),
             None => "",
@@ -1227,9 +1234,24 @@ pub(crate) mod tests {
             std::thread::sleep(std::time::Duration::from_millis(10));
             doc.three_d.poll();
         }
+        // Generating again: the model it is to replace is what the file keeps.
+        let optimized = doc.three_d.model().unwrap().clone();
         doc.three_d
             .generate_part(&doc.editor.molecule, None, &Config::default());
+        assert!(doc.three_d.is_running());
         let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved.running_3d, Some(Task::Generate));
+        assert_eq!(saved.note(), t!("io.package.saved_before_generating_3d"));
+        assert_eq!(reopened(&path).three_d.model(), Some(&optimized));
+
+        // The first generation of a document has nothing to keep.
+        let mut fresh = Document::new(&Config::default(), 2);
+        ethanol_and_ammonia(&mut fresh);
+        fresh
+            .three_d
+            .generate_part(&fresh.editor.molecule, None, &Config::default());
+        let path = dir.join("first.odchem");
+        let saved = fresh.save_as(&path, Format::Package).unwrap();
         assert_eq!(saved.running_3d, Some(Task::Generate));
         assert_eq!(saved.note(), t!("io.package.saved_without_generating_3d"));
         assert_eq!(reopened(&path).three_d.model(), None);
