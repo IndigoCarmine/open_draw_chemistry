@@ -15,7 +15,7 @@ use egui::{PointerButton, Pos2, Rect, Sense};
 use lin_alg::f32::{Vec2, Vec3};
 use moleucle_3dview_rs::{
     AdditionalRender, Atom, AtomGroup, AtomGroupRender, AtomGroupState, AtomPairRender,
-    AtomPairState, Bond, Element, GpuPipeline, LodSettings, Molecule, MoleculeViewer,
+    AtomPairState, Bond, Element, GpuPipeline, Molecule, MoleculeRenderer, MoleculeViewer,
     OffscreenRenderer, Outline, PeriodicImages, RenderFrameState, RenderStyle, SharedRenderStates,
     SimulationCellRender, SimulationCellState,
     camera::{Camera, OrbitalCamera},
@@ -63,12 +63,11 @@ impl Style3d {
 
     fn render_style(self) -> RenderStyle {
         match self {
-            // Ball-and-stick geometry with the atoms shrunk (`BALL_AND_STICK_ATOM_SCALE`) at a
-            // coarse sphere mesh.
+            // Ball-and-stick with the atoms shrunk (`BALL_AND_STICK_ATOM_SCALE`). Balls and
+            // sticks are ray-traced impostors: exact spheres and cylinders at any zoom, a few
+            // bytes of instance data each, so large assemblies stay light.
             Style3d::BallAndStick => RenderStyle::BallStick,
-            // Ray-traced sphere impostors: a few bytes of instance data an atom instead of a
-            // mesh, so the cost does not grow with the sphere resolution and large assemblies
-            // stay as light as in ball-and-stick (the mesh `BallOnly` would not).
+            // The same sphere impostors at the van der Waals radius, without the sticks.
             Style3d::Spheres => RenderStyle::Circles,
             Style3d::Wireframe => RenderStyle::Wireframe,
         }
@@ -95,8 +94,10 @@ const OUTLINE: Outline = Outline {
 };
 
 /// Atom radius in ball-and-stick, as a fraction of the van der Waals radius: carbon 0.43 Å,
-/// hydrogen 0.30 Å, against the library ball-and-stick's 0.3 (0.51 Å for carbon). The sticks
-/// are the library's fixed 0.18 Å, so this keeps the atoms clearly wider than the bonds.
+/// hydrogen 0.30 Å, against the library ball-and-stick's 0.3 (0.51 Å for carbon). A single
+/// bond is the library's 0.18 Å stick (`default_ball_stick_bond_radius`; a double or triple
+/// bond is two or three sticks of half that), so this keeps the atoms clearly wider than the
+/// bonds.
 const BALL_AND_STICK_ATOM_SCALE: f32 = 0.25;
 
 /// The radius (nm) of the sphere a highlighted atom is wrapped in. It has to clear the atom:
@@ -148,26 +149,6 @@ impl AdditionalRender for Highlights {
         frame.overlay_revision::<AtomGroupState>()
     }
 }
-
-/// Sphere mesh resolution (latitude bands; twice as many longitudes). The library's default
-/// and minimum, 3, turns atoms this small into hexagons; 6 is still coarse (72 triangles a
-/// sphere), and the library halves it on its own when a large model would overflow.
-const SPHERE_RESOLUTION: usize = 6;
-
-/// From this many atoms the sphere mesh follows the camera distance (level of detail), so a
-/// large assembly stays smooth to turn.
-const LOD_FROM_ATOMS: usize = 5_000;
-
-/// The sphere meshes used with level of detail: near, middle and far.
-const LOD_SETTINGS: LodSettings = LodSettings {
-    enabled: true,
-    distance_check_fps: 12.0,
-    high_detail_max_distance: 4.0,
-    medium_detail_max_distance: 12.0,
-    high_detail_mesh_resolution: SPHERE_RESOLUTION,
-    medium_detail_mesh_resolution: 4,
-    low_detail_mesh_resolution: 3,
-};
 
 /// Generic display data, for anything other than the 3D model: atoms and bonds with a
 /// source and revision that say when they changed. The assembly viewer shows its build
@@ -290,6 +271,9 @@ pub type CellImages = ([[f64; 3]; 3], [u32; 3]);
 /// with the atoms.
 const CELL_COLOR: (f32, f32, f32) = (0.86, 0.78, 0.52);
 
+/// The radius (nm) of the unit cell's edges.
+const CELL_EDGE_RADIUS: f32 = 0.006;
+
 impl Default for Viewport3d {
     fn default() -> Self {
         Self::new()
@@ -305,13 +289,15 @@ impl Viewport3d {
         pairs.set_color((0.95, 0.55, 0.20));
         pairs.set_radius(0.028);
         offscreen.add_additional_render(Box::new(pairs));
-        // A crystal's unit cell (draws nothing until `set_cell` gives it one).
+        // A crystal's unit cell (draws nothing until `set_cell` gives it one). Its edges are
+        // solid ray-traced rods; 0.006 nm (0.06 Å) is the radius the mesh drawn as lines had
+        // before, so they cover as much of the screen as its lines did: a thin line around the
+        // cell at any zoom, well under the 0.18 Å bond sticks.
         let mut cell = SimulationCellRender::new();
         cell.set_color(CELL_COLOR);
-        cell.set_edge_radius(0.006);
+        cell.set_edge_radius(CELL_EDGE_RADIUS);
         offscreen.add_additional_render(Box::new(cell));
         offscreen.set_render_style(Style3d::default().render_style());
-        offscreen.set_mesh_resolution(SPHERE_RESOLUTION);
         let mut camera = OrbitalCamera::default();
         camera.set_aspect(1.0);
         Self {
@@ -600,17 +586,6 @@ impl Viewport3d {
             .set_molecule(Molecule::from_atoms_bonds(atoms, bonds));
         self.viewer.set_atom_colors(Some(colors()));
         self.size_atoms();
-        let lod = if scene.atoms.len() >= LOD_FROM_ATOMS {
-            LOD_SETTINGS
-        } else {
-            LodSettings::default()
-        };
-        if self.offscreen.lod_settings() != lod {
-            self.offscreen.set_lod_settings(lod);
-            if !lod.enabled {
-                self.offscreen.set_mesh_resolution(SPHERE_RESOLUTION);
-            }
-        }
         self.scene = Some(key);
         self.scene_colors = Some(colors_key);
         self.last_hover = None;
@@ -702,15 +677,7 @@ impl Viewport3d {
         if std::mem::take(&mut self.reframe) {
             self.frame_new_model();
         }
-
-        if self.offscreen.lod_enabled()
-            && let Some(molecule) = self.viewer.molecule()
-        {
-            let distance = (self.camera.position() - molecule.center()).magnitude();
-            self.offscreen.submit_lod_distance(distance);
-        }
-        let low = self.offscreen.is_low_mode();
-        self.render(render_state, width, height, low, self.clear_color)?;
+        self.render(render_state, width, height, self.clear_color)?;
 
         let texture = self
             .offscreen
@@ -729,7 +696,6 @@ impl Viewport3d {
         render_state: &egui_wgpu::RenderState,
         width: u32,
         height: u32,
-        low_mode: bool,
         clear_color: [f32; 4],
     ) -> Result<(), String> {
         self.offscreen
@@ -747,8 +713,9 @@ impl Viewport3d {
             self.viewer.color_fn,
             Some(&self.shared),
             self.offscreen.render_style(),
-            self.offscreen.mesh_resolution(),
-            low_mode,
+            // Impostors have no mesh and no reduced mode: what the trait reports for them.
+            MoleculeRenderer::mesh_resolution(&self.offscreen),
+            false,
             self.viewer.molecule_opacity,
         )
         .with_geometry_revision(self.viewer.revision())
@@ -763,7 +730,7 @@ impl Viewport3d {
     }
 
     /// The view as last shown, as a PNG with a transparent background: [`IMAGE_SCALE`] times
-    /// the on-screen size, drawn at full detail and supersampled. The highlights (picked,
+    /// the on-screen size, supersampled. The highlights (picked,
     /// fixed, clashing atoms) are left out; the next [`Viewport3d::show`] puts them and the
     /// on-screen size back. `Err` before the view has been shown.
     pub fn render_png(&mut self, render_state: &egui_wgpu::RenderState) -> Result<Vec<u8>, String> {
@@ -787,7 +754,7 @@ impl Viewport3d {
         // picture, which is twice the size of the 2.25 px rim on screen).
         self.set_outline_scale(self.pixels_per_point * (scale * supersample) as f32);
         let rendered = self
-            .render(render_state, render_w, render_h, false, [0.0; 4])
+            .render(render_state, render_w, render_h, [0.0; 4])
             .and_then(|()| self.offscreen.read_rgba(render_state));
         // Back to the on-screen size and rim whatever happened; the next frame redraws it.
         self.set_outline_scale(self.pixels_per_point);
@@ -801,7 +768,7 @@ impl Viewport3d {
     /// Draw `model` as `look` shows it — its style and outline, from its camera (framed as a
     /// newly loaded model is when `None`) — into a picture of the size of the view it was
     /// taken from ([`Look3d::view_points`]) at [`Look3d::picture_px_per_point`] pixels a
-    /// point, with a transparent background, at full detail and supersampled. The rim keeps
+    /// point, with a transparent background, supersampled. The rim keeps
     /// its width in points, as on screen. A viewer of its own draws it, so the view on screen
     /// is left as it is and nothing needs to have been shown. The resolution is lowered when
     /// the GPU cannot hold the picture.
@@ -847,7 +814,7 @@ impl Viewport3d {
         view.reframe = false;
         let (render_w, render_h) = (width * supersample, height * supersample);
         let rendered = view
-            .render(render_state, render_w, render_h, false, [0.0; 4])
+            .render(render_state, render_w, render_h, [0.0; 4])
             .and_then(|()| view.offscreen.read_rgba(render_state));
         view.free(render_state);
         Ok(Picture {
@@ -1436,17 +1403,6 @@ pub(crate) mod tests {
         assert!(std::mem::take(&mut view.reframe));
         view.sync_scene(Some(scene(2, 3, &atoms[..1])), 5, || vec![[0.5; 4]; 1]);
         assert!(view.reframe);
-        // Large scenes get level of detail.
-        let many: Vec<Atom3d> = (0..LOD_FROM_ATOMS)
-            .map(|i| Atom3d {
-                element: "C".into(),
-                pos: [i as f64, 0.0, 0.0],
-            })
-            .collect();
-        view.sync_scene(Some(scene(2, 4, &many)), 5, || {
-            vec![[0.5; 4]; LOD_FROM_ATOMS]
-        });
-        assert!(view.offscreen.lod_settings().enabled);
         view.sync_scene(None, 0, Vec::new);
         assert!(view.viewer.molecule().is_none());
     }
