@@ -364,7 +364,7 @@ saved_without_generating_3d = ". Das 3D-Modell, das gerade erzeugt wird, ist nic
 saved_before_generating_3d = ". Das 3D-Modell ist so gespeichert, wie es vor der laufenden Erzeugung war"
 saved_before_optimizing_3d = ". Das 3D-Modell ist so gespeichert, wie es vor der laufenden Optimierung war"
 model3d_mismatch = "die Atome des 3D-Modells stimmen nicht mit seiner Molfile überein"
-model3d_bad_atom = "eine Einschränkung oder das fixierte Atom verweist auf ein Atom, das das 3D-Modell nicht hat"
+unread_model3d = { one = ". {n} Einschränkung, Diederwechselwirkung, Segment oder fixiertes Atom des 3D-Modells, von einer neueren Version der App geschrieben, kann hier nicht verwendet werden und wurde weggelassen: Beim Speichern bleibt es nicht erhalten", other = ". {n} Einschränkungen, Diederwechselwirkungen, Segmente oder fixierte Atome des 3D-Modells, von einer neueren Version der App geschrieben, können hier nicht verwendet werden und wurden weggelassen: Beim Speichern bleiben sie nicht erhalten" }
 saved_without_running_conformers = ". Die laufende Konformerensuche ist nicht in der Datei: Speichern Sie erneut, wenn sie fertig ist"
 saved_without_running_scan = ". Der laufende Parameter-Scan ist nicht in der Datei: Speichern Sie erneut, wenn er fertig ist"
 unread_conformers = ". Die Ergebnisse der Konformerensuche in der Datei können nicht gelesen werden und wurden weggelassen ({detail})"

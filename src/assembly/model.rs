@@ -45,7 +45,9 @@ pub const MAX_BONDS: usize = 2 * MAX_ATOMS;
 /// The segments and the link to the document's model are newer than the `.odasm` format's
 /// version 4 and need none of their own: they are written only when there are any (so a file
 /// without them is as it was), an older app reading a file with them leaves them out (its
-/// reader ignores fields it does not know), and a file without them reads as none.
+/// reader ignores fields it does not know), and a file without them reads as none. A segment
+/// that cannot be read (a later version's) is left out, not the monomer or the file with it
+/// (see [`Segments::from_json`]).
 #[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Component {
     pub name: String,

@@ -79,7 +79,9 @@ pub struct Look3d {
     pub extent: [i32; 2],
     /// The model's segments and how each is shown (see [`crate::three_d::segments`]): the MOL2
     /// has them as substructures, but not their colours, styles and sizes. Left out when there
-    /// are none, so an object without segments is written as before there were any.
+    /// are none, so an object without segments is written as before there were any. One that
+    /// cannot be read (a later version's) is left out, not the look with it (see
+    /// [`Segments::from_json`]).
     #[serde(skip_serializing_if = "Segments::is_empty")]
     pub segments: Segments,
 }
@@ -621,6 +623,33 @@ pub(crate) mod tests {
             let look: Look3d = serde_json::from_str(&json).unwrap();
             assert_eq!(look.outline, kind.designed_outline(), "{kind:?}");
         }
+    }
+
+    /// A segment a later version writes in a shape this one cannot read is left out, the
+    /// look's other segments and the rest of it kept; segments that cannot be read at all are
+    /// none, the look kept.
+    #[test]
+    fn a_look_keeps_itself_and_its_other_segments_past_one_it_cannot_read() {
+        let (segments, first) = Segments::default().with_new(&[0, 1], 9).unwrap();
+        let (segments, second) = segments.with_new(&[2], 9).unwrap();
+        let look = Look3d {
+            style: Style3d::Spheres,
+            segments: segments.clone(),
+            ..Look3d::default()
+        };
+        let mut json = serde_json::to_value(&look).unwrap();
+        assert_eq!(json["segments"]["list"][0]["id"], first);
+        json["segments"]["list"][0]["chain"] = serde_json::json!("AB");
+        let back: Look3d = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(back.style, Style3d::Spheres);
+        assert_eq!(
+            back.segments.list,
+            [segments.segment(second).unwrap().clone()]
+        );
+        json["segments"] = serde_json::json!(["later"]);
+        let back: Look3d = serde_json::from_value(json).unwrap();
+        assert_eq!(back.style, Style3d::Spheres);
+        assert!(back.segments.is_empty());
     }
 
     /// An object written by a version with the first 輪郭線 checkbox (`outline`), or with the
