@@ -94,7 +94,13 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-ole"; StatusMsg: "Reg
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-; Removes exactly what --register-ole wrote.
+; Removes exactly what --register-ole wrote. `runasoriginaluser` is valid only in [Run] (and
+; ExecAsOriginalUser is not supported at uninstall time; see
+; https://jrsoftware.org/ishelp/topic_runsection.htm), so this runs as the uninstaller's user,
+; who after an install elevated with another administrator account is not the user [Run]
+; registered. --unregister-ole therefore also removes the registration of every other logged-on
+; user whose server is this executable, and each start of the app removes a registration whose
+; executable is gone (see src/ole_server/register.rs).
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--unregister-ole"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterOle"
 
 ; --- Optional: file associations ---

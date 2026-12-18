@@ -101,6 +101,15 @@ fn run() -> eframe::Result<()> {
         }
     }
 
+    // An OLE registration whose executable is gone (an uninstall that could not reach this
+    // user's classes, a portable copy moved or deleted; see `ole_server::register`) is removed,
+    // so Office stops starting a missing server. Nothing is registered here: a start never
+    // brings back what was removed. On a thread: a path on a slow network drive can block.
+    #[cfg(windows)]
+    std::thread::spawn(|| {
+        let _ = ole_server::register::unregister_current_user_if_stale();
+    });
+
     // Files to open, as passed by the desktop (`%F`) or a drop onto the executable.
     let files: Vec<PathBuf> = args.into_iter().map(PathBuf::from).collect();
 
@@ -180,7 +189,9 @@ fn test_script(args: &[OsString]) -> Option<Script> {
 /// The OLE server's command lines (Windows):
 ///
 /// - `--register-ole [args…]` / `--unregister-ole`: register the server for the current user
-///   (any further arguments are appended to the server's command line, for testing);
+///   (any further arguments are appended to the server's command line, for testing), or
+///   unregister it for the current user and for any other logged-on user whose registration
+///   serves from this executable (the uninstaller's command; see `ole_server::register`);
 /// - `-Embedding` (from COM): serve embedded objects. `--ole-log <file>` logs what the containers
 ///   ask for; `--ole-own-class` stores new objects under this app's class instead of ChemDraw's
 ///   and `--ole-test-script <file>` applies a scripted edit (see `ole_server::script`), both
@@ -224,11 +235,17 @@ mod ole {
                 Some(Ok(()))
             }
             Some("--unregister-ole") => {
-                if let Err(e) = register::unregister_current_user() {
-                    eprintln!("OLE サーバーの登録を解除できませんでした: {e}"); // i18n-allow: CLI output
-                    std::process::exit(1);
-                }
+                let others = match register::unregister_current_user() {
+                    Ok(others) => others,
+                    Err(e) => {
+                        eprintln!("OLE サーバーの登録を解除できませんでした: {e}"); // i18n-allow: CLI output
+                        std::process::exit(1);
+                    }
+                };
                 println!("OLE サーバーの登録を解除しました"); // i18n-allow: CLI output
+                if others > 0 {
+                    println!("ほかの {others} ユーザーの登録も解除しました"); // i18n-allow: CLI output
+                }
                 Some(Ok(()))
             }
             _ if ole_server::is_embedding_launch(args) => Some(serve(args)),
