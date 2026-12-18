@@ -714,6 +714,10 @@ impl OpenDrawApp {
         crate::ole_server::model3d::Look3d {
             look: self.view3d.look,
             light_background: self.light_3d_background(),
+            segments: self
+                .active_doc()
+                .map(|d| d.three_d.edit.segments.clone())
+                .unwrap_or_default(),
             ..crate::ole_server::model3d::Look3d::of_view(
                 self.view3d.style,
                 self.view3d.outlines.get(self.view3d.look.kind),
@@ -945,6 +949,15 @@ impl OpenDrawApp {
                 }
             }
             Command::Make3d(scope) => self.make_3d(scope),
+            Command::Segments(action) => {
+                if let Some(doc) = self.docs.get_mut(self.active)
+                    && let Some(message) =
+                        doc.three_d
+                            .act_on_segments(action, &doc.editor.molecule, &self.config)
+                {
+                    self.status = message;
+                }
+            }
             Command::ConformationTo2d => self.conformation_to_2d(),
             Command::Optimize3d => {
                 if let Some(doc) = self.active_doc_mut() {
@@ -2702,6 +2715,86 @@ mod tests {
         assert_eq!(Tab3d::Display.shown(false), Tab3d::Display);
         assert_eq!(Tab3d::Push.shown(true), Tab3d::Push);
         assert!(commands.is_empty());
+    }
+
+    /// The 表示 tab's Segments section stays out of the way: collapsed at the end of the tab,
+    /// and opened without segments only a line and the buttons that make them. A button makes
+    /// segments in one undoable step with a message in the status bar; a segment's row shows it
+    /// and selects its atoms when clicked, opens to its settings, and its eye hides it.
+    #[test]
+    fn the_display_tabs_segments_stay_out_of_the_way_until_used() {
+        use crate::three_d::segments::Action;
+        use ui::view3d::Tab3d;
+        let mut app = app_with_one_untitled();
+        app.view = ViewMode::ThreeD;
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.view3d.tab = Tab3d::Display;
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut commands = Vec::new();
+        let header = t!("three_d.segments.header");
+        let hint = t!("three_d.segments.hint");
+        let by_molecule = t!("three_d.segments.by_molecule");
+        let from_selection = t!("three_d.segments.from_selection");
+
+        let mut show = |ui: &mut egui::Ui| {
+            app.right_panel(ui, &mut commands);
+        };
+        h.frame(Vec::new(), &mut show);
+        let labels = h.labels();
+        assert!(labels.iter().any(|l| l == header), "{labels:?}");
+        assert!(!labels.iter().any(|l| l == hint), "collapsed");
+        h.click(header, &mut show);
+        // Past the section's opening animation.
+        for _ in 0..30 {
+            h.frame(Vec::new(), &mut show);
+        }
+        assert!(h.labels().iter().any(|l| l == hint));
+        assert!(!h.enabled(from_selection), "nothing selected");
+        assert!(
+            h.labels()
+                .iter()
+                .all(|l| l != t!("three_d.segments.release_all"))
+        );
+        h.click(by_molecule, &mut show);
+        drop(show);
+        assert_eq!(commands, [Command::Segments(Action::ByMolecule)]);
+        let ctx = egui::Context::default();
+        for command in std::mem::take(&mut commands) {
+            app.run(&ctx, command);
+        }
+        assert_eq!(app.status, tn!("three_d.segments.by_molecule_done", 1));
+        assert_eq!(app.docs[0].three_d.edit.segments.list.len(), 1);
+
+        // Its row: clicking it selects its atoms; the eye hides it (an undoable step).
+        let row = format!("1 UNL A · {}", tn!("three_d.segments.atoms", 3));
+        let mut show = |ui: &mut egui::Ui| {
+            app.right_panel(ui, &mut commands);
+        };
+        h.frame(Vec::new(), &mut show);
+        assert!(
+            h.labels()
+                .iter()
+                .any(|l| l == &t!("three_d.segments.header_count", count = 1))
+        );
+        h.click(&row, &mut show);
+        h.click(t!("three_d.segments.hide"), &mut show);
+        h.click(t!("three_d.segments.open_row"), &mut show);
+        assert!(h.labels().iter().any(|l| l == t!("three_d.segments.chain")));
+        drop(show);
+        let edit = &app.docs[0].three_d.edit;
+        assert_eq!(edit.selected, [0, 1, 2].into());
+        assert!(!edit.segments.list[0].visible);
+        assert_eq!(
+            edit.undo_label(),
+            Some(t!("three_d.segments.undo_settings"))
+        );
+        assert!(commands.is_empty());
+
+        app.run(&ctx, Command::Segments(Action::ReleaseAll));
+        assert!(app.docs[0].three_d.edit.segments.is_empty());
+        app.run(&ctx, Command::Undo);
+        assert_eq!(app.docs[0].three_d.edit.segments.list.len(), 1);
     }
 
     /// Every 3D style name saved by an earlier version loads as the style that draws it now:

@@ -123,6 +123,26 @@ impl ColorChoice {
         target: ColorTarget,
         picker: &mut Eyedropper,
     ) -> Option<Change> {
+        self.controls(ui, alpha, target, Some((target, picker)))
+    }
+
+    /// The controls without the eyedropper, for a colour of something other than the drawing
+    /// (the 3D view's segments), opaque. `id` tells the code field apart from the others.
+    pub fn ui_without_eyedropper(
+        &mut self,
+        ui: &mut Ui,
+        id: impl std::hash::Hash + std::fmt::Debug,
+    ) -> Option<Change> {
+        self.controls(ui, false, id, None)
+    }
+
+    fn controls(
+        &mut self,
+        ui: &mut Ui,
+        alpha: bool,
+        id: impl std::hash::Hash + std::fmt::Debug,
+        mut picker: Option<(ColorTarget, &mut Eyedropper)>,
+    ) -> Option<Change> {
         let mut change = None;
         ui.horizontal(|ui| {
             ui.spacing_mut().item_spacing.x = SWATCH_GAP;
@@ -166,10 +186,14 @@ impl ColorChoice {
             ui.spacing_mut().item_spacing.x = 4.0;
             let (rect, _) = ui.allocate_exact_size(vec2(22.0, 20.0), Sense::hover());
             paint_chip(ui, rect, self.rgba);
-            if let Some(typed) = hex_field(ui, &mut self.rgba, alpha, target) {
+            if let Some(typed) = hex_field(ui, &mut self.rgba, alpha, &id) {
                 self.hsva = None;
                 change = Some(typed);
             }
+            let Some((target, picker)) = picker.as_mut() else {
+                return;
+            };
+            let target = *target;
             let active = picker.target() == Some(target);
             let tip = t!("format.eyedropper_tip");
             let enabled = ui.is_enabled();
@@ -201,7 +225,9 @@ impl ColorChoice {
                 change = Some(changed);
             }
         }
-        if picker.target() == Some(target) {
+        if let Some((target, picker)) = picker
+            && picker.target() == Some(target)
+        {
             picker.mark_shown(ui.ctx());
             ui.weak(t!("format.eyedropper_active"));
         }
@@ -248,7 +274,12 @@ struct Typing {
 
 /// The colour as a code, typed in place. What reads goes in as it is typed; what does not is
 /// outlined in red and changes nothing. Escape puts back the colour from before typing.
-fn hex_field(ui: &mut Ui, rgba: &mut [u8; 4], alpha: bool, target: ColorTarget) -> Option<Change> {
+fn hex_field(
+    ui: &mut Ui,
+    rgba: &mut [u8; 4],
+    alpha: bool,
+    target: impl std::hash::Hash + std::fmt::Debug,
+) -> Option<Change> {
     let id = ui.make_persistent_id(("odc_hex", target));
     let typing_id = id.with("typing");
     let mut typing: Option<Typing> = ui.data(|d| d.get_temp(typing_id));
