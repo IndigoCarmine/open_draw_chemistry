@@ -45,7 +45,8 @@ Only the most used operations. The conditions are in the sections below.
 | `Ctrl`+`0`, double-click empty space | Fit everything in the view (in 2D the double-click works in the Select, Eraser, Curly arrow and 3D rotate tools) |
 | `Esc` | Clear the selection |
 | `Delete` | Delete what is selected |
-| `Ctrl`+`C` (`Ctrl`+`X`) | Copy the view shown: in 2D the structure, in 3D the view, in the assembly a picture |
+| `Ctrl`+`C` | Copy the view shown: in 2D the structure, in 3D the view, in the assembly a picture |
+| `Ctrl`+`X` | 2D: cut the selection (copy it, then delete it). 3D and assembly: copy, as `Ctrl`+`C` |
 | `Ctrl`+drag | Draw a rectangle and add what it takes in to the selection (in 3D: to the delete selection) |
 | `Shift`+drag / `Alt`+drag | Move / rotate what is selected, wherever the drag starts (in 2D `Shift`+drag not in the Arrow and Curly arrow tools) |
 
@@ -126,8 +127,8 @@ The "While typing" column says what happens while the cursor is in the label, te
 | --- | --- | --- |
 | `Ctrl`+`Z` | Undo. While Clean Up runs: cancel it and go back to before it started | In the text, table-cell and angle boxes: undoes the typing in the box. In the label box and in other panels' fields: undoes the canvas |
 | `Ctrl`+`Y`, `Ctrl`+`Shift`+`Z` | Redo | Same |
-| `Ctrl`+`C` | Copy. The whole drawing when nothing is selected | Off (copies the text in the field) |
-| `Ctrl`+`X` | Same as copy. Nothing is cut | Off (cuts the text in the field) |
+| `Ctrl`+`C` | Copy, as Edit ▸ Copy, saying so in the status bar. The whole drawing when nothing is selected | Off (copies the text in the field) |
+| `Ctrl`+`X` | Cut, as Edit ▸ Cut: copy the selection, then delete it (one undo step). Nothing selected: nothing is cut | Off (cuts the text in the field) |
 | `Ctrl`+`V` | Paste | Off (pastes into the field) |
 | `Ctrl`+`0` | Fit the whole drawing. The UI scale is left as it is | Off |
 | `Ctrl`+`1` / `2` / `3` / `4` | Switch to the Select tool / Bond tool / Eraser / 3D rotate tool | On |
@@ -556,7 +557,7 @@ Facts only. Operations that are now the same in the 2D, 3D and assembly views (t
 | `M` | 2D (on an atom): MgBr. Assembly: measuring mode |
 | `Enter` | 2D canvas: make the hovered atom the hotspot. Input boxes: commit |
 | `Tab` | 2D canvas: clear the hotspot |
-| `Ctrl`+`X` | 2D, 3D, assembly: copy, as `Ctrl`+`C` (nothing is cut). Text fields: cut |
+| `Ctrl`+`X` | 2D: cut the selection. 3D, assembly: copy, as `Ctrl`+`C` (nothing is cut). Text fields: cut |
 
 ### 8.2 The same function has different operations by screen
 
@@ -602,7 +603,7 @@ The keys, `Ctrl`+drag, `Alt`+drag, the rotation handle and the flip button work 
 - `Ctrl`+`K` (Clean Up; the menu item shows no key), `Ctrl`+`Shift`+`K` (reaction clean-up; there is no menu item either)
 - `Ctrl`+`1` / `2` / `3` (tool switching; only `Ctrl`+`4` is shown)
 - `Ctrl`+`Shift`+`Z` (redo; only `Ctrl`+`Y` is shown)
-- That `Ctrl`+`X` copies
+- That `Ctrl`+`X` copies in the 3D and assembly views
 - The atom keys, the bond keys, `x`, `` ` ``, `Enter`, `g`, `Space`, `Tab` and the arrow keys (only the usage note in Manage Fragments mentions `x`)
 - `Ctrl` / `Shift`+arrow, `Alt`+`←` / `→`, and `Shift`+drag / `Alt`+drag in 2D
 - The double-click on the rotation handle, and `Shift` dropping the steps

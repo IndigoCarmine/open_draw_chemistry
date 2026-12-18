@@ -19,6 +19,8 @@ use crate::three_d::to_2d::Refusal;
 /// What the menus need to know about the app to grey out or tick their items.
 pub struct MenuState<'a> {
     pub has_document: bool,
+    /// 切り取り has something to cut: the drawing is shown with something selected.
+    pub can_cut: bool,
     pub can_undo: bool,
     pub can_redo: bool,
     /// The undo and redo buttons' tips when they should say more than 元に戻す / やり直し: in
@@ -233,6 +235,15 @@ pub fn menu_bar(
             } else {
                 state.can_save_image
             };
+            item(
+                ui,
+                state.view,
+                t!("menu.edit.cut"),
+                "Ctrl+X",
+                state.can_cut,
+                Command::Cut,
+                out,
+            );
             item(
                 ui,
                 state.view,

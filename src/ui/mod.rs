@@ -111,6 +111,7 @@ impl ViewMode {
             // A 書式 command made in the middle of a gesture applies where the command does.
             Command::Live(_, command) => self.applies(command),
             Command::Paste
+            | Command::Cut
             | Command::ToggleCleanup
             | Command::CopyIupacName
             | Command::InsertIupacName
@@ -192,6 +193,8 @@ pub enum Command {
     Undo,
     Redo,
     Copy,
+    /// 切り取り: copy the drawing's selection, then delete it (one undo step).
+    Cut,
     Paste,
     /// 全体表示: fit the drawing to the canvas, or in the 3D and assembly views frame the whole
     /// model (the camera's reset).

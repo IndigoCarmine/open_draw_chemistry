@@ -82,6 +82,8 @@ pub struct Document {
     paste_shortcut: crate::ole::PasteShortcut,
     /// Ctrl+V was pressed on the canvas: the app pastes (see [`Document::take_paste_request`]).
     paste_requested: bool,
+    /// Ctrl+C or Ctrl+X pressed on the canvas, for the app to run as Copy or Cut.
+    clipboard_request: Option<crate::ole::Clip>,
     /// The palette's ring and chain tools, which the editor widget does not have.
     pub canvas_tools: crate::ui::canvas_tools::CanvasTools,
     /// The document's copy in the recovery folder, and whether it was brought back from
@@ -192,6 +194,7 @@ impl Document {
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
+            clipboard_request: None,
             canvas_tools: Default::default(),
             recovery: Default::default(),
             unknown_parts: Default::default(),
@@ -228,6 +231,7 @@ impl Document {
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
+            clipboard_request: None,
             canvas_tools: Default::default(),
             recovery: Default::default(),
             unknown_parts: Default::default(),
@@ -415,6 +419,7 @@ impl Document {
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
+            clipboard_request: None,
             canvas_tools: Default::default(),
             recovery: Default::default(),
             unknown_parts: Default::default(),
@@ -518,9 +523,10 @@ impl Document {
             fitting = true;
             self.editor.request_fit();
         }
-        // Ctrl+C goes through the app's copy (an OLE object Office embeds), not the widget's.
-        if crate::ole::take_copy_shortcut(ui.ctx()) {
-            crate::ole::copy(&self.editor, ui.ctx());
+        // Ctrl+C and Ctrl+X go through the app's Copy and Cut (an OLE object Office embeds,
+        // and a word in the status bar), not the widget's.
+        if let Some(clip) = crate::ole::take_clipboard_shortcut(ui.ctx()) {
+            self.clipboard_request = Some(clip);
         }
         // So does Ctrl+V: the app's paste also takes objects copied in Word/PowerPoint.
         if self.paste_shortcut.take(ui.ctx()) {
@@ -565,6 +571,11 @@ impl Document {
     /// [`crate::ole::paste`] (Edit > Paste), which reports to the status bar.
     pub fn take_paste_request(&mut self) -> bool {
         std::mem::take(&mut self.paste_requested)
+    }
+
+    /// The Ctrl+C or Ctrl+X pressed on the canvas this frame, if any (see [`Document::show`]).
+    pub fn take_clipboard_request(&mut self) -> Option<crate::ole::Clip> {
+        self.clipboard_request.take()
     }
 
     /// Whether the structure differs from what was last opened or saved (and, for a package,
