@@ -256,6 +256,11 @@ title = "View"
 fit = "Fit to window"
 # Checkbox: show the panel on the right of the window.
 right_panel = "Right panel"
+# The whole window's text and controls (the UI scale), not the drawing.
+ui_larger = "Larger UI"
+ui_smaller = "Smaller UI"
+# Puts the UI scale back to 100%.
+ui_reset = "UI at 100%"
 
 [menu.structure]
 title = "Structure"
@@ -329,6 +334,8 @@ stop_cleanup = "Stop cleanup"
 # In the 3D and assembly views: the tooltip of "fit", and the toolbar's style list and
 # picture button.
 fit_model_tip = "Frame the whole model"
+# In the drawing: the tooltip of "fit".
+fit_drawing_tip = "Fit the whole drawing in the window"
 style_tip = "Display style"
 save_image = "Save image"
 
@@ -603,6 +610,8 @@ copied = "Copied"
 copied_3d_for_office = "Copied the 3D view (pastes into Word, PowerPoint and Excel as an object with a transparent background; double-click it there to edit it here again)"
 # Status bar after copying the 3D view as a picture (other systems)
 copied_3d_image = "Copied the 3D view as a picture"
+# Status bar after copying the assembly view (Ctrl+C or Edit > Copy there), as a picture
+copied_assembly_image = "Copied the assembly view as a picture"
 
 [ole.paste]
 cdx_unreadable = "Could not read the ChemDraw data on the clipboard"
@@ -1523,6 +1532,8 @@ added = "Placed \"{name}\" as molecule {molecule}"
 # {source}: the copied molecule's number, {molecule}: the copy's number.
 duplicated = "Duplicated molecule {source} as molecule {molecule}"
 removed = "Deleted molecule {molecule}"
+# Status after Delete removed several selected molecules at once.
+removed_many = { one = "Deleted {n} molecule", other = "Deleted {n} molecules" }
 # {source}: the molecule's number before, {molecule}: its number as a hand-placed molecule.
 detached = "Molecule {source} is now placed by hand (molecule {molecule}). Move it with Alt/Shift+drag or the fields"
 restored = "Returned the molecules taken out of the steps"

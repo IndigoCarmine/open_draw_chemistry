@@ -196,6 +196,9 @@ paste = "Einfügen"
 title = "Ansicht"
 fit = "An Fenster anpassen"
 right_panel = "Rechter Bereich"
+ui_larger = "Oberfläche vergrößern"
+ui_smaller = "Oberfläche verkleinern"
+ui_reset = "Oberfläche auf 100 %"
 
 [menu.structure]
 title = "Struktur"
@@ -254,6 +257,7 @@ fit = "Einpassen"
 cleanup = "Bereinigen"
 stop_cleanup = "Stopp"
 fit_model_tip = "Das ganze Modell einpassen"
+fit_drawing_tip = "Die ganze Zeichnung ins Fenster einpassen"
 style_tip = "Darstellungsstil"
 save_image = "Bild speichern"
 
@@ -442,6 +446,7 @@ copied_for_office = "Kopiert (wird in Word und PowerPoint als ChemDraw-Objekt un
 copied = "Kopiert"
 copied_3d_for_office = "3D-Ansicht kopiert (wird in Word, PowerPoint und Excel als Objekt mit transparentem Hintergrund eingefügt; dort doppelklicken, um es hier wieder zu bearbeiten)"
 copied_3d_image = "3D-Ansicht als Bild kopiert"
+copied_assembly_image = "Aggregat-Ansicht als Bild kopiert"
 
 [ole.paste]
 cdx_unreadable = "Die ChemDraw-Daten in der Zwischenablage konnten nicht gelesen werden"
@@ -1169,6 +1174,7 @@ rotation_tip = "Drehung um den Schwerpunkt, um die x-, dann y-, dann z-Achse (ex
 added = "„{name}“ als Molekül {molecule} platziert"
 duplicated = "Molekül {source} als Molekül {molecule} dupliziert"
 removed = "Molekül {molecule} gelöscht"
+removed_many = { one = "{n} Molekül gelöscht", other = "{n} Moleküle gelöscht" }
 detached = "Molekül {source} ist jetzt manuell platziert (Molekül {molecule}). Mit Alt/Shift+Ziehen oder den Feldern bewegen"
 restored = "Aus den Schritten herausgenommene Moleküle zurückgesetzt"
 

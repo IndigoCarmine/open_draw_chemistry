@@ -196,6 +196,9 @@ paste = "Coller"
 title = "Affichage"
 fit = "Ajuster à la fenêtre"
 right_panel = "Panneau de droite"
+ui_larger = "Agrandir l’interface"
+ui_smaller = "Réduire l’interface"
+ui_reset = "Interface à 100 %"
 
 [menu.structure]
 title = "Structure"
@@ -254,6 +257,7 @@ fit = "Ajuster"
 cleanup = "Nettoyer"
 stop_cleanup = "Arrêter le nettoyage"
 fit_model_tip = "Cadrer tout le modèle"
+fit_drawing_tip = "Ajuster tout le dessin à la fenêtre"
 style_tip = "Style d’affichage"
 save_image = "Enregistrer l’image"
 
@@ -442,6 +446,7 @@ copied_for_office = "Copié (se colle dans Word et PowerPoint comme objet ChemDr
 copied = "Copié"
 copied_3d_for_office = "Vue 3D copiée (se colle dans Word, PowerPoint et Excel comme un objet à fond transparent ; double-cliquez dessus pour le modifier à nouveau ici)"
 copied_3d_image = "Vue 3D copiée en image"
+copied_assembly_image = "Vue de l’assemblage copiée en image"
 
 [ole.paste]
 cdx_unreadable = "Impossible de lire les données ChemDraw du presse-papiers"
@@ -1169,6 +1174,7 @@ rotation_tip = "Rotation autour du centroïde, autour de l'axe x, puis y, puis z
 added = "« {name} » placé comme molécule {molecule}"
 duplicated = "Molécule {source} dupliquée en molécule {molecule}"
 removed = "Molécule {molecule} supprimée"
+removed_many = { one = "{n} molécule supprimée", many = "{n} de molécules supprimées", other = "{n} molécules supprimées" }
 detached = "La molécule {source} est maintenant placée à la main (molécule {molecule}). Déplacez-la avec Alt/Maj+glisser ou avec les champs"
 restored = "Molécules retirées des étapes remises en place"
 

@@ -1173,8 +1173,9 @@ pub struct AssemblyState {
     /// ([`Ids`]) always names the same item. Unique in the process.
     lineage: u64,
     pub design: Design,
-    /// The molecule selected in the viewer, as an index into the build's molecules.
-    pub selected: Option<usize>,
+    /// The molecules selected in the viewer, as indices into the build's molecules, each once,
+    /// in the order they were selected (see [`AssemblyState::selected`]).
+    selection: Vec<usize>,
     /// The design as of the last undo step.
     committed: Design,
     /// The design has changed since [`AssemblyState::committed`].
@@ -1208,7 +1209,7 @@ impl AssemblyState {
             lineage: new_lineage(),
             committed: design.clone(),
             design,
-            selected: None,
+            selection: Vec::new(),
             pending: false,
             undo: Vec::new(),
             redo: Vec::new(),
@@ -1302,7 +1303,53 @@ impl AssemblyState {
     pub fn replace(&mut self, design: Design) {
         self.edit(|d| *d = design);
         self.lineage = new_lineage();
-        self.selected = None;
+        self.select(None);
+    }
+
+    /// The selected molecule the panel shows and edits: the one selected last (`None` without
+    /// a selection).
+    pub fn selected(&self) -> Option<usize> {
+        self.selection.last().copied()
+    }
+
+    /// Every selected molecule, in the order they were selected.
+    pub fn selection(&self) -> &[usize] {
+        &self.selection
+    }
+
+    /// Whether molecule `m` is selected.
+    pub fn is_selected(&self, m: usize) -> bool {
+        self.selection.contains(&m)
+    }
+
+    /// Select molecule `m` alone, or nothing.
+    pub fn select(&mut self, m: Option<usize>) {
+        self.selection.clear();
+        self.selection.extend(m);
+    }
+
+    /// Add `molecules` to the selection (those already in it stay where they are).
+    pub fn add_to_selection(&mut self, molecules: impl IntoIterator<Item = usize>) {
+        for m in molecules {
+            if !self.selection.contains(&m) {
+                self.selection.push(m);
+            }
+        }
+    }
+
+    /// Add molecule `m` to the selection, or take it out when it is in it.
+    pub fn toggle_selected(&mut self, m: usize) {
+        match self.selection.iter().position(|&s| s == m) {
+            Some(i) => {
+                self.selection.remove(i);
+            }
+            None => self.selection.push(m),
+        }
+    }
+
+    /// Let go of the selected molecules a build of `count` molecules does not have.
+    pub(super) fn keep_selection_below(&mut self, count: usize) {
+        self.selection.retain(|&m| m < count);
     }
 
     pub fn is_empty(&self) -> bool {
@@ -1314,6 +1361,26 @@ impl AssemblyState {
 mod tests {
     use super::*;
     use std::f64::consts::PI;
+
+    /// A click selects one molecule; others are added (each once) or toggled in and out; the
+    /// last selected is the one the panel shows; a build with fewer molecules lets the rest go.
+    #[test]
+    fn the_selection_holds_several_molecules_the_last_shown() {
+        let mut state = AssemblyState::default();
+        state.select(Some(4));
+        assert_eq!((state.selected(), state.selection()), (Some(4), &[4][..]));
+        state.add_to_selection([2, 4, 9]);
+        assert_eq!(state.selection(), [4, 2, 9]);
+        assert_eq!(state.selected(), Some(9));
+        assert!(state.is_selected(2) && !state.is_selected(3));
+        state.toggle_selected(2);
+        state.toggle_selected(3);
+        assert_eq!(state.selection(), [4, 9, 3]);
+        state.keep_selection_below(5);
+        assert_eq!(state.selection(), [4, 3]);
+        state.select(None);
+        assert!(state.selection().is_empty() && state.selected().is_none());
+    }
 
     fn atom(element: &str, pos: Vec3) -> Atom3d {
         Atom3d {

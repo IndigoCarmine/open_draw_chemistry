@@ -6,13 +6,15 @@
 //! saving a picture — is on the toolbar ([`super::menu`]) instead; exporting the model is the
 //! menu bar's 3D menu, and copying it the Edit menu's Copy (Ctrl+C).
 //!
-//! In the viewer: drag to orbit, Shift+drag or right/middle drag to pan, wheel to zoom,
-//! double-click empty space to reframe. Click atoms to pick them (up to four: distance, angle,
+//! In the viewer: drag to orbit, right/middle drag to pan, wheel to zoom, double-click empty
+//! space to reframe. Click atoms to pick them (up to four: distance, angle,
 //! dihedral), click a bond to pick its two ends, right-click an atom to fix it in place. With a
 //! rotatable bond picked the wheel turns it instead of zooming. Ctrl+click an atom (or a bond,
 //! for both ends) or Ctrl+drag a rectangle to select atoms for deletion; Delete removes them, or
 //! the picked atoms when none are selected. In a model of several molecules, Shift+drag one to
-//! move it against the others and Alt+drag it to turn it, as in the assembly view.
+//! move it against the others and Alt+drag it to turn it, as in the assembly view; started
+//! anywhere else, the drag moves or turns the molecules holding the selected (else the picked)
+//! atoms, and with none it does nothing.
 //!
 //! The panel's 外力 tab pushes the model out of shape while it relaxes ([`crate::push`]):
 //! a Dryer blows the selected atoms along a direction on the screen, Spin throws them out from
@@ -29,7 +31,7 @@ use super::interactions::{self as contacts, ShowInteractions};
 use super::panel;
 use super::viewport3d::{
     CameraState, Frame3d, Hit, OutlineMode, Outlines, Style3d, ViewLook, Viewport3d,
-    exclusive_groups,
+    exclusive_groups, moves_or_turns,
 };
 use crate::assembly::place::{self, ScreenBasis};
 use crate::document::Document;
@@ -216,24 +218,34 @@ struct Grab {
     held: bool,
 }
 
-/// The molecule a primary drag starting on `hover` would take hold of, with the atom it is
-/// taken by: one of several molecules of `model`, with Shift or Alt held and Ctrl (which
-/// selects) not. `None` leaves the drag to the camera or the selection rectangle, as it always
-/// is for a model of one molecule.
+/// What a primary drag starting on `hover` with Shift (move) or Alt (turn) held would take
+/// hold of, with the atom it is taken by: the molecule under the pointer, or from anywhere else
+/// the molecules holding the `selected` atoms (those selected for deletion, else the picked
+/// ones) — never the whole model, which would only look like the camera moving. `None` with
+/// Ctrl held (which selects), without Shift or Alt, or with nothing to move: such a drag then
+/// does nothing at all (see [`moves_or_turns`]).
 fn grab_reach(
     model: &Model3d,
     hover: Option<Hit>,
     modifiers: egui::Modifiers,
+    selected: &[usize],
 ) -> Option<(usize, Vec<usize>)> {
-    if modifiers.command || !(modifiers.shift || modifiers.alt) {
+    if modifiers.command || !moves_or_turns(modifiers) {
         return None;
     }
-    let handle = match hover? {
-        Hit::Atom(atom) => atom,
-        Hit::Bond(bond) => model.bonds.get(bond)?.begin,
-        Hit::Nothing => return None,
+    let on = match hover {
+        Some(Hit::Atom(atom)) => Some(atom),
+        Some(Hit::Bond(bond)) => Some(model.bonds.get(bond)?.begin),
+        Some(Hit::Nothing) | None => None,
     };
-    Some((handle, edit::separate_molecule(model, handle)?))
+    if let Some(handle) = on {
+        return Some((handle, edit::separate_molecule(model, handle)?));
+    }
+    let handle = selected.iter().copied().find(|&a| a < model.atoms.len())?;
+    let atoms: Vec<usize> = edit::molecules_of(model, selected.iter().copied())
+        .into_iter()
+        .collect();
+    (atoms.len() < model.atoms.len()).then_some((handle, atoms))
 }
 
 /// What a drag of `delta` points does to the molecule held, seen through `basis`: it follows
@@ -644,7 +656,7 @@ fn viewer(
     viewport.set_background(ground, view.background.is_some());
     viewport.sync(Some(model));
     // With Ctrl held a drag draws the selection rectangle instead of turning the view; with
-    // Shift or Alt, one that starts on a molecule among several moves that molecule.
+    // Shift or Alt it moves or turns the molecule it starts on, or else the selected ones.
     if !editable {
         view.band = None;
         view.grab = None;
@@ -672,7 +684,7 @@ fn viewer(
         && view.grab.is_none()
         && (view.plate_grab || view.over_plate);
     let reach = (editable && !plate_reach && view.band.is_none() && view.grab.is_none())
-        .then(|| grab_reach(model, view.hover, modifiers))
+        .then(|| grab_reach(model, view.hover, modifiers, &job.edit.delete_targets()))
         .flatten();
     viewport.claim_drag(
         plate_reach
@@ -847,17 +859,11 @@ fn viewer(
         released = view.grab.take();
         if let Some((start, end)) = view.band.take() {
             let area = egui::Rect::from_two_pos(start, end);
-            banded = atoms_inside(&model, area, |p| viewport.project(frame.rect, p));
+            banded = atoms_inside(&model.atoms, area, |p| viewport.project(frame.rect, p));
         }
     }
-    if let Some((start, end)) = view.band {
-        ui.painter_at(frame.rect).rect(
-            egui::Rect::from_two_pos(start, end),
-            0.0,
-            SELECT_STROKE.gamma_multiply(0.15),
-            Stroke::new(1.0, SELECT_STROKE),
-            egui::StrokeKind::Inside,
-        );
+    if let Some(band) = view.band {
+        draw_band(ui, frame.rect, band);
     }
     if let Some(plate) = aimed {
         set_plate(doc, plate);
@@ -1054,14 +1060,25 @@ fn carry(
     }
 }
 
-/// The atoms of `model` drawn inside `area` of the screen, in front of the camera.
-fn atoms_inside(
-    model: &Model3d,
+/// The selection rectangle from `start` to `end` (a Ctrl+drag), over the viewer in `rect`: the
+/// 3D view's and the assembly view's.
+pub(super) fn draw_band(ui: &egui::Ui, rect: egui::Rect, (start, end): (Pos2, Pos2)) {
+    ui.painter_at(rect).rect(
+        egui::Rect::from_two_pos(start, end),
+        0.0,
+        SELECT_STROKE.gamma_multiply(0.15),
+        Stroke::new(1.0, SELECT_STROKE),
+        egui::StrokeKind::Inside,
+    );
+}
+
+/// The `atoms` drawn inside `area` of the screen, in front of the camera.
+pub(super) fn atoms_inside(
+    atoms: &[three_d::Atom3d],
     area: egui::Rect,
     project: impl Fn([f64; 3]) -> Option<Pos2>,
 ) -> Vec<usize> {
-    model
-        .atoms
+    atoms
         .iter()
         .enumerate()
         .filter(|(_, atom)| project(atom.pos).is_some_and(|p| area.contains(p)))
@@ -2349,7 +2366,8 @@ mod tests {
                 Some(Hit::Atom(1)),
                 Some(Hit::Bond(0)),
             ] {
-                assert_eq!(grab_reach(&single, hover, modifiers), None);
+                assert_eq!(grab_reach(&single, hover, modifiers, &[]), None);
+                assert_eq!(grab_reach(&single, hover, modifiers, &[0]), None);
             }
         }
     }
@@ -2406,25 +2424,70 @@ mod tests {
         let pair = molecules(true);
         for modifiers in held_keys() {
             let grabs = !modifiers.command && (modifiers.shift || modifiers.alt);
-            assert_eq!(
-                grab_reach(&pair, Some(Hit::Atom(3)), modifiers),
-                grabs.then(|| (3, vec![2, 3])),
-                "{modifiers:?}"
-            );
-            // Empty space, and no pointer over the view, leave the drag alone.
-            assert_eq!(grab_reach(&pair, Some(Hit::Nothing), modifiers), None);
-            assert_eq!(grab_reach(&pair, None, modifiers), None);
+            // The molecule under the pointer, whatever is selected.
+            for selected in [&[][..], &[0]] {
+                assert_eq!(
+                    grab_reach(&pair, Some(Hit::Atom(3)), modifiers, selected),
+                    grabs.then(|| (3, vec![2, 3])),
+                    "{modifiers:?}"
+                );
+            }
+            // Empty space, and no pointer over the view, with nothing selected: nothing.
+            assert_eq!(grab_reach(&pair, Some(Hit::Nothing), modifiers, &[]), None);
+            assert_eq!(grab_reach(&pair, None, modifiers, &[]), None);
         }
         // A bond is a handle too, by its first atom.
         assert_eq!(
-            grab_reach(&pair, Some(Hit::Bond(0)), Modifiers::SHIFT),
+            grab_reach(&pair, Some(Hit::Bond(0)), Modifiers::SHIFT, &[]),
             Some((0, vec![0, 1]))
         );
         assert_eq!(
-            grab_reach(&pair, Some(Hit::Bond(7)), Modifiers::SHIFT),
+            grab_reach(&pair, Some(Hit::Bond(7)), Modifiers::SHIFT, &[]),
             None
         );
-        assert_eq!(grab_reach(&pair, Some(Hit::Atom(9)), Modifiers::ALT), None);
+        assert_eq!(
+            grab_reach(&pair, Some(Hit::Atom(9)), Modifiers::ALT, &[]),
+            None
+        );
+    }
+
+    /// Shift or Alt held, a drag from anywhere but a molecule takes hold of the molecules
+    /// holding the selected atoms — never of the whole model, and never with Ctrl held.
+    #[test]
+    fn shift_or_alt_from_elsewhere_takes_hold_of_the_selected_molecules() {
+        use egui::Modifiers;
+        let pair = molecules(true);
+        for modifiers in held_keys() {
+            let grabs = !modifiers.command && (modifiers.shift || modifiers.alt);
+            for hover in [None, Some(Hit::Nothing)] {
+                assert_eq!(
+                    grab_reach(&pair, hover, modifiers, &[3]),
+                    grabs.then(|| (3, vec![2, 3])),
+                    "{modifiers:?}"
+                );
+                // Both molecules: the whole model, which does not move against anything.
+                assert_eq!(grab_reach(&pair, hover, modifiers, &[0, 3]), None);
+            }
+        }
+        // Three molecules, two of them selected (an atom each): both move together.
+        let mut three = molecules(true);
+        three.atoms.push(three_d::Atom3d {
+            element: "O".to_owned(),
+            pos: [9.0, 0.0, 0.0],
+        });
+        assert_eq!(
+            grab_reach(&three, Some(Hit::Nothing), Modifiers::ALT, &[1, 4]),
+            Some((1, vec![0, 1, 4]))
+        );
+        // Atoms the model no longer has are passed over.
+        assert_eq!(
+            grab_reach(&three, Some(Hit::Nothing), Modifiers::SHIFT, &[7, 2]),
+            Some((2, vec![2, 3]))
+        );
+        assert_eq!(
+            grab_reach(&three, Some(Hit::Nothing), Modifiers::SHIFT, &[7]),
+            None
+        );
     }
 
     /// Pentane as the 3D view generates it (C0–C4 in a chain, then the hydrogens).
@@ -2441,7 +2504,7 @@ mod tests {
         use egui::Modifiers;
         let mut model = pentane();
         let mut edit3d = three_d::Edit3d::default();
-        let hold = |model: &Model3d, hover| grab_reach(model, Some(hover), Modifiers::SHIFT);
+        let hold = |model: &Model3d, hover| grab_reach(model, Some(hover), Modifiers::SHIFT, &[]);
         assert_eq!(hold(&model, Hit::Atom(0)), None);
 
         assert!(edit::delete_atoms(&mut model, &mut edit3d, &[2]));
@@ -2596,8 +2659,13 @@ mod tests {
 
         /// Drag from `atom` with `modifiers` held; the atoms that moved.
         fn drag(&mut self, atom: usize, modifiers: egui::Modifiers) -> Vec<usize> {
-            let before = edit::coords(self.model());
             let from = self.at(atom);
+            self.drag_from(from, modifiers)
+        }
+
+        /// Drag from `from` with `modifiers` held; the atoms that moved.
+        fn drag_from(&mut self, from: Pos2, modifiers: egui::Modifiers) -> Vec<usize> {
+            let before = edit::coords(self.model());
             self.point(from, modifiers);
             self.button(from, true, modifiers);
             for step in 1..=6 {
@@ -2625,7 +2693,7 @@ mod tests {
             return;
         };
         let ctrl = Modifiers::CTRL | Modifiers::COMMAND;
-        // One molecule: Shift+drag is the camera's, nothing moves.
+        // One molecule: a Shift+drag moves nothing (nor the camera).
         assert_eq!(rig.drag(0, Modifiers::SHIFT), Vec::<usize>::new());
 
         rig.click(2, ctrl);
@@ -2670,6 +2738,99 @@ mod tests {
         edit3d.redo(model).expect("redo");
         rig.frame(Vec::new(), Modifiers::NONE);
         assert_eq!(rig.drag(0, Modifiers::SHIFT), half(&rig, 0));
+    }
+
+    /// Shift+drag and Alt+drag from empty space move and turn the molecules of the selected
+    /// atoms (else of the picked ones); with nothing selected they do nothing: the camera
+    /// neither pans nor orbits. A plain drag still orbits.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn a_shift_or_alt_drag_from_empty_space_moves_the_selection_or_nothing() {
+        use egui::Modifiers;
+        let Some(mut rig) = Rig::showing(molecules(true)) else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let corner = Pos2::new(20.0, 20.0);
+        let camera = |rig: &Rig| rig.view.camera().expect("shown").0;
+        for modifiers in [Modifiers::SHIFT, Modifiers::ALT] {
+            let before = camera(&rig);
+            assert_eq!(rig.drag_from(corner, modifiers), Vec::<usize>::new());
+            assert_eq!(camera(&rig), before, "{modifiers:?}: the camera stays");
+        }
+        let before = camera(&rig);
+        rig.drag_from(corner, Modifiers::NONE);
+        assert_ne!(camera(&rig), before, "a plain drag orbits");
+
+        rig.doc.three_d.edit.selected.insert(3);
+        for modifiers in [Modifiers::SHIFT, Modifiers::ALT] {
+            let before = camera(&rig);
+            assert_eq!(
+                rig.drag_from(corner, modifiers),
+                vec![2, 3],
+                "{modifiers:?}"
+            );
+            assert_eq!(camera(&rig), before);
+        }
+        rig.doc.three_d.edit.selected.clear();
+        rig.doc.three_d.edit.picked = vec![0];
+        assert_eq!(rig.drag_from(corner, Modifiers::SHIFT), vec![0, 1]);
+        // The molecule holding the fixed atom stays where it is.
+        rig.doc.three_d.edit.anchor = Some(1);
+        assert_eq!(rig.drag_from(corner, Modifiers::SHIFT), Vec::<usize>::new());
+    }
+
+    /// A double-click on empty space frames the whole model exactly as 全体表示 (Ctrl+0) does.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn a_double_click_on_empty_space_fits_the_view_as_ctrl_0_does() {
+        use egui::Modifiers;
+        let Some(mut rig) = Rig::showing(molecules(true)) else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let corner = Pos2::new(20.0, 20.0);
+        let camera = |rig: &Rig| rig.view.camera().expect("shown").0;
+        // Panned with the right button, which moves the centre the camera turns about.
+        let turned = |rig: &mut Rig| {
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            rig.point(corner, Modifiers::NONE);
+            rig.frame(vec![button(corner, true)], Modifiers::NONE);
+            for step in 1..=6 {
+                rig.point(
+                    corner + vec2(10.0 * step as f32, 6.0 * step as f32),
+                    Modifiers::NONE,
+                );
+            }
+            rig.frame(
+                vec![button(corner + vec2(60.0, 36.0), false)],
+                Modifiers::NONE,
+            );
+            rig.frame(Vec::new(), Modifiers::NONE);
+        };
+        turned(&mut rig);
+        let moved = camera(&rig);
+        rig.view.reset_view();
+        rig.frame(Vec::new(), Modifiers::NONE);
+        let fitted = camera(&rig);
+        assert_ne!(moved, fitted);
+
+        turned(&mut rig);
+        assert_ne!(camera(&rig), fitted);
+        rig.point(corner, Modifiers::NONE);
+        for _ in 0..2 {
+            rig.button(corner, true, Modifiers::NONE);
+            rig.button(corner, false, Modifiers::NONE);
+        }
+        rig.frame(Vec::new(), Modifiers::NONE);
+        let clicked = camera(&rig);
+        assert_eq!(clicked.center, fitted.center);
+        assert_eq!(clicked.radius, fitted.radius);
     }
 
     /// A right click on an atom fixes it, as before; one on the background opens the menu with
@@ -2739,9 +2900,9 @@ mod tests {
         // Ten points to the ångström; the atom at x = 2 is behind the camera.
         let project = |p: [f64; 3]| (p[0] != 2.0).then(|| egui::pos2(p[0] as f32 * 10.0, 5.0));
         let area = egui::Rect::from_two_pos(egui::pos2(25.0, 10.0), egui::pos2(5.0, 0.0));
-        assert_eq!(atoms_inside(&model, area, project), vec![1]);
+        assert_eq!(atoms_inside(&model.atoms, area, project), vec![1]);
         let all = egui::Rect::from_two_pos(egui::pos2(-5.0, 0.0), egui::pos2(35.0, 10.0));
-        assert_eq!(atoms_inside(&model, all, project), vec![0, 1, 3]);
+        assert_eq!(atoms_inside(&model.atoms, all, project), vec![0, 1, 3]);
     }
 
     #[test]

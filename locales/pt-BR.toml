@@ -200,6 +200,9 @@ paste = "Colar"
 title = "Exibir"
 fit = "Ajustar à janela"
 right_panel = "Painel direito"
+ui_larger = "Interface maior"
+ui_smaller = "Interface menor"
+ui_reset = "Interface em 100%"
 
 [menu.structure]
 title = "Estrutura"
@@ -258,6 +261,7 @@ fit = "Ajustar à janela"
 cleanup = "Organizar"
 stop_cleanup = "Parar organização"
 fit_model_tip = "Enquadrar o modelo inteiro"
+fit_drawing_tip = "Ajustar o desenho inteiro à janela"
 style_tip = "Estilo de exibição"
 save_image = "Salvar imagem"
 
@@ -446,6 +450,7 @@ copied_for_office = "Copiado (cola no Word e no PowerPoint como objeto do ChemDr
 copied = "Copiado"
 copied_3d_for_office = "Vista 3D copiada (cola no Word, PowerPoint e Excel como um objeto com fundo transparente; clique duas vezes nele para editá-lo aqui de novo)"
 copied_3d_image = "Vista 3D copiada como imagem"
+copied_assembly_image = "Vista da montagem copiada como imagem"
 
 [ole.paste]
 cdx_unreadable = "Não foi possível ler os dados do ChemDraw na área de transferência"
@@ -1172,6 +1177,7 @@ rotation_tip = "Rotação em torno do centroide, em torno do eixo x, depois y, d
 added = "“{name}” posicionado como molécula {molecule}"
 duplicated = "Molécula {source} duplicada como molécula {molecule}"
 removed = "Molécula {molecule} excluída"
+removed_many = { one = "{n} molécula excluída", other = "{n} moléculas excluídas" }
 detached = "A molécula {source} agora é posicionada manualmente (molécula {molecule}). Mova-a com Alt/Shift+arrastar ou pelos campos"
 restored = "As moléculas retiradas das etapas foram devolvidas"
 

@@ -35,7 +35,7 @@ const MAX_RECENT: usize = 10;
 /// Ctrl + / Ctrl - : slightly roomier than egui's default.
 const DEFAULT_UI_ZOOM: f32 = 1.1;
 /// The range a remembered UI scale is kept to, so a bad state file cannot make the UI unusable.
-const UI_ZOOM_RANGE: std::ops::RangeInclusive<f32> = 0.5..=4.0;
+const UI_ZOOM_RANGE: std::ops::RangeInclusive<f32> = ui::UiZoom::RANGE;
 
 /// `zoom` when it is usable as a UI scale, else the default.
 /// The keyboard shortcuts and drawing style the user saved: `chembuilder_config.json` in
@@ -55,6 +55,33 @@ fn sanitized_ui_zoom(zoom: f32) -> f32 {
     } else {
         DEFAULT_UI_ZOOM
     }
+}
+
+/// Ctrl++ (or Ctrl+=) and Ctrl+- scale the whole UI, as egui's keyboard zoom did, taken at the
+/// end of the frame like it so that whatever read them first keeps them. Ctrl+0 is not among
+/// them: it fits the view (see [`OpenDrawApp::prepare_context`]).
+fn ui_zoom_keys(ctx: &egui::Context) {
+    use egui::{Key, KeyboardShortcut, Modifiers};
+    let (larger, smaller) = ctx.input_mut(|i| {
+        let mut larger = false;
+        for key in [Key::Plus, Key::Equals] {
+            larger |= i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, key));
+        }
+        let smaller = i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Minus));
+        (larger, smaller)
+    });
+    if larger {
+        set_ui_zoom(ctx, ui::UiZoom::In);
+    }
+    if smaller {
+        set_ui_zoom(ctx, ui::UiZoom::Out);
+    }
+}
+
+/// Change the UI scale by `change`, from the next frame on (when [`OpenDrawApp::ui`] also
+/// remembers it).
+fn set_ui_zoom(ctx: &egui::Context, change: ui::UiZoom) {
+    ctx.set_zoom_factor(change.after(ctx.zoom_factor()));
 }
 
 /// A request to close something that has unsaved changes, waiting on the user's answer.
@@ -273,6 +300,7 @@ impl OpenDrawApp {
         // it instead, leaving the UI tiny on a display scaled to 150% or 200%.)
         app.ui_zoom = sanitized_ui_zoom(app.ui_zoom);
         cc.egui_ctx.set_zoom_factor(app.ui_zoom);
+        app.prepare_context(&cc.egui_ctx);
         app.apply_language(app.language.unwrap_or_else(Lang::system));
         // The user's shortcuts and drawing style; fragments are the built-in ones plus the
         // user's, from their config directory.
@@ -287,6 +315,13 @@ impl OpenDrawApp {
             app.new_document();
         }
         app
+    }
+
+    /// What the app needs of egui's own settings: the UI scale changes only by the app's keys
+    /// and menu items ([`ui_zoom_keys`]), not by egui's keyboard zoom, whose Ctrl+0 would reset
+    /// it each time a view is fitted.
+    fn prepare_context(&self, ctx: &egui::Context) {
+        ctx.options_mut(|o| o.zoom_with_keyboard = false);
     }
 
     /// Start this run's one update check, unless the user has turned it off. Only a normal start
@@ -651,6 +686,36 @@ impl OpenDrawApp {
         };
     }
 
+    /// Copy the assembly view as it was last drawn: its picture with a transparent background,
+    /// the one 画像を保存 writes. (An assembly has no embedded-object form, as the 3D model's
+    /// MOL2 object is: pasted, it is a picture.)
+    fn copy_assembly(&mut self, ctx: &egui::Context) {
+        let shown = self
+            .active_doc_mut()
+            .is_some_and(|doc| doc.assembly.built().is_ok_and(|b| !b.is_empty()));
+        if !shown {
+            self.status = t!("assembly.export.nothing").to_owned();
+            return;
+        }
+        let Some(render_state) = &self.render_state else {
+            self.status = t!("three_d.error.no_gpu").to_owned();
+            return;
+        };
+        let picture = self.assembly_view.render_png(render_state).and_then(|png| {
+            image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+                .map(|image| image.to_rgba8())
+                .map_err(|e| e.to_string())
+        });
+        self.status = match picture {
+            Ok(rgba) => {
+                let size = [rgba.width() as usize, rgba.height() as usize];
+                ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(size, &rgba));
+                t!("ole.clipboard.copied_assembly_image").to_owned()
+            }
+            Err(e) => t!("app.status.copy_failed", error = e),
+        };
+    }
+
     /// The look of the 3D view as it is shown: its style, outline and camera, and its size.
     fn shown_look_3d(&self) -> crate::ole_server::model3d::Look3d {
         // The camera only when the viewer is showing this model (it frames it otherwise).
@@ -870,6 +935,7 @@ impl OpenDrawApp {
             Command::Quit => self.request_quit(ctx),
             Command::ToggleProperties => self.show_properties = !self.show_properties,
             Command::ToggleUpdateCheck => self.check_updates = !self.check_updates,
+            Command::UiZoom(change) => set_ui_zoom(ctx, change),
             Command::SetView(view) => self.view = view,
             Command::SetLanguage(lang) => {
                 self.language = Some(lang);
@@ -898,8 +964,9 @@ impl OpenDrawApp {
             Command::Export3d(export) => self.export_3d(export),
             Command::Export3dImage => self.export_view_image(ViewMode::ThreeD),
             Command::Copy3d => self.copy_3d(ctx),
-            // In the 3D view, Edit > Copy copies the view.
+            // In the 3D and assembly views, Copy (Edit > Copy, Ctrl+C) copies the view shown.
             Command::Copy if self.view.is_3d() => self.copy_3d(ctx),
+            Command::Copy if self.view.is_assembly() => self.copy_assembly(ctx),
             Command::AssemblyImage => self.export_view_image(ViewMode::Assembly),
             Command::SoftCore3d => self.start_softcore(softcore::Target::Model),
             Command::StartPush => self.start_push(),
@@ -1364,8 +1431,9 @@ impl OpenDrawApp {
                 }
             }
         });
-        // Read, not taken, as the editor does in the drawing: egui's own Ctrl+0 (the UI's
-        // zoom back to 100 %) still sees it. Not while a field is being typed in.
+        // Read, not taken, as the editor reads it in the drawing. (egui's own Ctrl+0, which
+        // put the UI scale back to 100% too, is off: see `prepare_context`.) Not while a field
+        // is being typed in.
         let fit = !view.is_drawing()
             && !ctx.text_edit_focused()
             && ctx.input(|i| {
@@ -1976,6 +2044,18 @@ fn after_bars(
     }
 }
 
+/// Before the central view: an Escape pressed while a popup had the keyboard (one was open as
+/// the frame began, `popup_was_open`) is the popup's, to close it, not the view's to clear its
+/// selection with. A popup the view draws itself (the canvas's or the 3D view's right-click
+/// menu) would only see the key after the view, so it is closed here; one drawn earlier (a
+/// menu, a list in a bar or a panel) has closed already.
+fn escape_for_popups(ctx: &egui::Context, popup_was_open: bool) {
+    if popup_was_open && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+    {
+        egui::Popup::close_all(ctx);
+    }
+}
+
 /// The analysis panel, labelled in Japanese like the rest of the window.
 /// The canvas of the active document, with a menu on right-click: ChemDraw's bond menu on a
 /// bond, 3D化 for the molecule clicked on (or the selected ones, or the whole drawing), and the
@@ -2175,9 +2255,13 @@ impl eframe::App for OpenDrawApp {
         }
         Self::shortcuts(&ctx, self.view, &mut commands);
         self.format_shortcuts(&ctx, &mut commands);
-        // Ctrl+C in the 3D view copies the view (the drawing's canvas takes its own).
-        if self.view.is_3d() && !self.docs.is_empty() && crate::ole::take_view_copy_shortcut(&ctx) {
-            commands.push(Command::Copy3d);
+        // Ctrl+C (and Ctrl+X) in the 3D and assembly views copies the view, as Edit > Copy
+        // does (the drawing's canvas takes its own).
+        if !self.view.is_drawing()
+            && !self.docs.is_empty()
+            && crate::ole::take_view_copy_shortcut(&ctx)
+        {
+            commands.push(Command::Copy);
         }
         ctx.input(|i| {
             for file in &i.raw.dropped_files {
@@ -2318,6 +2402,7 @@ impl eframe::App for OpenDrawApp {
                     ui::tabs::tab_strip(ui, &self.docs, self.active, &mut commands)
                 });
         }
+        escape_for_popups(&ctx, popup_was_open);
         let title = self.active_doc().map(Document::title).unwrap_or_default();
         let render_state = frame.wgpu_render_state();
         if view.is_3d() {
@@ -2403,6 +2488,7 @@ impl eframe::App for OpenDrawApp {
             self.update_update(&ctx);
         }
         self.update_window_title(&ctx);
+        ui_zoom_keys(&ctx);
     }
 }
 
@@ -5002,6 +5088,33 @@ mod tests {
         assert!(app.shown_look_3d().light_background, "the 3D view's own");
     }
 
+    /// Every view's 全体表示 button says what it fits and that Ctrl+0 does it too.
+    #[test]
+    fn every_view_s_fit_button_names_ctrl_0() {
+        let mut app = app_with_one_untitled();
+        let mut h = ui::appearance::tests::Harness::new();
+        h.ctx
+            .all_styles_mut(|style| style.interaction.tooltip_delay = 0.0);
+        let mut bars = Bars::default();
+        // Something to fit in each view (the button is greyed out, without its tip, otherwise).
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&egui::Context::default(), Command::CreateAssembly);
+        for (view, tip) in [
+            (ViewMode::TwoD, t!("toolbar.fit_drawing_tip")),
+            (ViewMode::ThreeD, t!("toolbar.fit_model_tip")),
+            (ViewMode::Assembly, t!("toolbar.fit_model_tip")),
+        ] {
+            app.view = view;
+            on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+                h.hover(t!("toolbar.fit"), &mut *show);
+                h.frame(Vec::new(), show);
+                let expected = format!("{tip} (Ctrl+0)");
+                assert!(h.labels().contains(&expected), "{view:?}: {:?}", h.labels());
+            });
+        }
+    }
+
     /// The 3D toolbar's 配座を保ったまま2Dへ: greyed out with the reason as its tip, as the right
     /// panel's is (no model, a model not generated from the drawing); offered with what it does
     /// once the model was generated from the drawing, and it then writes the drawing.
@@ -5415,9 +5528,11 @@ mod tests {
                     }
                 });
             }
+            // Copy copies the view shown, never the hidden drawing: the 3D and assembly views
+            // show nothing here.
             with_menu_open(&app, t!("menu.edit.title"), |h| {
                 let copy = t!("menu.edit.copy");
-                assert_eq!(item_enabled(h, copy), !view.is_assembly(), "{view:?}");
+                assert_eq!(item_enabled(h, copy), view.is_drawing(), "{view:?}");
             });
         }
 
@@ -5945,5 +6060,345 @@ mod tests {
         });
         assert_eq!(open_box(&app), Some("Typed THF"));
         assert!(!egui::Popup::is_any_open(&narrow.ctx));
+    }
+
+    /// The whole window, a frame at a time, as eframe runs it (without a GPU: the 3D and
+    /// assembly viewers show why they cannot draw).
+    struct Window {
+        h: ui::appearance::tests::Harness,
+        app: OpenDrawApp,
+        frame: eframe::Frame,
+    }
+
+    impl Window {
+        fn new(app: OpenDrawApp) -> Self {
+            let mut window = Self {
+                h: ui::appearance::tests::Harness::new(),
+                app,
+                frame: eframe::Frame::_new_kittest(),
+            };
+            window.app.prepare_context(&window.h.ctx);
+            window.frame(Vec::new());
+            window.frame(Vec::new());
+            window
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) {
+            let (app, frame) = (&mut self.app, &mut self.frame);
+            self.h.frame(events, |ui| eframe::App::ui(app, ui, frame));
+        }
+
+        /// Press and release `key` with `modifiers`.
+        fn key(&mut self, key: egui::Key, modifiers: egui::Modifiers) {
+            let event = |pressed| egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers,
+            };
+            self.frame(vec![egui::Event::ModifiersChanged(modifiers), event(true)]);
+            self.frame(vec![
+                event(false),
+                egui::Event::ModifiersChanged(Default::default()),
+            ]);
+            self.frame(Vec::new());
+        }
+
+        /// Drag with the left button from `from` to `to`, `modifiers` held.
+        fn drag(&mut self, from: egui::Pos2, to: egui::Pos2, modifiers: egui::Modifiers) {
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers,
+            };
+            let held = egui::Event::ModifiersChanged(modifiers);
+            self.frame(vec![held.clone(), egui::Event::PointerMoved(from)]);
+            self.frame(vec![held.clone(), button(from, true)]);
+            for step in 1..=8 {
+                let at = from + (to - from) * (step as f32 / 8.0);
+                self.frame(vec![held.clone(), egui::Event::PointerMoved(at)]);
+            }
+            self.frame(vec![held, button(to, false)]);
+            self.frame(vec![egui::Event::ModifiersChanged(Default::default())]);
+            self.frame(Vec::new());
+        }
+
+        /// Click the widget labelled `label`.
+        fn click(&mut self, label: &str) {
+            let (app, frame) = (&mut self.app, &mut self.frame);
+            self.h.click(label, |ui| eframe::App::ui(app, ui, frame));
+        }
+
+        /// Click the right button at `at`.
+        fn right_click(&mut self, at: egui::Pos2) {
+            let button = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            self.frame(vec![egui::Event::PointerMoved(at)]);
+            self.frame(vec![button(true)]);
+            self.frame(vec![button(false)]);
+            self.frame(Vec::new());
+        }
+    }
+
+    /// Escape clears the drawing's selection, as it does in the 3D and assembly views, however
+    /// it was selected and wherever the pointer is; the Escape that closes the canvas's menu
+    /// only closes the menu.
+    #[test]
+    fn escape_clears_the_drawing_s_selection() {
+        let mut app = app_with_one_untitled();
+        let [c1, c2, ..] = draw_two_molecules(&mut app);
+        let mut w = Window::new(app);
+        w.app.docs[0].editor.selected_atoms = [c1, c2].into();
+        w.key(egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(w.app.docs[0].editor.selected_atoms.is_empty());
+
+        // Selected on the canvas by a Ctrl+drag over everything, the pointer still on it.
+        for tool in [chembuider_rs::Tool::Select, chembuider_rs::Tool::Bond] {
+            w.app.docs[0].editor.set_tool(tool.clone());
+            let ctrl = egui::Modifiers::CTRL | egui::Modifiers::COMMAND;
+            w.drag(egui::pos2(150.0, 150.0), egui::pos2(1000.0, 850.0), ctrl);
+            assert!(!w.app.docs[0].editor.selected_atoms.is_empty(), "{tool:?}");
+            w.key(egui::Key::Escape, egui::Modifiers::NONE);
+            assert!(w.app.docs[0].editor.selected_atoms.is_empty(), "{tool:?}");
+        }
+
+        // With the canvas's menu open, Escape closes the menu and leaves the selection; the next
+        // one clears it.
+        w.app.docs[0].editor.selected_atoms = [c1, c2].into();
+        w.right_click(egui::pos2(900.0, 700.0));
+        assert!(
+            egui::Popup::is_any_open(&w.h.ctx),
+            "the canvas menu is open"
+        );
+        assert_eq!(
+            w.app.docs[0].editor.selected_atoms.len(),
+            2,
+            "kept by the right click"
+        );
+        w.key(egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(!egui::Popup::is_any_open(&w.h.ctx), "the menu closed");
+        assert_eq!(w.app.docs[0].editor.selected_atoms.len(), 2);
+        w.key(egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(w.app.docs[0].editor.selected_atoms.is_empty());
+    }
+
+    /// Ctrl+0 fits the view, in every view, and no longer puts the UI scale back to 100%;
+    /// Ctrl++ (Ctrl+=) and Ctrl+- still scale the UI, and View ▸ UI at 100% resets it. The
+    /// scale is remembered.
+    #[test]
+    fn ctrl_0_fits_the_view_and_keeps_the_ui_scale() {
+        use egui::{Key, Modifiers};
+        let ctrl = Modifiers::CTRL | Modifiers::COMMAND;
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let mut w = Window::new(app);
+        w.h.ctx.set_zoom_factor(1.5);
+        w.frame(Vec::new());
+        w.frame(Vec::new());
+        assert_eq!(w.app.ui_zoom, 1.5);
+
+        // The drawing, zoomed far in, is fitted again.
+        w.app.docs[0].editor.zoom = 40.0;
+        w.key(Key::Num0, ctrl);
+        assert!(w.app.docs[0].editor.zoom < 40.0, "fitted");
+        assert_eq!((w.h.ctx.zoom_factor(), w.app.ui_zoom), (1.5, 1.5));
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            w.app.view = view;
+            w.key(Key::Num0, ctrl);
+            assert_eq!(
+                (w.h.ctx.zoom_factor(), w.app.ui_zoom),
+                (1.5, 1.5),
+                "{view:?}"
+            );
+        }
+
+        w.app.view = ViewMode::TwoD;
+        for (key, zoom) in [
+            (Key::Equals, 1.6),
+            (Key::Plus, 1.7),
+            (Key::Minus, 1.6),
+            (Key::Minus, 1.5),
+        ] {
+            w.key(key, ctrl);
+            assert_eq!(
+                (w.h.ctx.zoom_factor(), w.app.ui_zoom),
+                (zoom, zoom),
+                "{key:?}"
+            );
+        }
+
+        // A menu item's label ends with its shortcut (here none).
+        let reset = format!("{} ", t!("menu.view.ui_reset"));
+        w.click(t!("menu.view.title"));
+        assert!(w.h.enabled(&reset));
+        w.click(&reset);
+        w.frame(Vec::new());
+        assert_eq!((w.h.ctx.zoom_factor(), w.app.ui_zoom), (1.0, 1.0));
+        w.click(t!("menu.view.title"));
+        assert!(!w.h.enabled(&reset), "already at 100%");
+    }
+
+    /// The UI scale steps by tenths, as egui's own keyboard zoom did, within its range.
+    #[test]
+    fn the_ui_scale_steps_by_tenths_within_its_range() {
+        use ui::UiZoom::{In, Out, Reset};
+        assert_eq!(In.after(1.1), 1.2);
+        assert_eq!(Out.after(1.1), 1.0);
+        assert_eq!(In.after(1.23), 1.3);
+        assert_eq!(Reset.after(2.0), 1.0);
+        assert_eq!(In.after(4.0), 4.0);
+        assert_eq!(Out.after(0.5), 0.5);
+        assert!(!In.changes(4.0) && !Out.changes(0.5) && !Reset.changes(1.0));
+        assert!(In.changes(1.0) && Out.changes(1.0) && Reset.changes(1.1));
+    }
+
+    /// In the assembly view, Escape clears the selection and Delete (or Backspace) removes the
+    /// selected molecules, from the keyboard as the window gets it.
+    #[test]
+    fn escape_and_delete_act_on_the_assembly_s_selection() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&ctx, Command::CreateAssembly);
+        app.docs[0]
+            .assembly
+            .edit(|d| d.steps.push(crate::assembly::Step::new_ring()));
+        let mut w = Window::new(app);
+        let assembly = |w: &mut Window| w.app.docs[0].assembly.built().unwrap().molecule_count();
+        let count = assembly(&mut w);
+        assert!(count > 2);
+
+        w.app.docs[0].assembly.select(Some(0));
+        w.key(egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(w.app.docs[0].assembly.selection().is_empty());
+
+        for (key, left) in [
+            (egui::Key::Delete, count - 1),
+            (egui::Key::Backspace, count - 3),
+        ] {
+            w.app.docs[0].assembly.select(Some(0));
+            if key == egui::Key::Backspace {
+                w.app.docs[0].assembly.add_to_selection([1]);
+            }
+            w.key(key, egui::Modifiers::NONE);
+            assert_eq!(assembly(&mut w), left, "{key:?}");
+        }
+    }
+
+    /// Copy acts on the view shown: in the 3D and assembly views Edit ▸ Copy, Ctrl+C and
+    /// Ctrl+X copy that view (here, without a GPU, they say so), never the hidden drawing, and
+    /// Copy is greyed out with nothing shown; Paste, which would change the hidden drawing, is
+    /// greyed out there.
+    #[test]
+    fn copy_acts_on_the_view_shown_and_paste_only_in_the_drawing() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let mut w = Window::new(app);
+        let (copy, paste) = (t!("menu.edit.copy"), t!("menu.edit.paste"));
+        // Whether Copy and Paste are enabled in the Edit menu (their labels end with the key).
+        let edit_menu = |w: &mut Window| {
+            w.click(t!("menu.edit.title"));
+            let found = (
+                w.h.enabled(&format!("{copy} Ctrl+C")),
+                w.h.enabled(&format!("{paste} Ctrl+V")),
+            );
+            w.key(egui::Key::Escape, egui::Modifiers::NONE);
+            found
+        };
+        assert_eq!(edit_menu(&mut w), (true, true), "the drawing");
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            w.app.view = view;
+            w.frame(Vec::new());
+            assert_eq!(
+                edit_menu(&mut w),
+                (false, false),
+                "{view:?} without anything shown"
+            );
+        }
+
+        let drawing = w.app.docs[0].editor.molecule.clone();
+        w.app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        w.app.run(&ctx, Command::CreateAssembly);
+        let no_gpu = t!("three_d.error.no_gpu");
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            w.app.view = view;
+            w.frame(Vec::new());
+            assert_eq!(edit_menu(&mut w), (true, false), "{view:?}");
+            w.click(t!("menu.edit.title"));
+            w.click(&format!("{copy} Ctrl+C"));
+            assert_eq!(w.app.status, no_gpu, "{view:?}: Edit > Copy");
+            w.app.status.clear();
+            w.key(
+                egui::Key::C,
+                egui::Modifiers::CTRL | egui::Modifiers::COMMAND,
+            );
+            assert_eq!(w.app.status, no_gpu, "{view:?}: Ctrl+C");
+            // Ctrl+X reaches the app as the platform's cut.
+            w.app.status.clear();
+            w.frame(vec![egui::Event::Cut]);
+            assert_eq!(w.app.status, no_gpu, "{view:?}: Ctrl+X");
+        }
+    }
+
+    /// The assembly view's copy puts its picture on the clipboard.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn the_assembly_view_is_copied_as_a_picture() {
+        use crate::ui::viewport3d::tests::headless_render_state;
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&ctx, Command::CreateAssembly);
+        app.render_state = Some(render_state.clone());
+        let raw = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(400.0, 300.0),
+            )),
+            ..Default::default()
+        };
+        let mut copy = false;
+        for _ in 0..2 {
+            let mut output = ctx.run_ui(raw(), |ui| {
+                let doc = app.docs.get_mut(0);
+                ui::assembly::viewer_area(
+                    ui,
+                    "test",
+                    doc,
+                    &mut app.assembly_view,
+                    Some(&render_state),
+                );
+                if copy {
+                    app.run(ui.ctx(), Command::Copy);
+                }
+            });
+            output.textures_delta.clear();
+            if copy {
+                let image = output
+                    .platform_output
+                    .commands
+                    .iter()
+                    .find_map(|c| match c {
+                        egui::OutputCommand::CopyImage(image) => Some(image.size),
+                        _ => None,
+                    });
+                assert!(image.is_some_and(|[w, h]| w > 0 && h > 0), "{}", app.status);
+                assert_eq!(app.status, t!("ole.clipboard.copied_assembly_image"));
+            }
+            copy = true;
+        }
     }
 }

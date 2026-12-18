@@ -179,6 +179,9 @@ paste = "貼り付け"
 title = "表示"
 fit = "全体表示"
 right_panel = "右パネル"
+ui_larger = "UI を大きく"
+ui_smaller = "UI を小さく"
+ui_reset = "UI を 100% に"
 
 [menu.structure]
 title = "構造"
@@ -236,6 +239,7 @@ fit = "全体表示"
 cleanup = "クリーンアップ"
 stop_cleanup = "クリーンアップを停止"
 fit_model_tip = "モデル全体が収まるように表示します"
+fit_drawing_tip = "図全体が収まるように表示します"
 style_tip = "表示スタイル"
 save_image = "画像を保存"
 
@@ -424,6 +428,7 @@ copied_for_office = "コピーしました（Word・PowerPoint には ChemDraw �
 copied = "コピーしました"
 copied_3d_for_office = "3D ビューをコピーしました (Word・PowerPoint・Excel に背景透過のオブジェクトとして貼り付けられ、ダブルクリックでここで再編集できます)"
 copied_3d_image = "3D ビューを画像としてコピーしました"
+copied_assembly_image = "集合体ビューを画像としてコピーしました"
 
 [ole.paste]
 cdx_unreadable = "クリップボードの ChemDraw データを読み込めませんでした"
@@ -1162,6 +1167,7 @@ rotation_tip = "重心まわりの回転。x → y → z 軸の順に回しま�
 added = "「{name}」を分子 {molecule} として置きました"
 duplicated = "分子 {source} を複製し、分子 {molecule} として置きました"
 removed = "分子 {molecule} を削除しました"
+removed_many = "分子 {n} 個を削除しました"
 detached = "分子 {source} を手動配置にしました（分子 {molecule}）。Alt／Shift+ドラッグや数値で動かせます"
 restored = "手順から外した分子を戻しました"
 

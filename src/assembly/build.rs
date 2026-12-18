@@ -191,10 +191,8 @@ impl AssemblyState {
             Some((at, result)) if *at == revision => result.clone(),
             _ => {
                 let result = build(&self.design, revision).map(Arc::new);
-                if let (Ok(built), Some(m)) = (&result, self.selected)
-                    && m >= built.molecule_count()
-                {
-                    self.selected = None;
+                if let Ok(built) = &result {
+                    self.keep_selection_below(built.molecule_count());
                 }
                 self.cache = Some((revision, result.clone()));
                 result
@@ -295,11 +293,15 @@ mod tests {
         let a = state.built().unwrap();
         let b = state.built().unwrap();
         assert!(Arc::ptr_eq(&a, &b), "unchanged: the same build");
-        state.selected = Some(5);
+        state.select(Some(5));
         state.edit(|d| d.steps.clear());
         let c = state.built().unwrap();
         assert_eq!(c.molecule_count(), 1);
-        assert_eq!(state.selected, None, "the selection went with its molecule");
+        assert_eq!(
+            state.selected(),
+            None,
+            "the selection went with its molecule"
+        );
     }
 
     /// A stack of `n` copies of [`methanol_like`].

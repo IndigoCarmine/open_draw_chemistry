@@ -9,7 +9,7 @@ use super::format_bar::{self, FormatState};
 use super::icons::{self, Frame, Icon};
 use super::text_format::TextFormatBar;
 use super::viewport3d::{Style3d, ViewLook};
-use super::{Command, ViewMode};
+use super::{Command, UiZoom, ViewMode};
 use crate::i18n::Lang;
 use crate::io::Export;
 use crate::theme;
@@ -239,12 +239,18 @@ pub fn menu_bar(
                 out,
             );
             ui.separator();
+            // Copy copies the view shown: in the 3D and assembly views, their picture.
+            let can_copy = if state.view.is_drawing() {
+                state.has_document
+            } else {
+                state.can_save_image
+            };
             item(
                 ui,
                 state.view,
                 t!("menu.edit.copy"),
                 "Ctrl+C",
-                state.has_document,
+                can_copy,
                 Command::Copy,
                 out,
             );
@@ -284,6 +290,25 @@ pub fn menu_bar(
             {
                 out.push(Command::ToggleProperties);
                 ui.close();
+            }
+            ui.separator();
+            // The whole UI's scale (Ctrl+0 is 全体表示's, above).
+            let zoom = ui.ctx().zoom_factor();
+            for (label, shortcut, change) in [
+                (t!("menu.view.ui_larger"), "Ctrl++", UiZoom::In),
+                (t!("menu.view.ui_smaller"), "Ctrl+-", UiZoom::Out),
+                (t!("menu.view.ui_reset"), "", UiZoom::Reset),
+            ] {
+                let enabled = change.changes(zoom);
+                item(
+                    ui,
+                    state.view,
+                    label,
+                    shortcut,
+                    enabled,
+                    Command::UiZoom(change),
+                    out,
+                );
             }
             ui.separator();
             egui::widgets::global_theme_preference_buttons(ui);
@@ -708,9 +733,14 @@ fn left_tools(
                 tool(ui, Icon::Redo, state.can_redo, &tip).then_some(Command::Redo)
             }
             ToolItem::Fit => {
-                // The drawing's has no tip; the views' say it frames the model.
-                let tip = (!drawing).then(|| format!("{} (Ctrl+0)", t!("toolbar.fit_model_tip")));
-                text_button(ui, t!("toolbar.fit"), state.can_fit, tip.as_deref())
+                // What it fits, with the key that does the same in every view.
+                let what = if drawing {
+                    t!("toolbar.fit_drawing_tip")
+                } else {
+                    t!("toolbar.fit_model_tip")
+                };
+                let tip = format!("{what} (Ctrl+0)");
+                text_button(ui, t!("toolbar.fit"), state.can_fit, Some(&tip))
                     .then_some(Command::FitView)
             }
             ToolItem::Cleanup => {
@@ -977,8 +1007,8 @@ pub(crate) mod tests {
     }
 
     /// The drawing's commands do not apply outside it; the 3D style, outline and background
-    /// only outside it. Copy copies the 3D view in the 3D view, but not the hidden drawing from the assembly
-    /// view. Files, undo, 全体表示 and the 3D menu's work in every view.
+    /// only outside it. Copy copies whatever view is shown. Files, undo, 全体表示 and the 3D
+    /// menu's work in every view.
     #[test]
     fn drawing_commands_apply_only_in_the_drawing() {
         for view in ViewMode::ALL {
@@ -1002,12 +1032,8 @@ pub(crate) mod tests {
                     "{command:?} in {view:?}"
                 );
             }
-            assert_eq!(
-                view.applies(&Command::Copy),
-                !view.is_assembly(),
-                "{view:?}"
-            );
             for shared in [
+                Command::Copy,
                 Command::FitView,
                 Command::Undo,
                 Command::Save,

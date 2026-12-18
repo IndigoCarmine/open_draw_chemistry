@@ -207,6 +207,9 @@ paste = "붙여넣기"
 title = "보기"
 fit = "창에 맞추기"
 right_panel = "오른쪽 패널"
+ui_larger = "UI 크게"
+ui_smaller = "UI 작게"
+ui_reset = "UI 100%로"
 
 [menu.structure]
 title = "구조"
@@ -265,6 +268,7 @@ fit = "창에 맞추기"
 cleanup = "정리"
 stop_cleanup = "정리 중지"
 fit_model_tip = "모델 전체가 보이도록 맞춤"
+fit_drawing_tip = "그림 전체가 창에 보이도록 맞춤"
 style_tip = "표시 스타일"
 save_image = "이미지 저장"
 
@@ -455,6 +459,7 @@ copied_for_office = "복사했습니다(Word와 PowerPoint에는 ChemDraw 개체
 copied = "복사했습니다"
 copied_3d_for_office = "3D 뷰를 복사했습니다 (Word, PowerPoint, Excel에 투명 배경 개체로 붙여넣어지며, 더블클릭하면 여기서 다시 편집할 수 있습니다)"
 copied_3d_image = "3D 뷰를 이미지로 복사했습니다"
+copied_assembly_image = "집합체 뷰를 이미지로 복사했습니다"
 
 [ole.paste]
 cdx_unreadable = "클립보드의 ChemDraw 데이터를 읽을 수 없습니다"
@@ -1191,6 +1196,7 @@ rotation_tip = "무게중심을 중심으로 x, y, z 축 순서로 회전(외재
 added = "‘{name}’을(를) 분자 {molecule}(으)로 배치했습니다"
 duplicated = "분자 {source}을(를) 복제해 분자 {molecule}(으)로 배치했습니다"
 removed = "분자 {molecule}을(를) 삭제했습니다"
+removed_many = "분자 {n}개를 삭제했습니다"
 detached = "분자 {source}을(를) 수동 배치로 바꿨습니다(분자 {molecule}). Alt/Shift+드래그나 입력란으로 움직일 수 있습니다"
 restored = "단계에서 뺀 분자를 되돌렸습니다"
 

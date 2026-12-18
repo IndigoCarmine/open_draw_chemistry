@@ -99,8 +99,10 @@ fn manual_centroids(state: &AssemblyState, k: usize) -> Option<(Vec3, Vec3)> {
     Some((inst.transform.apply(local), local))
 }
 
-/// Move or turn the selected hand-placed molecule by a drag in the viewer: Alt turns it about
-/// its centroid, otherwise (Shift) it follows the pointer. Part of the gesture's undo step.
+/// Move or turn the selected hand-placed molecules by a drag in the viewer: Alt turns them
+/// about their centroid (one molecule's own, or the middle of their centroids), otherwise
+/// (Shift) they follow the pointer. The selected molecules made by the steps stay. Part of the
+/// gesture's undo step.
 pub(super) fn drag_selected(
     state: &mut AssemblyState,
     viewport: &Viewport3d,
@@ -108,23 +110,34 @@ pub(super) fn drag_selected(
     delta: egui::Vec2,
     turn: bool,
 ) {
-    let Some(k) = state.selected.and_then(|m| state.design.manual_index(m)) else {
+    let held: Vec<usize> = state
+        .selection()
+        .iter()
+        .filter_map(|&m| state.design.manual_index(m))
+        .collect();
+    let centres: Vec<Vec3> = held
+        .iter()
+        .filter_map(|&k| manual_centroids(state, k).map(|(c, _)| c))
+        .collect();
+    if centres.is_empty() || centres.len() != held.len() {
         return;
-    };
-    let Some((centre, _)) = manual_centroids(state, k) else {
-        return;
-    };
+    }
+    let centre = geometry::centroid(&centres);
     let basis = viewport.screen_basis(frame.rect, centre);
     let delta = [f64::from(delta.x), f64::from(delta.y)];
     if delta == [0.0, 0.0] {
         return;
     }
-    let t = &mut state.design.manual[k].transform;
-    *t = if turn {
-        geometry::rotate_about(t, centre, geometry::drag_rotation(&basis, delta))
-    } else {
-        geometry::translate(t, geometry::drag_translation(&basis, delta))
-    };
+    let rotation = geometry::drag_rotation(&basis, delta);
+    let shift = geometry::drag_translation(&basis, delta);
+    for k in held {
+        let t = &mut state.design.manual[k].transform;
+        *t = if turn {
+            geometry::rotate_about(t, centre, rotation)
+        } else {
+            geometry::translate(t, shift)
+        };
+    }
     state.touch();
 }
 
@@ -176,7 +189,7 @@ pub(super) fn overlay(
             }
         }
     }
-    let Some(m) = state.selected.filter(|&m| m < built.molecule_count()) else {
+    let Some(m) = state.selected().filter(|&m| m < built.molecule_count()) else {
         return;
     };
     let hint = if state.design.manual_index(m).is_some() {
@@ -238,6 +251,7 @@ pub(super) fn section(
     if state.design.manual.is_empty() {
         ui.label(ink.muted(t!("assembly.place.no_manual")));
     }
+    let mut clicked = None;
     egui::ScrollArea::vertical()
         .id_salt("assembly_manual_list")
         .max_height(160.0)
@@ -251,7 +265,7 @@ pub(super) fn section(
                     .map_or("", |c| c.name.as_str());
                 if ui
                     .selectable_label(
-                        state.selected == Some(m),
+                        state.is_selected(m),
                         t!(
                             "assembly.place.manual_item",
                             index = k + 1,
@@ -262,10 +276,13 @@ pub(super) fn section(
                     .on_hover_text(t!("assembly.place.click_to_select"))
                     .clicked()
                 {
-                    state.selected = Some(m);
+                    clicked = Some(m);
                 }
             }
         });
+    if clicked.is_some() {
+        state.select(clicked);
+    }
     if !state.design.excluded.is_empty() {
         ui.horizontal_wrapped(|ui| {
             ui.label(ink.muted(tn!("assembly.place.excluded", state.design.excluded.len())));
@@ -280,7 +297,7 @@ pub(super) fn section(
     }
 
     let selected = state
-        .selected
+        .selected()
         .filter(|&m| built.as_ref().is_some_and(|b| m < b.molecule_count()));
     if let Some(m) = selected {
         ui.add_space(2.0);
@@ -412,7 +429,7 @@ fn spot(
     built: Option<&Built>,
     new: f64,
 ) -> (Vec3, Vec3) {
-    let selected = state.selected.zip(built).and_then(|(m, b)| {
+    let selected = state.selected().zip(built).and_then(|(m, b)| {
         (m < b.molecule_count()).then(|| {
             let points: Vec<Vec3> = b.molecule_atoms(m).map(|a| b.atoms[a].pos).collect();
             (geometry::centroid(&points), geometry::radius(&points))
@@ -456,7 +473,7 @@ fn put(
         d.manual.push(inst);
         d.manual_molecule(d.manual.len() - 1)
     });
-    state.selected = Some(m);
+    state.select(Some(m));
     Some(m)
 }
 
@@ -488,13 +505,13 @@ fn act(action: Action, state: &mut AssemblyState, view: &mut AssemblyView, built
         }
         Action::Remove(m) => {
             if state.edit(|d| d.remove_molecule(m)) {
-                state.selected = None;
+                state.select(None);
                 view.report = Some((t!("assembly.place.report.removed", molecule = m + 1), false));
             }
         }
         Action::Detach(m) => {
             if let Some(moved) = state.edit(|d| d.detach(m)) {
-                state.selected = Some(moved);
+                state.select(Some(moved));
                 view.report = Some((
                     t!(
                         "assembly.place.report.detached",
@@ -507,7 +524,7 @@ fn act(action: Action, state: &mut AssemblyState, view: &mut AssemblyView, built
         }
         Action::Restore => {
             state.edit(|d| d.excluded.clear());
-            state.selected = None;
+            state.select(None);
             view.report = Some((t!("assembly.place.report.restored").to_owned(), false));
         }
     }
@@ -582,7 +599,7 @@ pub(super) fn clash_info(
             .on_hover_text(t!("assembly.place.clash.pick_tip"))
             .clicked()
         {
-            state.selected = Some(built.molecule_of_atom[c.a]);
+            state.select(Some(built.molecule_of_atom[c.a]));
         }
     }
     if clashes.pairs.len() > LISTED_CLASHES {
@@ -648,24 +665,24 @@ mod tests {
         let mut state = host_and_guest();
         let mut view = AssemblyView::default();
         // With a ring molecule selected, the guest goes beside it, clear of everything.
-        state.selected = Some(0);
+        state.select(Some(0));
         act_on(&mut state, &mut view, Action::Add(1));
         assert_eq!(state.design.manual.len(), 1);
         assert_eq!(state.design.manual[0].component, 1);
-        assert_eq!(state.selected, Some(6));
+        assert_eq!(state.selected(), Some(6));
         let built = state.built().unwrap();
         assert_eq!(built.component_of_molecule[6], 1);
         assert!(clash::find(&built, None).pairs.is_empty(), "placed clear");
 
         act_on(&mut state, &mut view, Action::Duplicate(6));
         assert_eq!(state.design.manual.len(), 2);
-        assert_eq!(state.selected, Some(7));
+        assert_eq!(state.selected(), Some(7));
         assert_eq!(state.design.manual[1].component, 1);
         assert!(clash::find(&state.built().unwrap(), None).pairs.is_empty());
 
         act_on(&mut state, &mut view, Action::Remove(6));
         assert_eq!(state.design.manual.len(), 1);
-        assert_eq!(state.selected, None);
+        assert_eq!(state.selected(), None);
 
         // Each action was one step.
         assert!(state.undo());
@@ -681,7 +698,7 @@ mod tests {
         let mut view = AssemblyView::default();
         let before = state.built().unwrap().atoms[4].pos;
         act_on(&mut state, &mut view, Action::Detach(2));
-        assert_eq!(state.selected, Some(5));
+        assert_eq!(state.selected(), Some(5));
         let built = state.built().unwrap();
         assert_eq!(built.molecule_count(), 6);
         // Molecule 2's first atom is now molecule 5's, in the same place.
@@ -708,10 +725,52 @@ mod tests {
         assert_eq!(state.built().unwrap().molecule_count(), 7);
     }
 
+    /// Several hand-placed molecules selected move together, and turn together about the
+    /// middle of their centroids; a step's molecule selected with them stays where it is.
+    #[test]
+    fn the_selected_hand_placed_molecules_move_and_turn_together() {
+        let mut state = host_and_guest();
+        let mut view = AssemblyView::default();
+        act_on(&mut state, &mut view, Action::Add(1));
+        act_on(&mut state, &mut view, Action::Add(1));
+        assert_eq!(state.selected(), Some(7));
+        state.add_to_selection([6, 1]);
+        let centres = |state: &AssemblyState| -> Vec<Vec3> {
+            (0..2)
+                .map(|k| manual_centroids(state, k).unwrap().0)
+                .collect()
+        };
+        let step_atoms = |state: &mut AssemblyState| {
+            let built = state.built().unwrap();
+            built
+                .molecule_atoms(1)
+                .map(|a| built.atoms[a].pos)
+                .collect::<Vec<_>>()
+        };
+        let (before, step) = (centres(&state), step_atoms(&mut state));
+        let viewport = Viewport3d::new();
+        drag_selected(&mut state, &viewport, &frame(), vec2(10.0, 0.0), false);
+        let moved = centres(&state);
+        let by: Vec<Vec3> = (0..2).map(|k| math::sub(moved[k], before[k])).collect();
+        assert!(math::norm(by[0]) > 0.1 && math::distance(by[0], by[1]) < 1e-9);
+
+        // They lie side by side across the screen: a sideways turn swings them about the
+        // middle.
+        let middle = geometry::centroid(&moved);
+        drag_selected(&mut state, &viewport, &frame(), vec2(40.0, 0.0), true);
+        let turned = centres(&state);
+        assert!(math::distance(geometry::centroid(&turned), middle) < 1e-9);
+        assert!(
+            math::distance(turned[0], moved[0]) > 0.1,
+            "each turned about the middle"
+        );
+        assert_eq!(step_atoms(&mut state), step);
+    }
+
     #[test]
     fn step_molecules_do_not_move_with_the_mouse() {
         let mut state = host_and_guest();
-        state.selected = Some(1);
+        state.select(Some(1));
         let revision = state.revision();
         drag_selected(
             &mut state,

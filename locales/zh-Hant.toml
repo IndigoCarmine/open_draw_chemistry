@@ -207,6 +207,9 @@ paste = "貼上"
 title = "檢視"
 fit = "符合視窗大小"
 right_panel = "右側面板"
+ui_larger = "放大介面"
+ui_smaller = "縮小介面"
+ui_reset = "介面 100%"
 
 [menu.structure]
 title = "結構"
@@ -265,6 +268,7 @@ fit = "符合視窗大小"
 cleanup = "整理"
 stop_cleanup = "停止整理"
 fit_model_tip = "縮放以顯示整個模型"
+fit_drawing_tip = "縮放以在視窗中顯示整個圖"
 style_tip = "顯示樣式"
 save_image = "儲存影像"
 
@@ -455,6 +459,7 @@ copied_for_office = "已複製（在 Word 和 PowerPoint 中貼上為 ChemDraw �
 copied = "已複製"
 copied_3d_for_office = "已複製 3D 檢視（可作為透明背景的物件貼到 Word、PowerPoint 和 Excel，按兩下即可在此重新編輯）"
 copied_3d_image = "已將 3D 檢視複製為圖片"
+copied_assembly_image = "已將組裝體檢視複製為圖片"
 
 [ole.paste]
 cdx_unreadable = "無法讀取剪貼簿上的 ChemDraw 資料"
@@ -1191,6 +1196,7 @@ rotation_tip = "繞質心旋轉，依序繞 x、y、z 軸（外旋 XYZ 歐拉角
 added = "已將「{name}」放置為分子 {molecule}"
 duplicated = "已將分子 {source} 複製為分子 {molecule}"
 removed = "已刪除分子 {molecule}"
+removed_many = "已刪除 {n} 個分子"
 detached = "分子 {source} 已改為手動放置（分子 {molecule}）。可用 Alt/Shift+拖曳或輸入欄位移動"
 restored = "已放回從步驟中移出的分子"
 
