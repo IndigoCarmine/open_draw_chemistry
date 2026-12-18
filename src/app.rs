@@ -4898,6 +4898,33 @@ mod tests {
         assert!(app.shown_look_3d().light_background, "the 3D view's own");
     }
 
+    /// Every view's 全体表示 button says what it fits and that Ctrl+0 does it too.
+    #[test]
+    fn every_view_s_fit_button_names_ctrl_0() {
+        let mut app = app_with_one_untitled();
+        let mut h = ui::appearance::tests::Harness::new();
+        h.ctx
+            .all_styles_mut(|style| style.interaction.tooltip_delay = 0.0);
+        let mut bars = Bars::default();
+        // Something to fit in each view (the button is greyed out, without its tip, otherwise).
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&egui::Context::default(), Command::CreateAssembly);
+        for (view, tip) in [
+            (ViewMode::TwoD, t!("toolbar.fit_drawing_tip")),
+            (ViewMode::ThreeD, t!("toolbar.fit_model_tip")),
+            (ViewMode::Assembly, t!("toolbar.fit_model_tip")),
+        ] {
+            app.view = view;
+            on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+                h.hover(t!("toolbar.fit"), &mut *show);
+                h.frame(Vec::new(), show);
+                let expected = format!("{tip} (Ctrl+0)");
+                assert!(h.labels().contains(&expected), "{view:?}: {:?}", h.labels());
+            });
+        }
+    }
+
     /// The 3D toolbar's 配座を保ったまま2Dへ: greyed out with the reason as its tip, as the right
     /// panel's is (no model, a model not generated from the drawing); offered with what it does
     /// once the model was generated from the drawing, and it then writes the drawing.

@@ -261,6 +261,7 @@ fit = "Ajustar à janela"
 cleanup = "Organizar"
 stop_cleanup = "Parar organização"
 fit_model_tip = "Enquadrar o modelo inteiro"
+fit_drawing_tip = "Ajustar o desenho inteiro à janela"
 style_tip = "Estilo de exibição"
 save_image = "Salvar imagem"
 

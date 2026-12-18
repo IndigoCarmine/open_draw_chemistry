@@ -257,6 +257,7 @@ fit = "Einpassen"
 cleanup = "Bereinigen"
 stop_cleanup = "Stopp"
 fit_model_tip = "Das ganze Modell einpassen"
+fit_drawing_tip = "Die ganze Zeichnung ins Fenster einpassen"
 style_tip = "Darstellungsstil"
 save_image = "Bild speichern"
 

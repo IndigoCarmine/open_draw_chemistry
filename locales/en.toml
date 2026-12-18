@@ -334,6 +334,8 @@ stop_cleanup = "Stop cleanup"
 # In the 3D and assembly views: the tooltip of "fit", and the toolbar's style list and
 # picture button.
 fit_model_tip = "Frame the whole model"
+# In the drawing: the tooltip of "fit".
+fit_drawing_tip = "Fit the whole drawing in the window"
 style_tip = "Display style"
 save_image = "Save image"
 

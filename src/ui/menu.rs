@@ -727,9 +727,14 @@ fn left_tools(
                 tool(ui, Icon::Redo, state.can_redo, &tip).then_some(Command::Redo)
             }
             ToolItem::Fit => {
-                // The drawing's has no tip; the views' say it frames the model.
-                let tip = (!drawing).then(|| format!("{} (Ctrl+0)", t!("toolbar.fit_model_tip")));
-                text_button(ui, t!("toolbar.fit"), state.can_fit, tip.as_deref())
+                // What it fits, with the key that does the same in every view.
+                let what = if drawing {
+                    t!("toolbar.fit_drawing_tip")
+                } else {
+                    t!("toolbar.fit_model_tip")
+                };
+                let tip = format!("{what} (Ctrl+0)");
+                text_button(ui, t!("toolbar.fit"), state.can_fit, Some(&tip))
                     .then_some(Command::FitView)
             }
             ToolItem::Cleanup => {

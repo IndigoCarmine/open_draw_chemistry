@@ -239,6 +239,7 @@ fit = "全体表示"
 cleanup = "クリーンアップ"
 stop_cleanup = "クリーンアップを停止"
 fit_model_tip = "モデル全体が収まるように表示します"
+fit_drawing_tip = "図全体が収まるように表示します"
 style_tip = "表示スタイル"
 save_image = "画像を保存"
 

@@ -257,6 +257,7 @@ fit = "Ajuster"
 cleanup = "Nettoyer"
 stop_cleanup = "Arrêter le nettoyage"
 fit_model_tip = "Cadrer tout le modèle"
+fit_drawing_tip = "Ajuster tout le dessin à la fenêtre"
 style_tip = "Style d’affichage"
 save_image = "Enregistrer l’image"
 

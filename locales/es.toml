@@ -260,6 +260,7 @@ fit = "Ajustar a la ventana"
 cleanup = "Limpiar"
 stop_cleanup = "Detener limpieza"
 fit_model_tip = "Encuadrar todo el modelo"
+fit_drawing_tip = "Ajustar todo el dibujo a la ventana"
 style_tip = "Estilo de visualización"
 save_image = "Guardar imagen"
 
