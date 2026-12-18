@@ -196,6 +196,9 @@ paste = "Coller"
 title = "Affichage"
 fit = "Ajuster à la fenêtre"
 right_panel = "Panneau de droite"
+ui_larger = "Agrandir l’interface"
+ui_smaller = "Réduire l’interface"
+ui_reset = "Interface à 100 %"
 
 [menu.structure]
 title = "Structure"

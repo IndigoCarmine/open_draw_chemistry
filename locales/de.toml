@@ -196,6 +196,9 @@ paste = "Einfügen"
 title = "Ansicht"
 fit = "An Fenster anpassen"
 right_panel = "Rechter Bereich"
+ui_larger = "Oberfläche vergrößern"
+ui_smaller = "Oberfläche verkleinern"
+ui_reset = "Oberfläche auf 100 %"
 
 [menu.structure]
 title = "Struktur"

@@ -9,7 +9,7 @@ use super::format_bar::{self, FormatState};
 use super::icons::{self, Frame, Icon};
 use super::text_format::TextFormatBar;
 use super::viewport3d::{Style3d, ViewLook};
-use super::{Command, ViewMode};
+use super::{Command, UiZoom, ViewMode};
 use crate::i18n::Lang;
 use crate::io::Export;
 use crate::theme;
@@ -284,6 +284,25 @@ pub fn menu_bar(
             {
                 out.push(Command::ToggleProperties);
                 ui.close();
+            }
+            ui.separator();
+            // The whole UI's scale (Ctrl+0 is 全体表示's, above).
+            let zoom = ui.ctx().zoom_factor();
+            for (label, shortcut, change) in [
+                (t!("menu.view.ui_larger"), "Ctrl++", UiZoom::In),
+                (t!("menu.view.ui_smaller"), "Ctrl+-", UiZoom::Out),
+                (t!("menu.view.ui_reset"), "", UiZoom::Reset),
+            ] {
+                let enabled = change.changes(zoom);
+                item(
+                    ui,
+                    state.view,
+                    label,
+                    shortcut,
+                    enabled,
+                    Command::UiZoom(change),
+                    out,
+                );
             }
             ui.separator();
             egui::widgets::global_theme_preference_buttons(ui);

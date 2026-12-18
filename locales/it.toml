@@ -199,6 +199,9 @@ paste = "Incolla"
 title = "Visualizza"
 fit = "Adatta alla finestra"
 right_panel = "Pannello destro"
+ui_larger = "Interfaccia più grande"
+ui_smaller = "Interfaccia più piccola"
+ui_reset = "Interfaccia al 100%"
 
 [menu.structure]
 title = "Struttura"

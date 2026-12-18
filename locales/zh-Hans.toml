@@ -204,6 +204,9 @@ paste = "粘贴"
 title = "视图"
 fit = "适合窗口"
 right_panel = "右侧面板"
+ui_larger = "放大界面"
+ui_smaller = "缩小界面"
+ui_reset = "界面 100%"
 
 [menu.structure]
 title = "结构"

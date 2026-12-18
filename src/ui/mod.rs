@@ -142,6 +142,38 @@ impl ViewMode {
     }
 }
 
+/// A change of the UI scale ([`Command::UiZoom`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiZoom {
+    /// Ctrl++ (or Ctrl+=): a tenth larger.
+    In,
+    /// Ctrl+-: a tenth smaller.
+    Out,
+    /// 100%: no zoom on top of the system's scale.
+    Reset,
+}
+
+impl UiZoom {
+    /// The range the UI scale is kept to (a remembered one too), so that it stays usable.
+    pub const RANGE: std::ops::RangeInclusive<f32> = 0.5..=4.0;
+
+    /// The UI scale after this change from `zoom`: a tenth up or down, rounded to tenths as
+    /// egui's own keyboard zoom stepped and kept to [`UiZoom::RANGE`], or 100%.
+    pub fn after(self, zoom: f32) -> f32 {
+        let step = match self {
+            UiZoom::Reset => return 1.0,
+            UiZoom::In => 0.1,
+            UiZoom::Out => -0.1,
+        };
+        (((zoom + step) * 10.0).round() / 10.0).clamp(*Self::RANGE.start(), *Self::RANGE.end())
+    }
+
+    /// Whether this change would change the UI scale `zoom` (the menu greys it out if not).
+    pub fn changes(self, zoom: f32) -> bool {
+        self.after(zoom) != zoom
+    }
+}
+
 #[derive(Debug, Clone, PartialEq)]
 pub enum Command {
     New,
@@ -185,6 +217,9 @@ pub enum Command {
     ToggleProperties,
     /// Turn the update check at startup on or off.
     ToggleUpdateCheck,
+    /// Make the whole UI larger or smaller by a step, or put it back to 100% (egui's zoom
+    /// factor, on top of the system's scale).
+    UiZoom(UiZoom),
     SetView(ViewMode),
     /// Show the UI in this language (and remember the choice).
     SetLanguage(crate::i18n::Lang),

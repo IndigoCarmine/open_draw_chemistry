@@ -196,6 +196,9 @@ paste = "Вставить"
 title = "Вид"
 fit = "По размеру окна"
 right_panel = "Правая панель"
+ui_larger = "Увеличить интерфейс"
+ui_smaller = "Уменьшить интерфейс"
+ui_reset = "Интерфейс 100 %"
 
 [menu.structure]
 title = "Структура"

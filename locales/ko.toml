@@ -207,6 +207,9 @@ paste = "붙여넣기"
 title = "보기"
 fit = "창에 맞추기"
 right_panel = "오른쪽 패널"
+ui_larger = "UI 크게"
+ui_smaller = "UI 작게"
+ui_reset = "UI 100%로"
 
 [menu.structure]
 title = "구조"

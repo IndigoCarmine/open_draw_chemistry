@@ -256,6 +256,11 @@ title = "View"
 fit = "Fit to window"
 # Checkbox: show the panel on the right of the window.
 right_panel = "Right panel"
+# The whole window's text and controls (the UI scale), not the drawing.
+ui_larger = "Larger UI"
+ui_smaller = "Smaller UI"
+# Puts the UI scale back to 100%.
+ui_reset = "UI at 100%"
 
 [menu.structure]
 title = "Structure"

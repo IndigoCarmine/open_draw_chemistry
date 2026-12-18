@@ -179,6 +179,9 @@ paste = "貼り付け"
 title = "表示"
 fit = "全体表示"
 right_panel = "右パネル"
+ui_larger = "UI を大きく"
+ui_smaller = "UI を小さく"
+ui_reset = "UI を 100% に"
 
 [menu.structure]
 title = "構造"

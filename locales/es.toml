@@ -199,6 +199,9 @@ paste = "Pegar"
 title = "Ver"
 fit = "Ajustar a la ventana"
 right_panel = "Panel derecho"
+ui_larger = "Interfaz más grande"
+ui_smaller = "Interfaz más pequeña"
+ui_reset = "Interfaz al 100 %"
 
 [menu.structure]
 title = "Estructura"

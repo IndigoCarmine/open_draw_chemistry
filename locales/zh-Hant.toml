@@ -207,6 +207,9 @@ paste = "貼上"
 title = "檢視"
 fit = "符合視窗大小"
 right_panel = "右側面板"
+ui_larger = "放大介面"
+ui_smaller = "縮小介面"
+ui_reset = "介面 100%"
 
 [menu.structure]
 title = "結構"

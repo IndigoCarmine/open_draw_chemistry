@@ -35,7 +35,7 @@ const MAX_RECENT: usize = 10;
 /// Ctrl + / Ctrl - : slightly roomier than egui's default.
 const DEFAULT_UI_ZOOM: f32 = 1.1;
 /// The range a remembered UI scale is kept to, so a bad state file cannot make the UI unusable.
-const UI_ZOOM_RANGE: std::ops::RangeInclusive<f32> = 0.5..=4.0;
+const UI_ZOOM_RANGE: std::ops::RangeInclusive<f32> = ui::UiZoom::RANGE;
 
 /// `zoom` when it is usable as a UI scale, else the default.
 /// The keyboard shortcuts and drawing style the user saved: `chembuilder_config.json` in
@@ -55,6 +55,33 @@ fn sanitized_ui_zoom(zoom: f32) -> f32 {
     } else {
         DEFAULT_UI_ZOOM
     }
+}
+
+/// Ctrl++ (or Ctrl+=) and Ctrl+- scale the whole UI, as egui's keyboard zoom did, taken at the
+/// end of the frame like it so that whatever read them first keeps them. Ctrl+0 is not among
+/// them: it fits the view (see [`OpenDrawApp::prepare_context`]).
+fn ui_zoom_keys(ctx: &egui::Context) {
+    use egui::{Key, KeyboardShortcut, Modifiers};
+    let (larger, smaller) = ctx.input_mut(|i| {
+        let mut larger = false;
+        for key in [Key::Plus, Key::Equals] {
+            larger |= i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, key));
+        }
+        let smaller = i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Minus));
+        (larger, smaller)
+    });
+    if larger {
+        set_ui_zoom(ctx, ui::UiZoom::In);
+    }
+    if smaller {
+        set_ui_zoom(ctx, ui::UiZoom::Out);
+    }
+}
+
+/// Change the UI scale by `change`, from the next frame on (when [`OpenDrawApp::ui`] also
+/// remembers it).
+fn set_ui_zoom(ctx: &egui::Context, change: ui::UiZoom) {
+    ctx.set_zoom_factor(change.after(ctx.zoom_factor()));
 }
 
 /// A request to close something that has unsaved changes, waiting on the user's answer.
@@ -878,6 +905,7 @@ impl OpenDrawApp {
             Command::Quit => self.request_quit(ctx),
             Command::ToggleProperties => self.show_properties = !self.show_properties,
             Command::ToggleUpdateCheck => self.check_updates = !self.check_updates,
+            Command::UiZoom(change) => set_ui_zoom(ctx, change),
             Command::SetView(view) => self.view = view,
             Command::SetLanguage(lang) => {
                 self.language = Some(lang);
@@ -1372,8 +1400,9 @@ impl OpenDrawApp {
                 }
             }
         });
-        // Read, not taken, as the editor does in the drawing: egui's own Ctrl+0 (the UI's
-        // zoom back to 100 %) still sees it. Not while a field is being typed in.
+        // Read, not taken, as the editor reads it in the drawing. (egui's own Ctrl+0, which
+        // put the UI scale back to 100% too, is off: see `prepare_context`.) Not while a field
+        // is being typed in.
         let fit = !view.is_drawing()
             && !ctx.text_edit_focused()
             && ctx.input(|i| {
@@ -2429,6 +2458,7 @@ impl eframe::App for OpenDrawApp {
             self.update_update(&ctx);
         }
         self.update_window_title(&ctx);
+        ui_zoom_keys(&ctx);
     }
 }
 
@@ -5876,6 +5906,12 @@ mod tests {
             self.frame(Vec::new());
         }
 
+        /// Click the widget labelled `label`.
+        fn click(&mut self, label: &str) {
+            let (app, frame) = (&mut self.app, &mut self.frame);
+            self.h.click(label, |ui| eframe::App::ui(app, ui, frame));
+        }
+
         /// Click the right button at `at`.
         fn right_click(&mut self, at: egui::Pos2) {
             let button = |pressed| egui::Event::PointerButton {
@@ -5931,5 +5967,75 @@ mod tests {
         assert_eq!(w.app.docs[0].editor.selected_atoms.len(), 2);
         w.key(egui::Key::Escape, egui::Modifiers::NONE);
         assert!(w.app.docs[0].editor.selected_atoms.is_empty());
+    }
+
+    /// Ctrl+0 fits the view, in every view, and no longer puts the UI scale back to 100%;
+    /// Ctrl++ (Ctrl+=) and Ctrl+- still scale the UI, and View ▸ UI at 100% resets it. The
+    /// scale is remembered.
+    #[test]
+    fn ctrl_0_fits_the_view_and_keeps_the_ui_scale() {
+        use egui::{Key, Modifiers};
+        let ctrl = Modifiers::CTRL | Modifiers::COMMAND;
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let mut w = Window::new(app);
+        w.h.ctx.set_zoom_factor(1.5);
+        w.frame(Vec::new());
+        w.frame(Vec::new());
+        assert_eq!(w.app.ui_zoom, 1.5);
+
+        // The drawing, zoomed far in, is fitted again.
+        w.app.docs[0].editor.zoom = 40.0;
+        w.key(Key::Num0, ctrl);
+        assert!(w.app.docs[0].editor.zoom < 40.0, "fitted");
+        assert_eq!((w.h.ctx.zoom_factor(), w.app.ui_zoom), (1.5, 1.5));
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            w.app.view = view;
+            w.key(Key::Num0, ctrl);
+            assert_eq!(
+                (w.h.ctx.zoom_factor(), w.app.ui_zoom),
+                (1.5, 1.5),
+                "{view:?}"
+            );
+        }
+
+        w.app.view = ViewMode::TwoD;
+        for (key, zoom) in [
+            (Key::Equals, 1.6),
+            (Key::Plus, 1.7),
+            (Key::Minus, 1.6),
+            (Key::Minus, 1.5),
+        ] {
+            w.key(key, ctrl);
+            assert_eq!(
+                (w.h.ctx.zoom_factor(), w.app.ui_zoom),
+                (zoom, zoom),
+                "{key:?}"
+            );
+        }
+
+        // A menu item's label ends with its shortcut (here none).
+        let reset = format!("{} ", t!("menu.view.ui_reset"));
+        w.click(t!("menu.view.title"));
+        assert!(w.h.enabled(&reset));
+        w.click(&reset);
+        w.frame(Vec::new());
+        assert_eq!((w.h.ctx.zoom_factor(), w.app.ui_zoom), (1.0, 1.0));
+        w.click(t!("menu.view.title"));
+        assert!(!w.h.enabled(&reset), "already at 100%");
+    }
+
+    /// The UI scale steps by tenths, as egui's own keyboard zoom did, within its range.
+    #[test]
+    fn the_ui_scale_steps_by_tenths_within_its_range() {
+        use ui::UiZoom::{In, Out, Reset};
+        assert_eq!(In.after(1.1), 1.2);
+        assert_eq!(Out.after(1.1), 1.0);
+        assert_eq!(In.after(1.23), 1.3);
+        assert_eq!(Reset.after(2.0), 1.0);
+        assert_eq!(In.after(4.0), 4.0);
+        assert_eq!(Out.after(0.5), 0.5);
+        assert!(!In.changes(4.0) && !Out.changes(0.5) && !Reset.changes(1.0));
+        assert!(In.changes(1.0) && Out.changes(1.0) && Reset.changes(1.1));
     }
 }

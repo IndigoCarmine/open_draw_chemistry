@@ -200,6 +200,9 @@ paste = "Colar"
 title = "Exibir"
 fit = "Ajustar à janela"
 right_panel = "Painel direito"
+ui_larger = "Interface maior"
+ui_smaller = "Interface menor"
+ui_reset = "Interface em 100%"
 
 [menu.structure]
 title = "Estrutura"
