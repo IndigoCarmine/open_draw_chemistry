@@ -48,8 +48,10 @@ pub use saved::SavedConformers;
 /// also within this (kcal/mol): minimisations of one conformer end a little apart.
 const ENERGY_TOLERANCE: f64 = 0.5;
 
-/// Where the starting geometries come from.
+/// Where the starting geometries come from. One a later version added reads as the default
+/// (see [`crate::serde_compat`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(remote = "Self")]
 pub enum Method {
     /// Embedded afresh with ETKDG (rings sampled too).
     #[default]
@@ -57,6 +59,7 @@ pub enum Method {
     /// The model with its rotatable bonds turned at random (rings kept).
     RandomTorsion,
 }
+crate::serde_compat::lenient_unit_enum!(Method);
 
 impl Method {
     pub const ALL: [Method; 2] = [Method::Etkdg, Method::RandomTorsion];

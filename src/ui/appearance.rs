@@ -885,6 +885,13 @@ pub(crate) mod tests {
                 .unwrap_or_else(|| panic!("no {what} in {:?}", self.labels()))
         }
 
+        /// Where the first widget labelled `text`, or label showing it, is.
+        pub fn text_pos(&self, text: &str) -> egui::Pos2 {
+            self.pos_where(&format!("widget or label {text:?}"), |n| {
+                n.label() == Some(text) || n.value() == Some(text)
+            })
+        }
+
         /// Where the combo box showing `value` is.
         pub fn value_pos(&self, value: &str) -> egui::Pos2 {
             self.pos_where(&format!("combo box showing {value:?}"), |n| {
@@ -912,6 +919,22 @@ pub(crate) mod tests {
             self.frame(vec![enter(true)], &mut content);
             self.frame(vec![enter(false)], &mut content);
             self.frame(Vec::new(), &mut content);
+        }
+
+        /// The last frame's tabs (those of [`crate::ui::panel::tabs`]) in layout order: each
+        /// one's label, whether it is the current one and whether it can be clicked.
+        pub fn tabs(&self) -> Vec<(String, bool, bool)> {
+            self.nodes()
+                .into_iter()
+                .filter(|n| n.role() == egui::accesskit::Role::Tab)
+                .map(|n| {
+                    (
+                        n.label().unwrap_or_default().to_owned(),
+                        n.toggled() == Some(egui::accesskit::Toggled::True),
+                        !n.is_disabled(),
+                    )
+                })
+                .collect()
         }
 
         /// The labels of the last frame's widgets, and the texts of its labels.

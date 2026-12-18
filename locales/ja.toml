@@ -2,7 +2,6 @@
 
 [common]
 cancel = "キャンセル"
-coming_soon = "準備中"
 
 [fatal]
 startup = "{app} を起動できませんでした。"
@@ -40,6 +39,8 @@ assembly_redone = "集合体の編集をやり直しました"
 nothing_to_undo = "元に戻す操作はありません"
 nothing_to_redo = "やり直す操作はありません"
 nothing_to_copy = "コピーするものがありません"
+cut = "選択を切り取りました"
+nothing_to_cut = "切り取るものを選択してください"
 copy_failed = "コピーできませんでした: {error}"
 pasted = "貼り付けました"
 no_structure_on_clipboard = "クリップボードに構造がありません"
@@ -173,6 +174,7 @@ quit = "終了"
 title = "編集"
 undo = "元に戻す"
 redo = "やり直し"
+cut = "切り取り"
 copy = "コピー"
 paste = "貼り付け"
 
@@ -180,6 +182,9 @@ paste = "貼り付け"
 title = "表示"
 fit = "全体表示"
 right_panel = "右パネル"
+ui_larger = "UI を大きく"
+ui_smaller = "UI を小さく"
+ui_reset = "UI を 100% に"
 
 [menu.structure]
 title = "構造"
@@ -237,6 +242,7 @@ fit = "全体表示"
 cleanup = "クリーンアップ"
 stop_cleanup = "クリーンアップを停止"
 fit_model_tip = "モデル全体が収まるように表示します"
+fit_drawing_tip = "図全体が収まるように表示します"
 style_tip = "表示スタイル"
 save_image = "画像を保存"
 
@@ -345,6 +351,7 @@ saved_without_running_conformers = "。実行中の配座探索は保存され�
 saved_without_running_scan = "。実行中のパラメータスキャンは保存されていません。終わったら、もう一度保存してください"
 unread_conformers = "。ファイル内の配座探索の結果は読み込めないため、除いて開きました（{detail}）"
 unread_scan = "。ファイル内のパラメータスキャンの結果は読み込めないため、除いて開きました（{detail}）"
+unread_unknown_parts = "。新しい版のアプリが追加したデータ {n} 件は、数か大きさが上限を超えるため除いて開きました（保存しても残りません）"
 conformers_mismatch = "配座が、探索した構造と一致しません"
 scan_mismatch = "スキャンの点やパラメータが、スキャンした対象と一致しません"
 
@@ -360,6 +367,8 @@ list_last_separator = "・"
 sentence_separator = "。"
 kept = "表示されないオブジェクト {n} 個は保存時に保持されます"
 turned_3d = "3D 回転された構造は 3D 回転ツールで続けて回せます"
+extended_changed = "。この図は Open DrawChemistry で保存した後に ChemDraw などで変更されているため、一緒に保存した追加データ（原子 ID・フォント・透明度）は使用しませんでした"
+extended_unreadable = "。Open DrawChemistry が図と一緒に保存した追加データ（原子 ID・フォント・透明度）を読み込めないため（新しい版で保存された可能性があります）、使用しませんでした"
 
 [smiles.row]
 computing = "計算中…"
@@ -409,6 +418,7 @@ select_hint = "構造を選択すると解析します"
 
 [properties.title]
 analysis = "解析"
+structure_2d = "2D 構造"
 edit_3d = "3D 編集"
 assembly = "集合体"
 
@@ -421,6 +431,7 @@ copied_for_office = "コピーしました（Word・PowerPoint には ChemDraw �
 copied = "コピーしました"
 copied_3d_for_office = "3D ビューをコピーしました (Word・PowerPoint・Excel に背景透過のオブジェクトとして貼り付けられ、ダブルクリックでここで再編集できます)"
 copied_3d_image = "3D ビューを画像としてコピーしました"
+copied_assembly_image = "集合体ビューを画像としてコピーしました"
 
 [ole.paste]
 cdx_unreadable = "クリップボードの ChemDraw データを読み込めませんでした"
@@ -435,6 +446,16 @@ verb_edit = "編集(&E)"
 verb_open = "開く(&O)"
 user_type_3d = "Open DrawChemistry 3D モデル"
 user_type_3d_short = "3D モデル"
+
+[ole.register]
+registered = "OLE サーバーを登録しました: {keys}"
+treat_as = "ChemDraw のオブジェクトをこのアプリで開くよう設定しました"
+chemdraw_kept = "ChemDraw がインストールされているため、ChemDraw の設定は変更していません"
+removed_stale_treat_as = "以前の ChemDraw の代理設定を取り消しました"
+register_failed = "OLE サーバーを登録できませんでした: {error}"
+unregistered = "OLE サーバーの登録を解除しました"
+unregistered_others = "ほかの {n} ユーザーの登録も解除しました"
+unregister_failed = "OLE サーバーの登録を解除できませんでした: {error}"
 
 [periodic_table]
 # Hover text of a periodic-table cell. {symbol}: element symbol, {name}: element name,
@@ -664,10 +685,10 @@ set_symbol = "設定"
 
 [three_d.view]
 working = "処理中…"
-title = "3D 編集"
 section_display = "表示"
 section_model = "モデル"
 section_edit = "編集"
+tab_needs_model = "先に 3D モデルを生成してください"
 style_ball_and_stick = "ボール＆スティック"
 style_spheres = "球（空間充填）"
 style_wireframe = "Wireframe"
@@ -676,6 +697,8 @@ outline_tip = "原子の輪郭線（どの外観でも）。外観ごとに設�
 outline_wireframe_tip = "Wireframe は原子を描かないため輪郭線はありません"
 atom_numbers = "原子番号"
 atom_numbers_tip = "すべての原子に番号を表示"
+show_clashes = "原子の衝突"
+show_clashes_tip = "近すぎる原子どうしを赤く示し、破線で結んで距離を表示します"
 background = "背景"
 background_tip = "このビューの背景色（どの外観でも。画面のみ。保存・コピーする画像の背景は透明のまま）"
 background_look = "外観の既定"
@@ -847,7 +870,7 @@ stack_parallel = "平行"
 stack_t_shaped = "T 字"
 
 [three_d.push]
-section = "外力"
+tab = "外力"
 dryer = "ドライヤー"
 dryer_tip = "選択した原子を画面上の向きへ吹き流す（どの原子も同じ加速度）。残りの部分が分子をその場に留めるので、構造がその向きへ偏る"
 spin = "スピン"
@@ -922,7 +945,6 @@ not_shown = "先に 3D ビューを表示してください"
 no_gpu = "GPU レンダラーが使えません"
 
 [assembly.view]
-title = "集合体"
 no_document = "文書が開かれていません"
 tab_build = "構築"
 tab_display = "表示"
@@ -1150,6 +1172,7 @@ rotation_tip = "重心まわりの回転。x → y → z 軸の順に回しま�
 added = "「{name}」を分子 {molecule} として置きました"
 duplicated = "分子 {source} を複製し、分子 {molecule} として置きました"
 removed = "分子 {molecule} を削除しました"
+removed_many = "分子 {n} 個を削除しました"
 detached = "分子 {source} を手動配置にしました（分子 {molecule}）。Alt／Shift+ドラッグや数値で動かせます"
 restored = "手順から外した分子を戻しました"
 

@@ -3,7 +3,14 @@
 
 [common]
 cancel = "Отмена"
-coming_soon = "Скоро"
+
+[fatal]
+# The message box shown when the app cannot open its window. {app} is the app's name.
+startup = "Не удалось запустить {app}."
+# Added when no graphics device could be used. Keep the API names as they are.
+graphics = "Не найдено подходящее графическое устройство. Приложение рисует с помощью Direct3D 12, Vulkan или OpenGL: обновите графический драйвер и запустите приложение снова."
+# {error} is the technical reason (in English).
+details = "Подробности: {error}"
 
 [language]
 menu = "Язык (Language)"
@@ -36,6 +43,8 @@ assembly_redone = "Правка ансамбля повторена"
 nothing_to_undo = "Нечего отменять"
 nothing_to_redo = "Нечего повторять"
 nothing_to_copy = "Нечего копировать"
+cut = "Выделенное вырезано"
+nothing_to_cut = "Выделите то, что нужно вырезать"
 copy_failed = "Не удалось скопировать: {error}"
 pasted = "Вставлено"
 no_structure_on_clipboard = "В буфере обмена нет структуры"
@@ -95,6 +104,52 @@ version = "Версия {version}"
 license = "Лицензия: {license}"
 third_party = "Сторонние лицензии"
 
+[update]
+# In the status bar, as the browser opens. {error} says what went wrong.
+failed = "Не удалось установить обновление автоматически ({error}). Открывается страница выпуска."
+# Title of the message box when an update stopped half way and could not be undone.
+stranded_title = "Обновление не завершено"
+
+[update.prompt]
+# The dialog at startup when there is a newer version.
+title = "Доступно обновление"
+# {version} is the new version, {current} the one running.
+message = "Доступна версия Open DrawChemistry {version}. У вас установлена {current}."
+# A link to the release's page on GitHub.
+release_notes = "Примечания к выпуску"
+# The question when Yes installs the update.
+install = "Скачать и установить его сейчас? По завершении приложение перезапустится."
+# The question when this copy cannot update itself.
+open_page = "Эта копия не может обновиться сама. Открыть страницу выпуска в браузере?"
+yes = "Да"
+no = "Нет"
+
+[update.download]
+# The small window showing the download's progress.
+title = "Загрузка обновления"
+message = "Загружается Open DrawChemistry {version}"
+
+[update.ready]
+# Shown when the download finished during a parameter scan or 3D job, which quitting would end,
+# or when the user cancelled the quit that would have installed the update.
+title = "Обновление готово"
+message = "Обновление загружено и проверено. Перезапустите приложение, чтобы установить его."
+restart = "Перезапустить сейчас"
+
+[update.error]
+# {url} is a web address that is not GitHub's.
+refused = "загрузка с {url} отклонена"
+network = "ошибка сети: {error}"
+# {status} is an HTTP status such as 404.
+status = "сервер ответил {status}"
+size = "размер загруженного файла не совпадает с ожидаемым"
+malformed = "не удалось прочитать ответ GitHub: {error}"
+signature = "подпись недействительна"
+cancelled = "отменено"
+install = "не удалось установить: {error}"
+# {paths} lists the places the two versions of the app were left in.
+stranded = "установку не удалось ни завершить, ни отменить; обе версии сохранены в {paths}: переместите нужную обратно туда, где должно находиться приложение"
+
 [ole.embed]
 load_failed = "Не удалось прочитать внедрённый объект: {error}"
 editing = "Редактируется объект, внедрённый в {app}. Сохраните или закройте вкладку, чтобы обновить документ {app}"
@@ -136,6 +191,7 @@ quit = "Выход"
 title = "Правка"
 undo = "Отменить"
 redo = "Повторить"
+cut = "Вырезать"
 copy = "Копировать"
 paste = "Вставить"
 
@@ -143,6 +199,9 @@ paste = "Вставить"
 title = "Вид"
 fit = "По размеру окна"
 right_panel = "Правая панель"
+ui_larger = "Увеличить интерфейс"
+ui_smaller = "Уменьшить интерфейс"
+ui_reset = "Интерфейс 100 %"
 
 [menu.structure]
 title = "Структура"
@@ -188,6 +247,8 @@ manage_fragments = "Управление фрагментами"
 [menu.help]
 title = "Справка"
 about = "О программе"
+# A checkbox: whether the app looks for a newer version each time it starts.
+check_updates = "Проверять обновления при запуске"
 
 [toolbar]
 new = "Создать"
@@ -199,6 +260,7 @@ fit = "По размеру окна"
 cleanup = "Упорядочить"
 stop_cleanup = "Остановить упорядочивание"
 fit_model_tip = "Показать модель целиком"
+fit_drawing_tip = "Показать весь рисунок в окне"
 style_tip = "Стиль отображения"
 save_image = "Сохранить изображение"
 
@@ -307,6 +369,7 @@ saved_without_running_conformers = ". Идущий конформационны�
 saved_without_running_scan = ". Идущее сканирование параметров не сохранено в файле: сохраните снова, когда оно завершится"
 unread_conformers = ". Результаты конформационного поиска в файле не удалось прочитать, они пропущены ({detail})"
 unread_scan = ". Сканирование параметров в файле не удалось прочитать, оно пропущено ({detail})"
+unread_unknown_parts = { one = ". {n} часть файла, добавленная более новой версией приложения, пропущена (их слишком много или они слишком велики): при записи файла она будет потеряна", few = ". {n} части файла, добавленные более новой версией приложения, пропущены (их слишком много или они слишком велики): при записи файла они будут потеряны", many = ". {n} частей файла, добавленных более новой версией приложения, пропущено (их слишком много или они слишком велики): при записи файла они будут потеряны", other = ". {n} части файла, добавленные более новой версией приложения, пропущены (их слишком много или они слишком велики): при записи файла они будут потеряны" }
 conformers_mismatch = "конформеры не соответствуют исследованной структуре"
 scan_mismatch = "точки или параметры сканирования не соответствуют тому, что сканировалось"
 
@@ -322,6 +385,8 @@ list_last_separator = " и "
 sentence_separator = ". "
 kept = { one = "{n} скрытый объект будет сохранён при записи", few = "{n} скрытых объекта будут сохранены при записи", many = "{n} скрытых объектов будут сохранены при записи", other = "{n} скрытых объекта будут сохранены при записи" }
 turned_3d = "структуры, повёрнутые в 3D, можно вращать дальше инструментом «3D-вращение»"
+extended_changed = ". Рисунок был изменён вне Open DrawChemistry (например, в ChemDraw) после сохранения здесь, поэтому сохранённые вместе с ним дополнительные данные (идентификаторы атомов, шрифты, прозрачность) не использованы"
+extended_unreadable = ". Дополнительные данные, сохранённые Open DrawChemistry вместе с рисунком (идентификаторы атомов, шрифты, прозрачность), не удалось прочитать (возможно, их записала более новая версия), поэтому они не использованы"
 
 [smiles.row]
 computing = "Вычисление…"
@@ -371,6 +436,7 @@ select_hint = "Выберите структуру для анализа"
 
 [properties.title]
 analysis = "Анализ"
+structure_2d = "2D-структура"
 edit_3d = "3D-редактирование"
 assembly = "Ансамбль"
 
@@ -383,6 +449,7 @@ copied_for_office = "Скопировано (вставляется в Word и P
 copied = "Скопировано"
 copied_3d_for_office = "3D-вид скопирован (вставляется в Word, PowerPoint и Excel как объект с прозрачным фоном; дважды щёлкните его там, чтобы снова изменить здесь)"
 copied_3d_image = "3D-вид скопирован как изображение"
+copied_assembly_image = "Вид ансамбля скопирован как изображение"
 
 [ole.paste]
 cdx_unreadable = "Не удалось прочитать данные ChemDraw из буфера обмена"
@@ -397,6 +464,16 @@ verb_edit = "&Изменить"
 verb_open = "&Открыть"
 user_type_3d = "3D-модель Open DrawChemistry"
 user_type_3d_short = "3D-модель"
+
+[ole.register]
+registered = "OLE-сервер зарегистрирован: {keys}"
+treat_as = "Объекты ChemDraw в документах Office теперь открываются в этом приложении"
+chemdraw_kept = "ChemDraw установлен, поэтому его настройки не изменены"
+removed_stale_treat_as = "Отменена прежняя настройка, открывавшая объекты ChemDraw в этом приложении"
+register_failed = "Не удалось зарегистрировать OLE-сервер: {error}"
+unregistered = "Регистрация OLE-сервера отменена"
+unregistered_others = { one = "Также отменена для {n} другого пользователя", few = "Также отменена для {n} других пользователей", many = "Также отменена для {n} других пользователей", other = "Также отменена для {n} другого пользователя" }
+unregister_failed = "Не удалось отменить регистрацию OLE-сервера: {error}"
 
 [periodic_table]
 tooltip = "{symbol}  {name}\nАтомный номер {z}\nАтомная масса {weight}\n{category}"
@@ -603,10 +680,10 @@ set_symbol = "Задать"
 
 [three_d.view]
 working = "Выполняется…"
-title = "3D-редактирование"
 section_display = "Отображение"
 section_model = "Модель"
 section_edit = "Правка"
+tab_needs_model = "Сначала создайте 3D-модель"
 style_ball_and_stick = "Шаростержневая"
 style_spheres = "Сферы"
 style_wireframe = "Каркас"
@@ -615,6 +692,8 @@ outline_tip = "Линии вокруг атомов, в любом виде. К�
 outline_wireframe_tip = "Каркас не рисует атомов, которые можно обвести"
 atom_numbers = "Номера атомов"
 atom_numbers_tip = "Показывать номер на каждом атоме"
+show_clashes = "Столкновения атомов"
+show_clashes_tip = "Отмечать красным слишком близкие атомы, соединяя их пунктиром с указанием расстояния"
 background = "Фон"
 background_tip = "Цвет фона этого вида, в любом виде (только на экране: сохранённые и скопированные изображения сохраняют прозрачный фон)"
 background_look = "Как в виде"
@@ -628,7 +707,19 @@ busy_optimizing = "Во время оптимизации правка нево�
 hbond_hint = "Щёлкните водородную связь, чтобы выбрать D, H и A (показывает угол)"
 undo_tip = "Отменить: {label} (Ctrl+Z)"
 redo_tip = "Повторить: {label} (Ctrl+Y)"
-pick_hint = "Щёлкайте атомы, чтобы выбрать их (до 4) · щелчок по связи выбирает оба её атома · правый щелчок по атому закрепляет его"
+pick_hint = "Щёлкайте атомы, чтобы выбрать их (до 4) · щелчок по связи выбирает оба её атома · правый щелчок по атому закрепляет его · Ctrl+щелчок или Ctrl+перетаскивание выбирает атомы для удаления"
+# Shown when the 3D model has several molecules (not bonded to each other).
+move_hint = "Shift+перетаскивание — перемещение молекулы · Alt+перетаскивание — поворот"
+# Shown when a drag tries to move the molecule that holds the fixed atom.
+molecule_fixed = "Молекула с закреплённым атомом остаётся на месте; щёлкните атом правой кнопкой, чтобы открепить его"
+# Label of the row for deleting atoms: {n} atoms would be deleted.
+marked = { one = "К удалению: {n} атом", few = "К удалению: {n} атома", many = "К удалению: {n} атомов", other = "К удалению: {n} атома" }
+# Small button: extend the atoms to delete to the whole molecules they belong to.
+select_molecule = "Вся молекула"
+select_molecule_tip = "Выбрать все атомы молекул, к которым относятся эти атомы"
+# Small button: delete the atoms selected in the 3D model.
+delete = "Удалить"
+delete_tip = "Удалить эти атомы и связанные с ними атомы водорода; к каждой разорванной связи добавляется водород (Delete)"
 selection = "Выбрано"
 clear = "Сбросить"
 anchor_tip = "При правке перемещается сторона без этого атома"
@@ -678,6 +769,14 @@ torsion_term_status = "φ сейчас {now}° · E {energy} kcal/mol"
 no_clashes = "Нет перекрываний атомов"
 clashes = { one = "{n} перекрывание атомов (ближайшее {a}···{b} {distance} Å) — оптимизация структуры может его устранить", few = "{n} перекрывания атомов (ближайшее {a}···{b} {distance} Å) — оптимизация структуры может их устранить", many = "{n} перекрываний атомов (ближайшее {a}···{b} {distance} Å) — оптимизация структуры может их устранить", other = "{n} перекрывания атомов (ближайшее {a}···{b} {distance} Å) — оптимизация структуры может их устранить" }
 force_field = "Силовое поле"
+# The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
+solvent = "Растворитель"
+solvent_tip = "Экранировать заряды диэлектрической проницаемостью ε растворителя (только MMFF): экранирование сплошной средой, без членов для полости и энергии сольватации"
+# Check box: the dielectric grows with the distance between the charges (ε·r).
+distance_dependent = "Зависит от расстояния (ε·r)"
+distance_dependent_tip = "Использовать зависящую от расстояния диэлектрическую проницаемость ε·r вместо постоянной ε: чем дальше заряды друг от друга, тем сильнее экранирование"
+# Shown on the greyed-out solvent controls while UFF is chosen.
+solvent_uff_hint = "В UFF нет электростатики, поэтому растворитель не действует; выберите MMFF94 или MMFF94s"
 regenerate = "Пересоздать из 2D"
 regenerate_tip = "Заново построить 3D-модель по 2D-структуре"
 optimize = "Оптимизировать структуру"
@@ -728,6 +827,23 @@ sketch_stipple = "Пуантилизм (рапидограф)"
 sketch_crosshatch = "Перекрёстная штриховка (тушь)"
 sketch_marker = "Маркер"
 
+[three_d.solvent]
+vacuum = "Вакуум"
+hexane = "Гексан"
+toluene = "Толуол"
+diethyl_ether = "Диэтиловый эфир"
+chloroform = "Хлороформ"
+ethyl_acetate = "Этилацетат"
+thf = "THF"
+dichloromethane = "Дихлорметан"
+acetone = "Ацетон"
+ethanol = "Этанол"
+methanol = "Метанол"
+acetonitrile = "Ацетонитрил"
+dmf = "DMF"
+dmso = "DMSO"
+water = "Вода"
+
 [three_d.edit]
 constraint_fix = "Закреплён"
 constraint_distance = "Расстояние"
@@ -738,12 +854,21 @@ undo_distance = "Изменение расстояния"
 undo_bond_angle = "Изменение валентного угла"
 undo_dihedral = "Изменение двугранного угла"
 undo_rotate = "Поворот связи"
+undo_delete = "Удаление атомов"
+undo_move_molecule = "Перемещение молекулы"
 value_set = "Задано"
 rotated = "Повёрнуто на {degrees}°"
 distance_fixed = "Поворот связей не меняет это расстояние"
 distance_already = "Уже {distance} Å"
 distance_unreachable = "Не удалось достичь: {achieved} Å (достижимо поворотом связей: {near}–{far} Å)"
 distance_set = "Задано {distance} Å"
+# Status after dragging one molecule of the 3D model to another place.
+molecule_moved = "Молекула перемещена"
+# Status after deleting atoms from the 3D model.
+deleted = { one = "Удалён {n} атом", few = "Удалено {n} атома", many = "Удалено {n} атомов", other = "Удалено {n} атома" }
+# {text} is the previous status message; {n} hydrogens were added.
+capped = { one = "{text}; добавлен {n} атом водорода на месте разорванной связи", few = "{text}; добавлено {n} атома водорода на месте разорванных связей", many = "{text}; добавлено {n} атомов водорода на месте разорванных связей", other = "{text}; добавлено {n} атома водорода на месте разорванных связей" }
+delete_all = "Нельзя удалить из модели все атомы"
 clash_note = { one = "{text} ({n} перекрывание атомов: {a}···{b} {distance} Å)", few = "{text} ({n} перекрывания атомов: {a}···{b} {distance} Å)", many = "{text} ({n} перекрываний атомов: {a}···{b} {distance} Å)", other = "{text} ({n} перекрывания атомов: {a}···{b} {distance} Å)" }
 
 [three_d.interactions]
@@ -751,7 +876,7 @@ stack_parallel = "Параллельный"
 stack_t_shaped = "T-образный"
 
 [three_d.push]
-section = "Внешняя сила"
+tab = "Сила"
 dryer = "Фен"
 dryer_tip = "Обдувает выбранные атомы в направлении на экране (у всех одинаковое ускорение): они изгибаются туда, а остальная часть молекулы удерживает её на месте"
 spin = "Вращение"
@@ -826,7 +951,6 @@ not_shown = "Сначала откройте 3D-вид"
 no_gpu = "Нет доступного GPU-рендерера"
 
 [assembly.view]
-title = "Ансамбль"
 no_document = "Нет открытого документа"
 tab_build = "Построение"
 tab_display = "Отображение"
@@ -1054,6 +1178,7 @@ rotation_tip = "Поворот вокруг центроида: вокруг о�
 added = "«{name}» размещён как молекула {molecule}"
 duplicated = "Молекула {source} продублирована как молекула {molecule}"
 removed = "Молекула {molecule} удалена"
+removed_many = { one = "Удалена {n} молекула", few = "Удалены {n} молекулы", many = "Удалено {n} молекул", other = "Удалено {n} молекулы" }
 detached = "Молекула {source} теперь размещена вручную (молекула {molecule}). Двигайте её с Alt/Shift+перетаскиванием или через поля"
 restored = "Исключённые из шагов молекулы возвращены"
 
@@ -1165,6 +1290,7 @@ slice_at_minimum = "Срезы в минимуме"
 slice_at_minimum_tip = "Перенести все срезы к значениям самой низкой точки"
 projected = "Минимум по {axes}"
 force_field = "Силовое поле"
+solvent = "Растворитель"
 summary = "Точек: {total} · атомов: {atoms} · энергия в одной точке без оптимизации ({unit})"
 crystal_note = "Кристаллы рассчитываются без периодических граничных условий (силовые поля не поддерживают периодические системы, поэтому это энергия построенной конечной суперячейки)"
 same_axes = "Две оси — один и тот же параметр"
@@ -1323,6 +1449,18 @@ shadow_opacity = "Непрозрачность"
 shadow_offset_x = "Сдвиг X"
 shadow_offset_y = "Сдвиг Y"
 shadow_blur = "Размытие"
+# Submenu: ready-made looks (line style, width, colours, label font) for slides and graphical abstracts.
+design = "Оформление"
+# What a design applies to, shown at the top of the design submenu.
+design_scope_all = "Для всех структур (ничего не выбрано)"
+design_scope_selection = "Для структур в выделении"
+design_hint = "Задаёт сразу линии, цвета и шрифт подписей; атомы, нарисованные позже, выглядят как по умолчанию"
+# Submenu of Design: how the lines are drawn, alone.
+line_style = "Стиль линий"
+line_style_hint = "Как рисуются линии; их цвет и толщина сохраняются"
+# Submenu of Design: the colours, alone.
+color_style = "Цвета"
+color_style_hint = "Цвета линий и подписей; способ рисования линий сохраняется"
 shadow_length_tip = "В единицах рисунка: связь равна 1,5"
 eyedropper = "Пипетка"
 eyedropper_tip = "Взять цвет с рисунка"
@@ -1363,6 +1501,11 @@ no_texts = "Выберите подписи атомов или тексты, ч
 shadow_set = "Тень задана"
 shadow_removed = "Тень убрана"
 shadow_unchanged = "Тень не изменилась"
+design_applied = "Оформление применено"
+design_unchanged = "У структур уже это оформление"
+line_style_applied = "Стиль линий применён"
+color_style_applied = "Цвета применены"
+style_unchanged = "У структур уже этот стиль"
 
 [conformer.method]
 etkdg = "Встраивание ETKDG"
@@ -1382,6 +1525,7 @@ rmsd_tip = "Конформеры, тяжёлые атомы которых со�
 energy_window = "Энергетическое окно"
 energy_window_tip = "Оставлять конформеры не выше минимума более чем на это значение (0: все)"
 force_field = "Силовое поле"
+solvent = "Растворитель"
 seed = "Начальное число"
 seed_tip = "Одно и то же число даёт тот же поиск"
 no_model = "Сначала создайте 3D-модель"
@@ -1445,3 +1589,50 @@ running = "Дождитесь завершения 3D-модели"
 not_from_drawing = "3D-модель создана не из этого рисунка (или из неё удалены атомы): сначала создайте её из рисунка"
 stale = "Рисунок изменился после создания 3D-модели: сначала создайте её заново"
 done = "3D-конформация (атомов: {atoms}) добавлена рядом с исходной как новая структура; вращайте её дальше инструментом «3D-вращение»"
+
+# The Design tab of the right panel: every setting of a design, for the structures the
+# selection touches.
+[design_panel]
+title = "Оформление"
+presets = "Предустановки"
+presets_hint = "Выберите предустановку, затем настройте её ниже"
+# Shown when there is no structure to set (an empty drawing, or only texts or arrows selected).
+nothing = "Нарисуйте структуру или выберите её атомы или связи"
+line = "Линии"
+colors = "Цвета"
+shadow = "Тень и свечение"
+labels = "Подписи"
+# Above the values the line style {style} is tuned by.
+tuning = "Настройка: {style}"
+# The random variation shown, counted from 1.
+variation = "Вариант {n}"
+reroll = "Другой"
+reroll_tip = "Перерисовать тот же стиль с другими случайными значениями"
+reset = "Сбросить значения"
+ink = "Цвет линий"
+# The color of the labels of the element {element} (N, O, …).
+label_color = "Подписи {element}"
+gradient = "Градиент"
+gradient_hint = "Окрашивает линии и подписи слева направо"
+gradient_from = "Слева"
+gradient_to = "Справа"
+gradient_apply = "Применить градиент"
+underlay = "Полоса маркера"
+underlay_on = "Рисовать полосу под линиями"
+bold = "Полужирный"
+font = "Шрифт"
+font_default = "Шрифт документа"
+
+[design_panel.param]
+wobble = "Дрожание"
+roughness = "Шероховатость"
+grain = "Размер зерна"
+density = "Плотность"
+dryness = "Сухость"
+taper = "Сужение"
+nib_angle = "Угол пера"
+contrast = "Контраст толщины"
+
+[design_panel.status]
+changed = "Оформление изменено"
+unchanged = "Оформление не изменилось"

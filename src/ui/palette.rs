@@ -520,6 +520,7 @@ fn periodic_table_button(
     .min_size(vec2(ui.available_width(), BUTTON_HEIGHT));
     let response = ui.add(button);
     egui::Popup::menu(&response)
+        .id(periodic_table_popup())
         .align(egui::RectAlign::RIGHT_START)
         .gap(6.0)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
@@ -548,6 +549,13 @@ fn periodic_table_button(
                 }
             });
         });
+}
+
+/// The id of the periodic table that 周期表… opens, so that the Tools menu's item opens the very
+/// same one ([`Command::PeriodicTable`]): `egui::Popup::open_id` with it shows the table beside
+/// the button the next time the palette is drawn.
+pub fn periodic_table_popup() -> egui::Id {
+    egui::Id::unique("palette_periodic_table")
 }
 
 fn heading(ui: &mut egui::Ui, text: &str) {

@@ -10,7 +10,14 @@
 
 [common]
 cancel = "취소"
-coming_soon = "준비 중"
+
+[fatal]
+# The message box shown when the app cannot open its window. {app} is the app's name.
+startup = "{app}을(를) 시작할 수 없습니다."
+# Added when no graphics device could be used. Keep the API names as they are.
+graphics = "사용할 수 있는 그래픽 장치를 찾지 못했습니다. 이 앱은 Direct3D 12, Vulkan 또는 OpenGL로 그립니다. 그래픽 드라이버를 업데이트한 뒤 앱을 다시 시작하세요."
+# {error} is the technical reason (in English).
+details = "세부 정보: {error}"
 
 [language]
 # Keep the English word so the menu can be found by anyone.
@@ -45,6 +52,8 @@ assembly_redone = "집합체 편집을 다시 실행했습니다"
 nothing_to_undo = "실행 취소할 작업이 없습니다"
 nothing_to_redo = "다시 실행할 작업이 없습니다"
 nothing_to_copy = "복사할 내용이 없습니다"
+cut = "선택 영역을 잘라냈습니다"
+nothing_to_cut = "잘라낼 것을 선택하세요"
 copy_failed = "복사할 수 없습니다: {error}"
 pasted = "붙여넣었습니다"
 no_structure_on_clipboard = "클립보드에 구조가 없습니다"
@@ -105,6 +114,52 @@ version = "버전 {version}"
 license = "라이선스: {license}"
 third_party = "타사 라이선스"
 
+[update]
+# In the status bar, as the browser opens. {error} says what went wrong.
+failed = "업데이트를 자동으로 설치하지 못했습니다({error}). 릴리스 페이지를 엽니다."
+# Title of the message box when an update stopped half way and could not be undone.
+stranded_title = "업데이트가 완료되지 않음"
+
+[update.prompt]
+# The dialog at startup when there is a newer version.
+title = "업데이트 가능"
+# {version} is the new version, {current} the one running.
+message = "Open DrawChemistry {version}을(를) 사용할 수 있습니다. 현재 버전: {current}"
+# A link to the release's page on GitHub.
+release_notes = "릴리스 노트"
+# The question when Yes installs the update.
+install = "지금 다운로드하여 설치할까요? 완료되면 앱이 다시 시작됩니다."
+# The question when this copy cannot update itself.
+open_page = "이 형태로 설치된 앱은 스스로 업데이트할 수 없습니다. 브라우저에서 릴리스 페이지를 열까요?"
+yes = "예"
+no = "아니요"
+
+[update.download]
+# The small window showing the download's progress.
+title = "업데이트 다운로드 중"
+message = "Open DrawChemistry {version} 다운로드 중"
+
+[update.ready]
+# Shown when the download finished during a parameter scan or 3D job, which quitting would end,
+# or when the user cancelled the quit that would have installed the update.
+title = "업데이트 준비 완료"
+message = "업데이트를 다운로드하고 검증했습니다. 설치하려면 앱을 다시 시작하세요."
+restart = "지금 다시 시작"
+
+[update.error]
+# {url} is a web address that is not GitHub's.
+refused = "{url}에서 다운로드하는 것을 거부했습니다"
+network = "네트워크 오류: {error}"
+# {status} is an HTTP status such as 404.
+status = "서버 응답: {status}"
+size = "다운로드한 파일의 크기가 예상과 다릅니다"
+malformed = "GitHub의 응답을 읽을 수 없습니다: {error}"
+signature = "서명이 올바르지 않습니다"
+cancelled = "취소됨"
+install = "설치할 수 없습니다: {error}"
+# {paths} lists the places the two versions of the app were left in.
+stranded = "설치를 완료하지도 되돌리지도 못했습니다. 두 버전이 모두 {paths}에 남아 있습니다. 사용할 버전을 앱의 원래 위치로 옮기세요"
+
 [ole.embed]
 load_failed = "포함된 개체를 읽을 수 없습니다: {error}"
 editing = "{app}에 포함된 개체를 편집하고 있습니다. 저장하거나 탭을 닫으면 {app} 문서가 업데이트됩니다"
@@ -147,6 +202,7 @@ quit = "끝내기"
 title = "편집"
 undo = "실행 취소"
 redo = "다시 실행"
+cut = "잘라내기"
 copy = "복사"
 paste = "붙여넣기"
 
@@ -154,6 +210,9 @@ paste = "붙여넣기"
 title = "보기"
 fit = "창에 맞추기"
 right_panel = "오른쪽 패널"
+ui_larger = "UI 크게"
+ui_smaller = "UI 작게"
+ui_reset = "UI 100%로"
 
 [menu.structure]
 title = "구조"
@@ -199,6 +258,8 @@ manage_fragments = "조각 관리"
 [menu.help]
 title = "도움말"
 about = "정보"
+# A checkbox: whether the app looks for a newer version each time it starts.
+check_updates = "시작할 때 업데이트 확인"
 
 [toolbar]
 new = "새로 만들기"
@@ -210,6 +271,7 @@ fit = "창에 맞추기"
 cleanup = "정리"
 stop_cleanup = "정리 중지"
 fit_model_tip = "모델 전체가 보이도록 맞춤"
+fit_drawing_tip = "그림 전체가 창에 보이도록 맞춤"
 style_tip = "표시 스타일"
 save_image = "이미지 저장"
 
@@ -319,6 +381,7 @@ saved_without_running_conformers = ". 진행 중인 형태 탐색은 파일에 �
 saved_without_running_scan = ". 진행 중인 매개변수 스캔은 파일에 저장되지 않았습니다. 끝나면 다시 저장하세요"
 unread_conformers = ". 파일의 형태 탐색 결과를 읽을 수 없어 제외했습니다 ({detail})"
 unread_scan = ". 파일의 매개변수 스캔 결과를 읽을 수 없어 제외했습니다 ({detail})"
+unread_unknown_parts = ". 더 새로운 버전의 앱이 추가한 파일의 데이터 {n}개는 개수나 크기가 한도를 넘어 제외했습니다. 저장해도 유지되지 않습니다"
 conformers_mismatch = "형태가 탐색한 구조와 일치하지 않습니다"
 scan_mismatch = "스캔의 점이나 매개변수가 스캔한 대상과 일치하지 않습니다"
 
@@ -335,6 +398,8 @@ list_last_separator = ", "
 sentence_separator = ". "
 kept = "숨겨진 개체 {n}개는 저장할 때 유지됩니다"
 turned_3d = "3D로 회전된 구조는 3D 회전 도구로 계속 회전할 수 있습니다"
+extended_changed = ". 이 그림은 여기서 저장한 뒤 Open DrawChemistry 밖(예: ChemDraw)에서 변경되었으므로 함께 저장된 추가 데이터(원자 ID, 글꼴, 투명도)는 사용하지 않았습니다"
+extended_unreadable = ". Open DrawChemistry가 그림과 함께 저장한 추가 데이터(원자 ID, 글꼴, 투명도)를 읽을 수 없어(더 새로운 버전에서 저장했을 수 있음) 사용하지 않았습니다"
 
 [smiles.row]
 computing = "계산 중…"
@@ -384,6 +449,7 @@ select_hint = "구조를 선택하면 분석합니다"
 
 [properties.title]
 analysis = "분석"
+structure_2d = "2D 구조"
 edit_3d = "3D 편집"
 assembly = "집합체"
 
@@ -396,6 +462,7 @@ copied_for_office = "복사했습니다(Word와 PowerPoint에는 ChemDraw 개체
 copied = "복사했습니다"
 copied_3d_for_office = "3D 뷰를 복사했습니다 (Word, PowerPoint, Excel에 투명 배경 개체로 붙여넣어지며, 더블클릭하면 여기서 다시 편집할 수 있습니다)"
 copied_3d_image = "3D 뷰를 이미지로 복사했습니다"
+copied_assembly_image = "집합체 뷰를 이미지로 복사했습니다"
 
 [ole.paste]
 cdx_unreadable = "클립보드의 ChemDraw 데이터를 읽을 수 없습니다"
@@ -411,6 +478,16 @@ verb_edit = "편집(&E)"
 verb_open = "열기(&O)"
 user_type_3d = "Open DrawChemistry 3D 모델"
 user_type_3d_short = "3D 모델"
+
+[ole.register]
+registered = "OLE 서버를 등록했습니다: {keys}"
+treat_as = "이제 Office 문서의 ChemDraw 개체가 이 앱에서 열립니다"
+chemdraw_kept = "ChemDraw가 설치되어 있으므로 ChemDraw 설정은 변경하지 않았습니다"
+removed_stale_treat_as = "ChemDraw 개체를 이 앱에서 열던 이전 설정을 취소했습니다"
+register_failed = "OLE 서버를 등록할 수 없습니다: {error}"
+unregistered = "OLE 서버 등록을 해제했습니다"
+unregistered_others = "다른 사용자 {n}명의 등록도 해제했습니다"
+unregister_failed = "OLE 서버 등록을 해제할 수 없습니다: {error}"
 
 [periodic_table]
 # Keep the line breaks.
@@ -622,10 +699,10 @@ set_symbol = "설정"
 
 [three_d.view]
 working = "처리 중…"
-title = "3D 편집"
 section_display = "표시"
 section_model = "모델"
 section_edit = "편집"
+tab_needs_model = "먼저 3D 모델을 생성하세요"
 style_ball_and_stick = "볼 앤 스틱"
 style_spheres = "구"
 style_wireframe = "와이어프레임"
@@ -634,6 +711,8 @@ outline_tip = "원자 윤곽선(모든 외관에서). 외관마다 설정을 따
 outline_wireframe_tip = "와이어프레임은 원자를 그리지 않으므로 윤곽선이 없습니다"
 atom_numbers = "원자 번호"
 atom_numbers_tip = "모든 원자에 번호 표시"
+show_clashes = "원자 충돌"
+show_clashes_tip = "너무 가까운 원자를 빨간색으로 표시하고 점선으로 이어 거리를 보여 줍니다"
 background = "배경"
 background_tip = "이 보기의 배경색, 모든 외관에서 (화면에만 적용: 저장하거나 복사한 이미지는 투명 배경을 유지합니다)"
 background_look = "외관 기본값"
@@ -648,7 +727,19 @@ busy_optimizing = "최적화 중에는 편집할 수 없습니다"
 hbond_hint = "수소 결합을 클릭하면 D, H, A를 선택합니다(각도 표시)"
 undo_tip = "실행 취소: {label} (Ctrl+Z)"
 redo_tip = "다시 실행: {label} (Ctrl+Y)"
-pick_hint = "원자를 클릭해 선택(최대 4개) · 결합을 클릭해 양 끝 선택 · 원자를 오른쪽 클릭해 고정"
+pick_hint = "원자를 클릭해 선택(최대 4개) · 결합을 클릭해 양 끝 선택 · 원자를 오른쪽 클릭해 고정 · Ctrl+클릭 또는 Ctrl+드래그로 삭제할 원자 선택"
+# Shown when the 3D model has several molecules (not bonded to each other).
+move_hint = "Shift+드래그로 분자 이동 · Alt+드래그로 회전"
+# Shown when a drag tries to move the molecule that holds the fixed atom.
+molecule_fixed = "고정한 원자가 있는 분자는 움직이지 않습니다. 원자를 오른쪽 클릭하면 고정이 해제됩니다"
+# Label of the row for deleting atoms: {n} atoms would be deleted.
+marked = "삭제할 원자 {n}개"
+# Small button: extend the atoms to delete to the whole molecules they belong to.
+select_molecule = "분자 전체"
+select_molecule_tip = "이 원자들이 속한 분자의 모든 원자를 선택합니다"
+# Small button: delete the atoms selected in the 3D model.
+delete = "삭제"
+delete_tip = "이 원자들과 거기에 붙은 수소를 삭제합니다. 끊어진 결합에는 수소를 붙입니다 (Delete)"
 selection = "선택"
 clear = "해제"
 anchor_tip = "편집 시 이 원자가 없는 쪽이 움직입니다"
@@ -698,6 +789,14 @@ torsion_term_status = "현재 φ {now}° · E {energy} kcal/mol"
 no_clashes = "원자 충돌 없음"
 clashes = "원자 충돌 {n}건(가장 가까운 {a}···{b} {distance} Å) — 구조 최적화로 해소할 수 있습니다"
 force_field = "역장"
+# The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
+solvent = "용매"
+solvent_tip = "용매의 유전 상수 ε로 전하를 차폐합니다(MMFF 전용). 연속체에 의한 차폐만 적용하며 공동이나 용매화 에너지 항은 포함하지 않습니다"
+# Check box: the dielectric grows with the distance between the charges (ε·r).
+distance_dependent = "거리 의존 (ε·r)"
+distance_dependent_tip = "일정한 ε 대신 거리 의존 유전율 ε·r을 사용하여 멀리 떨어진 전하일수록 더 많이 차폐합니다"
+# Shown on the greyed-out solvent controls while UFF is chosen.
+solvent_uff_hint = "UFF에는 정전기 항이 없으므로 용매가 영향을 주지 않습니다. MMFF94 또는 MMFF94s를 선택하세요"
 regenerate = "2D에서 다시 생성"
 regenerate_tip = "2D 구조로부터 3D 모델을 다시 만듭니다"
 optimize = "구조 최적화"
@@ -748,6 +847,23 @@ sketch_stipple = "점묘(제도펜)"
 sketch_crosshatch = "크로스해칭(잉크)"
 sketch_marker = "마커"
 
+[three_d.solvent]
+vacuum = "진공"
+hexane = "헥세인"
+toluene = "톨루엔"
+diethyl_ether = "다이에틸 에터"
+chloroform = "클로로폼"
+ethyl_acetate = "아세트산 에틸"
+thf = "THF"
+dichloromethane = "다이클로로메테인"
+acetone = "아세톤"
+ethanol = "에탄올"
+methanol = "메탄올"
+acetonitrile = "아세토나이트릴"
+dmf = "DMF"
+dmso = "DMSO"
+water = "물"
+
 [three_d.edit]
 constraint_fix = "고정"
 constraint_distance = "거리"
@@ -758,12 +874,21 @@ undo_distance = "거리 변경"
 undo_bond_angle = "결합각 변경"
 undo_dihedral = "이면각 변경"
 undo_rotate = "결합 회전"
+undo_delete = "원자 삭제"
+undo_move_molecule = "분자 이동"
 value_set = "설정했습니다"
 rotated = "{degrees}° 회전했습니다"
 distance_fixed = "결합을 회전해도 이 거리는 바뀌지 않습니다"
 distance_already = "이미 {distance} Å입니다"
 distance_unreachable = "도달하지 못했습니다: {achieved} Å (결합 회전으로 가능한 범위: {near}–{far} Å)"
 distance_set = "{distance} Å로 설정했습니다"
+# Status after dragging one molecule of the 3D model to another place.
+molecule_moved = "분자를 옮겼습니다"
+# Status after deleting atoms from the 3D model.
+deleted = "원자 {n}개를 삭제했습니다"
+# {text} is the previous status message; {n} hydrogens were added.
+capped = "{text} (끊어진 결합에 수소 {n}개를 추가했습니다)"
+delete_all = "모델의 원자를 모두 삭제할 수는 없습니다"
 clash_note = "{text} (원자 충돌 {n}건: {a}···{b} {distance} Å)"
 
 [three_d.interactions]
@@ -771,7 +896,7 @@ stack_parallel = "평행"
 stack_t_shaped = "T자형"
 
 [three_d.push]
-section = "외력"
+tab = "외력"
 dryer = "드라이어"
 dryer_tip = "선택한 원자를 화면 위의 방향으로 불어 보냅니다(모든 원자가 같은 가속도). 분자의 나머지가 자리를 지키므로 구조가 그 방향으로 치우칩니다"
 spin = "스핀"
@@ -846,7 +971,6 @@ not_shown = "먼저 3D 뷰를 표시하세요"
 no_gpu = "사용할 수 있는 GPU 렌더러가 없습니다"
 
 [assembly.view]
-title = "집합체"
 no_document = "열린 문서가 없습니다"
 tab_build = "구성"
 tab_display = "표시"
@@ -1077,6 +1201,7 @@ rotation_tip = "무게중심을 중심으로 x, y, z 축 순서로 회전(외재
 added = "‘{name}’을(를) 분자 {molecule}(으)로 배치했습니다"
 duplicated = "분자 {source}을(를) 복제해 분자 {molecule}(으)로 배치했습니다"
 removed = "분자 {molecule}을(를) 삭제했습니다"
+removed_many = "분자 {n}개를 삭제했습니다"
 detached = "분자 {source}을(를) 수동 배치로 바꿨습니다(분자 {molecule}). Alt/Shift+드래그나 입력란으로 움직일 수 있습니다"
 restored = "단계에서 뺀 분자를 되돌렸습니다"
 
@@ -1189,6 +1314,7 @@ slice_at_minimum = "슬라이스를 최저점으로"
 slice_at_minimum_tip = "모든 슬라이스를 최저점의 값으로 옮깁니다"
 projected = "{axes}에 대해 최소"
 force_field = "역장"
+solvent = "용매"
 summary = "계산점 {total}개 · 원자 {atoms}개 · 각 점에서 최적화 없이 단일점 에너지 계산({unit})"
 crystal_note = "결정은 주기 경계 조건 없이 계산합니다(역장이 주기계를 지원하지 않으므로, 만들어진 유한한 슈퍼셀의 에너지입니다)"
 same_axes = "두 축이 같은 매개변수입니다"
@@ -1348,6 +1474,18 @@ shadow_opacity = "불투명도"
 shadow_offset_x = "오프셋 X"
 shadow_offset_y = "오프셋 Y"
 shadow_blur = "흐림"
+# Submenu: ready-made looks (line style, width, colours, label font) for slides and graphical abstracts.
+design = "디자인"
+# What a design applies to, shown at the top of the design submenu.
+design_scope_all = "모든 구조 (선택된 것이 없음)"
+design_scope_selection = "선택 영역의 구조"
+design_hint = "선, 색, 레이블 글꼴을 한 번에 설정합니다 (나중에 그린 원자는 기본 모양입니다)"
+# Submenu of Design: how the lines are drawn, alone.
+line_style = "선 스타일"
+line_style_hint = "선을 그리는 방식만 바꿉니다 (색과 굵기는 그대로)"
+# Submenu of Design: the colours, alone.
+color_style = "색 구성"
+color_style_hint = "선과 레이블의 색만 바꿉니다 (선을 그리는 방식은 그대로)"
 shadow_length_tip = "그리기 단위: 결합 하나가 1.5"
 eyedropper = "스포이트"
 eyedropper_tip = "그림에서 색을 가져옵니다"
@@ -1388,6 +1526,11 @@ no_texts = "색을 바꿀 원자 레이블이나 텍스트를 선택하세요"
 shadow_set = "그림자를 설정했습니다"
 shadow_removed = "그림자를 없앴습니다"
 shadow_unchanged = "그림자가 바뀌지 않았습니다"
+design_applied = "디자인을 적용했습니다"
+design_unchanged = "구조에 이미 이 디자인이 적용되어 있습니다"
+line_style_applied = "선 스타일을 적용했습니다"
+color_style_applied = "색 구성을 적용했습니다"
+style_unchanged = "구조에 이미 이 스타일이 적용되어 있습니다"
 
 [conformer.method]
 etkdg = "ETKDG 임베딩"
@@ -1407,6 +1550,7 @@ rmsd_tip = "무거운 원자의 중첩 RMSD가 이 값 이하인 형태는 같�
 energy_window = "에너지 창"
 energy_window_tip = "최저 에너지보다 이 범위 안에 있는 형태만 남깁니다 (0: 모두)"
 force_field = "역장"
+solvent = "용매"
 seed = "난수 시드"
 seed_tip = "같은 시드는 같은 탐색 결과를 줍니다"
 no_model = "먼저 3D 모델을 생성하세요"
@@ -1470,3 +1614,50 @@ running = "3D 모델 계산이 끝날 때까지 기다려 주세요"
 not_from_drawing = "이 3D 모델은 그림에서 생성되지 않았습니다(또는 원자가 삭제됨). 먼저 그림에서 생성하세요"
 stale = "3D 모델 생성 후 그림이 변경되었습니다. 먼저 다시 생성하세요"
 done = "3D 형태(원자 {atoms}개)를 원래 구조 옆에 새 구조로 추가했습니다. 3D 회전 도구로 계속 회전할 수 있습니다"
+
+# The Design tab of the right panel: every setting of a design, for the structures the
+# selection touches.
+[design_panel]
+title = "디자인"
+presets = "프리셋"
+presets_hint = "프리셋을 고른 뒤 아래에서 세부 조정할 수 있습니다"
+# Shown when there is no structure to set (an empty drawing, or only texts or arrows selected).
+nothing = "구조를 그리거나 구조의 원자나 결합을 선택하세요"
+line = "선"
+colors = "색"
+shadow = "그림자와 글로우"
+labels = "레이블"
+# Above the values the line style {style} is tuned by.
+tuning = "{style} 조정"
+# The random variation shown, counted from 1.
+variation = "변형 {n}"
+reroll = "다른 변형"
+reroll_tip = "같은 스타일을 다른 난수로 다시 그립니다"
+reset = "값 초기화"
+ink = "선 색"
+# The color of the labels of the element {element} (N, O, …).
+label_color = "{element} 레이블 색"
+gradient = "그라데이션"
+gradient_hint = "선과 레이블을 왼쪽에서 오른쪽으로 그라데이션으로 칠합니다"
+gradient_from = "왼쪽"
+gradient_to = "오른쪽"
+gradient_apply = "그라데이션 적용"
+underlay = "마커 띠"
+underlay_on = "선 아래에 띠 그리기"
+bold = "굵게"
+font = "글꼴"
+font_default = "문서 글꼴"
+
+[design_panel.param]
+wobble = "흔들림"
+roughness = "가장자리 거칠기"
+grain = "입자 크기"
+density = "밀도"
+dryness = "갈필"
+taper = "끝 가늘기"
+nib_angle = "펜촉 각도"
+contrast = "굵기 대비"
+
+[design_panel.status]
+changed = "디자인을 바꿨습니다"
+unchanged = "디자인이 바뀌지 않았습니다"

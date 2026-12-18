@@ -7,7 +7,14 @@
 
 [common]
 cancel = "取消"
-coming_soon = "即将推出"
+
+[fatal]
+# The message box shown when the app cannot open its window. {app} is the app's name.
+startup = "{app} 无法启动。"
+# Added when no graphics device could be used. Keep the API names as they are.
+graphics = "找不到可用的图形设备。本应用使用 Direct3D 12、Vulkan 或 OpenGL 绘图：请更新显卡驱动程序，然后重新启动应用。"
+# {error} is the technical reason (in English).
+details = "详细信息：{error}"
 
 [language]
 # Keep the English word so the menu can be found by anyone.
@@ -42,6 +49,8 @@ assembly_redone = "已重做组装体的编辑"
 nothing_to_undo = "没有可撤销的操作"
 nothing_to_redo = "没有可重做的操作"
 nothing_to_copy = "没有可复制的内容"
+cut = "已剪切所选内容"
+nothing_to_cut = "请选择要剪切的内容"
 copy_failed = "无法复制：{error}"
 pasted = "已粘贴"
 no_structure_on_clipboard = "剪贴板上没有结构"
@@ -102,6 +111,52 @@ version = "版本 {version}"
 license = "许可证：{license}"
 third_party = "第三方许可证"
 
+[update]
+# In the status bar, as the browser opens. {error} says what went wrong.
+failed = "无法自动安装更新（{error}）。正在打开发布页面。"
+# Title of the message box when an update stopped half way and could not be undone.
+stranded_title = "更新未完成"
+
+[update.prompt]
+# The dialog at startup when there is a newer version.
+title = "有可用更新"
+# {version} is the new version, {current} the one running.
+message = "Open DrawChemistry {version} 已发布。当前版本为 {current}。"
+# A link to the release's page on GitHub.
+release_notes = "发行说明"
+# The question when Yes installs the update.
+install = "现在下载并安装吗？完成后应用将重新启动。"
+# The question when this copy cannot update itself.
+open_page = "此安装形式的应用无法自行更新。要在浏览器中打开发布页面吗？"
+yes = "是"
+no = "否"
+
+[update.download]
+# The small window showing the download's progress.
+title = "正在下载更新"
+message = "正在下载 Open DrawChemistry {version}"
+
+[update.ready]
+# Shown when the download finished during a parameter scan or 3D job, which quitting would end,
+# or when the user cancelled the quit that would have installed the update.
+title = "更新已就绪"
+message = "更新已下载并通过验证。重新启动应用即可安装。"
+restart = "立即重新启动"
+
+[update.error]
+# {url} is a web address that is not GitHub's.
+refused = "已拒绝从 {url} 下载"
+network = "网络错误：{error}"
+# {status} is an HTTP status such as 404.
+status = "服务器返回 {status}"
+size = "下载的文件大小与预期不符"
+malformed = "无法读取 GitHub 的响应：{error}"
+signature = "签名无效"
+cancelled = "已取消"
+install = "无法安装：{error}"
+# {paths} lists the places the two versions of the app were left in.
+stranded = "安装既无法完成也无法撤销；两个版本都保留在 {paths}：请将要使用的版本移回应用原来的位置"
+
 [ole.embed]
 load_failed = "无法读取嵌入对象：{error}"
 editing = "正在编辑嵌入 {app} 中的对象。保存或关闭标签页即可更新 {app} 文档"
@@ -144,6 +199,7 @@ quit = "退出"
 title = "编辑"
 undo = "撤销"
 redo = "重做"
+cut = "剪切"
 copy = "复制"
 paste = "粘贴"
 
@@ -151,6 +207,9 @@ paste = "粘贴"
 title = "视图"
 fit = "适合窗口"
 right_panel = "右侧面板"
+ui_larger = "放大界面"
+ui_smaller = "缩小界面"
+ui_reset = "界面 100%"
 
 [menu.structure]
 title = "结构"
@@ -196,6 +255,8 @@ manage_fragments = "管理片段"
 [menu.help]
 title = "帮助"
 about = "关于"
+# A checkbox: whether the app looks for a newer version each time it starts.
+check_updates = "启动时检查更新"
 
 [toolbar]
 new = "新建"
@@ -207,6 +268,7 @@ fit = "适合窗口"
 cleanup = "整理"
 stop_cleanup = "停止整理"
 fit_model_tip = "缩放以显示整个模型"
+fit_drawing_tip = "缩放以在窗口中显示整个图"
 style_tip = "显示样式"
 save_image = "保存图像"
 
@@ -316,6 +378,7 @@ saved_without_running_conformers = "。正在进行的构象搜索未保存到�
 saved_without_running_scan = "。正在进行的参数扫描未保存到文件中：完成后请再次保存"
 unread_conformers = "。文件中的构象搜索结果无法读取，已略去（{detail}）"
 unread_scan = "。文件中的参数扫描结果无法读取，已略去（{detail}）"
+unread_unknown_parts = "。文件中由更新版本的应用添加的 {n} 个部分因数量或大小超出上限已略去，保存时不会保留"
 conformers_mismatch = "构象与所搜索的结构不一致"
 scan_mismatch = "扫描的点或参数与扫描对象不一致"
 
@@ -332,6 +395,8 @@ list_last_separator = "和"
 sentence_separator = "。"
 kept = "保存时将保留 {n} 个隐藏对象"
 turned_3d = "3D 旋转过的结构可用 3D 旋转工具继续旋转"
+extended_changed = "。此图在此保存后已在 Open DrawChemistry 之外（例如 ChemDraw）被修改，因此未使用随图保存的附加数据（原子 ID、字体、透明度）"
+extended_unreadable = "。无法读取 Open DrawChemistry 随图保存的附加数据（原子 ID、字体、透明度）（可能由更新版本写入），因此未使用"
 
 [smiles.row]
 computing = "计算中…"
@@ -381,6 +446,7 @@ select_hint = "选择结构后进行分析"
 
 [properties.title]
 analysis = "分析"
+structure_2d = "2D 结构"
 edit_3d = "3D 编辑"
 assembly = "组装体"
 
@@ -393,6 +459,7 @@ copied_for_office = "已复制（粘贴到 Word 和 PowerPoint 中为 ChemDraw �
 copied = "已复制"
 copied_3d_for_office = "已复制 3D 视图（可作为透明背景的对象粘贴到 Word、PowerPoint 和 Excel 中，双击即可在此重新编辑）"
 copied_3d_image = "已将 3D 视图复制为图像"
+copied_assembly_image = "已将组装体视图复制为图像"
 
 [ole.paste]
 cdx_unreadable = "无法读取剪贴板上的 ChemDraw 数据"
@@ -408,6 +475,16 @@ verb_edit = "编辑(&E)"
 verb_open = "打开(&O)"
 user_type_3d = "Open DrawChemistry 3D 模型"
 user_type_3d_short = "3D 模型"
+
+[ole.register]
+registered = "已注册 OLE 服务器：{keys}"
+treat_as = "Office 文档中的 ChemDraw 对象现在会在本应用中打开"
+chemdraw_kept = "已安装 ChemDraw，因此未更改其设置"
+removed_stale_treat_as = "已撤销之前让本应用打开 ChemDraw 对象的设置"
+register_failed = "无法注册 OLE 服务器：{error}"
+unregistered = "已取消注册 OLE 服务器"
+unregistered_others = "也已为其他 {n} 位用户取消注册"
+unregister_failed = "无法取消注册 OLE 服务器：{error}"
 
 [periodic_table]
 # Keep the line breaks.
@@ -619,10 +696,10 @@ set_symbol = "设置"
 
 [three_d.view]
 working = "处理中…"
-title = "3D 编辑"
 section_display = "显示"
 section_model = "模型"
 section_edit = "编辑"
+tab_needs_model = "请先生成 3D 模型"
 style_ball_and_stick = "球棍"
 style_spheres = "球"
 style_wireframe = "线框"
@@ -631,6 +708,8 @@ outline_tip = "原子的轮廓线（任何外观均可）。每种外观分别�
 outline_wireframe_tip = "线框不绘制原子，因此没有轮廓线"
 atom_numbers = "原子编号"
 atom_numbers_tip = "在每个原子上显示编号"
+show_clashes = "原子碰撞"
+show_clashes_tip = "以红色标出距离过近的原子，并用虚线连接、标注距离"
 background = "背景"
 background_tip = "此视图的背景色（任何外观均可；仅屏幕显示：保存和复制的图像仍为透明背景）"
 background_look = "外观默认"
@@ -645,7 +724,19 @@ busy_optimizing = "优化期间无法编辑"
 hbond_hint = "点击氢键可选中 D、H、A（显示角度）"
 undo_tip = "撤销：{label}（Ctrl+Z）"
 redo_tip = "重做：{label}（Ctrl+Y）"
-pick_hint = "点击原子以选中（最多 4 个）· 点击键选中两端 · 右击原子将其固定"
+pick_hint = "点击原子以选中（最多 4 个）· 点击键选中两端 · 右击原子将其固定 · Ctrl+点击或 Ctrl+拖动选中要删除的原子"
+# Shown when the 3D model has several molecules (not bonded to each other).
+move_hint = "Shift+拖动分子可移动 · Alt+拖动可旋转"
+# Shown when a drag tries to move the molecule that holds the fixed atom.
+molecule_fixed = "含有固定原子的分子保持不动；右击该原子可解除固定"
+# Label of the row for deleting atoms: {n} atoms would be deleted.
+marked = "待删除：{n} 个原子"
+# Small button: extend the atoms to delete to the whole molecules they belong to.
+select_molecule = "整个分子"
+select_molecule_tip = "选中这些原子所属分子的全部原子"
+# Small button: delete the atoms selected in the 3D model.
+delete = "删除"
+delete_tip = "删除这些原子及其上的氢；被切断的键会补上氢（Delete）"
 selection = "选中"
 clear = "清除"
 anchor_tip = "编辑时移动不含此原子的一侧"
@@ -695,6 +786,14 @@ torsion_term_status = "当前 φ {now}° · E {energy} kcal/mol"
 no_clashes = "没有原子碰撞"
 clashes = "{n} 处原子碰撞（最近 {a}···{b} {distance} Å）— 结构优化可以消除"
 force_field = "力场"
+# The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
+solvent = "溶剂"
+solvent_tip = "用溶剂的介电常数 ε 屏蔽电荷（仅限 MMFF）：仅为连续介质的屏蔽，不含空穴项和溶剂化能项"
+# Check box: the dielectric grows with the distance between the charges (ε·r).
+distance_dependent = "距离依赖（ε·r）"
+distance_dependent_tip = "用距离依赖的介电常数 ε·r 代替恒定的 ε，使相距越远的电荷屏蔽越强"
+# Shown on the greyed-out solvent controls while UFF is chosen.
+solvent_uff_hint = "UFF 没有静电项，因此溶剂不起作用；请选择 MMFF94 或 MMFF94s"
 regenerate = "从 2D 重新生成"
 regenerate_tip = "从 2D 结构重新构建 3D 模型"
 optimize = "结构优化"
@@ -745,6 +844,23 @@ sketch_stipple = "点描（针管笔）"
 sketch_crosshatch = "交叉排线（墨水）"
 sketch_marker = "马克笔"
 
+[three_d.solvent]
+vacuum = "真空"
+hexane = "己烷"
+toluene = "甲苯"
+diethyl_ether = "乙醚"
+chloroform = "氯仿"
+ethyl_acetate = "乙酸乙酯"
+thf = "THF"
+dichloromethane = "二氯甲烷"
+acetone = "丙酮"
+ethanol = "乙醇"
+methanol = "甲醇"
+acetonitrile = "乙腈"
+dmf = "DMF"
+dmso = "DMSO"
+water = "水"
+
 [three_d.edit]
 constraint_fix = "固定"
 constraint_distance = "距离"
@@ -755,12 +871,21 @@ undo_distance = "更改距离"
 undo_bond_angle = "更改键角"
 undo_dihedral = "更改二面角"
 undo_rotate = "旋转键"
+undo_delete = "删除原子"
+undo_move_molecule = "移动分子"
 value_set = "已设置"
 rotated = "已旋转 {degrees}°"
 distance_fixed = "旋转键不会改变此距离"
 distance_already = "已是 {distance} Å"
 distance_unreachable = "无法达到：{achieved} Å（旋转键可达范围：{near}–{far} Å）"
 distance_set = "已设为 {distance} Å"
+# Status after dragging one molecule of the 3D model to another place.
+molecule_moved = "已移动分子"
+# Status after deleting atoms from the 3D model.
+deleted = "已删除 {n} 个原子"
+# {text} is the previous status message; {n} hydrogens were added.
+capped = "{text}（在切断的键上补了 {n} 个氢）"
+delete_all = "不能删除模型中的所有原子"
 clash_note = "{text}（{n} 处原子碰撞：{a}···{b} {distance} Å）"
 
 [three_d.interactions]
@@ -768,7 +893,7 @@ stack_parallel = "平行"
 stack_t_shaped = "T 形"
 
 [three_d.push]
-section = "外力"
+tab = "外力"
 dryer = "吹风"
 dryer_tip = "沿屏幕上的方向吹动所选原子（每个原子加速度相同）：分子其余部分保持不动，结构随之偏向该方向"
 spin = "旋转"
@@ -843,7 +968,6 @@ not_shown = "请先显示 3D 视图"
 no_gpu = "没有可用的 GPU 渲染器"
 
 [assembly.view]
-title = "组装体"
 no_document = "没有打开的文档"
 tab_build = "构建"
 tab_display = "显示"
@@ -1074,6 +1198,7 @@ rotation_tip = "绕质心旋转，依次绕 x、y、z 轴（外旋 XYZ 欧拉角
 added = "已将“{name}”放置为分子 {molecule}"
 duplicated = "已将分子 {source} 复制为分子 {molecule}"
 removed = "已删除分子 {molecule}"
+removed_many = "已删除 {n} 个分子"
 detached = "分子 {source} 已改为手动放置（分子 {molecule}）。可用 Alt/Shift+拖动或输入框移动"
 restored = "已放回从步骤中移出的分子"
 
@@ -1186,6 +1311,7 @@ slice_at_minimum = "切片移至最低点"
 slice_at_minimum_tip = "将所有切片移到最低点的取值"
 projected = "对 {axes} 取最小"
 force_field = "力场"
+solvent = "溶剂"
 summary = "计算点：{total} · 原子：{atoms} · 各点单点能，不优化（{unit}）"
 crystal_note = "晶体在无周期性边界条件下计算（力场不支持周期体系，因此得到的是所构建的有限超胞的能量）"
 same_axes = "有两个轴是同一参数"
@@ -1345,6 +1471,18 @@ shadow_opacity = "不透明度"
 shadow_offset_x = "偏移 X"
 shadow_offset_y = "偏移 Y"
 shadow_blur = "模糊"
+# Submenu: ready-made looks (line style, width, colours, label font) for slides and graphical abstracts.
+design = "设计"
+# What a design applies to, shown at the top of the design submenu.
+design_scope_all = "所有结构（未选择任何内容）"
+design_scope_selection = "所选内容中的结构"
+design_hint = "一次性设置线条、颜色和标签字体（之后绘制的原子仍为默认样式）"
+# Submenu of Design: how the lines are drawn, alone.
+line_style = "线条样式"
+line_style_hint = "仅更改线条的画法（颜色和粗细保持不变）"
+# Submenu of Design: the colours, alone.
+color_style = "配色"
+color_style_hint = "仅更改线条和标签的颜色（线条画法保持不变）"
 shadow_length_tip = "绘图单位：一根键为 1.5"
 eyedropper = "吸管"
 eyedropper_tip = "从图中吸取颜色"
@@ -1385,6 +1523,11 @@ no_texts = "请选择要更改颜色的原子标签或文本"
 shadow_set = "已设置阴影"
 shadow_removed = "已移除阴影"
 shadow_unchanged = "阴影未改变"
+design_applied = "已应用设计"
+design_unchanged = "这些结构已是此设计"
+line_style_applied = "已应用线条样式"
+color_style_applied = "已应用配色"
+style_unchanged = "这些结构已是此样式"
 
 [conformer.method]
 etkdg = "ETKDG 嵌入"
@@ -1404,6 +1547,7 @@ rmsd_tip = "重原子叠合 RMSD 在此值以内的构象视为同一个"
 energy_window = "能量窗口"
 energy_window_tip = "只保留比最低能量高不超过此值的构象（0：全部保留）"
 force_field = "力场"
+solvent = "溶剂"
 seed = "随机种子"
 seed_tip = "相同的种子得到相同的搜索结果"
 no_model = "请先生成 3D 模型"
@@ -1467,3 +1611,50 @@ running = "请等待 3D 模型计算完成"
 not_from_drawing = "该 3D 模型不是由此结构图生成的（或已删除原子）：请先由结构图生成"
 stale = "生成 3D 模型后结构图已更改：请先重新生成"
 done = "已将 3D 构象（{atoms} 个原子）作为新结构添加到原结构旁边；可用 3D 旋转工具继续旋转"
+
+# The Design tab of the right panel: every setting of a design, for the structures the
+# selection touches.
+[design_panel]
+title = "设计"
+presets = "预设"
+presets_hint = "先选择预设，再在下方细调"
+# Shown when there is no structure to set (an empty drawing, or only texts or arrows selected).
+nothing = "请绘制结构，或选择某个结构的原子或键"
+line = "线条"
+colors = "颜色"
+shadow = "阴影与发光"
+labels = "标签"
+# Above the values the line style {style} is tuned by.
+tuning = "{style} 调整"
+# The random variation shown, counted from 1.
+variation = "变体 {n}"
+reroll = "换一个变体"
+reroll_tip = "用其他随机数重新绘制相同样式"
+reset = "重置数值"
+ink = "线条颜色"
+# The color of the labels of the element {element} (N, O, …).
+label_color = "{element} 标签颜色"
+gradient = "渐变"
+gradient_hint = "让线条和标签从左到右渐变着色"
+gradient_from = "左"
+gradient_to = "右"
+gradient_apply = "应用渐变"
+underlay = "马克笔色带"
+underlay_on = "在线条下方绘制色带"
+bold = "粗体"
+font = "字体"
+font_default = "文档字体"
+
+[design_panel.param]
+wobble = "抖动"
+roughness = "边缘粗糙度"
+grain = "颗粒大小"
+density = "密度"
+dryness = "飞白"
+taper = "笔锋"
+nib_angle = "笔尖角度"
+contrast = "粗细对比"
+
+[design_panel.status]
+changed = "已更改设计"
+unchanged = "设计未改变"

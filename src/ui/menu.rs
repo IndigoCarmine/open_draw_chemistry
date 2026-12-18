@@ -9,7 +9,7 @@ use super::format_bar::{self, FormatState};
 use super::icons::{self, Frame, Icon};
 use super::text_format::TextFormatBar;
 use super::viewport3d::{Style3d, ViewLook};
-use super::{Command, ViewMode};
+use super::{Command, UiZoom, ViewMode};
 use crate::i18n::Lang;
 use crate::io::Export;
 use crate::theme;
@@ -19,6 +19,8 @@ use crate::three_d::to_2d::Refusal;
 /// What the menus need to know about the app to grey out or tick their items.
 pub struct MenuState<'a> {
     pub has_document: bool,
+    /// 切り取り has something to cut: the drawing is shown with something selected.
+    pub can_cut: bool,
     pub can_undo: bool,
     pub can_redo: bool,
     /// The undo and redo buttons' tips when they should say more than 元に戻す / やり直し: in
@@ -59,12 +61,9 @@ pub struct MenuState<'a> {
     /// The 輪郭線 checkbox of the look the 3D view (or, in the assembly view, the assembly) is
     /// drawn in.
     pub outline_3d: bool,
-    /// 保存 has something to save: the document, or its assembly (see
-    /// [`MenuState::save_saves_assembly`]).
+    /// 保存 has a document to save. (In the 3D and assembly views it also offers what the view
+    /// shows as a 3D structure file.)
     pub can_save: bool,
-    /// 保存 saves only the assembly: the assembly view of a document whose file cannot hold
-    /// one (CDX/CDXML). A package's Save saves the whole document.
-    pub save_saves_assembly: bool,
     /// There is a document whose assembly can be started or shown.
     pub can_create_assembly: bool,
     /// The UI language, ticked in the language menu.
@@ -79,15 +78,6 @@ impl MenuState<'_> {
     /// The 3D model can be written into the drawing now (see [`MenuState::to_2d_refusal`]).
     pub fn can_conformation_to_2d(&self) -> bool {
         self.to_2d_refusal.is_none()
-    }
-
-    /// 保存's label: when it saves the assembly, it says so.
-    fn save_label(&self) -> &'static str {
-        if self.save_saves_assembly {
-            t!("assembly.export.save")
-        } else {
-            t!("menu.file.save")
-        }
     }
 }
 
@@ -169,7 +159,7 @@ pub fn menu_bar(
             item(
                 ui,
                 state.view,
-                state.save_label(),
+                t!("menu.file.save"),
                 "Ctrl+S",
                 state.can_save,
                 Command::Save,
@@ -239,12 +229,27 @@ pub fn menu_bar(
                 out,
             );
             ui.separator();
+            // Copy copies the view shown: in the 3D and assembly views, their picture.
+            let can_copy = if state.view.is_drawing() {
+                state.has_document
+            } else {
+                state.can_save_image
+            };
+            item(
+                ui,
+                state.view,
+                t!("menu.edit.cut"),
+                "Ctrl+X",
+                state.can_cut,
+                Command::Cut,
+                out,
+            );
             item(
                 ui,
                 state.view,
                 t!("menu.edit.copy"),
                 "Ctrl+C",
-                state.has_document,
+                can_copy,
                 Command::Copy,
                 out,
             );
@@ -284,6 +289,25 @@ pub fn menu_bar(
             {
                 out.push(Command::ToggleProperties);
                 ui.close();
+            }
+            ui.separator();
+            // The whole UI's scale (Ctrl+0 is 全体表示's, above).
+            let zoom = ui.ctx().zoom_factor();
+            for (label, shortcut, change) in [
+                (t!("menu.view.ui_larger"), "Ctrl++", UiZoom::In),
+                (t!("menu.view.ui_smaller"), "Ctrl+-", UiZoom::Out),
+                (t!("menu.view.ui_reset"), "", UiZoom::Reset),
+            ] {
+                let enabled = change.changes(zoom);
+                item(
+                    ui,
+                    state.view,
+                    label,
+                    shortcut,
+                    enabled,
+                    Command::UiZoom(change),
+                    out,
+                );
             }
             ui.separator();
             egui::widgets::global_theme_preference_buttons(ui);
@@ -521,7 +545,15 @@ pub fn menu_bar(
             }
         });
         ui.menu_button(t!("menu.tools.title"), |ui| {
-            planned(ui, &[t!("menu.tools.periodic_table")]);
+            item(
+                ui,
+                state.view,
+                t!("menu.tools.periodic_table"),
+                "",
+                state.has_document,
+                Command::PeriodicTable,
+                out,
+            );
             item(
                 ui,
                 state.view,
@@ -675,13 +707,8 @@ fn left_tools(
                 &format!("{} (Ctrl+O)", t!("toolbar.open")),
             )
             .then_some(Command::Open),
-            // When it saves the assembly, it says so.
             ToolItem::Save => {
-                let label = if state.save_saves_assembly {
-                    state.save_label()
-                } else {
-                    t!("toolbar.save")
-                };
+                let label = t!("toolbar.save");
                 tool(ui, Icon::Save, state.can_save, &format!("{label} (Ctrl+S)"))
                     .then_some(Command::Save)
             }
@@ -700,9 +727,14 @@ fn left_tools(
                 tool(ui, Icon::Redo, state.can_redo, &tip).then_some(Command::Redo)
             }
             ToolItem::Fit => {
-                // The drawing's has no tip; the views' say it frames the model.
-                let tip = (!drawing).then(|| format!("{} (Ctrl+0)", t!("toolbar.fit_model_tip")));
-                text_button(ui, t!("toolbar.fit"), state.can_fit, tip.as_deref())
+                // What it fits, with the key that does the same in every view.
+                let what = if drawing {
+                    t!("toolbar.fit_drawing_tip")
+                } else {
+                    t!("toolbar.fit_model_tip")
+                };
+                let tip = format!("{what} (Ctrl+0)");
+                text_button(ui, t!("toolbar.fit"), state.can_fit, Some(&tip))
                     .then_some(Command::FitView)
             }
             ToolItem::Cleanup => {
@@ -876,16 +908,6 @@ fn item(
     }
 }
 
-/// Greyed-out items for a feature that is not built yet.
-fn planned(ui: &mut egui::Ui, labels: &[&str]) {
-    for label in labels {
-        ui.add_enabled(
-            false,
-            egui::Button::new(*label).shortcut_text(t!("common.coming_soon")),
-        );
-    }
-}
-
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -958,6 +980,7 @@ pub(crate) mod tests {
             Command::ArrowTool(ArrowKind::Reaction),
             Command::ArrowTool(ArrowKind::Equilibrium),
             Command::TextTool,
+            Command::PeriodicTable,
             Command::CurlyTool(CurlyKind::Pair),
             Command::CurlyTool(CurlyKind::Single),
             Command::FlipCurlyArrows,
@@ -978,8 +1001,8 @@ pub(crate) mod tests {
     }
 
     /// The drawing's commands do not apply outside it; the 3D style, outline and background
-    /// only outside it. Copy copies the 3D view in the 3D view, but not the hidden drawing from the assembly
-    /// view. Files, undo, 全体表示 and the 3D menu's work in every view.
+    /// only outside it. Copy copies whatever view is shown. Files, undo, 全体表示 and the 3D
+    /// menu's work in every view.
     #[test]
     fn drawing_commands_apply_only_in_the_drawing() {
         for view in ViewMode::ALL {
@@ -1003,12 +1026,8 @@ pub(crate) mod tests {
                     "{command:?} in {view:?}"
                 );
             }
-            assert_eq!(
-                view.applies(&Command::Copy),
-                !view.is_assembly(),
-                "{view:?}"
-            );
             for shared in [
+                Command::Copy,
                 Command::FitView,
                 Command::Undo,
                 Command::Save,

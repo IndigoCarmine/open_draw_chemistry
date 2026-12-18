@@ -11,6 +11,8 @@ pub mod i18n;
 pub mod acauda;
 pub mod app;
 pub mod assembly;
+#[cfg(test)]
+mod compat_fixtures;
 pub mod conformer;
 pub mod document;
 pub mod fragments;
@@ -21,6 +23,7 @@ pub mod ole_server;
 pub mod push;
 pub mod recovery;
 pub mod scan;
+pub mod serde_compat;
 pub mod smiles;
 pub mod softcore;
 pub mod theme;

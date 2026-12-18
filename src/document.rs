@@ -1,6 +1,7 @@
 //! One open document: an editor tab and where it is saved.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use chembuider_rs::{ChemStructEditor, Config, Molecule};
 
@@ -81,11 +82,18 @@ pub struct Document {
     paste_shortcut: crate::ole::PasteShortcut,
     /// Ctrl+V was pressed on the canvas: the app pastes (see [`Document::take_paste_request`]).
     paste_requested: bool,
+    /// Ctrl+C or Ctrl+X pressed on the canvas, for the app to run as Copy or Cut.
+    clipboard_request: Option<crate::ole::Clip>,
     /// The palette's ring and chain tools, which the editor widget does not have.
     pub canvas_tools: crate::ui::canvas_tools::CanvasTools,
     /// The document's copy in the recovery folder, and whether it was brought back from
     /// there (see [`crate::recovery`]).
     pub recovery: crate::recovery::Mark,
+    /// The parts of the package the document was opened from that a later version wrote and
+    /// this one does not know: saving as a package writes them back unchanged (see
+    /// [`Package::unknown_parts`]). Shared, as they never change, so that autosave does not
+    /// copy them.
+    unknown_parts: Arc<[package::UnknownPart]>,
 }
 
 /// A part of a document that a CDX/CDXML file does not hold (see [`Document::left_out_of`]).
@@ -186,8 +194,10 @@ impl Document {
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
+            clipboard_request: None,
             canvas_tools: Default::default(),
             recovery: Default::default(),
+            unknown_parts: Default::default(),
         }
     }
 
@@ -221,8 +231,10 @@ impl Document {
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
+            clipboard_request: None,
             canvas_tools: Default::default(),
             recovery: Default::default(),
+            unknown_parts: Default::default(),
         }
     }
 
@@ -246,6 +258,7 @@ impl Document {
             .and_then(|saved| crate::conformer::Run::from_saved(saved).ok());
         doc.scan = package.scan.map(crate::scan::Run::from_saved);
         doc.saved_results = doc.finished_results();
+        doc.unknown_parts = package.unknown_parts.into();
         if let Some(view) = package.view {
             if let Some((zoom, pan)) = view.zoom_and_pan() {
                 doc.editor.zoom = zoom;
@@ -317,8 +330,15 @@ impl Document {
                 .as_ref()
                 .and_then(crate::conformer::Run::to_saved),
             scan: self.scan.as_ref().and_then(crate::scan::Run::to_saved),
+            unknown_parts: &self.unknown_parts,
         };
         (saving, running)
+    }
+
+    /// The parts a later version wrote that the document carries (see
+    /// [`Document::to_package`]), shared.
+    pub fn unknown_parts(&self) -> Arc<[package::UnknownPart]> {
+        Arc::clone(&self.unknown_parts)
     }
 
     /// The runs whose results a package saves now: the conformer search and the scan, each
@@ -399,8 +419,10 @@ impl Document {
             saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
+            clipboard_request: None,
             canvas_tools: Default::default(),
             recovery: Default::default(),
+            unknown_parts: Default::default(),
         }
     }
 
@@ -501,9 +523,10 @@ impl Document {
             fitting = true;
             self.editor.request_fit();
         }
-        // Ctrl+C goes through the app's copy (an OLE object Office embeds), not the widget's.
-        if crate::ole::take_copy_shortcut(ui.ctx()) {
-            crate::ole::copy(&self.editor, ui.ctx());
+        // Ctrl+C and Ctrl+X go through the app's Copy and Cut (an OLE object Office embeds,
+        // and a word in the status bar), not the widget's.
+        if let Some(clip) = crate::ole::take_clipboard_shortcut(ui.ctx()) {
+            self.clipboard_request = Some(clip);
         }
         // So does Ctrl+V: the app's paste also takes objects copied in Word/PowerPoint.
         if self.paste_shortcut.take(ui.ctx()) {
@@ -548,6 +571,11 @@ impl Document {
     /// [`crate::ole::paste`] (Edit > Paste), which reports to the status bar.
     pub fn take_paste_request(&mut self) -> bool {
         std::mem::take(&mut self.paste_requested)
+    }
+
+    /// The Ctrl+C or Ctrl+X pressed on the canvas this frame, if any (see [`Document::show`]).
+    pub fn take_clipboard_request(&mut self) -> Option<crate::ole::Clip> {
+        self.clipboard_request.take()
     }
 
     /// Whether the structure differs from what was last opened or saved (and, for a package,
@@ -1073,6 +1101,41 @@ pub(crate) mod tests {
 
     fn reopened(path: &Path) -> Document {
         Document::from_package(&Config::default(), path, package::load(path).unwrap())
+    }
+
+    /// A package with a part a later version wrote, opened, edited and saved again (as a
+    /// CDXML file in between, which cannot hold it): the part is still in the package, byte
+    /// for byte.
+    #[test]
+    fn a_package_saved_again_keeps_the_parts_a_later_version_wrote() {
+        let dir = temp_dir("package-unknown-parts");
+        let path = dir.join("later.odchem");
+        let mut doc = Document::new(&Config::default(), 1);
+        ethanol_and_ammonia(&mut doc);
+        doc.save_as(&path, Format::Package).unwrap();
+        // The same file with a part added, as a later version would have written it.
+        let later: &[u8] = b"{\"from\": \"a later version\"}\r\n\x00";
+        let mut writer = package::Writer::new();
+        let mut reader = package::Reader::new(std::fs::read(&path).unwrap()).unwrap();
+        for name in reader.manifest().parts.clone() {
+            writer.add(&name, reader.part(&name).unwrap().unwrap());
+        }
+        writer.add("later/extra.json", later);
+        std::fs::write(&path, writer.finish().unwrap()).unwrap();
+
+        let mut doc = reopened(&path);
+        let mol = &mut doc.editor.molecule;
+        mol.add_atom("Cl".to_owned(), [20.0, 7.5], 0);
+        doc.save_as(&dir.join("later.cdxml"), Format::Cdxml)
+            .unwrap();
+        doc.save_as(&path, Format::Package).unwrap();
+
+        let mut reader = package::Reader::new(std::fs::read(&path).unwrap()).unwrap();
+        assert_eq!(reader.part("later/extra.json").unwrap().unwrap(), later);
+        let saved = package::load(&path).unwrap();
+        assert_eq!(saved.drawing.molecule.atoms.len(), 5, "the edit is saved");
+        assert_eq!(saved.unknown_parts.len(), 1);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     /// A generated model with restraints, a fixed atom and its switches turned, saved in the

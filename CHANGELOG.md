@@ -1,0 +1,97 @@
+# Changelog
+
+What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
+their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
+
+## 0.15.0
+
+The candidate for 1.0.0: what follows is what 1.0.0 is to be, to be tried before it is
+promised.
+
+### What 1.0.0 will promise
+
+From 1.0.0 on, the files the app saves and where it keeps its settings are a promise kept
+through 1.x. 0.15.0 already works this way.
+
+- **Files saved by 1.0 open in every later 1.x**: `.odchem`, `.odasm`, and the CDX and CDXML
+  files the app writes, with the data the app keeps beside ChemDraw's. Files saved by 1.0 are
+  kept in the test suite, so a later version that could not open them fails its tests.
+- **Files saved by a later 1.x open in 1.0**, short of what 1.0 does not know:
+  - a part of an `.odchem` file that 1.0 does not know is kept as it is and written back when
+    the file is saved again;
+  - a setting, force field, solvent or other choice that 1.0 does not know reads as its default,
+    and a restraint or dihedral term of a kind 1.0 does not know is left out, instead of the
+    whole file failing to open;
+  - a shortcut a later version added is left out instead of every shortcut going back to the
+    default;
+  - a line style or other drawing choice that 1.0 does not know is drawn plainly.
+  A new kind of bond, arrow or assembly step that 1.0 cannot represent still stops the file from
+  opening rather than being read wrongly, and a file whose format has changed in a way 1.0 would
+  misread says it is from a newer version.
+- **Settings** are kept in the user's configuration folder. The keyboard shortcut file,
+  `chembuilder_config.json`, is read from there too; one in the folder the app is started from
+  is still read when the configuration folder has none.
+
+### The 2D, 3D and assembly views work alike
+
+The same gesture now means the same thing in every view (see the [keyboard and mouse
+reference](docs/KEYS.md)):
+
+- **Right or middle drag** moves the view; 2D gains the right drag (a right click still opens
+  the menu). **Shift+drag no longer pans** the 3D and assembly views.
+- **Ctrl+0 or a double-click on empty space** fits everything in the view. Ctrl+0 no longer puts
+  the UI scale back to 100%: View → Larger UI / Smaller UI / UI at 100% do that, and Ctrl+= and
+  Ctrl+- still change it.
+- **Esc** clears the selection in every view; an Esc that closes a menu or a text box closes only
+  that.
+- **Delete** removes what is selected, now in the assembly view too.
+- **Undo, Redo and Copy**, from the keys, the menu or the toolbar, act on the view shown: Copy in
+  the assembly view copies a picture of it.
+- **Shift+drag moves and Alt+drag turns what is selected**: in 2D the selection, from anywhere;
+  in 3D the molecule dragged or the one holding the selected atoms; in the assembly the selected
+  molecules.
+- **Ctrl+drag a rectangle** (⌘+drag on macOS) adds to the selection, in 2D (in every tool, from
+  anywhere) and in the assembly view (molecules; Ctrl+click adds or removes one), as in 3D.
+- **The right panel** reads the same in every view: its title, then what is going on, then tabs.
+  The 3D panel's sections are now tabs (Display, Model, Edit, Push).
+
+### New
+
+- **Updates install themselves.** Release assets are signed, and the app checks the signature
+  before it installs an update (on 0.x the app only pointed to the Release page).
+- **Double-click an `.odchem` file** to open it, on Windows (the installer's "associate" option,
+  on by default) and on Linux (.deb). Not yet on macOS.
+- **Save in the 3D and assembly views** offers MOL2, XYZ and PDB besides `.odchem`, writing the 3D
+  model or the built assembly (a document already saved as `.odchem` is simply saved). The
+  assembly alone is saved as `.odasm` from the assembly panel.
+- **Format → Design stays open** after a pick, to try one design after another on the drawing.
+- **The 3D view's clashes can be hidden**: Display tab → Clashes turns off the red atoms and
+  dashed lines (the panel still counts them).
+- **Tools → Periodic table** opens the periodic table, as the palette's button does.
+- **Every language is complete**: the texts that showed in English in German, French, Italian,
+  Spanish, Brazilian Portuguese, Russian, Korean and Chinese are translated. These are machine
+  translations that no native speaker has reviewed yet; corrections are welcome.
+- `--register-ole` and `--unregister-ole` report in the system's language.
+
+### Fixed
+
+- A ring double bond whose ends both carry something outside the ring (a substituent, a fused
+  ring) is drawn with its inner line inside the ring, as a Kekulé structure, rather than
+  centred; a bond shared by two rings goes into the one with more double bonds.
+- **Ctrl+V in the drawing** pastes every time on Windows. It missed the key when what was
+  copied had a large picture and no text (as this app's own copies do).
+- **Ctrl+C and Ctrl+X in the drawing**: Ctrl+C now says in the status bar that it copied, as Edit →
+  Copy does, and Ctrl+X cuts (copies the selection, then deletes it; Edit → Cut is new) instead
+  of only copying.
+- Expanding TDP draws its arms OC₁₂H₂₅, the counts as subscripts as in a typed label; they were
+  drawn OC12H25 on the baseline.
+- Opening a CDX or CDXML file (or an `.odchem` file, or an embedded object) whose drawing was
+  changed outside the app, in ChemDraw say, no longer drops the app's extra data without a word:
+  the status bar says that the extra data (atom ids, fonts, transparency) was not used.
+- Uninstalling on Windows also removes the Word/PowerPoint registration of the user who
+  installed the app when the installer was run with another administrator's rights, and the app
+  removes a registration left pointing at an executable that is gone.
+
+### Known limitations
+
+See [Known limitations](README.md#️-known-limitations) in the README.

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  The app's own document, .odchem (see src/io/package.rs), for shared-mime-info: installed to
+  /usr/share/mime/packages/ by the .deb, so that file managers know the type and open it with
+  the app, whose .desktop file lists it under MimeType. The file is a ZIP; as a sub-class of
+  application/zip it keeps this type even though its contents sniff as a ZIP.
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-open-draw-chemistry">
+    <comment>Open DrawChemistry document</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.odchem"/>
+    <icon name="open-draw-chemistry"/>
+  </mime-type>
+</mime-info>

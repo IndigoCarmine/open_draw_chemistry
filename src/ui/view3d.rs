@@ -6,15 +6,17 @@
 //! saving a picture — is on the toolbar ([`super::menu`]) instead; exporting the model is the
 //! menu bar's 3D menu, and copying it the Edit menu's Copy (Ctrl+C).
 //!
-//! In the viewer: drag to orbit, Shift+drag or right/middle drag to pan, wheel to zoom,
-//! double-click empty space to reframe. Click atoms to pick them (up to four: distance, angle,
+//! In the viewer: drag to orbit, right/middle drag to pan, wheel to zoom, double-click empty
+//! space to reframe. Click atoms to pick them (up to four: distance, angle,
 //! dihedral), click a bond to pick its two ends, right-click an atom to fix it in place. With a
 //! rotatable bond picked the wheel turns it instead of zooming. Ctrl+click an atom (or a bond,
 //! for both ends) or Ctrl+drag a rectangle to select atoms for deletion; Delete removes them, or
 //! the picked atoms when none are selected. In a model of several molecules, Shift+drag one to
-//! move it against the others and Alt+drag it to turn it, as in the assembly view.
+//! move it against the others and Alt+drag it to turn it, as in the assembly view; started
+//! anywhere else, the drag moves or turns the molecules holding the selected (else the picked)
+//! atoms, and with none it does nothing.
 //!
-//! The panel's 外力 section pushes the model out of shape while it relaxes ([`crate::push`]):
+//! The panel's 外力 tab pushes the model out of shape while it relaxes ([`crate::push`]):
 //! a Dryer blows the selected atoms along a direction on the screen, Spin throws them out from
 //! the line of sight through a centre, Floor drops them onto a plate kept against them, which a
 //! drag that starts on it (not on an atom) brings at them from the side of the pointer. Dryer
@@ -26,9 +28,10 @@ use serde::{Deserialize, Serialize};
 
 use super::Command;
 use super::interactions::{self as contacts, ShowInteractions};
+use super::panel;
 use super::viewport3d::{
     CameraState, Frame3d, Hit, OutlineMode, Outlines, Style3d, ViewLook, Viewport3d,
-    exclusive_groups,
+    exclusive_groups, moves_or_turns,
 };
 use crate::assembly::place::{self, ScreenBasis};
 use crate::document::Document;
@@ -103,10 +106,16 @@ pub struct View3d {
     saved_checkbox: Option<bool>,
     /// Show atom numbers on every atom, not only the picked ones.
     pub numbers: bool,
+    /// Leave out the clashes (atoms closer than they should be: red, joined by a dashed line
+    /// with their distance), which are drawn unless turned off in the Display tab. The panel
+    /// still counts them.
+    pub hide_clashes: bool,
     /// Which hydrogen bonds and π-stacks are drawn.
     pub interactions: ShowInteractions,
     /// How the next push (外力) is set up, and the running one steered.
     pub push: crate::push::Settings,
+    /// The panel's tab, as chosen (see [`Tab3d::shown`]).
+    pub tab: Tab3d,
     #[serde(skip)]
     viewport: Option<Viewport3d>,
     /// Clashes of the geometry last shown, recomputed when the atoms move.
@@ -213,24 +222,34 @@ struct Grab {
     held: bool,
 }
 
-/// The molecule a primary drag starting on `hover` would take hold of, with the atom it is
-/// taken by: one of several molecules of `model`, with Shift or Alt held and Ctrl (which
-/// selects) not. `None` leaves the drag to the camera or the selection rectangle, as it always
-/// is for a model of one molecule.
+/// What a primary drag starting on `hover` with Shift (move) or Alt (turn) held would take
+/// hold of, with the atom it is taken by: the molecule under the pointer, or from anywhere else
+/// the molecules holding the `selected` atoms (those selected for deletion, else the picked
+/// ones) — never the whole model, which would only look like the camera moving. `None` with
+/// Ctrl held (which selects), without Shift or Alt, or with nothing to move: such a drag then
+/// does nothing at all (see [`moves_or_turns`]).
 fn grab_reach(
     model: &Model3d,
     hover: Option<Hit>,
     modifiers: egui::Modifiers,
+    selected: &[usize],
 ) -> Option<(usize, Vec<usize>)> {
-    if modifiers.command || !(modifiers.shift || modifiers.alt) {
+    if modifiers.command || !moves_or_turns(modifiers) {
         return None;
     }
-    let handle = match hover? {
-        Hit::Atom(atom) => atom,
-        Hit::Bond(bond) => model.bonds.get(bond)?.begin,
-        Hit::Nothing => return None,
+    let on = match hover {
+        Some(Hit::Atom(atom)) => Some(atom),
+        Some(Hit::Bond(bond)) => Some(model.bonds.get(bond)?.begin),
+        Some(Hit::Nothing) | None => None,
     };
-    Some((handle, edit::separate_molecule(model, handle)?))
+    if let Some(handle) = on {
+        return Some((handle, edit::separate_molecule(model, handle)?));
+    }
+    let handle = selected.iter().copied().find(|&a| a < model.atoms.len())?;
+    let atoms: Vec<usize> = edit::molecules_of(model, selected.iter().copied())
+        .into_iter()
+        .collect();
+    (atoms.len() < model.atoms.len()).then_some((handle, atoms))
 }
 
 /// What a drag of `delta` points does to the molecule held, seen through `basis`: it follows
@@ -404,57 +423,179 @@ fn running_overlay(ui: &egui::Ui, ground: Color32, ink: theme::OnGround) {
         });
 }
 
-/// The right panel's contents in the 3D view: what is shown over the model and the viewer's
-/// background, the force field and generating the model, and editing it by hand. Drawn in the
-/// app's own theme. The style, the look, the outline, 構造最適化, 配座探索, 2D へ, undo and the
-/// picture are the toolbar's ([`super::menu`]), and exporting and copying the model the menu
-/// bar's, not repeated here.
+/// The 3D panel's tabs. Remembered with the settings: one a later version added reads as the
+/// default (see [`crate::serde_compat`]).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(remote = "Self")]
+pub enum Tab3d {
+    /// 表示: what is shown over the model, and the viewer's background.
+    Display,
+    /// モデル: the force field and the solvent, generating the model, and what it is.
+    Model,
+    /// 編集: editing the model by hand. The default: with a model it is what is wanted most
+    /// (setting a bond length, an angle or a dihedral, restraints, deleting atoms); without
+    /// one it cannot be opened, and モデル, where one is made, is shown instead.
+    #[default]
+    Edit,
+    /// 外力: pushing the model out of shape while it relaxes.
+    Push,
+}
+crate::serde_compat::lenient_unit_enum!(Tab3d);
+
+impl Tab3d {
+    pub const ALL: [Self; 4] = [Self::Display, Self::Model, Self::Edit, Self::Push];
+
+    fn label(self) -> &'static str {
+        match self {
+            Self::Display => t!("three_d.view.section_display"),
+            Self::Model => t!("three_d.view.section_model"),
+            Self::Edit => t!("three_d.view.section_edit"),
+            Self::Push => t!("three_d.push.tab"),
+        }
+    }
+
+    /// Whether it acts on the model shown, so that it is greyed out while there is none.
+    pub fn needs_model(self) -> bool {
+        matches!(self, Self::Edit | Self::Push)
+    }
+
+    /// The tab shown while `self` is the one chosen: itself, or モデル while it needs a model
+    /// and there is none (`has_model` is false). The choice stays for when there is one.
+    pub fn shown(self, has_model: bool) -> Self {
+        if self.needs_model() && !has_model {
+            Self::Model
+        } else {
+            self
+        }
+    }
+}
+
+/// The 3D panel's tabs as [`panel::tabs`] draws them: 編集 and 外力 greyed out, saying why,
+/// while there is no model.
+fn panel_tabs(has_model: bool) -> Vec<panel::Tab<'static, Tab3d>> {
+    Tab3d::ALL
+        .into_iter()
+        .map(|tab| {
+            let why = (tab.needs_model() && !has_model).then(|| t!("three_d.view.tab_needs_model"));
+            panel::Tab::new(tab, tab.label()).disabled_because(why)
+        })
+        .collect()
+}
+
+/// The right panel's contents in the 3D view, under its title, drawn in the app's own theme:
+/// what stays in sight whichever tab is open ([`status`]), then the tabs — 表示 (what is shown
+/// over the model and the viewer's background), モデル (the force field and generating the
+/// model), 編集 (editing it by hand) and 外力 (pushing it) — and the tab's contents. The style,
+/// the look, the outline, 構造最適化, 配座探索, 2D へ, undo and the picture are the toolbar's
+/// ([`super::menu`]), and exporting and copying the model the menu bar's, not repeated here.
 pub fn edit_panel(
     ui: &mut egui::Ui,
-    doc: Option<&mut Document>,
+    mut doc: Option<&mut Document>,
     view: &mut View3d,
     out: &mut Vec<Command>,
 ) {
     let ink = Ink::of(ui);
-    ui.spacing_mut().item_spacing.y = 5.0;
-    // Headings in the text colour, as the analysis panel's (`strong` would be the accent).
-    let heading = ui.visuals().widgets.noninteractive.fg_stroke.color;
-    ui.label(
-        RichText::new(t!("three_d.view.title"))
-            .size(15.0)
-            .color(heading),
-    );
-    ui.add_space(2.0);
-
-    section(ui, t!("three_d.view.section_display"));
-    ui.horizontal_wrapped(|ui| {
-        ui.toggle_value(&mut view.numbers, t!("three_d.view.atom_numbers"))
-            .on_hover_text(t!("three_d.view.atom_numbers_tip"));
-    });
-    contacts::toggles(ui, &mut view.interactions);
-    super::background::row(ui, view.background, view.look, ink.muted, out);
-
-    section(ui, t!("three_d.view.section_model"));
-    model_section(ui, doc.as_deref(), &ink, out);
-
-    if let Some(doc) = doc
-        && doc.three_d.shown_model().is_some()
-    {
-        section(ui, t!("three_d.view.section_edit"));
-        // Not while a push moves the model.
-        let pushing = doc.is_pushing();
-        ui.add_enabled_ui(!pushing, |ui| tools(ui, doc, view, &ink));
-        section(ui, t!("three_d.push.section"));
-        push_section(ui, doc, &mut view.push, &ink, out);
+    let has_model = doc
+        .as_deref()
+        .is_some_and(|d| d.three_d.shown_model().is_some());
+    status(ui, doc.as_deref_mut(), &ink, out);
+    let shown = view.tab.shown(has_model);
+    if let Some(tab) = panel::tabs(ui, shown, &panel_tabs(has_model)) {
+        view.tab = tab;
     }
+    panel::scroll(ui, shown, |ui| match (shown, doc) {
+        (Tab3d::Display, _) => {
+            ui.horizontal_wrapped(|ui| {
+                ui.toggle_value(&mut view.numbers, t!("three_d.view.atom_numbers"))
+                    .on_hover_text(t!("three_d.view.atom_numbers_tip"));
+                let mut clashes = !view.hide_clashes;
+                if ui
+                    .toggle_value(&mut clashes, t!("three_d.view.show_clashes"))
+                    .on_hover_text(t!("three_d.view.show_clashes_tip"))
+                    .changed()
+                {
+                    view.hide_clashes = !clashes;
+                }
+            });
+            contacts::toggles(ui, &mut view.interactions);
+            super::background::row(ui, view.background, view.look, ink.muted, out);
+        }
+        (Tab3d::Model, doc) => model_section(ui, doc.as_deref(), &ink, out),
+        (Tab3d::Edit, Some(doc)) => {
+            // Not while a push moves the model.
+            let pushing = doc.is_pushing();
+            ui.add_enabled_ui(!pushing, |ui| tools(ui, doc, view, &ink));
+        }
+        (Tab3d::Push, Some(doc)) => push_section(ui, doc, &mut view.push, &ink, out),
+        // Not shown without a model, so not without a document.
+        (Tab3d::Edit | Tab3d::Push, None) => {}
+    });
 }
 
-/// A section heading in the panel.
-fn section(ui: &mut egui::Ui, title: &str) {
-    ui.add_space(6.0);
-    let heading = ui.visuals().widgets.noninteractive.fg_stroke.color;
-    ui.label(RichText::new(title).size(12.0).color(heading));
-    ui.separator();
+/// What the 3D panel keeps in sight above its tabs: a running generation or optimisation (or
+/// why it failed), a running soft-core build and a running push with their Cancel and Stop,
+/// that the drawing has changed since the model was made, the atoms picked and the fixed one,
+/// what the picked atoms measure, and what the last edit reported.
+fn status(ui: &mut egui::Ui, doc: Option<&mut Document>, ink: &Ink, out: &mut Vec<Command>) {
+    let Some(doc) = doc else { return };
+    match &doc.three_d.state {
+        JobState::Running(task) => {
+            ui.horizontal_wrapped(|ui| {
+                ui.spinner();
+                ui.label(ink.muted(task.running_label()));
+            });
+        }
+        JobState::Failed(message) => {
+            ui.label(RichText::new(message).size(11.0).color(ink.warn));
+        }
+        _ => {}
+    }
+    if let Some(run) = doc
+        .softcore
+        .as_ref()
+        .filter(|r| r.is_running() && r.target == crate::softcore::Target::Model)
+    {
+        ui.horizontal_wrapped(|ui| {
+            ui.spinner();
+            ui.label(ink.muted(&t!("softcore.running", stage = run.stage_label())));
+            if ui.small_button(t!("common.cancel")).clicked() {
+                out.push(Command::CancelSoftCore);
+            }
+        });
+    }
+    if let Some(run) = doc.push.as_ref().filter(|r| r.is_running()) {
+        ui.horizontal_wrapped(|ui| {
+            ui.spinner();
+            ui.label(ink.muted(&t!("three_d.push.status.started", kind = run.kind.label())));
+            if ui
+                .small_button(t!("three_d.push.stop"))
+                .on_hover_text(t!("three_d.push.stop_tip"))
+                .clicked()
+            {
+                out.push(Command::StopPush);
+            }
+        });
+    }
+    if doc.three_d.shown_model().is_some() && doc.three_d.is_stale(&doc.editor.molecule) {
+        ui.label(
+            RichText::new(t!("three_d.view.stale"))
+                .size(11.0)
+                .color(ink.warn),
+        )
+        .on_hover_text(t!("three_d.view.stale_tip"));
+    }
+    // Not while a push moves the model.
+    let pushing = doc.is_pushing();
+    if let Some((model, edit3d)) = doc.three_d.model_and_edit() {
+        ui.add_enabled_ui(!pushing, |ui| {
+            selection_row(ui, model, edit3d, ink);
+            measure_row(ui, model, &edit3d.picked, ink);
+        });
+        if let Some((text, problem)) = &edit3d.report {
+            let color = if *problem { ink.warn } else { ink.muted };
+            ui.label(RichText::new(text).size(11.0).color(color));
+        }
+    }
 }
 
 /// Text colours for the panel, readable on the light and the dark theme alike.
@@ -527,7 +668,7 @@ fn viewer(
     viewport.set_background(ground, view.background.is_some());
     viewport.sync(Some(model));
     // With Ctrl held a drag draws the selection rectangle instead of turning the view; with
-    // Shift or Alt, one that starts on a molecule among several moves that molecule.
+    // Shift or Alt it moves or turns the molecule it starts on, or else the selected ones.
     if !editable {
         view.band = None;
         view.grab = None;
@@ -555,7 +696,7 @@ fn viewer(
         && view.grab.is_none()
         && (view.plate_grab || view.over_plate);
     let reach = (editable && !plate_reach && view.band.is_none() && view.grab.is_none())
-        .then(|| grab_reach(model, view.hover, modifiers))
+        .then(|| grab_reach(model, view.hover, modifiers, &job.edit.delete_targets()))
         .flatten();
     viewport.claim_drag(
         plate_reach
@@ -594,7 +735,11 @@ fn viewer(
         .map(|(_, side)| side)
         .unwrap_or_default();
     let model = model.clone();
-    let clashes = view.clashes_for(&model).to_vec();
+    let clashes = if view.hide_clashes {
+        Vec::new()
+    } else {
+        view.clashes_for(&model).to_vec()
+    };
     let clash_atoms: Vec<usize> = clashes.iter().flat_map(|c| [c.a, c.b]).collect();
     let anchor_list: Vec<usize> = anchor.into_iter().collect();
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
@@ -730,17 +875,11 @@ fn viewer(
         released = view.grab.take();
         if let Some((start, end)) = view.band.take() {
             let area = egui::Rect::from_two_pos(start, end);
-            banded = atoms_inside(&model, area, |p| viewport.project(frame.rect, p));
+            banded = atoms_inside(&model.atoms, area, |p| viewport.project(frame.rect, p));
         }
     }
-    if let Some((start, end)) = view.band {
-        ui.painter_at(frame.rect).rect(
-            egui::Rect::from_two_pos(start, end),
-            0.0,
-            SELECT_STROKE.gamma_multiply(0.15),
-            Stroke::new(1.0, SELECT_STROKE),
-            egui::StrokeKind::Inside,
-        );
+    if let Some(band) = view.band {
+        draw_band(ui, frame.rect, band);
     }
     if let Some(plate) = aimed {
         set_plate(doc, plate);
@@ -937,14 +1076,25 @@ fn carry(
     }
 }
 
-/// The atoms of `model` drawn inside `area` of the screen, in front of the camera.
-fn atoms_inside(
-    model: &Model3d,
+/// The selection rectangle from `start` to `end` (a Ctrl+drag), over the viewer in `rect`: the
+/// 3D view's and the assembly view's.
+pub(super) fn draw_band(ui: &egui::Ui, rect: egui::Rect, (start, end): (Pos2, Pos2)) {
+    ui.painter_at(rect).rect(
+        egui::Rect::from_two_pos(start, end),
+        0.0,
+        SELECT_STROKE.gamma_multiply(0.15),
+        Stroke::new(1.0, SELECT_STROKE),
+        egui::StrokeKind::Inside,
+    );
+}
+
+/// The `atoms` drawn inside `area` of the screen, in front of the camera.
+pub(super) fn atoms_inside(
+    atoms: &[three_d::Atom3d],
     area: egui::Rect,
     project: impl Fn([f64; 3]) -> Option<Pos2>,
 ) -> Vec<usize> {
-    model
-        .atoms
+    atoms
         .iter()
         .enumerate()
         .filter(|(_, atom)| project(atom.pos).is_some_and(|p| area.contains(p)))
@@ -1183,8 +1333,9 @@ fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
     }
 }
 
-/// The 外力 section of the panel: the kind of push, its direction (Dryer) and strength, what it
-/// acts on, and starting and stopping it. The strength and direction steer a running push.
+/// The 外力 tab: the kind of push, its direction (Dryer) and strength, what it acts on, and
+/// starting it (a running one is stopped above the tabs, see [`status`]). The strength and
+/// direction steer a running push.
 fn push_section(
     ui: &mut egui::Ui,
     doc: &Document,
@@ -1259,33 +1410,23 @@ fn push_section(
         ui.label(ink.muted(&centre));
     }
 
-    ui.horizontal_wrapped(|ui| {
-        if running {
-            ui.spinner();
-            if ui
-                .button(t!("three_d.push.stop"))
-                .on_hover_text(t!("three_d.push.stop_tip"))
-                .clicked()
-            {
-                out.push(Command::StopPush);
-            }
-        } else {
-            let can = doc.three_d.model().is_some() && !doc.three_d.is_running();
-            let button = ui
-                .add_enabled(
-                    can && refusal.is_none(),
-                    egui::Button::new(t!("three_d.push.start")),
-                )
-                .on_hover_text(kind.tip());
-            let button = match refusal {
-                Some(why) => button.on_disabled_hover_text(why),
-                None => button,
-            };
-            if button.clicked() {
-                out.push(Command::StartPush);
-            }
+    // While it runs, its Stop is above the tabs ([`status`]).
+    if !running {
+        let can = doc.three_d.model().is_some() && !doc.three_d.is_running();
+        let button = ui
+            .add_enabled(
+                can && refusal.is_none(),
+                egui::Button::new(t!("three_d.push.start")),
+            )
+            .on_hover_text(kind.tip());
+        let button = match refusal {
+            Some(why) => button.on_disabled_hover_text(why),
+            None => button,
+        };
+        if button.clicked() {
+            out.push(Command::StartPush);
         }
-    });
+    }
 }
 
 /// A dial for the Dryer's direction on the screen, `angle` degrees anticlockwise from the
@@ -1370,22 +1511,21 @@ pub fn history(model: &mut Model3d, edit3d: &mut three_d::Edit3d, redo: bool) ->
     report
 }
 
-/// The tools for editing the model by hand, in the right panel.
+/// The 編集 tab: the tools for editing the model by hand. The atoms picked, what they measure
+/// and what the last edit reported are above the tabs ([`status`]).
 fn tools(ui: &mut egui::Ui, doc: &mut Document, view: &mut View3d, ink: &Ink) {
     let Some((model, edit3d)) = doc.three_d.model_and_edit() else {
         ui.label(ink.muted(t!("three_d.view.busy_optimizing")));
         return;
     };
-    selection_row(ui, model, edit3d, ink);
+    if edit3d.picked.is_empty() && edit3d.anchor.is_none() {
+        ui.label(ink.muted(t!("three_d.view.pick_hint")));
+    }
     if edit::separate_molecule(model, 0).is_some() {
         ui.label(ink.muted(t!("three_d.view.move_hint")));
     }
     delete_row(ui, model, edit3d, ink);
     value_row(ui, model, edit3d, &mut view.value, ink);
-    if let Some((text, problem)) = &edit3d.report {
-        let color = if *problem { ink.warn } else { ink.muted };
-        ui.label(RichText::new(text).size(11.0).color(color));
-    }
     constraints_section(ui, model, edit3d, ink);
     torsion_terms_section(ui, model, edit3d, &mut view.term_draft, ink);
     clash_row(ui, model, view, ink);
@@ -1416,9 +1556,10 @@ fn contacts_rows(
     }
 }
 
+/// The atoms picked and the fixed one, each with a button to let them go (nothing while there
+/// are none).
 fn selection_row(ui: &mut egui::Ui, model: &Model3d, edit3d: &mut three_d::Edit3d, ink: &Ink) {
     if edit3d.picked.is_empty() && edit3d.anchor.is_none() {
-        ui.label(ink.muted(t!("three_d.view.pick_hint")));
         return;
     }
     ui.horizontal_wrapped(|ui| {
@@ -1492,26 +1633,14 @@ fn delete_row(ui: &mut egui::Ui, model: &mut Model3d, edit3d: &mut three_d::Edit
     }
 }
 
-/// The measurement over the picked atoms, the box to set it, and the bond-turning buttons.
-fn value_row(
-    ui: &mut egui::Ui,
-    model: &mut Model3d,
-    edit3d: &mut three_d::Edit3d,
-    value: &mut (Vec<usize>, String),
-    ink: &Ink,
-) {
-    let muted = |text: &str| ink.muted(text);
-    let graph = edit::graph(model);
-    let target = Target::of(&edit3d.picked, &graph);
-    let measure = Measure::of(&edit3d.picked, &edit::coords(model));
-    let Some(measure) = measure else {
-        return;
-    };
-    // The box is refilled with the current value whenever the selection changes, and not
-    // otherwise, so it never fights the user's typing.
-    if value.0 != edit3d.picked {
-        *value = (edit3d.picked.clone(), format_value(measure));
-    }
+/// What the picked atoms measure, if they measure anything: its name, the bond length, angle
+/// or dihedral it is, and its unit.
+fn measured(
+    model: &Model3d,
+    picked: &[usize],
+) -> Option<(Target, Measure, &'static str, &'static str)> {
+    let target = Target::of(picked, &edit::graph(model));
+    let measure = Measure::of(picked, &edit::coords(model))?;
     let (name, unit) = match target {
         Target::BondLength(_) => (t!("three_d.view.bond_length"), "Å"),
         Target::Distance(_) => (t!("three_d.view.distance"), "Å"),
@@ -1522,33 +1651,67 @@ fn value_row(
             Measure::Angle(_) => (t!("three_d.view.angle"), "°"),
             Measure::Dihedral(_) => (t!("three_d.view.dihedral"), "°"),
         },
-        Target::None => return,
+        Target::None => return None,
     };
-    let mut apply: Option<f64> = None;
+    Some((target, measure, name, unit))
+}
+
+/// What the picked atoms measure, above the tabs (nothing while they measure nothing).
+fn measure_row(ui: &mut egui::Ui, model: &Model3d, picked: &[usize], ink: &Ink) {
+    let Some((target, measure, name, _)) = measured(model, picked) else {
+        return;
+    };
     ui.horizontal_wrapped(|ui| {
         ui.label(RichText::new(name).size(11.0).color(ink.muted));
         ui.label(RichText::new(measure.to_string()).size(13.0).strong());
         if target == Target::Unbonded {
-            ui.label(muted(t!("three_d.view.measure_only")));
-            return;
-        }
-        ui.label(RichText::new("→").color(ink.muted));
-        let field = ui.add(
-            egui::TextEdit::singleline(&mut value.1)
-                .desired_width(56.0)
-                .align(egui::Align2::RIGHT_CENTER),
-        );
-        ui.label(RichText::new(unit).size(11.0));
-        let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        if ui.button(t!("three_d.view.set")).clicked() || entered {
-            match parse_value(&value.1) {
-                Some(v) => apply = Some(v),
-                None => {
-                    edit3d.report = Some((t!("three_d.view.enter_number").to_owned(), true));
-                }
-            }
+            ui.label(ink.muted(t!("three_d.view.measure_only")));
         }
     });
+}
+
+/// In the 編集 tab: the box to set what the picked atoms measure (its value is above the tabs,
+/// see [`measure_row`]), the bond-turning buttons, and restraining it as it is.
+fn value_row(
+    ui: &mut egui::Ui,
+    model: &mut Model3d,
+    edit3d: &mut three_d::Edit3d,
+    value: &mut (Vec<usize>, String),
+    ink: &Ink,
+) {
+    let muted = |text: &str| ink.muted(text);
+    let graph = edit::graph(model);
+    let Some((target, measure, name, unit)) = measured(model, &edit3d.picked) else {
+        return;
+    };
+    // The box is refilled with the current value whenever the selection changes, and not
+    // otherwise, so it never fights the user's typing.
+    if value.0 != edit3d.picked {
+        *value = (edit3d.picked.clone(), format_value(measure));
+    }
+    let mut apply: Option<f64> = None;
+    // Atoms that are no bonded chain are only measured.
+    if target != Target::Unbonded {
+        ui.horizontal_wrapped(|ui| {
+            ui.label(RichText::new(name).size(11.0).color(ink.muted));
+            ui.label(RichText::new("→").color(ink.muted));
+            let field = ui.add(
+                egui::TextEdit::singleline(&mut value.1)
+                    .desired_width(56.0)
+                    .align(egui::Align2::RIGHT_CENTER),
+            );
+            ui.label(RichText::new(unit).size(11.0));
+            let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if ui.button(t!("three_d.view.set")).clicked() || entered {
+                match parse_value(&value.1) {
+                    Some(v) => apply = Some(v),
+                    None => {
+                        edit3d.report = Some((t!("three_d.view.enter_number").to_owned(), true));
+                    }
+                }
+            }
+        });
+    }
     let presets: Vec<(&str, f64)> = match target {
         Target::Angle(_) => vec![
             ("sp³ 109.5°", 109.5),
@@ -1930,8 +2093,9 @@ fn parse_value(text: &str) -> Option<f64> {
     normal.parse::<f64>().ok().filter(|v| v.is_finite())
 }
 
-/// Generating the model (構造最適化, 配座探索 and 2D へ are on the toolbar), and what it is:
-/// force field, energy, formula, and whether the drawing has changed since.
+/// The モデル tab: generating the model (構造最適化, 配座探索 and 2D へ are on the toolbar), and
+/// what it is: force field, energy and formula. A running job, and whether the drawing has
+/// changed since, are above the tabs ([`status`]).
 fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut Vec<Command>) {
     let job = doc.map(|d| &d.three_d);
     let model = job.and_then(|j| j.shown_model());
@@ -2000,30 +2164,6 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
             }
         });
     });
-    if let Some(run) = doc
-        .and_then(|d| d.softcore.as_ref())
-        .filter(|r| r.is_running() && r.target == crate::softcore::Target::Model)
-    {
-        ui.horizontal_wrapped(|ui| {
-            ui.spinner();
-            ui.label(ink.muted(&t!("softcore.running", stage = run.stage_label())));
-            if ui.small_button(t!("common.cancel")).clicked() {
-                out.push(Command::CancelSoftCore);
-            }
-        });
-    }
-    match job.map(|j| &j.state) {
-        Some(JobState::Running(task)) => {
-            ui.horizontal(|ui| {
-                ui.spinner();
-                ui.label(ink.muted(task.running_label()));
-            });
-        }
-        Some(JobState::Failed(message)) => {
-            ui.label(RichText::new(message).size(11.0).color(ink.warn));
-        }
-        _ => {}
-    }
     let Some(m) = model else {
         if !running {
             ui.label(ink.muted(t!("three_d.view.no_model_hint")));
@@ -2057,14 +2197,6 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
         about += t!("three_d.view.about_part");
     }
     ui.label(ink.muted(&about));
-    if doc.is_some_and(|d| d.three_d.is_stale(&d.editor.molecule)) {
-        ui.label(
-            RichText::new(t!("three_d.view.stale"))
-                .size(11.0)
-                .color(ink.warn),
-        )
-        .on_hover_text(t!("three_d.view.stale_tip"));
-    }
 }
 
 /// `solvent` as the solvent pickers show it: its name in the UI language and its ε, "water
@@ -2250,7 +2382,8 @@ mod tests {
                 Some(Hit::Atom(1)),
                 Some(Hit::Bond(0)),
             ] {
-                assert_eq!(grab_reach(&single, hover, modifiers), None);
+                assert_eq!(grab_reach(&single, hover, modifiers, &[]), None);
+                assert_eq!(grab_reach(&single, hover, modifiers, &[0]), None);
             }
         }
     }
@@ -2307,25 +2440,70 @@ mod tests {
         let pair = molecules(true);
         for modifiers in held_keys() {
             let grabs = !modifiers.command && (modifiers.shift || modifiers.alt);
-            assert_eq!(
-                grab_reach(&pair, Some(Hit::Atom(3)), modifiers),
-                grabs.then(|| (3, vec![2, 3])),
-                "{modifiers:?}"
-            );
-            // Empty space, and no pointer over the view, leave the drag alone.
-            assert_eq!(grab_reach(&pair, Some(Hit::Nothing), modifiers), None);
-            assert_eq!(grab_reach(&pair, None, modifiers), None);
+            // The molecule under the pointer, whatever is selected.
+            for selected in [&[][..], &[0]] {
+                assert_eq!(
+                    grab_reach(&pair, Some(Hit::Atom(3)), modifiers, selected),
+                    grabs.then(|| (3, vec![2, 3])),
+                    "{modifiers:?}"
+                );
+            }
+            // Empty space, and no pointer over the view, with nothing selected: nothing.
+            assert_eq!(grab_reach(&pair, Some(Hit::Nothing), modifiers, &[]), None);
+            assert_eq!(grab_reach(&pair, None, modifiers, &[]), None);
         }
         // A bond is a handle too, by its first atom.
         assert_eq!(
-            grab_reach(&pair, Some(Hit::Bond(0)), Modifiers::SHIFT),
+            grab_reach(&pair, Some(Hit::Bond(0)), Modifiers::SHIFT, &[]),
             Some((0, vec![0, 1]))
         );
         assert_eq!(
-            grab_reach(&pair, Some(Hit::Bond(7)), Modifiers::SHIFT),
+            grab_reach(&pair, Some(Hit::Bond(7)), Modifiers::SHIFT, &[]),
             None
         );
-        assert_eq!(grab_reach(&pair, Some(Hit::Atom(9)), Modifiers::ALT), None);
+        assert_eq!(
+            grab_reach(&pair, Some(Hit::Atom(9)), Modifiers::ALT, &[]),
+            None
+        );
+    }
+
+    /// Shift or Alt held, a drag from anywhere but a molecule takes hold of the molecules
+    /// holding the selected atoms — never of the whole model, and never with Ctrl held.
+    #[test]
+    fn shift_or_alt_from_elsewhere_takes_hold_of_the_selected_molecules() {
+        use egui::Modifiers;
+        let pair = molecules(true);
+        for modifiers in held_keys() {
+            let grabs = !modifiers.command && (modifiers.shift || modifiers.alt);
+            for hover in [None, Some(Hit::Nothing)] {
+                assert_eq!(
+                    grab_reach(&pair, hover, modifiers, &[3]),
+                    grabs.then(|| (3, vec![2, 3])),
+                    "{modifiers:?}"
+                );
+                // Both molecules: the whole model, which does not move against anything.
+                assert_eq!(grab_reach(&pair, hover, modifiers, &[0, 3]), None);
+            }
+        }
+        // Three molecules, two of them selected (an atom each): both move together.
+        let mut three = molecules(true);
+        three.atoms.push(three_d::Atom3d {
+            element: "O".to_owned(),
+            pos: [9.0, 0.0, 0.0],
+        });
+        assert_eq!(
+            grab_reach(&three, Some(Hit::Nothing), Modifiers::ALT, &[1, 4]),
+            Some((1, vec![0, 1, 4]))
+        );
+        // Atoms the model no longer has are passed over.
+        assert_eq!(
+            grab_reach(&three, Some(Hit::Nothing), Modifiers::SHIFT, &[7, 2]),
+            Some((2, vec![2, 3]))
+        );
+        assert_eq!(
+            grab_reach(&three, Some(Hit::Nothing), Modifiers::SHIFT, &[7]),
+            None
+        );
     }
 
     /// Pentane as the 3D view generates it (C0–C4 in a chain, then the hydrogens).
@@ -2342,7 +2520,7 @@ mod tests {
         use egui::Modifiers;
         let mut model = pentane();
         let mut edit3d = three_d::Edit3d::default();
-        let hold = |model: &Model3d, hover| grab_reach(model, Some(hover), Modifiers::SHIFT);
+        let hold = |model: &Model3d, hover| grab_reach(model, Some(hover), Modifiers::SHIFT, &[]);
         assert_eq!(hold(&model, Hit::Atom(0)), None);
 
         assert!(edit::delete_atoms(&mut model, &mut edit3d, &[2]));
@@ -2497,8 +2675,13 @@ mod tests {
 
         /// Drag from `atom` with `modifiers` held; the atoms that moved.
         fn drag(&mut self, atom: usize, modifiers: egui::Modifiers) -> Vec<usize> {
-            let before = edit::coords(self.model());
             let from = self.at(atom);
+            self.drag_from(from, modifiers)
+        }
+
+        /// Drag from `from` with `modifiers` held; the atoms that moved.
+        fn drag_from(&mut self, from: Pos2, modifiers: egui::Modifiers) -> Vec<usize> {
+            let before = edit::coords(self.model());
             self.point(from, modifiers);
             self.button(from, true, modifiers);
             for step in 1..=6 {
@@ -2526,7 +2709,7 @@ mod tests {
             return;
         };
         let ctrl = Modifiers::CTRL | Modifiers::COMMAND;
-        // One molecule: Shift+drag is the camera's, nothing moves.
+        // One molecule: a Shift+drag moves nothing (nor the camera).
         assert_eq!(rig.drag(0, Modifiers::SHIFT), Vec::<usize>::new());
 
         rig.click(2, ctrl);
@@ -2571,6 +2754,99 @@ mod tests {
         edit3d.redo(model).expect("redo");
         rig.frame(Vec::new(), Modifiers::NONE);
         assert_eq!(rig.drag(0, Modifiers::SHIFT), half(&rig, 0));
+    }
+
+    /// Shift+drag and Alt+drag from empty space move and turn the molecules of the selected
+    /// atoms (else of the picked ones); with nothing selected they do nothing: the camera
+    /// neither pans nor orbits. A plain drag still orbits.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn a_shift_or_alt_drag_from_empty_space_moves_the_selection_or_nothing() {
+        use egui::Modifiers;
+        let Some(mut rig) = Rig::showing(molecules(true)) else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let corner = Pos2::new(20.0, 20.0);
+        let camera = |rig: &Rig| rig.view.camera().expect("shown").0;
+        for modifiers in [Modifiers::SHIFT, Modifiers::ALT] {
+            let before = camera(&rig);
+            assert_eq!(rig.drag_from(corner, modifiers), Vec::<usize>::new());
+            assert_eq!(camera(&rig), before, "{modifiers:?}: the camera stays");
+        }
+        let before = camera(&rig);
+        rig.drag_from(corner, Modifiers::NONE);
+        assert_ne!(camera(&rig), before, "a plain drag orbits");
+
+        rig.doc.three_d.edit.selected.insert(3);
+        for modifiers in [Modifiers::SHIFT, Modifiers::ALT] {
+            let before = camera(&rig);
+            assert_eq!(
+                rig.drag_from(corner, modifiers),
+                vec![2, 3],
+                "{modifiers:?}"
+            );
+            assert_eq!(camera(&rig), before);
+        }
+        rig.doc.three_d.edit.selected.clear();
+        rig.doc.three_d.edit.picked = vec![0];
+        assert_eq!(rig.drag_from(corner, Modifiers::SHIFT), vec![0, 1]);
+        // The molecule holding the fixed atom stays where it is.
+        rig.doc.three_d.edit.anchor = Some(1);
+        assert_eq!(rig.drag_from(corner, Modifiers::SHIFT), Vec::<usize>::new());
+    }
+
+    /// A double-click on empty space frames the whole model exactly as 全体表示 (Ctrl+0) does.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn a_double_click_on_empty_space_fits_the_view_as_ctrl_0_does() {
+        use egui::Modifiers;
+        let Some(mut rig) = Rig::showing(molecules(true)) else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let corner = Pos2::new(20.0, 20.0);
+        let camera = |rig: &Rig| rig.view.camera().expect("shown").0;
+        // Panned with the right button, which moves the centre the camera turns about.
+        let turned = |rig: &mut Rig| {
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            rig.point(corner, Modifiers::NONE);
+            rig.frame(vec![button(corner, true)], Modifiers::NONE);
+            for step in 1..=6 {
+                rig.point(
+                    corner + vec2(10.0 * step as f32, 6.0 * step as f32),
+                    Modifiers::NONE,
+                );
+            }
+            rig.frame(
+                vec![button(corner + vec2(60.0, 36.0), false)],
+                Modifiers::NONE,
+            );
+            rig.frame(Vec::new(), Modifiers::NONE);
+        };
+        turned(&mut rig);
+        let moved = camera(&rig);
+        rig.view.reset_view();
+        rig.frame(Vec::new(), Modifiers::NONE);
+        let fitted = camera(&rig);
+        assert_ne!(moved, fitted);
+
+        turned(&mut rig);
+        assert_ne!(camera(&rig), fitted);
+        rig.point(corner, Modifiers::NONE);
+        for _ in 0..2 {
+            rig.button(corner, true, Modifiers::NONE);
+            rig.button(corner, false, Modifiers::NONE);
+        }
+        rig.frame(Vec::new(), Modifiers::NONE);
+        let clicked = camera(&rig);
+        assert_eq!(clicked.center, fitted.center);
+        assert_eq!(clicked.radius, fitted.radius);
     }
 
     /// A right click on an atom fixes it, as before; one on the background opens the menu with
@@ -2619,6 +2895,21 @@ mod tests {
         assert_eq!(drag_motion(&basis, vec2(0.0, 0.0), true), None);
     }
 
+    /// Clashes are drawn unless the Display tab's toggle turns them off, which is remembered;
+    /// settings saved before there was a toggle show them.
+    #[test]
+    fn clashes_are_shown_until_hidden_and_the_choice_is_remembered() {
+        assert!(!View3d::default().hide_clashes);
+        let older: View3d = serde_json::from_str(r#"{"numbers": true}"#).unwrap();
+        assert!(!older.hide_clashes);
+        let hidden = View3d {
+            hide_clashes: true,
+            ..Default::default()
+        };
+        let back: View3d = serde_json::from_str(&serde_json::to_string(&hidden).unwrap()).unwrap();
+        assert!(back.hide_clashes);
+    }
+
     #[test]
     fn a_rectangle_takes_in_the_atoms_drawn_inside_it() {
         let model = Model3d {
@@ -2640,9 +2931,9 @@ mod tests {
         // Ten points to the ångström; the atom at x = 2 is behind the camera.
         let project = |p: [f64; 3]| (p[0] != 2.0).then(|| egui::pos2(p[0] as f32 * 10.0, 5.0));
         let area = egui::Rect::from_two_pos(egui::pos2(25.0, 10.0), egui::pos2(5.0, 0.0));
-        assert_eq!(atoms_inside(&model, area, project), vec![1]);
+        assert_eq!(atoms_inside(&model.atoms, area, project), vec![1]);
         let all = egui::Rect::from_two_pos(egui::pos2(-5.0, 0.0), egui::pos2(35.0, 10.0));
-        assert_eq!(atoms_inside(&model, all, project), vec![0, 1, 3]);
+        assert_eq!(atoms_inside(&model.atoms, all, project), vec![0, 1, 3]);
     }
 
     #[test]

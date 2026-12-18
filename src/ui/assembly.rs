@@ -3,9 +3,11 @@
 //! exporting and saving it. The model is [`crate::assembly`]; this module only draws it and
 //! turns clicks into edits.
 //!
-//! In the viewer: drag to orbit, Shift+drag or right/middle drag to pan, wheel to zoom,
-//! double-click empty space to reframe, click an atom to select its molecule. A selected
-//! molecule placed by hand turns with Alt+drag and moves with Shift+drag instead ([`place`]).
+//! In the viewer: drag to orbit, right/middle drag to pan, wheel to zoom, double-click empty
+//! space to reframe, click an atom to select its molecule; Ctrl+click adds a molecule to the
+//! selection or takes it out, and Ctrl+drag a rectangle adds those with an atom inside it, as
+//! the 3D view selects atoms. The selected molecules placed by hand turn with Alt+drag and move
+//! with Shift+drag, started anywhere ([`place`]); with none selected those drags do nothing.
 //! While a monomer is being oriented the viewer shows that monomer alone, and three clicks
 //! pick its atoms. In measuring mode (M) clicks pick up to four atoms of any molecules instead
 //! of selecting, for the distance, angle or dihedral between them ([`crate::assembly::measure`]).
@@ -20,11 +22,12 @@ use egui::{Color32, DragValue, Pos2, RichText, Stroke, vec2};
 use serde::{Deserialize, Serialize};
 use style::Look;
 
-use super::Command;
+use super::panel;
 use super::viewport3d::{
     CellImages, Frame3d, Hit, OutlineMode, Outlines, Paint, Scene, Style3d, ViewLook, Viewport3d,
-    exclusive_groups,
+    exclusive_groups, moves_or_turns,
 };
+use super::{Command, view3d};
 use crate::assembly::measure::{self, AtomRef, MeasurePick};
 use crate::assembly::model::{
     Array, Bend, BendOrient, Lattice, Pivot, Ring, Stack, Transform, helix_radius,
@@ -119,7 +122,7 @@ struct Measuring {
 }
 
 /// The right panel's tabs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum PanelTab {
     /// 表示: how the assembly is shown, what it holds, exporting.
     Display,
@@ -176,6 +179,9 @@ pub struct AssemblyView {
     viewport: Option<Viewport3d>,
     #[serde(skip)]
     orient: Option<OrientPick>,
+    /// The selection rectangle a Ctrl+drag is drawing: where it began and where the pointer is.
+    #[serde(skip)]
+    band: Option<(Pos2, Pos2)>,
     /// Measuring mode, with the atoms picked.
     #[serde(skip)]
     measure: Option<Measuring>,
@@ -410,11 +416,11 @@ fn measure_bar(ui: &mut egui::Ui, view: &mut AssemblyView, images_hidden: bool, 
     }
 }
 
-/// Undo, redo, M (measure) and Escape (stop orienting or measuring, clear the selection) from
-/// the keyboard.
+/// Undo, redo, M (measure), Escape (stop orienting or measuring, clear the selection) and
+/// Delete or Backspace (remove the selected molecules) from the keyboard.
 fn shortcuts(ui: &egui::Ui, state: &mut AssemblyState, view: &mut AssemblyView) {
     use egui::{Key, KeyboardShortcut, Modifiers};
-    let (redo, undo, escape_pressed, measure) = ui.input_mut(|i| {
+    let (redo, undo, escape_pressed, measure, delete) = ui.input_mut(|i| {
         let redo = i.consume_shortcut(&KeyboardShortcut::new(
             Modifiers::COMMAND | Modifiers::SHIFT,
             Key::Z,
@@ -422,7 +428,9 @@ fn shortcuts(ui: &egui::Ui, state: &mut AssemblyState, view: &mut AssemblyView) 
         let undo = i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Z));
         let escape = i.consume_key(Modifiers::NONE, Key::Escape);
         let measure = i.consume_key(Modifiers::NONE, Key::M);
-        (redo, undo, escape, measure)
+        let delete = i.consume_key(Modifiers::NONE, Key::Delete)
+            || i.consume_key(Modifiers::NONE, Key::Backspace);
+        (redo, undo, escape, measure, delete)
     });
     if undo {
         history(state, view, false);
@@ -436,12 +444,48 @@ fn shortcuts(ui: &egui::Ui, state: &mut AssemblyState, view: &mut AssemblyView) 
     if escape_pressed {
         escape(state, view);
     }
+    if delete {
+        remove_selected(state, view);
+    }
+}
+
+/// Delete: remove the selected molecules as one undo step, each as the 配置 section's 削除
+/// button removes it — a hand-placed molecule is deleted, one the steps made is taken out of
+/// the steps (手順に戻す brings those back). Not while measuring or orienting a monomer, which
+/// show no selection.
+fn remove_selected(state: &mut AssemblyState, view: &mut AssemblyView) {
+    if view.orient.is_some() || view.measure.is_some() {
+        return;
+    }
+    let count = state.built().map_or(0, |b| b.molecule_count());
+    let mut molecules: Vec<usize> = state
+        .selection()
+        .iter()
+        .copied()
+        .filter(|&m| m < count)
+        .collect();
+    // From the last: removing a molecule renumbers only those after it.
+    molecules.sort_unstable_by(|a, b| b.cmp(a));
+    let removed = match molecules.as_slice() {
+        [] => return,
+        &[m] => state
+            .edit(|d| d.remove_molecule(m))
+            .then(|| t!("assembly.place.report.removed", molecule = m + 1)),
+        many => {
+            let n = state.edit(|d| many.iter().filter(|&&m| d.remove_molecule(m)).count());
+            (n > 0).then(|| tn!("assembly.place.report.removed_many", n))
+        }
+    };
+    if let Some(text) = removed {
+        state.select(None);
+        view.report = Some((text, false));
+    }
 }
 
 /// Escape: stop orienting, else stop measuring, else clear the selection.
 fn escape(state: &mut AssemblyState, view: &mut AssemblyView) {
     if view.orient.take().is_none() && view.measure.take().is_none() {
-        state.selected = None;
+        state.select(None);
     }
 }
 
@@ -470,6 +514,7 @@ fn viewer(
     viewport.set_background(ground, view.background.is_some());
 
     if let Some(pick) = view.orient.clone() {
+        view.band = None;
         let Some(component) = state.design.components.get(pick.component) else {
             return;
         };
@@ -530,10 +575,11 @@ fn viewer(
     let picked = measured(&mut view.measure, state, &built);
     // While measuring, clicks do not select, so the selection is not shown either.
     let selected: Vec<usize> = state
-        .selected
-        .filter(|&m| !measuring && m < built.molecule_count())
-        .map(|m| built.molecule_atoms(m).collect())
-        .unwrap_or_default();
+        .selection()
+        .iter()
+        .filter(|&&m| !measuring && m < built.molecule_count())
+        .flat_map(|&m| built.molecule_atoms(m))
+        .collect();
     let clashes = view.clashes.get(ui.ctx(), state.id(), &built).map(|c| c.0);
     let clashing = clashes
         .as_deref()
@@ -547,15 +593,20 @@ fn viewer(
         ]),
         Vec::new(),
     );
-    // Alt or Shift with a hand-placed molecule selected: the drag moves the molecule, not
-    // the camera (never while measuring, which changes nothing).
+    // Ctrl: the drag draws a rectangle that selects the molecules it takes in. Alt or Shift
+    // with a hand-placed molecule selected: the drag moves the selected ones, not the camera
+    // (with none it does nothing). Neither while measuring, which selects nothing.
     let movable = !measuring
         && state
-            .selected
-            .and_then(|m| state.design.manual_index(m))
-            .is_some();
-    let (alt, shift) = ui.input(|i| (i.modifiers.alt, i.modifiers.shift));
-    viewport.claim_drag(movable && (alt || shift));
+            .selection()
+            .iter()
+            .any(|&m| state.design.manual_index(m).is_some());
+    let modifiers = ui.input(|i| i.modifiers);
+    if measuring {
+        view.band = None;
+    }
+    let banding = view.band.is_some() || (modifiers.command && !measuring);
+    viewport.claim_drag(banding || movable && moves_or_turns(modifiers));
     let frame = match viewport.show(ui, render_state, false) {
         Ok(frame) => frame,
         Err(e) => return failed(ui, &e, ink.warn),
@@ -569,11 +620,41 @@ fn viewer(
     if measuring {
         measure_overlay(ui, viewport, &frame, &built, &picked);
     } else if let Some(delta) = frame.drag {
-        place::drag_selected(state, viewport, &frame, delta, alt);
+        if banding {
+            let (origin, pointer) =
+                ui.input(|i| (i.pointer.press_origin(), i.pointer.latest_pos()));
+            view.band = match view.band {
+                Some((start, end)) => Some((start, pointer.unwrap_or(end + delta))),
+                None => origin.map(|start| (start, pointer.unwrap_or(start + delta))),
+            };
+        } else {
+            place::drag_selected(state, viewport, &frame, delta, modifiers.alt);
+        }
+    } else if let Some((start, end)) = view.band.take() {
+        let area = egui::Rect::from_two_pos(start, end);
+        let inside = view3d::atoms_inside(&built.atoms, area, |p| viewport.project(frame.rect, p));
+        state.add_to_selection(molecules_of(&built, inside));
+    }
+    if let Some(band) = view.band {
+        view3d::draw_band(ui, frame.rect, band);
     }
     if let Some(hit) = frame.primary {
-        click(state, view, &built, hit);
+        click(state, view, &built, hit, modifiers.command);
     }
+}
+
+/// The molecules of `built` that `atoms` belong to, each once, in the order of the atoms.
+fn molecules_of(built: &Built, atoms: impl IntoIterator<Item = usize>) -> Vec<usize> {
+    let mut molecules = Vec::new();
+    for m in atoms
+        .into_iter()
+        .filter_map(|a| built.molecule_of_atom.get(a).copied())
+    {
+        if !molecules.contains(&m) {
+            molecules.push(m);
+        }
+    }
+    molecules
 }
 
 /// The periodic images drawn around `built`'s crystal. None while measuring: the renderer
@@ -590,8 +671,9 @@ fn hides_images(view: &AssemblyView, built: &Built) -> bool {
 }
 
 /// A click in the viewer on `hit` of `built`: while measuring it picks atoms (a bond, its two
-/// ends; empty space lets them go), otherwise it selects the molecule hit.
-fn click(state: &mut AssemblyState, view: &mut AssemblyView, built: &Built, hit: Hit) {
+/// ends; empty space lets them go), otherwise it selects the molecule hit — with Ctrl (`add`)
+/// it adds it to the selection or takes it out, as a Ctrl+click on an atom does in the 3D view.
+fn click(state: &mut AssemblyState, view: &mut AssemblyView, built: &Built, hit: Hit, add: bool) {
     if let Some(pick) = measure_pick(&mut view.measure, state) {
         let atom = |a: usize| AtomRef::of(&state.design, built, a);
         match hit {
@@ -611,7 +693,7 @@ fn click(state: &mut AssemblyState, view: &mut AssemblyView, built: &Built, hit:
         }
         return;
     }
-    state.selected = match hit {
+    let molecule = match hit {
         Hit::Atom(a) => built.molecule_of_atom.get(a).copied(),
         Hit::Bond(b) => built
             .bonds
@@ -619,6 +701,12 @@ fn click(state: &mut AssemblyState, view: &mut AssemblyView, built: &Built, hit:
             .and_then(|b| built.molecule_of_atom.get(b.begin).copied()),
         Hit::Nothing => None,
     };
+    match (add, molecule) {
+        (true, Some(m)) => state.toggle_selected(m),
+        // A Ctrl+click on empty space keeps the selection.
+        (true, None) => {}
+        (false, m) => state.select(m),
+    }
 }
 
 /// The atoms being measured in `state`'s assembly: none yet if they were picked in another
@@ -886,8 +974,9 @@ enum Change {
     ToggleStep(usize),
 }
 
-/// The right panel in the assembly view: the heading and the tabs, the tab's contents
-/// (scrolling), and a footer with the counts and undo / redo.
+/// The right panel's contents in the assembly view, under its title: while measuring, what is
+/// measured (above the tabs, so it stays in sight), the tabs, the tab's contents (scrolling),
+/// and a footer with the counts and undo / redo.
 pub fn panel(
     ui: &mut egui::Ui,
     doc: Option<&mut Document>,
@@ -896,63 +985,47 @@ pub fn panel(
 ) {
     let ink = Ink::of(ui);
     let look = Look::of(ui);
-    ui.spacing_mut().item_spacing.y = 5.0;
-    ui.label(
-        RichText::new(t!("assembly.view.title"))
-            .size(15.0)
-            .strong()
-            .color(look.ink),
-    );
-    ui.add_space(4.0);
     let Some(doc) = doc else {
         ui.label(ink.muted(t!("assembly.view.no_document")));
         return;
     };
-    let tabs = [
-        (PanelTab::Build, t!("assembly.view.tab_build")),
-        (PanelTab::Display, t!("assembly.view.tab_display")),
-    ];
-    if let Some(tab) = style::tabs(ui, &look, view.tab, &tabs) {
-        view.tab = tab;
-    }
     if view.is_measuring() {
         measure_section(ui, &mut doc.assembly, view, &look, &ink);
+    }
+    let tabs = [
+        panel::Tab::new(PanelTab::Build, t!("assembly.view.tab_build")),
+        panel::Tab::new(PanelTab::Display, t!("assembly.view.tab_display")),
+    ];
+    if let Some(tab) = panel::tabs(ui, view.tab, &tabs) {
+        view.tab = tab;
     }
     let model_name = model_name(doc);
     let has_model = doc.three_d.model().is_some();
     let softcore = SoftCoreStatus::of(doc);
     let mut changes = Vec::new();
 
-    egui::Panel::bottom("assembly_footer")
-        .frame(egui::Frame::NONE.inner_margin(egui::Margin {
-            top: 6,
-            ..egui::Margin::ZERO
-        }))
-        .resizable(false)
-        .show(ui, |ui| footer(ui, &mut doc.assembly, view, &look, &ink));
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            let state = &mut doc.assembly;
-            match view.tab {
-                PanelTab::Build => {
-                    build_tab(
-                        ui,
-                        state,
-                        view,
-                        (&look, &ink),
-                        has_model,
-                        &softcore,
-                        out,
-                        &mut changes,
-                    );
-                }
-                PanelTab::Display => {
-                    display_tab(ui, state, view, (&look, &ink), out);
-                }
+    panel::footer(ui, |ui| footer(ui, &mut doc.assembly, view, &look, &ink));
+    let tab = view.tab;
+    panel::scroll(ui, tab, |ui| {
+        let state = &mut doc.assembly;
+        match tab {
+            PanelTab::Build => {
+                build_tab(
+                    ui,
+                    state,
+                    view,
+                    (&look, &ink),
+                    has_model,
+                    &softcore,
+                    out,
+                    &mut changes,
+                );
             }
-            ui.add_space(8.0);
-        });
+            PanelTab::Display => {
+                display_tab(ui, state, view, (&look, &ink), out);
+            }
+        }
+    });
 
     for change in changes {
         apply(change, doc, &model_name, view);
@@ -968,7 +1041,7 @@ fn measure_section(
     look: &Look,
     ink: &Ink,
 ) {
-    style::caption(ui, look, t!("assembly.measure.title"));
+    panel::caption(ui, t!("assembly.measure.title"));
     let Ok(built) = state.built() else { return };
     let picked = measured(&mut view.measure, state, &built);
     if picked.is_empty() {
@@ -1022,7 +1095,7 @@ fn build_tab(
     out: &mut Vec<Command>,
     changes: &mut Vec<Change>,
 ) {
-    style::caption(ui, look, t!("assembly.view.section_monomers"));
+    panel::caption(ui, t!("assembly.view.section_monomers"));
     components_section(ui, state, view, look, has_model, out, changes);
     if !state.is_empty() {
         ui.add_space(8.0);
@@ -1039,7 +1112,7 @@ fn build_tab(
         }
         softcore_row(ui, state, softcore, ink, out);
     }
-    style::caption(ui, look, t!("assembly.view.section_placement"));
+    panel::caption(ui, t!("assembly.view.section_placement"));
     style::card(ui, look, false, 0.0, |ui| {
         place::section(ui, state, view, ink)
     });
@@ -1113,7 +1186,7 @@ fn display_tab(
     out: &mut Vec<Command>,
 ) {
     let has_crystal = state.built().is_ok_and(|b| b.crystal.is_some());
-    style::caption(ui, look, t!("assembly.view.section_appearance"));
+    panel::caption(ui, t!("assembly.view.section_appearance"));
     style::card(ui, look, false, 0.0, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.label(ink.muted(t!("assembly.view.style")));
@@ -1159,19 +1232,19 @@ fn display_tab(
         }
     });
 
-    style::caption(ui, look, t!("assembly.view.section_interactions"));
+    panel::caption(ui, t!("assembly.view.section_interactions"));
     style::card(ui, look, false, 0.0, |ui| {
         contacts::toggles(ui, &mut view.interactions);
     });
 
-    style::caption(ui, look, t!("assembly.view.section_info"));
+    panel::caption(ui, t!("assembly.view.section_info"));
     style::card(ui, look, false, 0.0, |ui| {
         info_section(ui, state, ink);
         place::clash_info(ui, state, view, ink);
         contacts::info(ui, state, view, ink);
     });
 
-    style::caption(ui, look, t!("assembly.view.section_export"));
+    panel::caption(ui, t!("assembly.view.section_export"));
     style::card(ui, look, false, 0.0, |ui| {
         let can_export = state.built().is_ok_and(|b| !b.is_empty());
         ui.horizontal_wrapped(|ui| {
@@ -2138,7 +2211,7 @@ fn info_section(ui: &mut egui::Ui, state: &mut AssemblyState, ink: &Ink) {
                         ui.end_row();
                     }
                 });
-            match state.selected {
+            match state.selected() {
                 Some(m) if m < built.molecule_count() => {
                     let name = state
                         .design
@@ -2266,12 +2339,142 @@ mod tests {
         let mut state = ring_of_water();
         let built = state.built().unwrap();
         let mut view = AssemblyView::default();
-        click(&mut state, &mut view, &built, Hit::Atom(4));
-        assert_eq!(state.selected, Some(1));
-        click(&mut state, &mut view, &built, Hit::Bond(4));
-        assert_eq!(state.selected, Some(2), "a bond's molecule");
-        click(&mut state, &mut view, &built, Hit::Nothing);
-        assert_eq!(state.selected, None);
+        click(&mut state, &mut view, &built, Hit::Atom(4), false);
+        assert_eq!(state.selected(), Some(1));
+        click(&mut state, &mut view, &built, Hit::Bond(4), false);
+        assert_eq!(state.selected(), Some(2), "a bond's molecule");
+        click(&mut state, &mut view, &built, Hit::Nothing, false);
+        assert_eq!(state.selected(), None);
+    }
+
+    /// Ctrl+click adds the molecule hit to the selection or takes it out; a Ctrl+click on
+    /// empty space keeps the selection, a plain one clears it.
+    #[test]
+    fn ctrl_click_adds_a_molecule_to_the_selection_or_takes_it_out() {
+        let mut state = ring_of_water();
+        let mut view = AssemblyView::default();
+        let built = state.built().unwrap();
+        click(&mut state, &mut view, &built, Hit::Atom(4), false);
+        assert_eq!(state.selection(), [1]);
+        click(&mut state, &mut view, &built, Hit::Atom(7), true);
+        click(&mut state, &mut view, &built, Hit::Bond(0), true);
+        assert_eq!(state.selection(), [1, 2, 0]);
+        click(&mut state, &mut view, &built, Hit::Atom(4), true);
+        assert_eq!(state.selection(), [2, 0]);
+        click(&mut state, &mut view, &built, Hit::Nothing, true);
+        assert_eq!(state.selection(), [2, 0]);
+        click(&mut state, &mut view, &built, Hit::Nothing, false);
+        assert!(state.selection().is_empty());
+    }
+
+    /// The viewer on a GPU: a Ctrl+drag draws a rectangle that adds the molecules inside it
+    /// to the selection; a Shift+drag or Alt+drag with no hand-placed molecule selected does
+    /// nothing (no pan, no orbit, no change); a plain drag orbits.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn ctrl_drag_selects_and_shift_drag_moves_nothing_without_a_placed_molecule() {
+        use crate::ui::viewport3d::tests::headless_render_state;
+        use egui::{Modifiers, PointerButton, pos2};
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let ctx = egui::Context::default();
+        let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
+        doc.assembly = ring_of_water();
+        let mut view = AssemblyView::default();
+        let time = std::cell::Cell::new(0.0);
+        let frame = |doc: &mut Document, view: &mut AssemblyView, events: Vec<egui::Event>| {
+            time.set(time.get() + 0.05);
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(Pos2::ZERO, vec2(800.0, 600.0))),
+                time: Some(time.get()),
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                viewer_area(ui, "test", Some(doc), view, Some(&render_state));
+            });
+            output.textures_delta.clear();
+        };
+        let drag = |doc: &mut Document, view: &mut AssemblyView, modifiers: Modifiers| {
+            let (from, to) = (pos2(5.0, 40.0), pos2(795.0, 595.0));
+            let held = egui::Event::ModifiersChanged(modifiers);
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: PointerButton::Primary,
+                pressed,
+                modifiers,
+            };
+            frame(
+                doc,
+                view,
+                vec![held.clone(), egui::Event::PointerMoved(from)],
+            );
+            frame(doc, view, vec![held.clone(), button(from, true)]);
+            for step in 1..=6 {
+                let at = from + (to - from) * (step as f32 / 6.0);
+                frame(doc, view, vec![held.clone(), egui::Event::PointerMoved(at)]);
+            }
+            frame(doc, view, vec![held, button(to, false)]);
+            frame(
+                doc,
+                view,
+                vec![egui::Event::ModifiersChanged(Modifiers::NONE)],
+            );
+        };
+        let camera = |view: &AssemblyView| view.viewport.as_ref().unwrap().camera_state();
+        drag(&mut doc, &mut view, Modifiers::NONE);
+        frame(&mut doc, &mut view, Vec::new());
+        let revision = doc.assembly.revision();
+
+        // Nothing selected, then a molecule the steps made: nothing moves.
+        for selected in [None, Some(1)] {
+            doc.assembly.select(selected);
+            for modifiers in [Modifiers::SHIFT, Modifiers::ALT] {
+                let before = camera(&view);
+                drag(&mut doc, &mut view, modifiers);
+                assert_eq!(camera(&view), before, "{selected:?} {modifiers:?}");
+                assert_eq!(doc.assembly.revision(), revision);
+            }
+        }
+
+        // A rectangle over the whole view takes in every molecule, the selected one first.
+        let ctrl = Modifiers::CTRL | Modifiers::COMMAND;
+        let before = camera(&view);
+        drag(&mut doc, &mut view, ctrl);
+        assert_eq!(
+            camera(&view),
+            before,
+            "the rectangle does not turn the view"
+        );
+        let count = doc.assembly.built().unwrap().molecule_count();
+        assert_eq!(doc.assembly.selection().len(), count);
+        assert_eq!(doc.assembly.selection()[0], 1);
+
+        let before = camera(&view);
+        drag(&mut doc, &mut view, Modifiers::NONE);
+        assert_ne!(camera(&view), before, "a plain drag orbits");
+    }
+
+    /// A rectangle takes in each molecule with an atom inside it, once.
+    #[test]
+    fn a_rectangle_selects_the_molecules_with_an_atom_inside_it() {
+        let mut state = ring_of_water();
+        let built = state.built().unwrap();
+        let atoms: Vec<usize> = (0..built.atoms.len()).collect();
+        let first = built.molecule_of_atom[atoms[0]];
+        let last = built.molecule_of_atom[*atoms.last().unwrap()];
+        assert_eq!(molecules_of(&built, [0, 1, 2]), [first]);
+        assert_eq!(
+            molecules_of(&built, atoms.iter().copied().rev()).first(),
+            Some(&last)
+        );
+        assert_eq!(
+            molecules_of(&built, atoms).len(),
+            built.molecule_count(),
+            "each molecule once"
+        );
     }
 
     #[test]
@@ -2279,27 +2482,27 @@ mod tests {
         let mut state = ring_of_water();
         let built = state.built().unwrap();
         let mut view = AssemblyView::default();
-        state.selected = Some(5);
+        state.select(Some(5));
         view.set_measuring(true);
         assert!(view.is_measuring());
-        click(&mut state, &mut view, &built, Hit::Atom(0));
-        click(&mut state, &mut view, &built, Hit::Atom(3));
-        assert_eq!(state.selected, Some(5), "the selection is left alone");
+        click(&mut state, &mut view, &built, Hit::Atom(0), false);
+        click(&mut state, &mut view, &built, Hit::Atom(3), false);
+        assert_eq!(state.selected(), Some(5), "the selection is left alone");
         let picked = measured_atoms(&state, &mut view, &built);
         assert_eq!(picked, vec![0, 3]);
         let value = crate::assembly::measure::measure(&built, &picked).unwrap();
         // Neighbouring oxygens of the 5 Å rosette are a chord, 5 Å, apart.
         assert_eq!(value.to_string(), "5.000 Å");
         // A bond picks its two ends; empty space lets go.
-        click(&mut state, &mut view, &built, Hit::Bond(2));
+        click(&mut state, &mut view, &built, Hit::Bond(2), false);
         assert_eq!(measured_atoms(&state, &mut view, &built), vec![3, 4]);
-        click(&mut state, &mut view, &built, Hit::Nothing);
+        click(&mut state, &mut view, &built, Hit::Nothing, false);
         assert!(measured_atoms(&state, &mut view, &built).is_empty());
-        assert_eq!(state.selected, Some(5));
+        assert_eq!(state.selected(), Some(5));
         // Off again: clicks select as before.
         view.set_measuring(false);
-        click(&mut state, &mut view, &built, Hit::Atom(0));
-        assert_eq!(state.selected, Some(0));
+        click(&mut state, &mut view, &built, Hit::Atom(0), false);
+        assert_eq!(state.selected(), Some(0));
     }
 
     #[test]
@@ -2309,7 +2512,7 @@ mod tests {
         view.set_measuring(true);
         let built = state.built().unwrap();
         for a in [3, 15] {
-            click(&mut state, &mut view, &built, Hit::Atom(a));
+            click(&mut state, &mut view, &built, Hit::Atom(a), false);
         }
         // Deleting the first copy moves both picked atoms down by a molecule.
         state.edit(|d| d.remove_molecule(0));
@@ -2323,7 +2526,7 @@ mod tests {
         let mut other = ring_of_water();
         let built = other.built().unwrap();
         assert!(measured_atoms(&other, &mut view, &built).is_empty());
-        click(&mut other, &mut view, &built, Hit::Atom(1));
+        click(&mut other, &mut view, &built, Hit::Atom(1), false);
         assert_eq!(measured_atoms(&other, &mut view, &built), vec![1]);
     }
 
@@ -2337,7 +2540,7 @@ mod tests {
         view.set_measuring(true);
         let built = state.built().unwrap();
         for a in [0, 3] {
-            click(&mut state, &mut view, &built, Hit::Atom(a));
+            click(&mut state, &mut view, &built, Hit::Atom(a), false);
         }
         // Another file: the same atoms by id, named differently.
         let mut other = ring_of_water().design;
@@ -2347,19 +2550,19 @@ mod tests {
         assert!(measured_atoms(&state, &mut view, &built).is_empty());
         // Picked in the opened design, the atoms do not carry back onto the one undone to,
         // nor forward again on redo.
-        click(&mut state, &mut view, &built, Hit::Atom(0));
-        click(&mut state, &mut view, &built, Hit::Atom(3));
+        click(&mut state, &mut view, &built, Hit::Atom(0), false);
+        click(&mut state, &mut view, &built, Hit::Atom(3), false);
         assert!(state.undo());
         let built = state.built().unwrap();
         assert!(measured_atoms(&state, &mut view, &built).is_empty());
-        click(&mut state, &mut view, &built, Hit::Atom(0));
-        click(&mut state, &mut view, &built, Hit::Atom(3));
+        click(&mut state, &mut view, &built, Hit::Atom(0), false);
+        click(&mut state, &mut view, &built, Hit::Atom(3), false);
         assert!(state.redo());
         let built = state.built().unwrap();
         assert!(measured_atoms(&state, &mut view, &built).is_empty());
         // An ordinary edit, and its undo, keep them.
-        click(&mut state, &mut view, &built, Hit::Atom(3));
-        click(&mut state, &mut view, &built, Hit::Atom(15));
+        click(&mut state, &mut view, &built, Hit::Atom(3), false);
+        click(&mut state, &mut view, &built, Hit::Atom(15), false);
         state.edit(|d| d.remove_molecule(0));
         let built = state.built().unwrap();
         assert_eq!(measured_atoms(&state, &mut view, &built), vec![0, 12]);
@@ -2374,7 +2577,7 @@ mod tests {
         let built = state.built().unwrap();
         let mut view = AssemblyView::default();
         view.set_measuring(true);
-        click(&mut state, &mut view, &built, Hit::Atom(0));
+        click(&mut state, &mut view, &built, Hit::Atom(0), false);
         view.start_orienting(0);
         assert!(view.is_orienting());
         assert!(!view.is_measuring(), "orienting ends the measurement");
@@ -2456,7 +2659,7 @@ mod tests {
         view.set_measuring(true);
         let built = doc.assembly.built().unwrap();
         for a in [0, 3, 4] {
-            click(&mut doc.assembly, &mut view, &built, Hit::Atom(a));
+            click(&mut doc.assembly, &mut view, &built, Hit::Atom(a), false);
         }
         apply(Change::RemoveComponent(1), &mut doc, "", &mut view);
         let built = doc.assembly.built().unwrap();
@@ -2465,21 +2668,76 @@ mod tests {
         assert_eq!(places, vec![[0.0; 3], [20.0, 0.0, 0.0]]);
     }
 
+    /// Delete removes the selected molecules as one undo step, each as the 削除 button does: a
+    /// hand-placed one is deleted, a step's is taken out of the steps (and can be put back).
+    /// Nothing while measuring; nothing without a selection.
+    #[test]
+    fn delete_removes_the_selected_molecules_as_one_step() {
+        let mut state = ring_of_water();
+        let mut view = AssemblyView::default();
+        state.edit(|d| {
+            for x in [20.0, 30.0] {
+                d.manual.push(Instance {
+                    component: 0,
+                    transform: crate::assembly::math::Rigid::translation([x, 0.0, 0.0]),
+                });
+            }
+        });
+        let count = state.built().unwrap().molecule_count();
+        let steps = state.design.step_molecule_count();
+        assert_eq!(count, steps + 2);
+
+        remove_selected(&mut state, &mut view);
+        assert_eq!(
+            state.built().unwrap().molecule_count(),
+            count,
+            "nothing selected"
+        );
+
+        // A step's molecule and the first hand-placed one.
+        state.select(Some(1));
+        state.add_to_selection([steps]);
+        view.set_measuring(true);
+        remove_selected(&mut state, &mut view);
+        assert_eq!(
+            state.built().unwrap().molecule_count(),
+            count,
+            "not while measuring"
+        );
+        view.set_measuring(false);
+        remove_selected(&mut state, &mut view);
+        assert_eq!(state.built().unwrap().molecule_count(), count - 2);
+        assert_eq!(state.design.manual.len(), 1);
+        assert_eq!(state.design.excluded, [1]);
+        assert!(state.selection().is_empty());
+        assert!(view.report.as_ref().is_some_and(|(_, problem)| !problem));
+
+        assert!(state.undo());
+        assert_eq!(state.built().unwrap().molecule_count(), count, "one step");
+
+        // One alone says which.
+        state.select(Some(steps + 1));
+        remove_selected(&mut state, &mut view);
+        assert_eq!(state.design.manual.len(), 1);
+        let said = t!("assembly.place.report.removed", molecule = steps + 2);
+        assert_eq!(view.report, Some((said, false)));
+    }
+
     #[test]
     fn escape_stops_orienting_then_measuring_then_clears_the_selection() {
         let mut state = ring_of_water();
         let built = state.built().unwrap();
         let mut view = AssemblyView::default();
-        state.selected = Some(2);
+        state.select(Some(2));
         view.start_orienting(0);
         escape(&mut state, &mut view);
         assert!(!view.is_orienting());
-        assert_eq!(state.selected, Some(2));
+        assert_eq!(state.selected(), Some(2));
         view.set_measuring(true);
-        click(&mut state, &mut view, &built, Hit::Atom(0));
+        click(&mut state, &mut view, &built, Hit::Atom(0), false);
         escape(&mut state, &mut view);
         assert!(!view.is_measuring());
-        assert_eq!(state.selected, Some(2));
+        assert_eq!(state.selected(), Some(2));
         view.set_measuring(true);
         assert!(
             measured_atoms(&state, &mut view, &built).is_empty(),
@@ -2487,7 +2745,7 @@ mod tests {
         );
         view.set_measuring(false);
         escape(&mut state, &mut view);
-        assert_eq!(state.selected, None);
+        assert_eq!(state.selected(), None);
     }
 
     /// The measurement in the panel and the bar over the viewer draw headless.
@@ -2501,7 +2759,13 @@ mod tests {
         view.set_measuring(true);
         let mut commands = Vec::new();
         for atoms in [0, 3, 6, 9] {
-            click(&mut doc.assembly, &mut view, &built, Hit::Atom(atoms));
+            click(
+                &mut doc.assembly,
+                &mut view,
+                &built,
+                Hit::Atom(atoms),
+                false,
+            );
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
                 panel(ui, Some(&mut doc), &mut view, &mut commands);
                 viewer_area(ui, "test", Some(&mut doc), &mut view, None);

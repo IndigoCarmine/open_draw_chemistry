@@ -3,7 +3,14 @@
 
 [common]
 cancel = "Abbrechen"
-coming_soon = "Demnächst"
+
+[fatal]
+# The message box shown when the app cannot open its window. {app} is the app's name.
+startup = "{app} konnte nicht gestartet werden."
+# Added when no graphics device could be used. Keep the API names as they are.
+graphics = "Es wurde kein verwendbares Grafikgerät gefunden. Die App zeichnet mit Direct3D 12, Vulkan oder OpenGL: Aktualisieren Sie den Grafiktreiber und starten Sie die App dann erneut."
+# {error} is the technical reason (in English).
+details = "Details: {error}"
 
 [language]
 menu = "Sprache (Language)"
@@ -36,6 +43,8 @@ assembly_redone = "Aggregat-Bearbeitung wiederholt"
 nothing_to_undo = "Nichts rückgängig zu machen"
 nothing_to_redo = "Nichts zu wiederholen"
 nothing_to_copy = "Nichts zu kopieren"
+cut = "Auswahl ausgeschnitten"
+nothing_to_cut = "Wählen Sie aus, was ausgeschnitten werden soll"
 copy_failed = "Kopieren fehlgeschlagen: {error}"
 pasted = "Eingefügt"
 no_structure_on_clipboard = "Keine Struktur in der Zwischenablage"
@@ -95,6 +104,52 @@ version = "Version {version}"
 license = "Lizenz: {license}"
 third_party = "Lizenzen von Drittanbietern"
 
+[update]
+# In the status bar, as the browser opens. {error} says what went wrong.
+failed = "Das Update konnte nicht automatisch installiert werden ({error}). Die Release-Seite wird geöffnet."
+# Title of the message box when an update stopped half way and could not be undone.
+stranded_title = "Update nicht abgeschlossen"
+
+[update.prompt]
+# The dialog at startup when there is a newer version.
+title = "Update verfügbar"
+# {version} is the new version, {current} the one running.
+message = "Open DrawChemistry {version} ist verfügbar. Sie verwenden {current}."
+# A link to the release's page on GitHub.
+release_notes = "Versionshinweise"
+# The question when Yes installs the update.
+install = "Jetzt herunterladen und installieren? Die App startet danach neu."
+# The question when this copy cannot update itself.
+open_page = "Diese Kopie kann sich nicht selbst aktualisieren. Die Release-Seite im Browser öffnen?"
+yes = "Ja"
+no = "Nein"
+
+[update.download]
+# The small window showing the download's progress.
+title = "Update wird heruntergeladen"
+message = "Open DrawChemistry {version} wird heruntergeladen"
+
+[update.ready]
+# Shown when the download finished during a parameter scan or 3D job, which quitting would end,
+# or when the user cancelled the quit that would have installed the update.
+title = "Update bereit"
+message = "Das Update wurde heruntergeladen und geprüft. Starten Sie die App neu, um es zu installieren."
+restart = "Jetzt neu starten"
+
+[update.error]
+# {url} is a web address that is not GitHub's.
+refused = "Herunterladen von {url} abgelehnt"
+network = "Netzwerkfehler: {error}"
+# {status} is an HTTP status such as 404.
+status = "der Server antwortete mit {status}"
+size = "der Download hat nicht die erwartete Größe"
+malformed = "die Antwort von GitHub konnte nicht gelesen werden: {error}"
+signature = "die Signatur ist ungültig"
+cancelled = "abgebrochen"
+install = "Installation fehlgeschlagen: {error}"
+# {paths} lists the places the two versions of the app were left in.
+stranded = "die Installation konnte weder abgeschlossen noch rückgängig gemacht werden; beide Versionen liegen unter {paths}: Verschieben Sie die gewünschte zurück an den Ort, an den die App gehört"
+
 [ole.embed]
 load_failed = "Das eingebettete Objekt konnte nicht gelesen werden: {error}"
 editing = "Bearbeitung eines in {app} eingebetteten Objekts. Speichern oder schließen Sie den Tab, um das {app}-Dokument zu aktualisieren"
@@ -136,6 +191,7 @@ quit = "Beenden"
 title = "Bearbeiten"
 undo = "Rückgängig"
 redo = "Wiederholen"
+cut = "Ausschneiden"
 copy = "Kopieren"
 paste = "Einfügen"
 
@@ -143,6 +199,9 @@ paste = "Einfügen"
 title = "Ansicht"
 fit = "An Fenster anpassen"
 right_panel = "Rechter Bereich"
+ui_larger = "Oberfläche vergrößern"
+ui_smaller = "Oberfläche verkleinern"
+ui_reset = "Oberfläche auf 100 %"
 
 [menu.structure]
 title = "Struktur"
@@ -188,6 +247,8 @@ manage_fragments = "Fragmente verwalten"
 [menu.help]
 title = "Hilfe"
 about = "Über"
+# A checkbox: whether the app looks for a newer version each time it starts.
+check_updates = "Beim Start nach Updates suchen"
 
 [toolbar]
 new = "Neu"
@@ -199,6 +260,7 @@ fit = "Einpassen"
 cleanup = "Bereinigen"
 stop_cleanup = "Stopp"
 fit_model_tip = "Das ganze Modell einpassen"
+fit_drawing_tip = "Die ganze Zeichnung ins Fenster einpassen"
 style_tip = "Darstellungsstil"
 save_image = "Bild speichern"
 
@@ -307,6 +369,7 @@ saved_without_running_conformers = ". Die laufende Konformerensuche ist nicht in
 saved_without_running_scan = ". Der laufende Parameter-Scan ist nicht in der Datei: Speichern Sie erneut, wenn er fertig ist"
 unread_conformers = ". Die Ergebnisse der Konformerensuche in der Datei können nicht gelesen werden und wurden weggelassen ({detail})"
 unread_scan = ". Der Parameter-Scan in der Datei kann nicht gelesen werden und wurde weggelassen ({detail})"
+unread_unknown_parts = { one = ". {n} Teil der Datei, den eine neuere Version der App hinzugefügt hat, wurde weggelassen (zu viele oder zu groß zum Behalten): Beim Speichern bleibt er nicht erhalten", other = ". {n} Teile der Datei, die eine neuere Version der App hinzugefügt hat, wurden weggelassen (zu viele oder zu groß zum Behalten): Beim Speichern bleiben sie nicht erhalten" }
 conformers_mismatch = "die Konformere passen nicht zur durchsuchten Struktur"
 scan_mismatch = "die Punkte oder Parameter des Scans passen nicht zu dem, was gescannt wurde"
 
@@ -322,6 +385,8 @@ list_last_separator = " und "
 sentence_separator = ". "
 kept = { one = "{n} verborgenes Objekt bleibt beim Speichern erhalten", other = "{n} verborgene Objekte bleiben beim Speichern erhalten" }
 turned_3d = "in 3D gedrehte Strukturen lassen sich mit dem Werkzeug 3D-Drehung weiterdrehen"
+extended_changed = ". Die Zeichnung wurde nach dem Speichern hier außerhalb von Open DrawChemistry geändert (z. B. in ChemDraw), daher wurden die mitgespeicherten Zusatzdaten (Atom-IDs, Schriften, Transparenz) nicht verwendet"
+extended_unreadable = ". Die Zusatzdaten, die Open DrawChemistry mit der Zeichnung gespeichert hat (Atom-IDs, Schriften, Transparenz), können nicht gelesen werden – womöglich stammen sie von einer neueren Version – und wurden daher nicht verwendet"
 
 [smiles.row]
 computing = "Wird berechnet…"
@@ -371,6 +436,7 @@ select_hint = "Struktur auswählen, um sie zu analysieren"
 
 [properties.title]
 analysis = "Analyse"
+structure_2d = "2D-Struktur"
 edit_3d = "3D-Bearbeitung"
 assembly = "Aggregat"
 
@@ -383,6 +449,7 @@ copied_for_office = "Kopiert (wird in Word und PowerPoint als ChemDraw-Objekt un
 copied = "Kopiert"
 copied_3d_for_office = "3D-Ansicht kopiert (wird in Word, PowerPoint und Excel als Objekt mit transparentem Hintergrund eingefügt; dort doppelklicken, um es hier wieder zu bearbeiten)"
 copied_3d_image = "3D-Ansicht als Bild kopiert"
+copied_assembly_image = "Aggregat-Ansicht als Bild kopiert"
 
 [ole.paste]
 cdx_unreadable = "Die ChemDraw-Daten in der Zwischenablage konnten nicht gelesen werden"
@@ -397,6 +464,16 @@ verb_edit = "&Bearbeiten"
 verb_open = "Ö&ffnen"
 user_type_3d = "Open DrawChemistry 3D-Modell"
 user_type_3d_short = "3D-Modell"
+
+[ole.register]
+registered = "OLE-Server registriert: {keys}"
+treat_as = "ChemDraw-Objekte in Office-Dokumenten werden jetzt in dieser App geöffnet"
+chemdraw_kept = "ChemDraw ist installiert, daher wurden seine Einstellungen nicht geändert"
+removed_stale_treat_as = "Eine frühere Einstellung, die ChemDraw-Objekte in dieser App öffnete, wurde rückgängig gemacht"
+register_failed = "Der OLE-Server konnte nicht registriert werden: {error}"
+unregistered = "Registrierung des OLE-Servers aufgehoben"
+unregistered_others = { one = "Auch für {n} weiteren Benutzer aufgehoben", other = "Auch für {n} weitere Benutzer aufgehoben" }
+unregister_failed = "Die Registrierung des OLE-Servers konnte nicht aufgehoben werden: {error}"
 
 [periodic_table]
 tooltip = "{symbol}  {name}\nOrdnungszahl {z}\nAtommasse {weight}\n{category}"
@@ -603,10 +680,10 @@ set_symbol = "Setzen"
 
 [three_d.view]
 working = "Wird berechnet…"
-title = "3D-Bearbeitung"
 section_display = "Darstellung"
 section_model = "Modell"
 section_edit = "Bearbeiten"
+tab_needs_model = "Erzeugen Sie zuerst ein 3D-Modell"
 style_ball_and_stick = "Kugel-Stab"
 style_spheres = "Kugeln"
 style_wireframe = "Drahtgitter"
@@ -615,6 +692,8 @@ outline_tip = "Linien um die Atome, in jeder Darstellung. Jede Darstellung merkt
 outline_wireframe_tip = "Drahtgitter zeichnet keine Atome, die einen Umriss haben könnten"
 atom_numbers = "Atomnummern"
 atom_numbers_tip = "Jedes Atom mit einer Nummer beschriften"
+show_clashes = "Atomkollisionen"
+show_clashes_tip = "Zu nah beieinanderliegende Atome rot markieren, mit gestrichelter Linie und ihrem Abstand"
 background = "Hintergrund"
 background_tip = "Hintergrundfarbe dieser Ansicht, in jeder Darstellung (nur auf dem Bildschirm: gespeicherte und kopierte Bilder behalten einen transparenten Hintergrund)"
 background_look = "Standard der Darstellung"
@@ -628,7 +707,19 @@ busy_optimizing = "Während der Optimierung nicht bearbeitbar"
 hbond_hint = "Wasserstoffbrücke anklicken, um D, H und A auszuwählen (zeigt den Winkel)"
 undo_tip = "Rückgängig: {label} (Ctrl+Z)"
 redo_tip = "Wiederholen: {label} (Ctrl+Y)"
-pick_hint = "Atome anklicken zum Auswählen (bis zu 4) · Bindung anklicken wählt beide Enden · Rechtsklick auf ein Atom fixiert es"
+pick_hint = "Atome anklicken zum Auswählen (bis zu 4) · Bindung anklicken wählt beide Enden · Rechtsklick auf ein Atom fixiert es · Ctrl+Klick oder Ctrl+Ziehen wählt Atome zum Löschen aus"
+# Shown when the 3D model has several molecules (not bonded to each other).
+move_hint = "Shift+Ziehen verschiebt ein Molekül · Alt+Ziehen dreht es"
+# Shown when a drag tries to move the molecule that holds the fixed atom.
+molecule_fixed = "Das Molekül mit dem fixierten Atom bleibt, wo es ist; Rechtsklick auf das Atom hebt die Fixierung auf"
+# Label of the row for deleting atoms: {n} atoms would be deleted.
+marked = { one = "{n} Atom zum Löschen", other = "{n} Atome zum Löschen" }
+# Small button: extend the atoms to delete to the whole molecules they belong to.
+select_molecule = "Ganzes Molekül"
+select_molecule_tip = "Alle Atome der Moleküle auswählen, zu denen diese Atome gehören"
+# Small button: delete the atoms selected in the 3D model.
+delete = "Löschen"
+delete_tip = "Diese Atome und ihre Wasserstoffe löschen; eine getrennte Bindung erhält ein Wasserstoffatom (Entf)"
 selection = "Auswahl"
 clear = "Leeren"
 anchor_tip = "Änderungen bewegen die Seite ohne dieses Atom"
@@ -678,6 +769,14 @@ torsion_term_status = "φ aktuell {now}° · E {energy} kcal/mol"
 no_clashes = "Keine Atomüberlappungen"
 clashes = { one = "{n} Atomüberlappung (nächste {a}···{b} {distance} Å) — Strukturoptimierung kann sie beheben", other = "{n} Atomüberlappungen (nächste {a}···{b} {distance} Å) — Strukturoptimierung kann sie beheben" }
 force_field = "Kraftfeld"
+# The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
+solvent = "Lösungsmittel"
+solvent_tip = "Die Ladungen durch die Dielektrizitätskonstante ε des Lösungsmittels abschirmen (nur MMFF): eine Kontinuumsabschirmung, ohne Kavitäts- oder Solvatationsenergieterme"
+# Check box: the dielectric grows with the distance between the charges (ε·r).
+distance_dependent = "Abstandsabhängig (ε·r)"
+distance_dependent_tip = "Eine abstandsabhängige Dielektrizitätskonstante ε·r statt eines konstanten ε verwenden, sodass weit entfernte Ladungen stärker abgeschirmt werden"
+# Shown on the greyed-out solvent controls while UFF is chosen.
+solvent_uff_hint = "UFF hat keine Elektrostatik, daher wirkt sich das Lösungsmittel nicht aus; wählen Sie MMFF94 oder MMFF94s"
 regenerate = "Neu aus 2D erzeugen"
 regenerate_tip = "3D-Modell aus der 2D-Struktur neu aufbauen"
 optimize = "Struktur optimieren"
@@ -728,6 +827,24 @@ sketch_stipple = "Punktierung (Tuschefüller)"
 sketch_crosshatch = "Kreuzschraffur (Tusche)"
 sketch_marker = "Marker"
 
+# The solvents MMFF's charges can be screened by (shown with their dielectric constant ε).
+[three_d.solvent]
+vacuum = "Vakuum"
+hexane = "Hexan"
+toluene = "Toluol"
+diethyl_ether = "Diethylether"
+chloroform = "Chloroform"
+ethyl_acetate = "Ethylacetat"
+thf = "THF"
+dichloromethane = "Dichlormethan"
+acetone = "Aceton"
+ethanol = "Ethanol"
+methanol = "Methanol"
+acetonitrile = "Acetonitril"
+dmf = "DMF"
+dmso = "DMSO"
+water = "Wasser"
+
 [three_d.edit]
 constraint_fix = "Fixiert"
 constraint_distance = "Abstand"
@@ -738,12 +855,21 @@ undo_distance = "Abstand ändern"
 undo_bond_angle = "Bindungswinkel ändern"
 undo_dihedral = "Diederwinkel ändern"
 undo_rotate = "Bindung drehen"
+undo_delete = "Atome löschen"
+undo_move_molecule = "Molekül verschieben"
 value_set = "Gesetzt"
 rotated = "Um {degrees}° gedreht"
 distance_fixed = "Drehen von Bindungen ändert diesen Abstand nicht"
 distance_already = "Bereits {distance} Å"
 distance_unreachable = "Nicht erreichbar: {achieved} Å (durch Drehen erreichbar: {near}–{far} Å)"
 distance_set = "Auf {distance} Å gesetzt"
+# Status after dragging one molecule of the 3D model to another place.
+molecule_moved = "Molekül verschoben"
+# Status after deleting atoms from the 3D model.
+deleted = { one = "{n} Atom gelöscht", other = "{n} Atome gelöscht" }
+# {text} is the previous status message; {n} hydrogens were added.
+capped = { one = "{text}; {n} Wasserstoffatom an der getrennten Bindung ergänzt", other = "{text}; {n} Wasserstoffatome an den getrennten Bindungen ergänzt" }
+delete_all = "Ein Modell kann nicht ohne Atome bleiben"
 clash_note = { one = "{text} ({n} Atomüberlappung: {a}···{b} {distance} Å)", other = "{text} ({n} Atomüberlappungen: {a}···{b} {distance} Å)" }
 
 [three_d.interactions]
@@ -751,7 +877,7 @@ stack_parallel = "Parallel"
 stack_t_shaped = "T-förmig"
 
 [three_d.push]
-section = "Äußere Kraft"
+tab = "Kraft"
 dryer = "Föhn"
 dryer_tip = "Bläst die ausgewählten Atome in eine Richtung auf dem Bildschirm (alle gleich beschleunigt): Sie biegen sich dorthin, während der Rest des Moleküls es festhält"
 spin = "Drehen"
@@ -826,7 +952,6 @@ not_shown = "Zuerst die 3D-Ansicht anzeigen"
 no_gpu = "Kein GPU-Renderer verfügbar"
 
 [assembly.view]
-title = "Aggregat"
 no_document = "Kein Dokument geöffnet"
 tab_build = "Aufbau"
 tab_display = "Anzeige"
@@ -1054,6 +1179,7 @@ rotation_tip = "Drehung um den Schwerpunkt, um die x-, dann y-, dann z-Achse (ex
 added = "„{name}“ als Molekül {molecule} platziert"
 duplicated = "Molekül {source} als Molekül {molecule} dupliziert"
 removed = "Molekül {molecule} gelöscht"
+removed_many = { one = "{n} Molekül gelöscht", other = "{n} Moleküle gelöscht" }
 detached = "Molekül {source} ist jetzt manuell platziert (Molekül {molecule}). Mit Alt/Shift+Ziehen oder den Feldern bewegen"
 restored = "Aus den Schritten herausgenommene Moleküle zurückgesetzt"
 
@@ -1165,6 +1291,7 @@ slice_at_minimum = "Schnitte ins Minimum"
 slice_at_minimum_tip = "Alle Schnitte auf die Werte des tiefsten Punkts setzen"
 projected = "Minimum über {axes}"
 force_field = "Kraftfeld"
+solvent = "Lösungsmittel"
 summary = "Punkte: {total} · Atome: {atoms} · Single-Point-Energie an jedem Punkt, ohne Optimierung ({unit})"
 crystal_note = "Kristalle werden ohne periodische Randbedingungen berechnet (die Kraftfelder unterstützen keine periodischen Systeme; dies ist die Energie der aufgebauten endlichen Superzelle)"
 same_axes = "Zwei Achsen sind derselbe Parameter"
@@ -1323,6 +1450,18 @@ shadow_opacity = "Deckkraft"
 shadow_offset_x = "Versatz X"
 shadow_offset_y = "Versatz Y"
 shadow_blur = "Weichzeichnung"
+# Submenu: ready-made looks (line style, width, colours, label font) for slides and graphical abstracts.
+design = "Design"
+# What a design applies to, shown at the top of the design submenu.
+design_scope_all = "Für alle Strukturen (nichts ausgewählt)"
+design_scope_selection = "Für die Strukturen der Auswahl"
+design_hint = "Setzt Linien, Farben und Beschriftungsschrift auf einmal; später gezeichnete Atome behalten das Standardaussehen"
+# Submenu of Design: how the lines are drawn, alone.
+line_style = "Linienstil"
+line_style_hint = "Wie die Linien gezeichnet werden; ihre Farben und Stärken bleiben"
+# Submenu of Design: the colours, alone.
+color_style = "Farben"
+color_style_hint = "Die Farben der Linien und Beschriftungen; wie die Linien gezeichnet werden, bleibt"
 shadow_length_tip = "In Zeichnungseinheiten: eine Bindung ist 1,5"
 eyedropper = "Pipette"
 eyedropper_tip = "Eine Farbe aus der Zeichnung aufnehmen"
@@ -1363,6 +1502,11 @@ no_texts = "Wählen Sie Atombeschriftungen oder Texte aus, um ihre Farbe zu änd
 shadow_set = "Schatten gesetzt"
 shadow_removed = "Schatten entfernt"
 shadow_unchanged = "Der Schatten hat sich nicht geändert"
+design_applied = "Design angewendet"
+design_unchanged = "Die Strukturen haben dieses Design bereits"
+line_style_applied = "Linienstil angewendet"
+color_style_applied = "Farben angewendet"
+style_unchanged = "Die Strukturen haben diesen Stil bereits"
 
 [conformer.method]
 etkdg = "ETKDG-Einbettung"
@@ -1382,6 +1526,7 @@ rmsd_tip = "Konformere, deren Schweratome sich innerhalb dieses Werts überlager
 energy_window = "Energiefenster"
 energy_window_tip = "Nur Konformere höchstens so weit über dem niedrigsten behalten (0: alle)"
 force_field = "Kraftfeld"
+solvent = "Lösungsmittel"
 seed = "Zufallsstartwert"
 seed_tip = "Derselbe Startwert ergibt dieselbe Suche"
 no_model = "Erzeugen Sie zuerst ein 3D-Modell"
@@ -1445,3 +1590,50 @@ running = "Warten Sie, bis das 3D-Modell fertig ist"
 not_from_drawing = "Das 3D-Modell wurde nicht aus dieser Zeichnung erzeugt (oder Atome wurden daraus gelöscht): erzeugen Sie es zuerst aus der Zeichnung"
 stale = "Die Zeichnung wurde seit der Erzeugung des 3D-Modells geändert: erzeugen Sie es zuerst neu"
 done = "Die 3D-Konformation ({atoms} Atome) wurde als neue Struktur neben dem Original eingefügt; mit dem Werkzeug 3D-Drehung lässt sie sich weiterdrehen"
+
+# The Design tab of the right panel: every setting of a design, for the structures the
+# selection touches.
+[design_panel]
+title = "Design"
+presets = "Vorlagen"
+presets_hint = "Mit einer Vorlage beginnen und sie unten anpassen"
+# Shown when there is no structure to set (an empty drawing, or only texts or arrows selected).
+nothing = "Zeichnen Sie eine Struktur, oder wählen Sie Atome oder Bindungen einer Struktur aus"
+line = "Linien"
+colors = "Farben"
+shadow = "Schatten und Leuchten"
+labels = "Beschriftungen"
+# Above the values the line style {style} is tuned by.
+tuning = "Feineinstellung von {style}"
+# The random variation shown, counted from 1.
+variation = "Variante {n}"
+reroll = "Neu würfeln"
+reroll_tip = "Denselben Stil mit anderem Zufall zeichnen"
+reset = "Werte zurücksetzen"
+ink = "Linienfarbe"
+# The color of the labels of the element {element} (N, O, …).
+label_color = "{element}-Beschriftungen"
+gradient = "Farbverlauf"
+gradient_hint = "Färbt Linien und Beschriftungen von links nach rechts"
+gradient_from = "Links"
+gradient_to = "Rechts"
+gradient_apply = "Farbverlauf anwenden"
+underlay = "Markerstreifen"
+underlay_on = "Einen Streifen unter die Linien zeichnen"
+bold = "Fett"
+font = "Schrift"
+font_default = "Dokumentschrift"
+
+[design_panel.param]
+wobble = "Zittern"
+roughness = "Rauheit"
+grain = "Körnung"
+density = "Dichte"
+dryness = "Trockenheit"
+taper = "Verjüngung"
+nib_angle = "Federwinkel"
+contrast = "Dick-Dünn-Kontrast"
+
+[design_panel.status]
+changed = "Design geändert"
+unchanged = "Das Design hat sich nicht geändert"

@@ -28,6 +28,7 @@ pub mod live;
 pub mod look_picker;
 pub mod menu;
 pub mod palette;
+pub mod panel;
 pub mod periodic_table;
 pub mod properties;
 pub mod scan;
@@ -41,8 +42,8 @@ pub mod view3d;
 pub mod viewport3d;
 
 /// What the window's central area shows: the 2D drawing, the 3D model or the molecular
-/// assembly, one at a time. The right panel follows it (解析 for the drawing, 3D 編集 for the
-/// model, 集合体 for the assembly).
+/// assembly, one at a time. The right panel follows it (2D 構造 for the drawing, 3D 編集 for the
+/// model, 集合体 for the assembly; see [`panel`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(from = "SavedViewMode")]
 pub enum ViewMode {
@@ -99,8 +100,8 @@ impl ViewMode {
     /// Whether `command` acts on what this view shows. The drawing's own commands (paste, and
     /// the 構造, 書式 and 反応 menus' items, tools included) would change the hidden drawing
     /// from the 3D or assembly view, so they do not apply there: the menus grey them out and
-    /// [`crate::app`] ignores them. Copy copies the 3D view in the 3D view, but the hidden
-    /// drawing in the assembly view.
+    /// [`crate::app`] ignores them. Copy copies what the view shows: the drawing, the 3D view
+    /// or the assembly view.
     pub fn applies(self, command: &Command) -> bool {
         match command {
             Command::SetStyle3d(_)
@@ -109,8 +110,8 @@ impl ViewMode {
             | Command::SetBackground3d(_) => !self.is_drawing(),
             // A 書式 command made in the middle of a gesture applies where the command does.
             Command::Live(_, command) => self.applies(command),
-            Command::Copy => !self.is_assembly(),
             Command::Paste
+            | Command::Cut
             | Command::ToggleCleanup
             | Command::CopyIupacName
             | Command::InsertIupacName
@@ -121,6 +122,7 @@ impl ViewMode {
             | Command::BracketShape(_)
             | Command::ArrowTool(_)
             | Command::TextTool
+            | Command::PeriodicTable
             | Command::CurlyTool(_)
             | Command::FlipCurlyArrows
             | Command::ResetCurlyArrows
@@ -138,6 +140,38 @@ impl ViewMode {
             | Command::TextFormat(_) => self.is_drawing(),
             _ => true,
         }
+    }
+}
+
+/// A change of the UI scale ([`Command::UiZoom`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiZoom {
+    /// Ctrl++ (or Ctrl+=): a tenth larger.
+    In,
+    /// Ctrl+-: a tenth smaller.
+    Out,
+    /// 100%: no zoom on top of the system's scale.
+    Reset,
+}
+
+impl UiZoom {
+    /// The range the UI scale is kept to (a remembered one too), so that it stays usable.
+    pub const RANGE: std::ops::RangeInclusive<f32> = 0.5..=4.0;
+
+    /// The UI scale after this change from `zoom`: a tenth up or down, rounded to tenths as
+    /// egui's own keyboard zoom stepped and kept to [`UiZoom::RANGE`], or 100%.
+    pub fn after(self, zoom: f32) -> f32 {
+        let step = match self {
+            UiZoom::Reset => return 1.0,
+            UiZoom::In => 0.1,
+            UiZoom::Out => -0.1,
+        };
+        (((zoom + step) * 10.0).round() / 10.0).clamp(*Self::RANGE.start(), *Self::RANGE.end())
+    }
+
+    /// Whether this change would change the UI scale `zoom` (the menu greys it out if not).
+    pub fn changes(self, zoom: f32) -> bool {
+        self.after(zoom) != zoom
     }
 }
 
@@ -159,6 +193,8 @@ pub enum Command {
     Undo,
     Redo,
     Copy,
+    /// 切り取り: copy the drawing's selection, then delete it (one undo step).
+    Cut,
     Paste,
     /// 全体表示: fit the drawing to the canvas, or in the 3D and assembly views frame the whole
     /// model (the camera's reset).
@@ -184,6 +220,9 @@ pub enum Command {
     ToggleProperties,
     /// Turn the update check at startup on or off.
     ToggleUpdateCheck,
+    /// Make the whole UI larger or smaller by a step, or put it back to 100% (egui's zoom
+    /// factor, on top of the system's scale).
+    UiZoom(UiZoom),
     SetView(ViewMode),
     /// Show the UI in this language (and remember the choice).
     SetLanguage(crate::i18n::Lang),
@@ -224,6 +263,10 @@ pub enum Command {
     ArrowTool(chembuider_rs::molecule::ArrowKind),
     /// Switch the active document's editor to the text tool (reaction conditions).
     TextTool,
+    /// 周期表: open the palette's periodic table, from which the element picked becomes the one
+    /// the bond tool places, as when it is opened from the palette (see
+    /// [`palette::periodic_table_popup`]).
+    PeriodicTable,
     /// Switch the active document's editor to the curly arrow tool of this kind.
     CurlyTool(chembuider_rs::molecule::CurlyKind),
     /// 巻き矢印を反転: make the selected curly arrows bend the other way.

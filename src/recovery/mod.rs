@@ -67,6 +67,8 @@ struct Snapshot {
     model3d: Option<Saved3d>,
     conformers: Option<SavedConformers>,
     scan: Option<SavedScan>,
+    /// Shared with the document rather than copied: they are never changed.
+    unknown_parts: std::sync::Arc<[package::UnknownPart]>,
 }
 
 impl Snapshot {
@@ -81,6 +83,7 @@ impl Snapshot {
             model3d: saving.model3d,
             conformers: saving.conformers,
             scan: saving.scan,
+            unknown_parts: doc.unknown_parts(),
         }
     }
 
@@ -93,6 +96,7 @@ impl Snapshot {
             model3d: self.model3d,
             conformers: self.conformers,
             scan: self.scan,
+            unknown_parts: &self.unknown_parts,
         })
     }
 }

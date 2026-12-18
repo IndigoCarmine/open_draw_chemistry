@@ -13,8 +13,6 @@
 
 [common]
 cancel = "Cancel"
-# A placeholder shown on a menu item whose feature is not built yet.
-coming_soon = "Coming soon"
 
 [fatal]
 # The message box shown when the app cannot open its window. {app} is the app's name.
@@ -71,6 +69,8 @@ assembly_redone = "Redid the assembly edit"
 nothing_to_undo = "Nothing to undo"
 nothing_to_redo = "Nothing to redo"
 nothing_to_copy = "Nothing to copy"
+cut = "Cut the selection"
+nothing_to_cut = "Select what to cut"
 # {error}: why the 3D view could not be copied
 copy_failed = "Could not copy: {error}"
 pasted = "Pasted"
@@ -250,6 +250,7 @@ quit = "Quit"
 title = "Edit"
 undo = "Undo"
 redo = "Redo"
+cut = "Cut"
 copy = "Copy"
 paste = "Paste"
 
@@ -258,6 +259,11 @@ title = "View"
 fit = "Fit to window"
 # Checkbox: show the panel on the right of the window.
 right_panel = "Right panel"
+# The whole window's text and controls (the UI scale), not the drawing.
+ui_larger = "Larger UI"
+ui_smaller = "Smaller UI"
+# Puts the UI scale back to 100%.
+ui_reset = "UI at 100%"
 
 [menu.structure]
 title = "Structure"
@@ -331,6 +337,8 @@ stop_cleanup = "Stop cleanup"
 # In the 3D and assembly views: the tooltip of "fit", and the toolbar's style list and
 # picture button.
 fit_model_tip = "Frame the whole model"
+# In the drawing: the tooltip of "fit".
+fit_drawing_tip = "Fit the whole drawing in the window"
 style_tip = "Display style"
 save_image = "Save image"
 
@@ -490,6 +498,9 @@ saved_without_running_scan = ". The parameter scan still running is not in the f
 unread_conformers = ". The conformer search results in the file cannot be read and were left out ({detail})"
 # Appended to “Opened {name}” when the parameter scan in an .odchem file cannot be read. {detail}: why
 unread_scan = ". The parameter scan in the file cannot be read and was left out ({detail})"
+# Appended to “Opened {name}” when an .odchem file has more parts added by a newer version of
+# the app than are kept. {n}: how many were left out
+unread_unknown_parts = { one = ". {n} part of the file that a newer version of the app added was left out (too many or too large to keep): saving will not keep it", other = ". {n} parts of the file that a newer version of the app added were left out (too many or too large to keep): saving will not keep them" }
 # Why the conformer search results in an .odchem file cannot be read
 conformers_mismatch = "the conformers do not match the structure searched"
 # Why the parameter scan in an .odchem file cannot be read
@@ -514,6 +525,12 @@ kept = { one = "{n} hidden object will be kept when saving", other = "{n} hidden
 # A sentence of the summary when the file has structures ChemDraw turned in 3D: their
 # atoms' depth is kept and saved, so they can be turned on with the 3D rotate tool.
 turned_3d = "structures turned in 3D can be turned further with the 3D rotate tool"
+# Appended to “Opened {name}” (or to the status when editing an embedded object) when a drawing
+# saved by this app was changed in another program since, so the extra data saved with it was
+# not used
+extended_changed = ". The drawing was changed outside Open DrawChemistry (in ChemDraw, for example) after it was saved here, so the extra data saved with it (atom ids, fonts, transparency) was not used"
+# The same when that extra data cannot be read (written by a newer version, or damaged)
+extended_unreadable = ". The extra data Open DrawChemistry saved with the drawing (atom ids, fonts, transparency) cannot be read, perhaps because a newer version wrote it, so it was not used"
 
 [smiles.row]
 computing = "Computing…"
@@ -574,8 +591,11 @@ expand = "Open the {title} panel"
 select_hint = "Select a structure to analyse it"
 
 [properties.title]
-# Panel titles; also shown vertically, one letter per line, in the collapsed strip
+# Titles of the right panel in the 2D view (structure_2d), the 3D view and the assembly
+# view; also shown vertically, one letter per line, in the collapsed strip. analysis is
+# also the 2D panel's first tab.
 analysis = "Analysis"
+structure_2d = "2D structure"
 edit_3d = "3D editing"
 assembly = "Assembly"
 
@@ -593,6 +613,8 @@ copied = "Copied"
 copied_3d_for_office = "Copied the 3D view (pastes into Word, PowerPoint and Excel as an object with a transparent background; double-click it there to edit it here again)"
 # Status bar after copying the 3D view as a picture (other systems)
 copied_3d_image = "Copied the 3D view as a picture"
+# Status bar after copying the assembly view (Ctrl+C or Edit > Copy there), as a picture
+copied_assembly_image = "Copied the assembly view as a picture"
 
 [ole.paste]
 cdx_unreadable = "Could not read the ChemDraw data on the clipboard"
@@ -613,6 +635,19 @@ verb_open = "&Open"
 user_type_3d = "Open DrawChemistry 3D Model"
 # Short object type of the embedded 3D view, in Office's object menu
 user_type_3d_short = "3D Model"
+
+[ole.register]
+# Console output of --register-ole and --unregister-ole (the installer runs them; they are also
+# typed by hand). {keys} lists the registry keys created; {error} is the system's message.
+registered = "Registered the OLE server: {keys}"
+treat_as = "ChemDraw objects in Office documents now open in this app"
+chemdraw_kept = "ChemDraw is installed, so its settings were left unchanged"
+removed_stale_treat_as = "Undid an earlier setting that opened ChemDraw objects in this app"
+register_failed = "Could not register the OLE server: {error}"
+unregistered = "Unregistered the OLE server"
+# The uninstaller also removes the registration of other logged-on users of the same program.
+unregistered_others = { one = "Also unregistered it for {n} other user", other = "Also unregistered it for {n} other users" }
+unregister_failed = "Could not unregister the OLE server: {error}"
 
 [periodic_table]
 # Hover text of a periodic-table cell. {symbol}: element symbol, {name}: element name,
@@ -846,12 +881,12 @@ set_symbol = "Set"
 [three_d.view]
 # Overlay on the 3D viewer while a 3D model is generated or optimized.
 working = "Working…"
-# Heading of the right panel in the 3D view.
-title = "3D editing"
-# Section headings in the 3D view's right panel.
+# Tabs of the 3D view's right panel (keep short).
 section_display = "Display"
 section_model = "Model"
 section_edit = "Edit"
+# Tooltip of the 3D panel's Edit and Push tabs while there is no 3D model.
+tab_needs_model = "Generate a 3D model first"
 # How the 3D model is drawn: small spheres joined by sticks, cheap to render.
 style_ball_and_stick = "Ball-and-stick"
 style_spheres = "Spheres"
@@ -862,6 +897,9 @@ outline_wireframe_tip = "Wireframe draws no atoms to outline"
 # Toggle button: show a number label on each atom.
 atom_numbers = "Atom numbers"
 atom_numbers_tip = "Show a number on every atom"
+# Toggle in the 3D panel's Display tab: draw the clashes (too-close atoms) or not.
+show_clashes = "Clashes"
+show_clashes_tip = "Mark atoms that are too close together in red, joined by a dashed line with their distance"
 # Label of the color chip that picks the 3D and assembly viewers' background.
 background = "Background"
 # Tooltip of that color chip.
@@ -1099,8 +1137,8 @@ stack_parallel = "Parallel"
 stack_t_shaped = "T-shaped"
 
 [three_d.push]
-# Heading of the 3D panel's section that pushes the model out of shape (外力最適化).
-section = "Push (external force)"
+# Tab of the 3D view's right panel that pushes the model out of shape (外力最適化); keep short.
+tab = "Push"
 # The kinds of push: blow the atoms along a direction, spin the structure, drop it onto a floor.
 dryer = "Dryer"
 dryer_tip = "Blow the selected atoms along a direction on the screen (every atom accelerated alike): they bend that way while the rest of the molecule holds it in place"
@@ -1199,8 +1237,6 @@ not_shown = "Show the 3D view first"
 no_gpu = "No GPU renderer is available"
 
 [assembly.view]
-# Panel heading of the assembly view (a molecular assembly built from monomers)
-title = "Assembly"
 no_document = "No document is open"
 # Panel tab: building the assembly (monomers, steps, placement)
 tab_build = "Build"
@@ -1502,6 +1538,8 @@ added = "Placed \"{name}\" as molecule {molecule}"
 # {source}: the copied molecule's number, {molecule}: the copy's number.
 duplicated = "Duplicated molecule {source} as molecule {molecule}"
 removed = "Deleted molecule {molecule}"
+# Status after Delete removed several selected molecules at once.
+removed_many = { one = "Deleted {n} molecule", other = "Deleted {n} molecules" }
 # {source}: the molecule's number before, {molecule}: its number as a hand-placed molecule.
 detached = "Molecule {source} is now placed by hand (molecule {molecule}). Move it with Alt/Shift+drag or the fields"
 restored = "Returned the molecules taken out of the steps"

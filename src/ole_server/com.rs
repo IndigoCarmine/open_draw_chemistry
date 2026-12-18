@@ -167,7 +167,7 @@ impl Server {
                 bridge,
             )),
             Ok(Err(e)) => Err(e),
-            Err(_) => Err("OLE サーバーのスレッドが終了しました".to_owned()), // i18n-allow: log output
+            Err(_) => Err("the OLE server's thread ended".to_owned()),
         }
     }
 

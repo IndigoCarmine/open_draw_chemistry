@@ -8,3 +8,4 @@ Icon=open-draw-chemistry
 Terminal=false
 Categories=Education;Science;Chemistry;
 StartupNotify=true
+MimeType=application/x-open-draw-chemistry;

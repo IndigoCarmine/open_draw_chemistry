@@ -44,14 +44,17 @@ pub const MAX_SPIN_STRENGTH: f64 = 20.0;
 /// The weakest push the strength can be turned down to.
 pub const MIN_STRENGTH: f64 = 0.1;
 
-/// The kinds of push (see the module).
+/// The kinds of push (see the module). Remembered with the settings: one a later version added
+/// reads as the default (see [`crate::serde_compat`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(remote = "Self")]
 pub enum PushKind {
     #[default]
     Dryer,
     Spin,
     Floor,
 }
+crate::serde_compat::lenient_unit_enum!(PushKind);
 
 impl PushKind {
     pub const ALL: [PushKind; 3] = [PushKind::Dryer, PushKind::Spin, PushKind::Floor];

@@ -103,12 +103,28 @@ fn every_english_key_is_used() {
 }
 
 #[test]
-fn japanese_is_complete() {
+fn every_catalog_is_complete() {
+    // Every language translates every text: a key left out or left empty would show English in
+    // the middle of the language's UI. A new key is added to every catalog with its text.
     let en = catalog(Lang::En);
-    let ja = catalog(Lang::Ja);
-    let mut missing: Vec<&str> = en.keys().copied().filter(|k| !ja.contains_key(k)).collect();
-    missing.sort();
-    assert!(missing.is_empty(), "keys missing from ja.toml: {missing:?}");
+    for lang in Lang::ALL {
+        let other = catalog(lang);
+        let mut missing: Vec<&str> = en
+            .keys()
+            .copied()
+            .filter(|k| {
+                other
+                    .get(k)
+                    .is_none_or(|entry| entry.texts().iter().any(|t| t.is_empty()))
+            })
+            .collect();
+        missing.sort();
+        assert!(
+            missing.is_empty(),
+            "keys missing or empty in {}.toml: {missing:?}",
+            lang.code()
+        );
+    }
 }
 
 #[test]
