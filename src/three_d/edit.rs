@@ -483,7 +483,8 @@ impl Edit3d {
     /// not be the old ones), as one undoable step called `label`: undoing it brings back the
     /// old model as it was, with its picks, fixed atom, restraints, dihedral interactions,
     /// segments and [`Origin`]. Those name the old model's atoms by index, so the new model
-    /// starts without them; `origin` is where it came from.
+    /// starts without them (the job then gives it those it can carry over, see
+    /// [`super::carry`]); `origin` is where it came from.
     pub(super) fn replace(
         &mut self,
         model: &mut Model3d,

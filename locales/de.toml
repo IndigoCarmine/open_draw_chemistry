@@ -972,6 +972,14 @@ undo_optimize = "Strukturoptimierung"
 undo_generate = "Neu aus 2D erzeugen"
 regenerate_failed = "{error} (das 3D-Modell bleibt unverändert)"
 fell_back = "{requested} hat keine Parameter für ein Atom dieser Struktur (etwa ein Metall), daher wurde {used} verwendet"
+carry_segments = { one = "{n} Segment", other = "{n} Segmente" }
+carry_anchor = "das fixierte Atom"
+carry_restraints = { one = "{n} Einschränkung", other = "{n} Einschränkungen" }
+carry_interactions = { one = "{n} Diederwechselwirkung", other = "{n} Diederwechselwirkungen" }
+carry_list_separator = ", "
+carried = "Vom vorigen Modell übernommen: {kept}"
+dropped = "Aufgehoben, da ihre Atome nicht mehr im Modell sind: {dropped}"
+carried_and_dropped = "Vom vorigen Modell übernommen: {kept}. Aufgehoben, da ihre Atome nicht mehr im Modell sind: {dropped}"
 
 [three_d.molfile]
 note_polymer_unit = "Eine Wiederholeinheit wird 3D (n = 1, mit Endgruppen)"

@@ -1267,6 +1267,18 @@ undo_generate = "Regenerate from 2D"
 regenerate_failed = "{error} (the 3D model is kept as it was)"
 # {requested} and {used} are force field names (MMFF94, UFF).
 fell_back = "{requested} has no parameters for an atom of this structure (a metal, say), so {used} was used"
+# Items of the lists in carried, dropped and carried_and_dropped: what named atoms of the 3D model regenerated from 2D.
+carry_segments = { one = "{n} segment", other = "{n} segments" }
+carry_anchor = "the fixed atom"
+carry_restraints = { one = "{n} restraint", other = "{n} restraints" }
+carry_interactions = { one = "{n} dihedral interaction", other = "{n} dihedral interactions" }
+# Separator between the items of those lists.
+carry_list_separator = ", "
+# 3D panel and status bar after regenerating from 2D. {kept}: a list of what the new model kept of the old one.
+carried = "Kept from the previous model: {kept}"
+# {dropped}: a list of what the new model let go, because the atoms it named are no longer in the drawing.
+dropped = "Let go, as their atoms are no longer in the model: {dropped}"
+carried_and_dropped = "Kept from the previous model: {kept}. Let go, as their atoms are no longer in the model: {dropped}"
 
 [three_d.molfile]
 # Status bar notes when making a drawing with brackets 3D.
