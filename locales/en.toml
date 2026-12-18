@@ -13,8 +13,6 @@
 
 [common]
 cancel = "Cancel"
-# A placeholder shown on a menu item whose feature is not built yet.
-coming_soon = "Coming soon"
 
 [fatal]
 # The message box shown when the app cannot open its window. {app} is the app's name.

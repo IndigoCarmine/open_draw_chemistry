@@ -6,7 +6,6 @@
 
 [common]
 cancel = "Cancelar"
-coming_soon = "Próximamente"
 
 [language]
 menu = "Idioma (Language)"

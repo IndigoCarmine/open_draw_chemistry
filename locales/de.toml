@@ -3,7 +3,6 @@
 
 [common]
 cancel = "Abbrechen"
-coming_soon = "Demnächst"
 
 [language]
 menu = "Sprache (Language)"

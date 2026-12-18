@@ -3,7 +3,6 @@
 
 [common]
 cancel = "Отмена"
-coming_soon = "Скоро"
 
 [language]
 menu = "Язык (Language)"

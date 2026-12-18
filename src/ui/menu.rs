@@ -521,7 +521,15 @@ pub fn menu_bar(
             }
         });
         ui.menu_button(t!("menu.tools.title"), |ui| {
-            planned(ui, &[t!("menu.tools.periodic_table")]);
+            item(
+                ui,
+                state.view,
+                t!("menu.tools.periodic_table"),
+                "",
+                state.has_document,
+                Command::PeriodicTable,
+                out,
+            );
             item(
                 ui,
                 state.view,
@@ -876,16 +884,6 @@ fn item(
     }
 }
 
-/// Greyed-out items for a feature that is not built yet.
-fn planned(ui: &mut egui::Ui, labels: &[&str]) {
-    for label in labels {
-        ui.add_enabled(
-            false,
-            egui::Button::new(*label).shortcut_text(t!("common.coming_soon")),
-        );
-    }
-}
-
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
@@ -958,6 +956,7 @@ pub(crate) mod tests {
             Command::ArrowTool(ArrowKind::Reaction),
             Command::ArrowTool(ArrowKind::Equilibrium),
             Command::TextTool,
+            Command::PeriodicTable,
             Command::CurlyTool(CurlyKind::Pair),
             Command::CurlyTool(CurlyKind::Single),
             Command::FlipCurlyArrows,

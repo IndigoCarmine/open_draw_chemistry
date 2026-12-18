@@ -10,7 +10,6 @@
 
 [common]
 cancel = "取消"
-coming_soon = "即將推出"
 
 [language]
 # Keep the English word so the menu can be found by anyone.

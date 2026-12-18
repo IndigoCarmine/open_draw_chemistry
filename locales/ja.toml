@@ -2,7 +2,6 @@
 
 [common]
 cancel = "キャンセル"
-coming_soon = "準備中"
 
 [fatal]
 startup = "{app} を起動できませんでした。"
