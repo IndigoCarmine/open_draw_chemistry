@@ -41,7 +41,7 @@ fn butane() -> Molecule {
 /// arrow.
 fn decorated() -> Molecule {
     let mut mol = Molecule::default();
-    mol.name = "compat fixture, 日本語".to_owned();
+    mol.name = "compat fixture, 日本語".to_owned(); // i18n-allow: test data, not UI text
     let c1 = mol.add_atom("C".to_owned(), [0.0, 0.0], 0);
     let gone = mol.add_atom("N".to_owned(), [0.5, 0.5], 0);
     let c2 = mol.add_atom("C".to_owned(), [1.3, 0.75], 0);
