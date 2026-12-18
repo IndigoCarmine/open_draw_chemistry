@@ -49,6 +49,7 @@ fn bent(cell: &Cell, at: Vec3) -> Component {
             .collect(),
         bonds: vec![bond(0, 1), bond(0, 2)],
         orient: None,
+        ..Default::default()
     }
 }
 
@@ -71,6 +72,7 @@ fn benzene() -> Component {
         atoms,
         bonds,
         orient: None,
+        ..Default::default()
     }
 }
 

@@ -903,7 +903,7 @@ show_clashes_tip = "Mark atoms that are too close together in red, joined by a d
 # Label of the color chip that picks the 3D and assembly viewers' background.
 background = "Background"
 # Tooltip of that color chip.
-background_tip = "Background color of this view, in any look (on screen only: saved and copied pictures keep a transparent background)"
+background_tip = "Background color of the 3D and assembly views, in any look (on screen only: saved and copied pictures keep a transparent background)"
 # Small button: back to the default (dark) background.
 background_look = "Look's default"
 background_look_tip = "Back to the look's own background"
@@ -1389,6 +1389,14 @@ atoms_rename_tip = { one = "{n} atom (double-click to rename)", other = "{n} ato
 # Small badge on the monomer that the steps copy (short)
 base = "Base"
 base_tip = "The monomer the steps copy"
+# Small badge on the monomer that follows the document's 3D model (short)
+follows_model = "Follows 3D"
+follows_model_tip = "Taken from this document's 3D model: when the model or its segments change, the monomer is taken again as one undo step, and the steps stay as they are"
+# Status bar after the 3D model's changes were taken into the monomer; {name}: monomer name
+followed = "Monomer \"{name}\" updated from the 3D model (undo in the assembly takes it back)"
+followed_orient_reset = "Monomer \"{name}\" updated from the 3D model. Its atoms changed and its orientation atoms are no longer in it, so its orientation was reset"
+# Added after followed / followed_orient_reset when picked atoms (to measure or orient) were dropped
+followed_picks_reset = "Picked atoms no longer in it were let go."
 monomer_actions = "Monomer actions"
 orient = "Orient by 3 atoms"
 orient_tip = "Click three atoms in turn in the viewer. The first goes to the origin, the second onto the +x axis, the third into the xy plane (y < 0 side).\nIn a ring step the first atom sits on the circle and the molecule extends along +x (outward)"

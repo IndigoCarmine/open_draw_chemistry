@@ -11,6 +11,9 @@
 //! While a monomer is being oriented the viewer shows that monomer alone, and three clicks
 //! pick its atoms. In measuring mode (M) clicks pick up to four atoms of any molecules instead
 //! of selecting, for the distance, angle or dihedral between them ([`crate::assembly::measure`]).
+//!
+//! The view draws as the 3D view does (the style, look, outlines and background are one set for
+//! both, [`Display3d`]), and each monomer's segments as the 3D view draws them ([`ColorMode`]).
 
 mod contacts;
 mod pipeline;
@@ -24,8 +27,8 @@ use style::Look;
 
 use super::panel;
 use super::viewport3d::{
-    CellImages, Frame3d, Hit, OutlineMode, Outlines, Paint, Scene, Style3d, ViewLook, Viewport3d,
-    exclusive_groups, moves_or_turns,
+    CellImages, Display3d, Frame3d, Hit, Paint, Scene, Style3d, Viewport3d, exclusive_groups,
+    moves_or_turns,
 };
 use super::{Command, view3d};
 use crate::assembly::measure::{self, AtomRef, MeasurePick};
@@ -36,6 +39,7 @@ use crate::assembly::symop::{self, SymOp};
 use crate::assembly::{AssemblyExport, AssemblyState, Built, Component, Step};
 use crate::document::Document;
 use crate::theme::{self, dark};
+use crate::three_d::Segments;
 use crate::three_d::edit::Measure;
 
 /// The selected molecule's highlight in the viewer, and its colour in labels.
@@ -44,6 +48,11 @@ const PICK_STROKE: Color32 = Color32::from_rgb(0xF5, 0x8A, 0x4F);
 const LABEL_BACK: Color32 = Color32::from_rgba_premultiplied(0x14, 0x12, 0x10, 0xD8);
 
 /// How the atoms are coloured.
+///
+/// A monomer's segments ([`Component::segments`]) are drawn in every copy as the 3D view draws
+/// them: a segment with a colour rule of its own (by element, its colour, its colour on the
+/// carbons) keeps it whatever the mode, and one that follows the view takes the mode's colours,
+/// as the atoms in no segment do. Its style, size, opacity and visibility hold in every mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ColorMode {
     /// By molecule: a different hue for each copy.
@@ -134,36 +143,14 @@ pub enum PanelTab {
 }
 
 /// The assembly view's state shared by every document: the viewer and the display options
-/// (remembered between runs), and the orientation being picked. Settings saved by earlier
-/// versions load as they were shown (see [`Outlines::saved`]).
+/// of its own (remembered between runs), and the orientation being picked.
+///
+/// Its style, look, outlines and background are the 3D view's ([`Display3d`], kept in
+/// [`view3d::View3d`]): one set for both views. Those an earlier version saved here, apart
+/// from the 3D view's, are not read: the 3D view's are taken.
 #[derive(Default, Serialize, Deserialize)]
-#[serde(default, remote = "Self")]
+#[serde(default)]
 pub struct AssemblyView {
-    pub style: Style3d,
-    /// Which renderer and preset draws the assembly (the standard one unless chosen).
-    pub look: ViewLook,
-    /// The 輪郭線 checkbox of each look: lines on or off (none in the standard renderer's
-    /// wireframe, which draws no atoms).
-    pub outlines: Outlines,
-    /// The background colour the user picked (straight RGB), shown in any look; `None` shows
-    /// the look's own ([`ViewLook::screen_background`]).
-    pub background: Option<[u8; 3]>,
-    /// The 輪郭線 list of the version before the checkbox, as it saved it: read, never
-    /// written.
-    #[serde(
-        rename = "outline_mode",
-        skip_serializing,
-        deserialize_with = "super::viewport3d::deserialize_saved"
-    )]
-    saved_mode: Option<OutlineMode>,
-    /// The 輪郭線 checkbox of the versions before that, for every look at once, as they saved
-    /// it: read, never written.
-    #[serde(
-        rename = "outline",
-        skip_serializing,
-        deserialize_with = "super::viewport3d::deserialize_saved"
-    )]
-    saved_checkbox: Option<bool>,
     pub color: ColorMode,
     pub crystal: CrystalDisplay,
     /// Which hydrogen bonds and π-stacks are drawn.
@@ -197,23 +184,6 @@ pub struct AssemblyView {
     /// Hydrogen bonds and π-stacks, found when the build changes.
     #[serde(skip)]
     contacts: contacts::ContactCheck,
-}
-
-impl Serialize for AssemblyView {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        AssemblyView::serialize(self, serializer)
-    }
-}
-
-impl<'de> Deserialize<'de> for AssemblyView {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let mut view = AssemblyView::deserialize(deserializer)?;
-        let (mode, checkbox) = (view.saved_mode.take(), view.saved_checkbox.take());
-        if let Some(outlines) = Outlines::saved(mode, checkbox, view.look.kind) {
-            view.outlines = outlines;
-        }
-        Ok(view)
-    }
 }
 
 impl AssemblyView {
@@ -269,6 +239,44 @@ impl AssemblyView {
     }
 }
 
+/// Bring the monomer that follows the document's 3D model up to date with it, as one undo step
+/// ([`Document::follow_3d_model`]), and the atoms picked in `view` (to measure, or to orient
+/// it) with its atoms: those found again follow them, the others are let go. The status bar's
+/// message when the monomer was taken again, saying what no longer fits.
+pub fn follow_model(doc: &mut Document, view: &mut AssemblyView) -> Option<String> {
+    let followed = doc.follow_3d_model()?;
+    let state = &doc.assembly;
+    let name = state.design.components[followed.component].name.clone();
+    let map = &followed.atoms;
+    let mut picks_lost = false;
+    if let Some(measuring) = &mut view.measure
+        && (measuring.state, measuring.lineage) == (state.id(), state.lineage())
+    {
+        picks_lost |= measuring
+            .pick
+            .renumber(followed.component_id, |i| map.get(i));
+    }
+    if let Some(pick) = view
+        .orient
+        .as_mut()
+        .filter(|o| o.component == followed.component)
+    {
+        let before = pick.atoms.len();
+        pick.atoms = pick.atoms.iter().filter_map(|&i| map.get(i)).collect();
+        picks_lost |= pick.atoms.len() < before;
+    }
+    let mut message = if followed.orient_reset {
+        t!("assembly.view.followed_orient_reset", name = name)
+    } else {
+        t!("assembly.view.followed", name = name)
+    };
+    if picks_lost {
+        message.push(' ');
+        message.push_str(t!("assembly.view.followed_picks_reset"));
+    }
+    Some(message)
+}
+
 /// What each atom is coloured by in `mode`: its element, or its molecule's or its monomer's
 /// unit. The viewer takes the colours from the look's palette (moleucle_3dview_rs's unit
 /// colouring: a unit's carbons in its colour, hydrogens lighter, heteroatoms by element).
@@ -288,17 +296,19 @@ pub fn atom_paints(built: &Built, mode: ColorMode) -> Vec<Paint> {
     }
 }
 
-/// The central area in the assembly view, on its background (the look's own, or the colour
-/// picked for this view): what is drawn on it takes the colours that read on it.
+/// The central area in the assembly view, drawn as `display` says (the settings it shares
+/// with the 3D view), on its background (the look's own, or the colour picked): what is drawn
+/// on it takes the colours that read on it.
 pub fn viewer_area(
     ui: &mut egui::Ui,
     _title: &str,
     doc: Option<&mut Document>,
     view: &mut AssemblyView,
+    display: &Display3d,
     render_state: Option<&RenderState>,
 ) {
     // The look's own background, or the one picked.
-    let ground = super::background::color(view.look.screen_background(view.background));
+    let ground = super::background::color(display.screen_background());
     let ink = theme::OnGround::of(ground);
     let rect = ui.max_rect();
     ui.painter().rect_filled(rect, 0.0, ground);
@@ -337,7 +347,14 @@ pub fn viewer_area(
     };
     match (message, render_state) {
         (None, Some(render_state)) => {
-            viewer(ui, &mut doc.assembly, view, render_state, (ground, ink));
+            viewer(
+                ui,
+                &mut doc.assembly,
+                view,
+                display,
+                render_state,
+                (ground, ink),
+            );
         }
         (message, _) => {
             ui.centered_and_justified(|ui| {
@@ -504,14 +521,12 @@ fn viewer(
     ui: &mut egui::Ui,
     state: &mut AssemblyState,
     view: &mut AssemblyView,
+    display: &Display3d,
     render_state: &RenderState,
     (ground, ink): (Color32, theme::OnGround),
 ) {
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
-    viewport.set_style(view.style);
-    viewport.set_look(view.look);
-    viewport.set_outline(view.outlines.get(view.look.kind));
-    viewport.set_background(ground, view.background.is_some());
+    viewport.set_display(display, ground);
 
     if let Some(pick) = view.orient.clone() {
         view.band = None;
@@ -526,6 +541,8 @@ fn viewer(
                 revision: state.revision(),
                 atoms: &component.atoms,
                 bonds: &component.bonds,
+                // Its segments, as every copy of it is drawn.
+                segments: component.atom_segments().unwrap_or(Segments::none()),
             }),
             0,
             || vec![Paint::Element; component.atoms.len()],
@@ -556,6 +573,7 @@ fn viewer(
             revision: built.revision,
             atoms: &built.atoms,
             bonds: &built.bonds,
+            segments: &built.segments,
         }),
         color as u64,
         || atom_paints(&built, color),
@@ -981,6 +999,7 @@ pub fn panel(
     ui: &mut egui::Ui,
     doc: Option<&mut Document>,
     view: &mut AssemblyView,
+    display: &mut Display3d,
     out: &mut Vec<Command>,
 ) {
     let ink = Ink::of(ui);
@@ -1022,7 +1041,7 @@ pub fn panel(
                 );
             }
             PanelTab::Display => {
-                display_tab(ui, state, view, (&look, &ink), out);
+                display_tab(ui, state, view, display, (&look, &ink), out);
             }
         }
     });
@@ -1176,12 +1195,13 @@ fn softcore_row(
     }
 }
 
-/// The 表示 tab: how the assembly is shown (its style, look, outline, colours and background),
-/// what it holds, and writing it out.
+/// The 表示 tab: how the assembly is shown (its style, look, outline and background, which the
+/// 3D view shares, and its colours), what it holds, and writing it out.
 fn display_tab(
     ui: &mut egui::Ui,
     state: &mut AssemblyState,
     view: &mut AssemblyView,
+    display: &mut Display3d,
     (look, ink): (&Look, &Ink),
     out: &mut Vec<Command>,
 ) {
@@ -1191,24 +1211,22 @@ fn display_tab(
         ui.horizontal_wrapped(|ui| {
             ui.label(ink.muted(t!("assembly.view.style")));
             egui::ComboBox::from_id_salt("assembly_style")
-                .selected_text(view.style.label())
+                .selected_text(display.style.label())
                 .show_ui(ui, |ui| {
                     for style in Style3d::ALL {
-                        ui.selectable_value(&mut view.style, style, style.label());
+                        ui.selectable_value(&mut display.style, style, style.label());
                     }
                 });
-            if let Some(on) = super::look_picker::outline(
-                ui,
-                view.outlines.get(view.look.kind),
-                view.look.takes_outline(view.style == Style3d::Wireframe),
-            ) {
-                view.outlines.set(view.look.kind, on);
+            if let Some(on) =
+                super::look_picker::outline(ui, display.outline(), display.takes_outline())
+            {
+                display.set_outline(on);
             }
         });
         ui.horizontal_wrapped(|ui| {
             ui.label(ink.muted(t!("three_d.look.label")));
-            if let Some(look) = super::look_picker::show(ui, "assembly_look", view.look) {
-                view.look = look;
+            if let Some(look) = super::look_picker::show(ui, "assembly_look", display.look) {
+                display.look = look;
             }
         });
         ui.horizontal_wrapped(|ui| {
@@ -1217,7 +1235,7 @@ fn display_tab(
                 ui.selectable_value(&mut view.color, mode, mode.label());
             }
         });
-        super::background::row(ui, view.background, view.look, ink.muted, out);
+        super::background::row(ui, display.background, display.look, ink.muted, out);
         crystal_display(ui, &mut view.crystal, has_crystal, ink);
         if ui
             .add_enabled(
@@ -1423,7 +1441,8 @@ fn apply(change: Change, doc: &mut Document, model_name: &str, view: &mut Assemb
     match change {
         Change::AddModel => {
             if let Some(model) = doc.three_d.model() {
-                let component = Component::from_model(model_name, model);
+                let component =
+                    Component::with_segments(model_name, model, &doc.three_d.edit.segments);
                 view.report = Some((
                     tn!(
                         "assembly.view.monomer_added",
@@ -1432,7 +1451,9 @@ fn apply(change: Change, doc: &mut Document, model_name: &str, view: &mut Assemb
                     ),
                     false,
                 ));
-                state.edit(|d| d.components.push(component));
+                // It follows the model from now on (and the one before it no more).
+                state.edit(|d| d.add_model_component(component));
+                doc.follow_3d_model();
             }
         }
         Change::RemoveComponent(i) => {
@@ -1562,6 +1583,14 @@ fn components_section(
                                 .color(look.accent),
                         )
                         .on_hover_text(t!("assembly.view.base_tip"));
+                    }
+                    if c.from_document_model {
+                        ui.label(
+                            RichText::new(t!("assembly.view.follows_model"))
+                                .size(10.5)
+                                .color(look.muted),
+                        )
+                        .on_hover_text(t!("assembly.view.follows_model_tip"));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let more = style::tool(
@@ -2277,6 +2306,7 @@ mod tests {
                 },
             ],
             orient: None,
+            ..Default::default()
         }
     }
 
@@ -2303,6 +2333,149 @@ mod tests {
             by_component.iter().all(|c| *c == Paint::Unit(0)),
             "one monomer"
         );
+    }
+
+    /// Every molecule's atoms are drawn as its monomer's segments say, through the 3D view's
+    /// per-atom path: a segment's own colour rule wins over the colour mode, one that follows
+    /// the view takes the mode's colours; its size, style, opacity and visibility hold in every
+    /// copy. Without segments the assembly is drawn as before.
+    #[test]
+    fn segments_are_drawn_in_every_molecule() {
+        use crate::three_d::segments::{SegmentColor, SegmentStyle};
+        use moleucle_3dview_rs::{AtomMode, AtomStyle};
+        let ring = |component: Component| {
+            let mut state = AssemblyState::with_design(Design {
+                components: vec![component],
+                steps: vec![Step::new_ring()],
+                ..Default::default()
+            });
+            state.built().unwrap()
+        };
+        let draw = |view: &mut Viewport3d, built: &Built, mode: ColorMode, source: u64| {
+            view.sync_scene(
+                Some(Scene {
+                    source,
+                    revision: built.revision,
+                    atoms: &built.atoms,
+                    bonds: &built.bonds,
+                    segments: &built.segments,
+                }),
+                mode as u64,
+                || atom_paints(built, mode),
+            );
+            view.drawn_atoms()
+        };
+        let plain = ring(water());
+        assert!(plain.segments.is_empty());
+        let mut view = Viewport3d::new();
+        let before = draw(&mut view, &plain, ColorMode::Molecule, 1);
+        assert_eq!((before.2.clone(), before.3.clone()), (None, None));
+
+        // The oxygen red and twice as large, the first hydrogen half clear spheres.
+        let red = [220, 20, 20];
+        let mut component = water();
+        let (segments, o) = Segments::default().with_new(&[0], 3).unwrap();
+        let (mut segments, h) = segments.with_new(&[1], 3).unwrap();
+        let s = segments.segment_mut(o).unwrap();
+        (s.color, s.rgb, s.scale) = (SegmentColor::Uniform, red, 2.0);
+        let s = segments.segment_mut(h).unwrap();
+        (s.style, s.opacity) = (SegmentStyle::Spheres, 0.5);
+        component.segments = segments;
+        let built = ring(component.clone());
+        assert_eq!(built.segments.of_atom.len(), built.atoms.len());
+        let (colors, radii, visible, styles) = draw(&mut view, &built, ColorMode::Molecule, 2);
+        let (colors, radii, styles) = (colors.unwrap(), radii.unwrap(), styles.unwrap());
+        let (old_colors, old_radii) = (before.0.clone().unwrap(), before.1.clone().unwrap());
+        assert!(visible.is_none());
+        for m in 0..built.molecule_count() {
+            let [ox, h1, h2] = [0, 1, 2].map(|k| built.molecule_start[m] + k);
+            assert_eq!(colors[ox], [220.0 / 255.0, 20.0 / 255.0, 20.0 / 255.0, 1.0]);
+            assert_eq!(radii[ox], old_radii[ox] * 2.0);
+            // Following the view: the molecule's colour, as without segments.
+            assert_eq!(colors[h1], old_colors[h1], "molecule {m}");
+            assert_eq!((colors[h2], radii[h2]), (old_colors[h2], old_radii[h2]));
+            assert_eq!(styles[h1], AtomStyle::new(AtomMode::Spheres, 0.5));
+            assert_eq!(styles[ox], AtomStyle::opaque(AtomMode::BallStick));
+            assert_eq!(styles[h2], AtomStyle::opaque(AtomMode::BallStick));
+        }
+        // Another colour mode: the red stays, the rest follows the mode.
+        let (colors, ..) = draw(&mut view, &built, ColorMode::Element, 2);
+        let colors = colors.unwrap();
+        let (by_element, ..) = draw(&mut Viewport3d::new(), &plain, ColorMode::Element, 1);
+        let by_element = by_element.unwrap();
+        assert_eq!(colors[3], [220.0 / 255.0, 20.0 / 255.0, 20.0 / 255.0, 1.0]);
+        assert_eq!(colors[4], by_element[4]);
+
+        // A hidden segment is hidden in every copy.
+        component.segments.segment_mut(o).unwrap().visible = false;
+        let built = ring(component);
+        let (_, _, visible, _) = draw(&mut view, &built, ColorMode::Molecule, 3);
+        let visible = visible.unwrap();
+        for m in 0..built.molecule_count() {
+            let start = built.molecule_start[m];
+            assert_eq!(visible[start..start + 3], [false, true, true]);
+        }
+        // And back to an assembly without: as before.
+        assert_eq!(draw(&mut view, &plain, ColorMode::Molecule, 1), before);
+    }
+
+    /// When the monomer follows a change of the document's model, the atoms picked to measure
+    /// stay on its atoms when only the geometry changed; when its atoms changed, those that
+    /// cannot be found again are let go, and the status bar says so.
+    #[test]
+    fn following_the_model_keeps_the_picks_or_lets_them_go() {
+        let component = water();
+        let model = crate::three_d::Model3d {
+            atoms: component.atoms.clone(),
+            bonds: component.bonds.clone(),
+            force_field: crate::three_d::ForceField::Uff,
+            energy: 0.0,
+            energy_unit: String::new(),
+            solvation: Default::default(),
+            formula: "H2O".into(),
+            molfile: String::new(),
+        };
+        let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
+        doc.three_d = crate::three_d::Job::with_model(model.clone(), &doc.editor.molecule.clone());
+        doc.assembly.edit(|d| {
+            d.add_model_component(component);
+            d.steps.push(Step::new_ring());
+        });
+        let mut view = AssemblyView::default();
+        assert_eq!(follow_model(&mut doc, &mut view), None);
+        view.set_measuring(true);
+        let built = doc.assembly.built().unwrap();
+        // A hydrogen of the first molecule, the other hydrogen of the second.
+        for a in [1, 5] {
+            click(&mut doc.assembly, &mut view, &built, Hit::Atom(a), false);
+        }
+
+        // Moved atoms: the picks stay.
+        {
+            let (model, edit) = doc.three_d.model_and_edit().unwrap();
+            let mut coords: Vec<_> = model.atoms.iter().map(|a| a.pos).collect();
+            coords[0][2] = 0.1;
+            edit.apply(model, coords, "move");
+        }
+        let message = follow_model(&mut doc, &mut view).unwrap();
+        assert!(!message.contains("let go"), "{message}");
+        let built = doc.assembly.built().unwrap();
+        assert_eq!(measured_atoms(&doc.assembly, &mut view, &built), [1, 5]);
+
+        // The second hydrogen deleted: its pick goes, and the status bar says so.
+        {
+            let (model, edit) = doc.three_d.model_and_edit().unwrap();
+            let mut next = model.clone();
+            next.atoms.pop();
+            next.bonds.pop();
+            edit.restructure(model, next, &[Some(0), Some(1), None], "delete");
+        }
+        let message = follow_model(&mut doc, &mut view).unwrap();
+        assert!(message.contains("let go"), "{message}");
+        let built = doc.assembly.built().unwrap();
+        assert_eq!(built.molecule_atoms(0).len(), 2);
+        // Without the drawing atoms nothing says where atoms went: every pick of it is let go.
+        assert!(measured_atoms(&doc.assembly, &mut view, &built).is_empty());
     }
 
     #[test]
@@ -2393,7 +2566,14 @@ mod tests {
                 ..Default::default()
             };
             let mut output = ctx.run_ui(raw, |ui| {
-                viewer_area(ui, "test", Some(doc), view, Some(&render_state));
+                viewer_area(
+                    ui,
+                    "test",
+                    Some(doc),
+                    view,
+                    &Display3d::default(),
+                    Some(&render_state),
+                );
             });
             output.textures_delta.clear();
         };
@@ -2767,8 +2947,21 @@ mod tests {
                 false,
             );
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(&mut doc), &mut view, &mut commands);
-                viewer_area(ui, "test", Some(&mut doc), &mut view, None);
+                panel(
+                    ui,
+                    Some(&mut doc),
+                    &mut view,
+                    &mut Display3d::default(),
+                    &mut commands,
+                );
+                viewer_area(
+                    ui,
+                    "test",
+                    Some(&mut doc),
+                    &mut view,
+                    &Display3d::default(),
+                    None,
+                );
             });
             output.textures_delta.clear();
         }
@@ -2785,8 +2978,21 @@ mod tests {
         let mut commands = Vec::new();
         for round in 0..2 {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(&mut doc), &mut view, &mut commands);
-                viewer_area(ui, "test", Some(&mut doc), &mut view, None);
+                panel(
+                    ui,
+                    Some(&mut doc),
+                    &mut view,
+                    &mut Display3d::default(),
+                    &mut commands,
+                );
+                viewer_area(
+                    ui,
+                    "test",
+                    Some(&mut doc),
+                    &mut view,
+                    &Display3d::default(),
+                    None,
+                );
             });
             output.textures_delta.clear();
             if round == 0 {
@@ -2813,8 +3019,14 @@ mod tests {
         let mut commands = Vec::new();
         let mut frame = |doc: &mut Document, view: &mut AssemblyView| {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(doc), view, &mut commands);
-                viewer_area(ui, "test", Some(doc), view, None);
+                panel(
+                    ui,
+                    Some(doc),
+                    view,
+                    &mut Display3d::default(),
+                    &mut commands,
+                );
+                viewer_area(ui, "test", Some(doc), view, &Display3d::default(), None);
             });
             output.textures_delta.clear();
         };
@@ -3006,7 +3218,13 @@ mod tests {
             view.expanded = expanded;
             view.renaming = Some((1, true));
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(&mut doc), &mut view, &mut commands);
+                panel(
+                    ui,
+                    Some(&mut doc),
+                    &mut view,
+                    &mut Display3d::default(),
+                    &mut commands,
+                );
             });
             output.textures_delta.clear();
             assert_eq!(view.expanded, expanded);

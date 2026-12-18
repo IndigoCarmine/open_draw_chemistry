@@ -1,7 +1,7 @@
-//! The background colour of the 3D and assembly viewers, each its own: the row in their
-//! panels' 表示 that picks it, a colour chip opening a few swatches and a colour picker, and
-//! 外観の既定, which gives the view back its look's own background. A colour picked is shown
-//! in any look.
+//! The background colour of the 3D and assembly viewers, one for both (see
+//! [`super::viewport3d::Display3d`]): the row in their panels' 表示 that picks it, a colour chip
+//! opening a few swatches and a colour picker, and 外観の既定, which gives the views back their
+//! look's own background. A colour picked is shown in any look.
 //!
 //! It colours the screen only: the pictures saved or copied from the viewers keep their
 //! transparent background.

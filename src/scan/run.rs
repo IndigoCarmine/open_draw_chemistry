@@ -2186,6 +2186,7 @@ mod energy_tests {
                 })
                 .collect(),
             orient: None,
+            ..Default::default()
         };
         let local: Vec<Vec3> = water.atoms.iter().map(|a| a.pos).collect();
         let flexible_atoms: Vec<Vec3> = flexible.atoms.iter().map(|a| a.pos).collect();

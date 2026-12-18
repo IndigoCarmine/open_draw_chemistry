@@ -199,6 +199,7 @@ mod tests {
             ],
             bonds: vec![bond(1), bond(2)],
             orient: None,
+            ..Default::default()
         }
     }
 

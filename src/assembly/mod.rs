@@ -31,4 +31,4 @@ pub mod symop;
 
 pub use build::{BuildError, Built};
 pub use export::AssemblyExport;
-pub use model::{AssemblyState, Component, Design, Instance, Step};
+pub use model::{AssemblyState, AtomMap, Component, Design, Followed, Instance, ModelSource, Step};

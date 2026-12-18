@@ -147,6 +147,7 @@ fn water() -> Component {
             },
         ],
         orient: None,
+        ..Default::default()
     }
 }
 

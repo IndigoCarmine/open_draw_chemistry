@@ -105,6 +105,44 @@ impl Style3d {
     }
 }
 
+/// How the 3D view and the assembly view draw what they show: the style, the look, each look's
+/// 輪郭線 checkbox and the background picked. One set for both views (kept, and remembered, in
+/// [`super::view3d::View3d`]): changing it in either changes both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Display3d {
+    pub style: Style3d,
+    /// Which renderer and preset draws (the standard one unless chosen).
+    pub look: ViewLook,
+    /// The 輪郭線 checkbox of each look: lines on or off (none in the standard renderer's
+    /// wireframe, which draws no atoms).
+    pub outlines: Outlines,
+    /// The background colour the user picked (straight RGB), shown in any look; `None` shows
+    /// the look's own ([`ViewLook::screen_background`]).
+    pub background: Option<[u8; 3]>,
+}
+
+impl Display3d {
+    /// The 輪郭線 checkbox of the look shown.
+    pub fn outline(&self) -> bool {
+        self.outlines.get(self.look.kind)
+    }
+
+    /// Set the 輪郭線 checkbox of the look shown.
+    pub fn set_outline(&mut self, on: bool) {
+        self.outlines.set(self.look.kind, on);
+    }
+
+    /// The background shown (straight RGB): the colour picked, or the look's own.
+    pub fn screen_background(&self) -> [u8; 3] {
+        self.look.screen_background(self.background)
+    }
+
+    /// Whether the look shown can draw lines in the style shown.
+    pub fn takes_outline(&self) -> bool {
+        self.look.takes_outline(self.style == Style3d::Wireframe)
+    }
+}
+
 /// The rim drawn around each atom when the outline is on ([`Viewport3d::set_outline`]):
 /// 1.5 logical points (egui points on screen) of near-black. It parts touching atoms and edges
 /// light atoms (hydrogen, carbon) on a light background as well as on the dark default
@@ -187,6 +225,9 @@ pub struct Scene<'a> {
     pub revision: u64,
     pub atoms: &'a [Atom3d],
     pub bonds: &'a [Bond3d],
+    /// The atoms' segments (none: every atom as the view draws it). Like the atoms, read only
+    /// when the source or revision changes.
+    pub segments: &'a Segments,
 }
 
 /// What a ray through the pointer hit.
@@ -277,6 +318,9 @@ pub struct Viewport3d {
     /// What each shown atom is coloured by, and the theme the standard renderer colours it
     /// for (from the background).
     paints: Vec<Paint>,
+    /// What each shown atom is coloured by when its segment does not say (it has none, or one
+    /// that follows the view): by element for a model, as the caller says for a [`Scene`].
+    base_paints: Vec<Paint>,
     theme: Theme,
     shared: SharedRenderStates,
     last_hover: Option<(HoverKey, Hit)>,
@@ -311,9 +355,9 @@ pub struct Viewport3d {
     shown_points: Option<egui::Vec2>,
     /// How many overlays the renderer was given ([`add_overlays`]).
     overlays: usize,
-    /// The model's segments, as last given ([`Viewport3d::set_segments`]): their colours,
-    /// sizes, visibility, styles and opacity are in the paints, the radii, the visible atoms
-    /// and the viewer's atom styles.
+    /// The segments of the atoms shown, as last given ([`Viewport3d::set_segments`] for a
+    /// model, [`Scene::segments`] for a scene): their colours, sizes, visibility, styles and
+    /// opacity are in the paints, the radii, the visible atoms and the viewer's atom styles.
     segments: Segments,
 }
 
@@ -412,6 +456,7 @@ impl Viewport3d {
             look,
             retired: Vec::new(),
             paints: Vec::new(),
+            base_paints: Vec::new(),
             theme: Theme::Stage,
             overlays,
             shared: new_shared_states(),
@@ -516,6 +561,14 @@ impl Viewport3d {
             right: axis(Vec3::new(1.0, 0.0, 0.0)),
             up: axis(Vec3::new(0.0, 1.0, 0.0)),
         }
+    }
+
+    /// Draw as `display` says, on `ground` (its background as egui paints it).
+    pub fn set_display(&mut self, display: &Display3d, ground: egui::Color32) {
+        self.set_style(display.style);
+        self.set_look(display.look);
+        self.set_outline(display.outline());
+        self.set_background(ground, display.background.is_some());
     }
 
     pub fn set_style(&mut self, style: Style3d) {
@@ -663,11 +716,15 @@ impl Viewport3d {
         ];
     }
 
-    /// The segments of the model shown, when they are of it (not while a [`Scene`] is shown).
+    /// How many atoms are shown (a model's or a [`Scene`]'s), when there are any.
+    fn atom_count(&self) -> Option<usize> {
+        self.viewer.molecule().map(|m| m.atoms.len())
+    }
+
+    /// The segments of the atoms shown, when they are of them.
     fn model_segments(&self) -> Option<&Segments> {
-        let shown = self.shown.as_ref()?;
-        (!self.segments.is_empty() && self.segments.fits(shown.elements.len()))
-            .then_some(&self.segments)
+        let atoms = self.atom_count()?;
+        (!self.segments.is_empty() && self.segments.fits(atoms)).then_some(&self.segments)
     }
 
     /// Show the model's `segments` (see [`crate::three_d::segments`]): each atom of a segment
@@ -687,31 +744,55 @@ impl Viewport3d {
         self.viewer.atom_styles()
     }
 
-    /// Give the viewer the atoms' styles from their segments (none for a [`Scene`]).
+    /// What the viewer was given for each atom: its colour, its radius, whether it is shown
+    /// (`None`: every one) and its style (`None`: the view's, opaque).
+    #[cfg(test)]
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn drawn_atoms(
+        &self,
+    ) -> (
+        Option<Vec<[f32; 4]>>,
+        Option<Vec<f32>>,
+        Option<Vec<bool>>,
+        Option<Vec<AtomStyle>>,
+    ) {
+        (
+            self.viewer.atom_colors.clone(),
+            self.viewer.atom_radii.clone(),
+            self.viewer.visible_atoms().map(<[bool]>::to_vec),
+            self.atom_styles().map(<[AtomStyle]>::to_vec),
+        )
+    }
+
+    /// Give the viewer the atoms' styles from their segments.
     fn style_atoms(&mut self) {
-        let styles = self.shown.as_ref().and_then(|shown| {
-            segment_atom_styles(self.model_segments()?, shown.elements.len(), self.style)
-        });
+        let styles = self
+            .atom_count()
+            .and_then(|atoms| segment_atom_styles(self.model_segments()?, atoms, self.style));
         if self.viewer.atom_styles() != styles.as_deref() {
             self.viewer.set_atom_styles(styles);
             self.last_hover = None;
         }
     }
 
-    /// Bring the model's paints, radii, visible atoms and atom styles to [`Self::segments`].
+    /// Bring the paints, radii, visible atoms and atom styles of the atoms shown to
+    /// [`Self::segments`]: an atom of a segment with a colour rule of its own is painted by
+    /// it, any other as [`Self::base_paints`] say (the view's colouring).
     fn apply_segments(&mut self) {
-        let Some(atoms) = self.shown.as_ref().map(|s| s.elements.len()) else {
+        let Some(atoms) = self.atom_count() else {
             return;
         };
         let segments = self.model_segments();
+        let base = |i: usize| self.base_paints.get(i).copied().unwrap_or(Paint::Element);
         let paints: Vec<Paint> = (0..atoms)
             .map(|i| match segments.and_then(|s| s.of(i)) {
                 Some(s) => match s.color {
-                    SegmentColor::FollowView | SegmentColor::Element => Paint::Element,
+                    SegmentColor::FollowView => base(i),
+                    SegmentColor::Element => Paint::Element,
                     SegmentColor::Uniform => Paint::Color(s.rgb),
                     SegmentColor::Carbon => Paint::Carbon(s.rgb),
                 },
-                None => Paint::Element,
+                None => base(i),
             })
             .collect();
         // A hidden segment, or one quite clear, is not drawn and cannot be clicked.
@@ -791,7 +872,8 @@ impl Viewport3d {
                 .collect(),
             coords,
         });
-        self.paints = vec![Paint::Element; model.atoms.len()];
+        self.base_paints = vec![Paint::Element; model.atoms.len()];
+        self.paints = self.base_paints.clone();
         self.recolor();
         if self.viewer.visible_atoms().is_some() {
             self.viewer.set_visible_atoms(None);
@@ -805,7 +887,8 @@ impl Viewport3d {
     /// Show `scene`, reloading only when its source or revision changed: comparing every atom
     /// each frame would cost more than drawing a large assembly. `paints` (what each atom is
     /// coloured by) is called for new atoms or a new `colors_key` (the colouring changed); the
-    /// colours come from the look's palette.
+    /// colours come from the look's palette. The scene's segments are drawn as a model's are
+    /// ([`Viewport3d::set_segments`]), a segment that follows the view in `paints`' colours.
     pub fn sync_scene(
         &mut self,
         scene: Option<Scene<'_>>,
@@ -823,8 +906,8 @@ impl Viewport3d {
         let key = (scene.source, scene.revision);
         if self.scene == Some(key) {
             if self.scene_colors != Some(colors_key) {
-                self.paints = paints();
-                self.recolor();
+                self.base_paints = paints();
+                self.apply_segments();
                 self.scene_colors = Some(colors_key);
             }
             return;
@@ -848,13 +931,16 @@ impl Viewport3d {
             .collect();
         self.viewer
             .set_molecule(Molecule::from_atoms_bonds(atoms, bonds));
-        self.paints = paints();
+        self.base_paints = paints();
+        self.paints = self.base_paints.clone();
         self.recolor();
-        self.size_atoms();
-        self.style_atoms();
         if self.viewer.visible_atoms().is_some() {
             self.viewer.set_visible_atoms(None);
         }
+        if self.segments != *scene.segments {
+            self.segments = scene.segments.clone();
+        }
+        self.apply_segments();
         self.scene = Some(key);
         self.scene_colors = Some(colors_key);
         self.last_hover = None;
@@ -1607,6 +1693,7 @@ pub(crate) mod tests {
                 revision: 1,
                 atoms: &atoms,
                 bonds: &[],
+                segments: Segments::none(),
             }),
             0,
             || vec![Paint::Element; 2],
@@ -1716,6 +1803,7 @@ pub(crate) mod tests {
                 revision,
                 atoms,
                 bonds: &[],
+                segments: Segments::none(),
             }
         }
         let mut view = Viewport3d::new();
@@ -2152,6 +2240,7 @@ pub(crate) mod tests {
             revision,
             atoms: &atoms,
             bonds: &[],
+            segments: Segments::none(),
         };
         let coloring = |view: &Viewport3d| match &view.renderer {
             ActiveRenderer::Schematic(r) => r.style().unit_coloring,
@@ -2664,6 +2753,64 @@ pub(crate) mod tests {
             );
             let spheres = picture(styled[0].1.clone());
             assert!(differing(&plain, &spheres) > 50, "{kind:?} picture");
+        }
+    }
+    /// An assembly's molecules are drawn with their monomer's segments on the GPU, in every
+    /// look, by molecule as by element: a segment drawn its own way changes every copy, one
+    /// that follows the view changes nothing.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn every_look_draws_an_assemblys_segments() {
+        use crate::assembly::{AssemblyState, Component, Design, Step};
+        use crate::ui::assembly::{ColorMode, atom_paints};
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        let built = |segments: Segments| {
+            let mut state = AssemblyState::with_design(Design {
+                components: vec![Component {
+                    segments,
+                    ..Component::from_model("ethanol", &model)
+                }],
+                steps: vec![Step::new_ring()],
+                ..Default::default()
+            });
+            state.built().unwrap()
+        };
+        let plain = built(Segments::default());
+        let following = built(heavy_segment(&model, |_| {}));
+        let hidden = built(heavy_segment(&model, |s| s.visible = false));
+        let spheres = built(heavy_segment(&model, |s| s.style = SegmentStyle::Spheres));
+        for look in every_look() {
+            for mode in [ColorMode::Element, ColorMode::Molecule] {
+                let mut view = Viewport3d::new();
+                let mut draw = |source: u64, built: &crate::assembly::Built| {
+                    view.sync_scene(
+                        Some(Scene {
+                            source,
+                            revision: 1,
+                            atoms: &built.atoms,
+                            bonds: &built.bonds,
+                            segments: &built.segments,
+                        }),
+                        mode as u64,
+                        || atom_paints(built, mode),
+                    );
+                    // The same camera for every one: framed on the plain assembly.
+                    shown_as(&render_state, &mut view, look, None, false)
+                };
+                let before = draw(1, &plain);
+                let kind = look.kind;
+                assert_eq!(differing(&before, &draw(2, &following)), 0, "{kind:?}");
+                for (name, source, assembly) in [("hidden", 3, &hidden), ("spheres", 4, &spheres)] {
+                    let changed = differing(&before, &draw(source, assembly));
+                    eprintln!("{kind:?} {mode:?} {name}: {changed} px");
+                    assert!(changed > 50, "{kind:?} {mode:?} {name}: {changed}");
+                }
+                view.free(&render_state);
+            }
         }
     }
 }
