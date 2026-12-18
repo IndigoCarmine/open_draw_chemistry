@@ -101,6 +101,11 @@ quit_title = "Salvar antes de sair?"
 quit_message = { one = "{n} documento tem alterações não salvas.", other = "{n} documentos têm alterações não salvas." }
 save = "Salvar"
 discard = "Não salvar"
+work_message = "“{name}” tem trabalho que o arquivo ChemDraw dele não comporta: {items}. Salve como .odchem para mantê-lo."
+changes_and_work_message = "“{name}” tem alterações não salvas e trabalho que o arquivo ChemDraw dele não comporta: {items}. Salve como .odchem para manter tudo, ou salve só o desenho no arquivo ChemDraw."
+quit_work_note = "O que um arquivo ChemDraw não comporta (um modelo 3D, uma montagem, resultados de cálculo) é salvo como .odchem: ao salvar, o local é perguntado."
+save_package = "Salvar como .odchem…"
+save_drawing = "Salvar só o desenho"
 
 [dialog.about]
 title = "Sobre"

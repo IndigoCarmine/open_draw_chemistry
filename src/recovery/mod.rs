@@ -2,8 +2,10 @@
 //!
 //! While the app runs, every document with unsaved changes is copied every [`INTERVAL`] into
 //! this app's session in the recovery folder (see [`store`]), as the package (`.odchem`) Save
-//! would write, with what it is a copy of ([`Meta`]). A document's copy goes as soon as it is
-//! saved, closed (also with "Don't save") or has no unsaved changes left, and the session's
+//! would write, with what it is a copy of ([`Meta`]). Unsaved changes include the work a
+//! CDX/CDXML file cannot hold (its 3D model, assembly and results: see
+//! [`Document::unheld_work`]), which the package copy keeps. A document's copy goes as soon as
+//! it is saved, closed (also with "Don't save") or has no unsaved changes left, and the session's
 //! folder when the app quits normally. What is still there when the app starts again was left
 //! by an app that ended without quitting, and is offered back: each copy opens as the
 //! unsaved changes of the file it belonged to (see [`crate::document::Document::recovered`]),
@@ -178,7 +180,8 @@ impl Autosave {
     }
 
     /// Bring the recovery folder in line with `docs`: a copy of each document with unsaved
-    /// changes (rewritten only when it has changed), none of one without, nor of a document
+    /// changes ([`Document::has_unsaved_work`]; rewritten only when it has changed), none of one
+    /// without, nor of a document
     /// no longer open. Embedded objects are left out: they are written back into the
     /// document they belong to.
     pub fn sync(&mut self, docs: &mut [Document]) {
@@ -188,7 +191,7 @@ impl Autosave {
             if doc.embedded.is_some() {
                 continue;
             }
-            if !doc.is_dirty() {
+            if !doc.has_unsaved_work() {
                 self.forget(doc);
                 continue;
             }

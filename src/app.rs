@@ -527,7 +527,7 @@ impl OpenDrawApp {
                 let path = doc.path.clone().expect("a saved document has a path");
                 self.status = saved_status(doc, doc.format) + &saved.note();
                 self.remember(&path);
-                self.forget_recovery(index);
+                self.forget_saved_recovery(index);
                 true
             }
             Ok(None) => self.save_doc_as(index),
@@ -541,6 +541,23 @@ impl OpenDrawApp {
     /// Ask where to save the document at `index`, then save it there. Returns whether it was
     /// saved.
     fn save_doc_as(&mut self, index: usize) -> bool {
+        // The document's own format first, so the dialog offers it by default.
+        let own = self.docs[index].format;
+        let mut formats = vec![own];
+        formats.extend(Format::ALL.into_iter().filter(|&f| f != own));
+        self.save_doc_as_one_of(index, &formats)
+    }
+
+    /// Ask where to save the document at `index` as a package, which holds everything it has
+    /// (see [`Document::unheld_work`]), then save it there. Returns whether it was saved.
+    fn save_doc_as_package(&mut self, index: usize) -> bool {
+        self.save_doc_as_one_of(index, &[Format::Package])
+    }
+
+    /// Ask where to save the document at `index` in one of `formats` (the first offered by
+    /// default, and given to a file named with none of them), then save it there. Returns
+    /// whether it was saved.
+    fn save_doc_as_one_of(&mut self, index: usize, formats: &[Format]) -> bool {
         self.note_view(index);
         let doc = &self.docs[index];
         let stem = doc
@@ -548,11 +565,9 @@ impl OpenDrawApp {
             .as_deref()
             .and_then(Path::file_stem)
             .map_or_else(|| doc.title(), |s| s.to_string_lossy().into_owned());
-        // The document's own format first, so the dialog offers it by default.
-        let mut formats = vec![doc.format];
-        formats.extend(Format::ALL.into_iter().filter(|&f| f != doc.format));
+        let first = formats[0];
         let mut dialog =
-            rfd::FileDialog::new().set_file_name(format!("{stem}.{}", doc.format.extension()));
+            rfd::FileDialog::new().set_file_name(format!("{stem}.{}", first.extension()));
         for format in formats {
             dialog = dialog.add_filter(format.description(), &[format.extension()]);
         }
@@ -562,10 +577,12 @@ impl OpenDrawApp {
         let Some(mut path) = dialog.save_file() else {
             return false;
         };
-        let format = Format::from_path(&path).unwrap_or_else(|| {
-            path.set_extension(doc.format.extension());
-            doc.format
-        });
+        let format = Format::from_path(&path)
+            .filter(|f| formats.contains(f))
+            .unwrap_or_else(|| {
+                path.set_extension(first.extension());
+                first
+            });
         self.save_doc_to(index, &path, format)
     }
 
@@ -577,7 +594,7 @@ impl OpenDrawApp {
             Ok(saved) => {
                 self.status = saved_status(&self.docs[index], format) + &saved.note();
                 self.remember(path);
-                self.forget_recovery(index);
+                self.forget_saved_recovery(index);
                 true
             }
             Err(e) => {
@@ -813,7 +830,7 @@ impl OpenDrawApp {
         if self.docs[index].embedded.is_some() {
             return self.close_embedded(index);
         }
-        if self.docs[index].is_dirty() {
+        if self.docs[index].has_unsaved_work() {
             self.pending_close = Some(PendingClose::Tab(index));
         } else {
             self.remove_tab(index);
@@ -836,7 +853,7 @@ impl OpenDrawApp {
 
     fn request_quit(&mut self, ctx: &egui::Context) {
         self.close_all_embedded();
-        if self.docs.iter().any(Document::is_dirty) {
+        if self.docs.iter().any(Document::has_unsaved_work) {
             self.pending_close = Some(PendingClose::Quit);
         } else {
             self.quit_confirmed = true;
@@ -1371,9 +1388,14 @@ impl OpenDrawApp {
 
     /// Save the active document's assembly as the `.odasm` file at `path`.
     fn save_assembly_to(&mut self, path: &Path) {
-        let Some(doc) = self.active_doc() else { return };
+        let Some(doc) = self.docs.get_mut(self.active) else {
+            return;
+        };
         self.status = match assembly::file::save(path, &doc.assembly.design) {
-            Ok(()) => t!("app.status.assembly_saved", path = path.display()),
+            Ok(()) => {
+                doc.assembly_in_own_file();
+                t!("app.status.assembly_saved", path = path.display())
+            }
             Err(e) => t!("app.status.assembly_save_failed", error = e),
         };
     }
@@ -1418,6 +1440,7 @@ impl OpenDrawApp {
                     c.from_document_model = false;
                 }
                 doc.assembly.replace(design);
+                doc.assembly_in_own_file();
                 self.view = ViewMode::Assembly;
                 self.status = t!("app.status.assembly_opened", path = path.display());
             }
@@ -1818,7 +1841,9 @@ impl OpenDrawApp {
 
     fn update_window_title(&mut self, ctx: &egui::Context) {
         let title = match self.active_doc() {
-            Some(doc) if doc.is_dirty() => format!("{} ● — {}", doc.title(), crate::APP_NAME),
+            Some(doc) if doc.has_unsaved_work() => {
+                format!("{} ● — {}", doc.title(), crate::APP_NAME)
+            }
             Some(doc) => format!("{} — {}", doc.title(), crate::APP_NAME),
             None => crate::APP_NAME.to_owned(),
         };
@@ -1828,36 +1853,75 @@ impl OpenDrawApp {
         }
     }
 
+    /// Ask about the unsaved changes of [`OpenDrawApp::pending_close`]. A CDX/CDXML document
+    /// with work its file cannot hold ([`Document::unheld_work`]) is offered a package to save
+    /// it in (and, when the drawing has changes too, saving only the drawing to its file).
     fn unsaved_changes_dialog(&mut self, ctx: &egui::Context) {
         let Some(pending) = self.pending_close else {
             return;
         };
         enum Choice {
             Save,
+            SavePackage,
+            SaveDrawing,
             Discard,
             Cancel,
         }
         let mut choice = None;
         let modal = egui::Modal::new(egui::Id::unique("unsaved_changes")).show(ctx, |ui| {
-            ui.set_width(360.0);
+            ui.set_width(400.0);
+            // The work a tab's file cannot hold, and whether its file is out of date too.
+            let mut tab_work = None;
             match pending {
                 PendingClose::Tab(i) => {
+                    let doc = &self.docs[i];
+                    let work = doc.unheld_work();
                     ui.heading(t!("dialog.unsaved.tab_title"));
-                    ui.label(t!(
-                        "dialog.unsaved.tab_message",
-                        name = self.docs[i].title()
-                    ));
+                    let name = doc.title();
+                    if work.is_empty() {
+                        ui.label(t!("dialog.unsaved.tab_message", name = name));
+                    } else {
+                        let items: Vec<String> =
+                            work.iter().map(|part| part.label().to_owned()).collect();
+                        let items = io::join_list(&items);
+                        ui.label(if doc.is_dirty() {
+                            t!(
+                                "dialog.unsaved.changes_and_work_message",
+                                name = name,
+                                items = items
+                            )
+                        } else {
+                            t!("dialog.unsaved.work_message", name = name, items = items)
+                        });
+                        tab_work = Some(doc.is_dirty());
+                    }
                 }
                 PendingClose::Quit => {
-                    let count = self.docs.iter().filter(|d| d.is_dirty()).count();
+                    let count = self.docs.iter().filter(|d| d.has_unsaved_work()).count();
                     ui.heading(t!("dialog.unsaved.quit_title"));
                     ui.label(tn!("dialog.unsaved.quit_message", count));
+                    if self.docs.iter().any(|d| !d.unheld_work().is_empty()) {
+                        ui.label(t!("dialog.unsaved.quit_work_note"));
+                    }
                 }
             }
             ui.add_space(8.0);
-            ui.horizontal(|ui| {
-                if ui.button(t!("dialog.unsaved.save")).clicked() {
-                    choice = Some(Choice::Save);
+            ui.horizontal_wrapped(|ui| {
+                match tab_work {
+                    None => {
+                        if ui.button(t!("dialog.unsaved.save")).clicked() {
+                            choice = Some(Choice::Save);
+                        }
+                    }
+                    Some(drawing_changed) => {
+                        if ui.button(t!("dialog.unsaved.save_package")).clicked() {
+                            choice = Some(Choice::SavePackage);
+                        }
+                        if drawing_changed && ui.button(t!("dialog.unsaved.save_drawing")).clicked()
+                        {
+                            choice = Some(Choice::SaveDrawing);
+                        }
+                    }
                 }
                 if ui.button(t!("dialog.unsaved.discard")).clicked() {
                     choice = Some(Choice::Discard);
@@ -1874,19 +1938,28 @@ impl OpenDrawApp {
         self.pending_close = None;
         match (pending, choice) {
             (_, Choice::Cancel) => {}
+            // Closed only once nothing is left unsaved: a package dialog answered with another
+            // format, say, leaves the work where it was.
             (PendingClose::Tab(i), Choice::Save) => {
+                if self.save_doc(i) && !self.docs[i].has_unsaved_work() {
+                    self.remove_tab(i);
+                }
+            }
+            (PendingClose::Tab(i), Choice::SavePackage) => {
+                if self.save_doc_as_package(i) && !self.docs[i].has_unsaved_work() {
+                    self.remove_tab(i);
+                }
+            }
+            // The user gives up what the file cannot hold.
+            (PendingClose::Tab(i), Choice::SaveDrawing) => {
                 if self.save_doc(i) {
                     self.remove_tab(i);
                 }
             }
             (PendingClose::Tab(i), Choice::Discard) => self.remove_tab(i),
-            (PendingClose::Quit, Choice::Save) => {
-                let dirty: Vec<usize> = (0..self.docs.len())
-                    .filter(|&i| self.docs[i].is_dirty())
-                    .collect();
-                // Stop at the first one not saved (a cancelled dialog or an error): the user
-                // has changed their mind or needs to see what went wrong.
-                if dirty.into_iter().all(|i| self.save_doc(i)) {
+            // Quitting offers Save only.
+            (PendingClose::Quit, Choice::Save | Choice::SavePackage | Choice::SaveDrawing) => {
+                if self.save_all_unsaved() {
                     self.quit_confirmed = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
@@ -1896,6 +1969,24 @@ impl OpenDrawApp {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
         }
+    }
+
+    /// Save every document with unsaved work, for quitting: to its own file, or as a package
+    /// when it has work its file cannot hold (see [`Document::unheld_work`]). Stops at the
+    /// first one not saved (a cancelled dialog or an error): the user has changed their mind
+    /// or needs to see what went wrong. Returns whether every one was saved.
+    fn save_all_unsaved(&mut self) -> bool {
+        let unsaved: Vec<usize> = (0..self.docs.len())
+            .filter(|&i| self.docs[i].has_unsaved_work())
+            .collect();
+        unsaved.into_iter().all(|i| {
+            let saved = if self.docs[i].unheld_work().is_empty() {
+                self.save_doc(i)
+            } else {
+                self.save_doc_as_package(i)
+            };
+            saved && !self.docs[i].has_unsaved_work()
+        })
     }
 
     /// Re-read the user's fragments and hand the merged list to the app's config and every open
@@ -2326,7 +2417,7 @@ impl eframe::App for OpenDrawApp {
         }
         if ctx.input(|i| i.viewport().close_requested())
             && !self.quit_confirmed
-            && self.docs.iter().any(Document::is_dirty)
+            && self.docs.iter().any(Document::has_unsaved_work)
         {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
             self.pending_close = Some(PendingClose::Quit);
@@ -3505,6 +3596,41 @@ mod tests {
         assert_eq!(app.docs.len(), 1);
         assert_eq!(app.active, 0);
         assert!(app.docs[0].is_dirty());
+    }
+
+    /// A ChemDraw document whose file is up to date but whose 3D model is not in it: closing
+    /// the tab or quitting asks, and the window title marks it unsaved.
+    #[test]
+    fn closing_asks_about_3d_work_a_chemdraw_file_cannot_hold() {
+        let ctx = egui::Context::default();
+        let dir = std::env::temp_dir().join(format!("odc-close-3d-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        app.docs[0]
+            .save_as(&dir.join("drawn.cdx"), Format::Cdx)
+            .unwrap();
+        app.close_tab(0);
+        assert_eq!(app.docs.len(), 0, "a saved drawing closes at once");
+
+        app.new_document();
+        draw_two_molecules(&mut app);
+        app.docs[0]
+            .save_as(&dir.join("drawn.cdx"), Format::Cdx)
+            .unwrap();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        assert!(!app.docs[0].is_dirty());
+        app.close_tab(0);
+        assert_eq!(app.pending_close, Some(PendingClose::Tab(0)));
+        assert_eq!(app.docs.len(), 1);
+        app.pending_close = None;
+        app.request_quit(&ctx);
+        assert_eq!(app.pending_close, Some(PendingClose::Quit));
+        assert!(!app.quit_confirmed);
+        app.update_window_title(&ctx);
+        assert!(app.window_title.contains('●'), "{}", app.window_title);
+        std::fs::remove_dir_all(&dir).ok();
     }
 
     #[test]

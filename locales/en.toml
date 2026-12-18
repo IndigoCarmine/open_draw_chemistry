@@ -140,6 +140,17 @@ quit_message = { one = "{n} document has unsaved changes.", other = "{n} documen
 save = "Save"
 # Button: close without saving.
 discard = "Don't save"
+# When closing a CDX/CDXML document with work its file cannot hold. {name}: the document's title;
+# {items}: a list of the app.status.left_out_* texts, e.g. "the 3D model and the assembly".
+work_message = "“{name}” has work that its ChemDraw file cannot hold: {items}. Save it as a package (.odchem) to keep it."
+# As work_message, when the drawing has unsaved changes too.
+changes_and_work_message = "“{name}” has unsaved changes, and work that its ChemDraw file cannot hold: {items}. Save it as a package (.odchem) to keep everything, or save only the drawing to its ChemDraw file."
+# Below quit_message when a document has work its ChemDraw file cannot hold.
+quit_work_note = "Work that a ChemDraw file cannot hold (a 3D model, an assembly, calculation results) is saved as a package (.odchem): Save asks where."
+# Button: ask where to save the document as a package, then close.
+save_package = "Save as .odchem…"
+# Button: save the drawing to its ChemDraw file, giving up what that file cannot hold, then close.
+save_drawing = "Save drawing only"
 
 [dialog.about]
 # Title of the About window (Help menu).

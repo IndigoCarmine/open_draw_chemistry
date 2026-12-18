@@ -3,6 +3,17 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
+## Unreleased
+
+### Fixed
+
+- **Work beside a CDX/CDXML file is no longer lost on closing.** A ChemDraw file holds only the
+  drawing, so its 3D model, assembly (unless saved to its `.odasm` file) and conformer search
+  and scan results did not count as unsaved: closing the tab or the app did not ask, and
+  autosave did not keep them. Now they do: the tab and the window title mark them, closing
+  offers to save the document as a package (.odchem) — or only the drawing, when that has
+  changes too — and autosave keeps them for crash recovery, restored with the document.
+
 ## 0.16.0
 
 ### Segments of a 3D model

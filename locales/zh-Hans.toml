@@ -104,6 +104,11 @@ quit_title = "退出前保存？"
 quit_message = "有 {n} 个文档包含未保存的更改。"
 save = "保存"
 discard = "不保存"
+work_message = "“{name}”有其 ChemDraw 文件无法保存的内容：{items}。要保留这些内容，请另存为 .odchem。"
+changes_and_work_message = "“{name}”有未保存的更改，以及其 ChemDraw 文件无法保存的内容：{items}。要保留全部内容，请另存为 .odchem；也可以只将绘图保存到其 ChemDraw 文件。"
+quit_work_note = "ChemDraw 文件无法保存的内容（3D 模型、组装体、计算结果）将另存为 .odchem，保存时会询问位置。"
+save_package = "另存为 .odchem…"
+save_drawing = "仅保存绘图"
 
 [dialog.about]
 title = "关于"

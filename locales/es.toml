@@ -100,6 +100,11 @@ quit_title = "¿Guardar antes de salir?"
 quit_message = { one = "{n} documento tiene cambios sin guardar.", other = "{n} documentos tienen cambios sin guardar." }
 save = "Guardar"
 discard = "No guardar"
+work_message = "“{name}” tiene trabajo que su archivo ChemDraw no puede guardar: {items}. Guárdalo como .odchem para conservarlo."
+changes_and_work_message = "“{name}” tiene cambios sin guardar y trabajo que su archivo ChemDraw no puede guardar: {items}. Guárdalo como .odchem para conservarlo todo, o guarda solo el dibujo en su archivo ChemDraw."
+quit_work_note = "Lo que un archivo ChemDraw no puede guardar (un modelo 3D, un ensamblaje, resultados de cálculo) se guarda como .odchem: al guardar se pregunta dónde."
+save_package = "Guardar como .odchem…"
+save_drawing = "Guardar solo el dibujo"
 
 [dialog.about]
 title = "Acerca de"
