@@ -698,8 +698,8 @@ dependencies = [
 
 [[package]]
 name = "chembuider-rs"
-version = "0.4.4"
-source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=91f5fe9e39b9cac1505c44bc9e3bbda8a0fc2ecb#91f5fe9e39b9cac1505c44bc9e3bbda8a0fc2ecb"
+version = "0.5.0"
+source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=1090e0c981c9eabcde6ccf13bc14a99e599edd65#1090e0c981c9eabcde6ccf13bc14a99e599edd65"
 dependencies = [
  "cdx-file-rs",
  "cfb",
@@ -2425,7 +2425,7 @@ dependencies = [
 [[package]]
 name = "moleucle_3dview_rs"
 version = "0.14.0"
-source = "git+https://github.com/IndigoCarmine/moleucle_3dview_rs?rev=be24cbf12179a5fb3323871bde5ec7bdcea0ccfc#be24cbf12179a5fb3323871bde5ec7bdcea0ccfc"
+source = "git+https://github.com/IndigoCarmine/moleucle_3dview_rs?rev=036986f73d8cef830c09b46c7a175eacee63c0ed#036986f73d8cef830c09b46c7a175eacee63c0ed"
 dependencies = [
  "bytemuck",
  "eframe",
