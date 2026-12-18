@@ -38,6 +38,7 @@ Windows, macOS and Linux.
 | | |
 |---|---|
 | ✏️ **Draw** | Bonds of every style (wedge, hash, bold, wavy, dative…), element picker, ChemDraw-style right-click menus, fragments, 2D clean-up, undo/redo. Fonts, colours, ring fills and shadows. |
+| 🎨 **Designs** | Ready-made looks for slides and graphical abstracts from Format → Design: line style, widths, colours and label font at once, or the line and colour styles on their own. The right panel's Design tab sets every part of a design finely. |
 | 📂 **ChemDraw-compatible** | Open and save `.cdx` / `.cdxml`. Objects the editor can't show yet are kept when you save. New documents are saved as `.odchem`, the app's own file, which keeps the drawing together with its assembly and view; the drawing inside is a CDXML file ChemDraw opens. |
 | 🏷️ **IUPAC names** | Preferred IUPAC names (2013 recommendations), including E/Z and R/S, rings, spiro and bicyclic systems, and inorganic salts. Alternatives are listed too: functional-class, retained and other systematic names. Copy a name or put it on the page. |
 | 🔬 **Analysis** | Formula, exact mass and molecular weight, isotope pattern (m/z) and elemental analysis of the structures you select, and estimates of their critical point, boiling point and 25 °C vapour pressure, liquid density and enthalpy of vaporisation (group-contribution PC-SAFT). |
@@ -92,6 +93,15 @@ installed program. Then Insert > Object makes a new structure, `.cdx` and `.cdxm
 inserted, and double-clicking an object opens it here in its own tab. Edits appear in the document
 as you make them, and every object opens in the same window. The object stays a ChemDraw object,
 so ChemDraw and Word can still open it.
+
+## ⚠️ Known limitations
+
+- **ChemDraw data the editor does not model** (isotopes, radicals, enhanced stereo, query properties) is kept when you save, but not shown or edited. An edit that makes it wrong drops it.
+- **Not code-signed.** Windows SmartScreen may warn about the installer, and on macOS the app is not notarised (right-click → Open the first time).
+- **macOS:** double-clicking an `.odchem` file does not open it in the app. Open it with File → Open or drop it on the window.
+- **Translations** other than English and Japanese are machine translations that no native speaker has reviewed yet. Corrections are welcome.
+- **3D generation and optimisation** cannot be cancelled once started.
+- **Word / PowerPoint integration** is Windows only (AcaudaOffice works on every OS).
 
 ## 🧱 Built on
 
