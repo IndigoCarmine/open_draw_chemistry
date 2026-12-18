@@ -11,6 +11,8 @@ pub mod i18n;
 pub mod acauda;
 pub mod app;
 pub mod assembly;
+#[cfg(test)]
+mod compat_fixtures;
 pub mod conformer;
 pub mod document;
 pub mod fragments;
