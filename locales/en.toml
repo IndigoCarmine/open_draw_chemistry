@@ -517,6 +517,12 @@ kept = { one = "{n} hidden object will be kept when saving", other = "{n} hidden
 # A sentence of the summary when the file has structures ChemDraw turned in 3D: their
 # atoms' depth is kept and saved, so they can be turned on with the 3D rotate tool.
 turned_3d = "structures turned in 3D can be turned further with the 3D rotate tool"
+# Appended to “Opened {name}” (or to the status when editing an embedded object) when a drawing
+# saved by this app was changed in another program since, so the extra data saved with it was
+# not used
+extended_changed = ". The drawing was changed outside Open DrawChemistry (in ChemDraw, for example) after it was saved here, so the extra data saved with it (atom ids, fonts, transparency) was not used"
+# The same when that extra data cannot be read (written by a newer version, or damaged)
+extended_unreadable = ". The extra data Open DrawChemistry saved with the drawing (atom ids, fonts, transparency) cannot be read, perhaps because a newer version wrote it, so it was not used"
 
 [smiles.row]
 computing = "Computing…"

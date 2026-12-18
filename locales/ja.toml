@@ -361,6 +361,8 @@ list_last_separator = "・"
 sentence_separator = "。"
 kept = "表示されないオブジェクト {n} 個は保存時に保持されます"
 turned_3d = "3D 回転された構造は 3D 回転ツールで続けて回せます"
+extended_changed = "。この図は Open DrawChemistry で保存した後に ChemDraw などで変更されているため、一緒に保存した追加データ（原子 ID・フォント・透明度）は使用しませんでした"
+extended_unreadable = "。Open DrawChemistry が図と一緒に保存した追加データ（原子 ID・フォント・透明度）を読み込めないため（新しい版で保存された可能性があります）、使用しませんでした"
 
 [smiles.row]
 computing = "計算中…"

@@ -37,6 +37,8 @@ use crate::three_d::read::{self as read_3d, Format3d, Opened3d};
 mod cdx_ext;
 pub mod package;
 
+pub use cdx_ext::Extended;
+
 /// A format a document can be opened from and saved to.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum Format {
@@ -194,6 +196,9 @@ pub struct Loaded {
     /// Objects other than structures and the arrows and texts the editor shows (shapes,
     /// brackets, curved arrows, reaction schemes, …): kept but not shown.
     pub other_objects: usize,
+    /// Whether the file carried the document as this app holds it, and whether that was used
+    /// (see `io/cdx_ext.rs`): [`Loaded::note`] tells the user when it was there and was not.
+    pub extended: Extended,
 }
 
 impl Loaded {
@@ -242,6 +247,13 @@ impl Loaded {
             out.push_str(t!("io.summary.turned_3d"));
         }
         out
+    }
+
+    /// What to add to the status bar's "Opened …" (after [`Loaded::summary`]) when the file
+    /// had this app's extended data and it was not used, so the drawing lost what only that
+    /// held (see [`Extended::note`]); empty otherwise.
+    pub fn note(&self) -> &'static str {
+        self.extended.note()
     }
 }
 
@@ -324,11 +336,12 @@ pub fn decode(format: Format, bytes: &[u8]) -> Result<Loaded, Error> {
         Format::Package => unreachable!("read above"),
     }
     .ok_or_else(unreadable)?;
-    let molecule = cdx_ext::tagged_molecule(&tree, &import.molecule).unwrap_or(import.molecule);
+    let (tagged, extended) = cdx_ext::tagged_molecule(&tree, &import.molecule);
     Ok(Loaded {
-        molecule,
+        molecule: tagged.unwrap_or(import.molecule),
         original,
         other_objects: import.other_objects,
+        extended,
     })
 }
 
@@ -553,6 +566,7 @@ mod tests {
             molecule: ethanol(),
             original: Vec::new(),
             other_objects: 2,
+            extended: Extended::Absent,
         };
         assert_eq!(
             loaded.summary(),

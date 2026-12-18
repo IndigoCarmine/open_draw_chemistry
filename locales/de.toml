@@ -323,6 +323,8 @@ list_last_separator = " und "
 sentence_separator = ". "
 kept = { one = "{n} verborgenes Objekt bleibt beim Speichern erhalten", other = "{n} verborgene Objekte bleiben beim Speichern erhalten" }
 turned_3d = "in 3D gedrehte Strukturen lassen sich mit dem Werkzeug 3D-Drehung weiterdrehen"
+extended_changed = ". Die Zeichnung wurde nach dem Speichern hier außerhalb von Open DrawChemistry geändert (z. B. in ChemDraw), daher wurden die mitgespeicherten Zusatzdaten (Atom-IDs, Schriften, Transparenz) nicht verwendet"
+extended_unreadable = ". Die Zusatzdaten, die Open DrawChemistry mit der Zeichnung gespeichert hat (Atom-IDs, Schriften, Transparenz), können nicht gelesen werden – womöglich stammen sie von einer neueren Version – und wurden daher nicht verwendet"
 
 [smiles.row]
 computing = "Wird berechnet…"

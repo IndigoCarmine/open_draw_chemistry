@@ -326,6 +326,8 @@ list_last_separator = " e "
 sentence_separator = ". "
 kept = { one = "{n} oggetto nascosto verrà mantenuto al salvataggio", other = "{n} oggetti nascosti verranno mantenuti al salvataggio" }
 turned_3d = "le strutture ruotate in 3D si possono ancora ruotare con lo strumento Rotazione 3D"
+extended_changed = ". Il disegno è stato modificato fuori da Open DrawChemistry (per esempio in ChemDraw) dopo essere stato salvato qui, quindi i dati aggiuntivi salvati con esso (ID degli atomi, font, trasparenza) non sono stati usati"
+extended_unreadable = ". I dati aggiuntivi che Open DrawChemistry ha salvato con il disegno (ID degli atomi, font, trasparenza) non si possono leggere, forse perché scritti da una versione più recente, quindi non sono stati usati"
 
 [smiles.row]
 computing = "Calcolo in corso…"

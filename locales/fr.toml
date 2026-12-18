@@ -323,6 +323,8 @@ list_last_separator = " et "
 sentence_separator = ". "
 kept = { one = "{n} objet masqué sera conservé à l'enregistrement", many = "{n} d'objets masqués seront conservés à l'enregistrement", other = "{n} objets masqués seront conservés à l'enregistrement" }
 turned_3d = "les structures pivotées en 3D peuvent encore pivoter avec l’outil Rotation 3D"
+extended_changed = ". Le dessin a été modifié hors d’Open DrawChemistry (dans ChemDraw, par exemple) après son enregistrement ici : les données supplémentaires enregistrées avec lui (identifiants des atomes, polices, transparence) n’ont donc pas été utilisées"
+extended_unreadable = ". Les données supplémentaires qu’Open DrawChemistry a enregistrées avec le dessin (identifiants des atomes, polices, transparence) sont illisibles, peut-être parce qu’une version plus récente les a écrites : elles n’ont donc pas été utilisées"
 
 [smiles.row]
 computing = "Calcul…"

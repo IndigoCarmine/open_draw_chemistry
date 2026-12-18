@@ -21,6 +21,9 @@
 //! loses. A file edited in ChemDraw only in objects the editor does not show keeps the tag's
 //! molecule, as it should: those objects are kept apart ([`super::Loaded::original`]).
 //!
+//! Falling back is not silent: what became of the tag is in [`super::Loaded::extended`]
+//! ([`Extended`]), and the status bar says when a file had one that was not used.
+//!
 //! The fingerprint is not of the file's bytes because ChemDraw's object tree does not come back
 //! byte for byte through CDXML (the order of style properties, text written twice, ids given to
 //! objects written without one); what the reader makes of it does.
@@ -78,35 +81,79 @@ pub(super) fn write_tagged(format: Format, doc: &mut CdxObject, mol: &Molecule) 
     write(format, doc)
 }
 
-/// The molecule the tag of `doc` holds, when it is still the document: `standard` (the standard
-/// reader's molecule of the same file) is what the reader got when the tag was written. `None`
-/// when there is no tag, or it is stale, of another version or not readable.
-pub(super) fn tagged_molecule(doc: &CdxObject, standard: &Molecule) -> Option<Molecule> {
-    let value = document_tag(doc, TAG)?;
-    match parse(&value, standard) {
-        Ok(mol) => Some(mol),
-        Err(_why) => {
-            #[cfg(debug_assertions)]
-            eprintln!("debug: the {TAG} tag is not used ({_why}); read as a standard file");
-            None
+/// What became of the extended data, the [`TAG`], of a CDX or CDXML file that was read.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Extended {
+    /// The file has no tag: ChemDraw's own, another program's, or one written before the tag
+    /// existed. It was read as a standard file, as it always was.
+    #[default]
+    Absent,
+    /// The tag's molecule is the document: the drawing is exactly what was saved here.
+    Used,
+    /// The file was changed after it was written here (edited in ChemDraw, say): the tag is
+    /// out of date, so the file was read as a standard file and what only the tag held (the
+    /// ids, a group's hydrogens, fonts, alpha, …) is lost.
+    Changed,
+    /// The tag cannot be used, and why (of another version, which a later app may write, not
+    /// JSON, a molecule whose references do not hold): read as a standard file, as for
+    /// [`Extended::Changed`].
+    Unreadable(&'static str),
+}
+
+impl Extended {
+    /// What to add to the status bar's "Opened …" when the file had extended data that was not
+    /// used; empty otherwise.
+    pub fn note(self) -> &'static str {
+        match self {
+            Extended::Absent | Extended::Used => "",
+            Extended::Changed => t!("io.summary.extended_changed"),
+            Extended::Unreadable(_) => t!("io.summary.extended_unreadable"),
         }
     }
 }
 
-/// The tag's molecule, or why it is not to be used.
-fn parse(value: &str, standard: &Molecule) -> Result<Molecule, &'static str> {
-    let mut json: serde_json::Value = serde_json::from_str(value).map_err(|_| "not JSON")?;
+/// The molecule the tag of `doc` holds, when it is still the document: `standard` (the standard
+/// reader's molecule of the same file) is what the reader got when the tag was written. `None`
+/// when there is no tag, or it is stale, of another version or not readable; the second value
+/// says which.
+pub(super) fn tagged_molecule(
+    doc: &CdxObject,
+    standard: &Molecule,
+) -> (Option<Molecule>, Extended) {
+    let Some(value) = document_tag(doc, TAG) else {
+        return (None, Extended::Absent);
+    };
+    match parse(&value, standard) {
+        Ok(mol) => (Some(mol), Extended::Used),
+        Err(why) => {
+            #[cfg(debug_assertions)]
+            eprintln!("debug: the {TAG} tag is not used ({why:?}); read as a standard file");
+            (None, why)
+        }
+    }
+}
+
+/// The tag's molecule, or why it is not to be used ([`Extended::Changed`] or
+/// [`Extended::Unreadable`]).
+fn parse(value: &str, standard: &Molecule) -> Result<Molecule, Extended> {
+    let mut json: serde_json::Value =
+        serde_json::from_str(value).map_err(|_| Extended::Unreadable("not JSON"))?;
     if json.get("v").and_then(serde_json::Value::as_u64) != Some(VERSION) {
-        return Err("another version");
+        return Err(Extended::Unreadable("another version"));
     }
     let written = json.get("fingerprint").and_then(serde_json::Value::as_str);
-    if written.is_none() || written != fingerprint(standard).as_deref() {
-        return Err("the file was changed after it was written here");
+    if written.is_none() {
+        return Err(Extended::Unreadable("no fingerprint"));
     }
-    let mol: Molecule =
-        serde_json::from_value(json["molecule"].take()).map_err(|_| "not a molecule")?;
+    if written != fingerprint(standard).as_deref() {
+        return Err(Extended::Changed);
+    }
+    let mol: Molecule = serde_json::from_value(json["molecule"].take())
+        .map_err(|_| Extended::Unreadable("not a molecule"))?;
     if !consistent(&mol) {
-        return Err("the molecule's references do not hold");
+        return Err(Extended::Unreadable(
+            "the molecule's references do not hold",
+        ));
     }
     Ok(mol)
 }
@@ -376,6 +423,8 @@ mod tests {
             assert_ne!(plain, mol, "{format:?}");
             let back = decode(format, &bytes).unwrap();
             assert_eq!(back.molecule, mol, "{format:?}");
+            assert_eq!(back.extended, Extended::Used, "{format:?}");
+            assert_eq!(back.note(), "", "{format:?}: nothing to say");
             assert_eq!(
                 back.other_objects, 0,
                 "{format:?}: the tag is no hidden object"
@@ -476,7 +525,7 @@ mod tests {
     }
 
     /// Edited elsewhere (ChemDraw moved an atom, deleted a text), the file is read as a standard
-    /// file: the tag's drawing is out of date.
+    /// file: the tag's drawing is out of date, and the status bar is to say so.
     #[test]
     fn a_file_changed_elsewhere_is_read_as_a_standard_file() {
         let mol = lossless_drawing();
@@ -504,12 +553,17 @@ mod tests {
                 assert_ne!(back.molecule, mol, "{format:?}");
                 assert_eq!(back.molecule, plain, "{format:?}");
                 assert_eq!(back.other_objects, others, "{format:?}");
+                assert_eq!(back.extended, Extended::Changed, "{format:?}");
+                assert_eq!(back.note(), t!("io.summary.extended_changed"));
+                assert!(back.note().contains("changed outside"), "{}", back.note());
             }
         }
     }
 
     /// A tag of another version, one that is not JSON, and one whose molecule does not hold
-    /// together (even with the right fingerprint) are all passed over.
+    /// together (even with the right fingerprint) are all passed over, saying so: one whose
+    /// fingerprint is not the file's as a file changed elsewhere, the others as data that
+    /// cannot be read.
     #[test]
     fn a_tag_that_cannot_be_used_is_passed_over() {
         let mol = lossless_drawing();
@@ -522,14 +576,24 @@ mod tests {
             );
             let mut broken: serde_json::Value = serde_json::from_str(&value).unwrap();
             broken["molecule"]["bonds"][0]["end"] = 9999.into();
+            let unreadable = Extended::Unreadable;
             let others = [
-                value.replacen(r#""v":1"#, r#""v":2"#, 1),
-                value[..value.len() / 2].to_owned(),
-                "garbage".to_owned(),
-                value.replacen(r#""fingerprint":""#, r#""fingerprint":"0"#, 1),
-                broken.to_string(),
+                (
+                    value.replacen(r#""v":1"#, r#""v":2"#, 1),
+                    unreadable("another version"),
+                ),
+                (value[..value.len() / 2].to_owned(), unreadable("not JSON")),
+                ("garbage".to_owned(), unreadable("not JSON")),
+                (
+                    value.replacen(r#""fingerprint":""#, r#""fingerprint":"0"#, 1),
+                    Extended::Changed,
+                ),
+                (
+                    broken.to_string(),
+                    unreadable("the molecule's references do not hold"),
+                ),
             ];
-            for other in others {
+            for (other, why) in others {
                 let file = changed(format, &bytes, |doc| set_document_tag(doc, TAG, &other));
                 let back = decode(format, &file).unwrap();
                 assert_eq!(
@@ -538,6 +602,8 @@ mod tests {
                     "{format:?}: {other:.60}"
                 );
                 assert_ne!(back.molecule, mol, "{format:?}: {other:.60}");
+                assert_eq!(back.extended, why, "{format:?}: {other:.60}");
+                assert!(!back.note().is_empty(), "{format:?}: {other:.60}");
             }
         }
     }
@@ -552,6 +618,12 @@ mod tests {
             let (plain, others) = standard(format, &bytes);
             assert_eq!(loaded.molecule, plain, "{path:?}");
             assert_eq!(loaded.other_objects, others, "{path:?}");
+            assert_eq!(loaded.extended, Extended::Absent, "{path:?}");
+            assert_eq!(
+                loaded.note(),
+                "",
+                "{path:?}: nothing to say of a tag it never had"
+            );
             // Saved here unedited, it comes back the same, the hidden objects too.
             for out in Format::CHEMDRAW {
                 let saved = encode(out, &loaded.molecule, Some(&loaded.original)).unwrap();

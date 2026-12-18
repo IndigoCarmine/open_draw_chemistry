@@ -333,6 +333,8 @@ list_last_separator = "和"
 sentence_separator = "。"
 kept = "保存时将保留 {n} 个隐藏对象"
 turned_3d = "3D 旋转过的结构可用 3D 旋转工具继续旋转"
+extended_changed = "。此图在此保存后已在 Open DrawChemistry 之外（例如 ChemDraw）被修改，因此未使用随图保存的附加数据（原子 ID、字体、透明度）"
+extended_unreadable = "。无法读取 Open DrawChemistry 随图保存的附加数据（原子 ID、字体、透明度）（可能由更新版本写入），因此未使用"
 
 [smiles.row]
 computing = "计算中…"

@@ -327,6 +327,8 @@ list_last_separator = " e "
 sentence_separator = ". "
 kept = { one = "{n} objeto oculto será mantido ao salvar", other = "{n} objetos ocultos serão mantidos ao salvar" }
 turned_3d = "as estruturas giradas em 3D podem continuar a ser giradas com a ferramenta Rotação 3D"
+extended_changed = ". O desenho foi alterado fora do Open DrawChemistry (no ChemDraw, por exemplo) depois de salvo aqui, então os dados extras salvos com ele (IDs dos átomos, fontes, transparência) não foram usados"
+extended_unreadable = ". Os dados extras que o Open DrawChemistry salvou com o desenho (IDs dos átomos, fontes, transparência) não podem ser lidos, talvez por terem sido gravados por uma versão mais recente, então não foram usados"
 
 [smiles.row]
 computing = "Calculando…"

@@ -336,6 +336,8 @@ list_last_separator = "和"
 sentence_separator = "。"
 kept = "儲存時將保留 {n} 個隱藏物件"
 turned_3d = "3D 旋轉過的結構可用 3D 旋轉工具繼續旋轉"
+extended_changed = "。此圖在此儲存後已在 Open DrawChemistry 之外（例如 ChemDraw）被修改，因此未使用隨圖儲存的附加資料（原子 ID、字型、透明度）"
+extended_unreadable = "。無法讀取 Open DrawChemistry 隨圖儲存的附加資料（原子 ID、字型、透明度）（可能由較新版本寫入），因此未使用"
 
 [smiles.row]
 computing = "計算中…"

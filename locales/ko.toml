@@ -336,6 +336,8 @@ list_last_separator = ", "
 sentence_separator = ". "
 kept = "숨겨진 개체 {n}개는 저장할 때 유지됩니다"
 turned_3d = "3D로 회전된 구조는 3D 회전 도구로 계속 회전할 수 있습니다"
+extended_changed = ". 이 그림은 여기서 저장한 뒤 Open DrawChemistry 밖(예: ChemDraw)에서 변경되었으므로 함께 저장된 추가 데이터(원자 ID, 글꼴, 투명도)는 사용하지 않았습니다"
+extended_unreadable = ". Open DrawChemistry가 그림과 함께 저장한 추가 데이터(원자 ID, 글꼴, 투명도)를 읽을 수 없어(더 새로운 버전에서 저장했을 수 있음) 사용하지 않았습니다"
 
 [smiles.row]
 computing = "계산 중…"
