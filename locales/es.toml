@@ -100,6 +100,11 @@ quit_title = "¿Guardar antes de salir?"
 quit_message = { one = "{n} documento tiene cambios sin guardar.", other = "{n} documentos tienen cambios sin guardar." }
 save = "Guardar"
 discard = "No guardar"
+work_message = "“{name}” tiene trabajo que su archivo ChemDraw no puede guardar: {items}. Guárdalo como .odchem para conservarlo."
+changes_and_work_message = "“{name}” tiene cambios sin guardar y trabajo que su archivo ChemDraw no puede guardar: {items}. Guárdalo como .odchem para conservarlo todo, o guarda solo el dibujo en su archivo ChemDraw."
+quit_work_note = "Lo que un archivo ChemDraw no puede guardar (un modelo 3D, un ensamblaje, resultados de cálculo) se guarda como .odchem: al guardar se pregunta dónde."
+save_package = "Guardar como .odchem…"
+save_drawing = "Guardar solo el dibujo"
 
 [dialog.about]
 title = "Acerca de"
@@ -367,7 +372,7 @@ saved_without_generating_3d = ". El modelo 3D que se está generando no está en
 saved_before_generating_3d = ". El modelo 3D se guardó tal como estaba antes de la generación en curso"
 saved_before_optimizing_3d = ". El modelo 3D se guardó como estaba antes de la optimización en curso"
 model3d_mismatch = "los átomos del modelo 3D no coinciden con su molfile"
-model3d_bad_atom = "una restricción o el átomo fijo hace referencia a un átomo que el modelo 3D no tiene"
+unread_model3d = { one = ". Se omitió {n} restricción, interacción diédrica, segmento o átomo fijo del modelo 3D escrito por una versión más reciente de la aplicación, que aquí no se puede usar: al guardar no se conservará", other = ". Se omitieron {n} restricciones, interacciones diédricas, segmentos o átomos fijos del modelo 3D escritos por una versión más reciente de la aplicación, que aquí no se pueden usar: al guardar no se conservarán" }
 saved_without_running_conformers = ". La búsqueda de confórmeros en curso no está en el archivo: vuelva a guardar cuando termine"
 saved_without_running_scan = ". El barrido de parámetros en curso no está en el archivo: vuelva a guardar cuando termine"
 unread_conformers = ". Los resultados de la búsqueda de confórmeros del archivo no se pueden leer y se omitieron ({detail})"

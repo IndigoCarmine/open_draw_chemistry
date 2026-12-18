@@ -108,7 +108,10 @@ so ChemDraw and Word can still open it.
 - [chembuider-rs](https://github.com/IndigoCarmine/chembuider-rs): the structure editor widget, SMILES, the IUPAC namer and the analysis panel
 - [cdx_file_rs](https://github.com/IndigoCarmine/cdx_file_rs): ChemDraw file codecs
 - [molecule_optimizer_rs](https://github.com/IndigoCarmine/molecule_optimizer_rs): pure-Rust molecular mechanics (UFF, MMFF94 and ETKDG ported from RDKit), used for 3D generation, optimisation and scans, and for reading 3D files
+- [moleucle_3dview_rs](https://github.com/IndigoCarmine/moleucle_3dview_rs): the 3D viewer (rendered with wgpu)
+- [acauda-embed](https://github.com/IndigoCarmine/acauda-embed): AcaudaOffice's embedded objects, with no COM
 - [egui](https://github.com/emilk/egui): the UI
+- forks of [winit](https://github.com/IndigoCarmine/winit) and [egui-winit](https://github.com/IndigoCarmine/egui-winit): native drag-and-drop on Wayland
 - [feos](https://github.com/feos-org/feos): the PC-SAFT equation of state and the group parameters of Sauer, Stavrou & Gross, *Ind. Eng. Chem. Res.* 2014, 53, 14854 ([doi:10.1021/ie502203w](https://doi.org/10.1021/ie502203w)) behind the physical-property estimates
 
 ## 📄 License

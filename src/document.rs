@@ -36,7 +36,9 @@ pub struct Document {
     /// The structure's 3D model, generated on demand.
     pub three_d: Job,
     /// The 3D model as last opened or saved in a package: a package document has unsaved
-    /// changes while [`Document::three_d`] differs from it (see [`Job::differs_from`]).
+    /// changes while [`Document::three_d`] differs from it (see [`Job::differs_from`]). `None`
+    /// for a CDX/CDXML document, whose file holds no model: any it has is work that file
+    /// cannot hold (see [`Document::unheld_work`]).
     saved_3d: Option<Saved3d>,
     /// Where the 3D view's camera was when it last showed the model (the app keeps it up to
     /// date), saved in a package so the model opens as it was seen.
@@ -53,6 +55,8 @@ pub struct Document {
     pub assembly: AssemblyState,
     /// The assembly as last opened or saved in a package: a package document has unsaved
     /// changes while [`AssemblyState::design`] differs from it (see [`Document::is_dirty`]).
+    /// For a CDX/CDXML document, the assembly as last saved to or opened from an `.odasm`
+    /// file (see [`Document::assembly_in_own_file`]), none until then.
     saved_assembly: Design,
     /// The view the document is shown in (2D, 3D, 集合体): the app keeps it up to date while
     /// the document is the active one, and a package saves it.
@@ -69,7 +73,7 @@ pub struct Document {
     pub conformers: Option<crate::conformer::Run>,
     /// The runs (their [`crate::conformer::Run::id`] and [`crate::scan::Run::id`]) whose results
     /// a package document's file holds, as last opened or saved: one that has ended since is
-    /// an unsaved change (see [`Document::is_dirty`]).
+    /// an unsaved change (see [`Document::is_dirty`]). None for a CDX/CDXML document.
     saved_results: SavedResults,
     /// The last soft-core build of the 3D model or the assembly (ソフトコア最適化), running or
     /// done.
@@ -96,7 +100,8 @@ pub struct Document {
     unknown_parts: Arc<[package::UnknownPart]>,
 }
 
-/// A part of a document that a CDX/CDXML file does not hold (see [`Document::left_out_of`]).
+/// A part of a document that a CDX/CDXML file does not hold (see [`Document::left_out_of`] and
+/// [`Document::unheld_work`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LeftOut {
     Model3d,
@@ -295,6 +300,11 @@ impl Document {
         doc.format = format;
         doc.untitled_number = untitled_number;
         doc.recovery.restored = true;
+        // Its 3D model, assembly and results came with the copy, but its CDX/CDXML file holds
+        // none of them: they are still to be saved, as a package.
+        if format != Format::Package {
+            doc.hold_drawing_only();
+        }
         doc
     }
 
@@ -607,12 +617,13 @@ impl Document {
         })
     }
 
-    /// Whether the structure differs from what was last opened or saved (and, for a package,
-    /// the assembly, the 3D model, and the conformer search and scan: one that has ended since
-    /// is a change; for an embedded 3D model, the model or how it is shown, as [`Embedded3d`]
-    /// tells).
-    /// The assembly of a CDX/CDXML document is saved to a file of its own, and its 3D model
-    /// and results not at all, so they do not count there.
+    /// Whether the document's file is out of date: the structure differs from what was last
+    /// opened or saved (and, for a package, the assembly, the 3D model, and the conformer
+    /// search and scan: one that has ended since is a change; for an embedded 3D model, the
+    /// model or how it is shown, as [`Embedded3d`] tells), so that saving to it is called for.
+    /// A CDX/CDXML file holds none of the rest, so it does not count here: it is
+    /// [`Document::unheld_work`], which saving as a package keeps (see
+    /// [`Document::has_unsaved_work`] for both).
     pub fn is_dirty(&self) -> bool {
         // Brought back after a crash: nothing of it is in its file until it is saved.
         self.recovery.restored
@@ -627,6 +638,63 @@ impl Document {
                 .as_ref()
                 .and_then(|e| e.model3d.as_ref())
                 .is_some_and(|e| e.changed(self.three_d.model()))
+    }
+
+    /// Whether anything of the document would be lost by closing it: its file is out of date
+    /// ([`Document::is_dirty`]), or it has work its file cannot hold
+    /// ([`Document::unheld_work`]). Closing asks about it, the tab and the window title mark
+    /// it, and autosave keeps a copy of it.
+    pub fn has_unsaved_work(&self) -> bool {
+        self.is_dirty() || !self.unheld_work().is_empty()
+    }
+
+    /// What a CDX/CDXML document has made that its file cannot hold, in the order of
+    /// [`Document::left_out_of`]: a 3D model, an assembly not in an `.odasm` file as it is
+    /// (see [`Document::assembly_in_own_file`]), a finished conformer search or scan. Saving
+    /// the drawing to its file leaves them so; saving the document as a package keeps them.
+    /// Nothing for a package (whose changes [`Document::is_dirty`] tells) or an embedded
+    /// object (written back into its Office document as it is).
+    pub fn unheld_work(&self) -> Vec<LeftOut> {
+        if !Format::CHEMDRAW.contains(&self.format) || self.embedded.is_some() {
+            return Vec::new();
+        }
+        let results = self.finished_results();
+        [
+            (
+                self.three_d.differs_from(self.saved_3d.as_ref()),
+                LeftOut::Model3d,
+            ),
+            (
+                self.assembly.design != self.saved_assembly,
+                LeftOut::Assembly,
+            ),
+            (
+                results.conformers != self.saved_results.conformers,
+                LeftOut::Conformers,
+            ),
+            (results.scan != self.saved_results.scan, LeftOut::Scan),
+        ]
+        .into_iter()
+        .filter_map(|(has, part)| has.then_some(part))
+        .collect()
+    }
+
+    /// The assembly as it is has just been saved to, or opened from, an `.odasm` file. A CDX/CDXML
+    /// document keeps its assembly there, so it is no longer work to save (see
+    /// [`Document::unheld_work`]); a package document's is still to be saved in the package.
+    pub fn assembly_in_own_file(&mut self) {
+        if Format::CHEMDRAW.contains(&self.format) {
+            self.saved_assembly = self.assembly.design.clone();
+        }
+    }
+
+    /// Hold nothing but the drawing as saved, as a CDX/CDXML file does: the 3D model, the
+    /// assembly and the results the document has are then work still to be saved (see
+    /// [`Document::unheld_work`]).
+    fn hold_drawing_only(&mut self) {
+        self.saved_3d = None;
+        self.saved_assembly = Design::default();
+        self.saved_results = SavedResults::default();
     }
 
     /// What the document has that a file in `format` does not hold, so saving it there leaves
@@ -724,9 +792,10 @@ impl Document {
 
     /// Save to `path` in `format`, which become the document's from now on. A package holds
     /// the assembly, the 3D model, the calculation results and the view too; CDX and CDXML
-    /// only the drawing.
+    /// only the drawing (the rest stays [`Document::unheld_work`]).
     pub fn save_as(&mut self, path: &Path, format: Format) -> Result<Saved, io::Error> {
         let mut done = Saved::default();
+        let was_package = self.format == Format::Package;
         match format {
             Format::Package => {
                 let (saving, running) = self.to_package();
@@ -741,6 +810,11 @@ impl Document {
                 &self.editor.molecule,
                 self.original.as_deref(),
             )?,
+        }
+        // What the package held, the ChemDraw file does not. (One that was a ChemDraw
+        // document already keeps the assembly saved to its `.odasm` file.)
+        if was_package && format != Format::Package {
+            self.hold_drawing_only();
         }
         self.path = Some(path.to_owned());
         self.format = format;
@@ -1001,10 +1075,10 @@ pub(crate) mod tests {
     }
 
     /// The assembly is part of a package document: changing it is an unsaved change, and
-    /// saving saves it. A CDX/CDXML document's assembly goes to an `.odasm` file of its own,
-    /// so there it is not.
+    /// saving saves it. A CDX/CDXML file does not hold it, so there it leaves the file up to
+    /// date but is work still to be saved (as a package, or to an `.odasm` file of its own).
     #[test]
-    fn an_assembly_change_is_unsaved_in_a_package_but_not_beside_a_chemdraw_file() {
+    fn an_assembly_change_is_unsaved_in_a_package_and_unheld_beside_a_chemdraw_file() {
         let dir = temp_dir("package-dirty");
         let mut doc = Document::new(&Config::default(), 1);
         assert_eq!(doc.format, Format::Package, "new documents are packages");
@@ -1026,12 +1100,117 @@ pub(crate) mod tests {
         let mut doc = Document::new(&Config::default(), 2);
         doc.editor.molecule.add_atom("C".to_owned(), [0.0, 0.0], 0);
         doc.save_as(&cdxml, Format::Cdxml).unwrap();
+        assert!(!doc.has_unsaved_work());
         doc.assembly.replace(small_design());
         assert!(!doc.is_dirty(), "a CDXML file does not hold the assembly");
-        // Saved as a package from then on, it does.
+        assert_eq!(doc.unheld_work(), vec![LeftOut::Assembly]);
+        assert!(doc.has_unsaved_work(), "closing asks about it");
+        // Saved to an `.odasm` file of its own, it is kept; edited again, it is not.
+        doc.assembly_in_own_file();
+        assert!(!doc.has_unsaved_work());
+        doc.assembly.edit(|d| d.manual.pop());
+        assert!(doc.has_unsaved_work());
+        doc.assembly_in_own_file();
+        // Saving the drawing again keeps the assembly's own file as it was.
+        doc.save().unwrap();
+        assert!(!doc.has_unsaved_work());
+        doc.assembly.undo();
+        assert_eq!(doc.unheld_work(), vec![LeftOut::Assembly]);
+        // Saved as a package from then on, it holds the assembly.
         doc.save_as(&dir.join("b.odchem"), Format::Package).unwrap();
+        assert!(!doc.has_unsaved_work());
         doc.assembly.edit(|d| d.manual.pop());
         assert!(doc.is_dirty());
+        assert!(doc.unheld_work().is_empty(), "a package holds everything");
+        // A package document's `.odasm` file is not its file: still to be saved.
+        doc.assembly_in_own_file();
+        assert!(doc.is_dirty());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A ChemDraw file opened and given a 3D model: the file is up to date, but the model is
+    /// work it cannot hold, so closing asks about it. Saving the drawing to a ChemDraw file
+    /// leaves it so; saving as a package keeps it, and a ChemDraw file saved after that does
+    /// not hold it again.
+    #[test]
+    fn a_3d_model_beside_a_chemdraw_file_is_unsaved_until_saved_in_a_package() {
+        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/ReactionAnalysis.cdx");
+        let loaded = io::load(&source).unwrap();
+        let mut doc = Document::from_loaded(&Config::default(), &source, Format::Cdx, loaded);
+        assert!(!doc.has_unsaved_work(), "opening is no change");
+
+        let model = crate::conformer::tests::butane(crate::three_d::ForceField::Uff);
+        doc.three_d = Job::with_model(model, &doc.editor.molecule);
+        assert!(!doc.is_dirty(), "the file is up to date");
+        assert_eq!(doc.unheld_work(), vec![LeftOut::Model3d]);
+        assert!(doc.has_unsaved_work());
+
+        let dir = temp_dir("chemdraw-3d-unheld");
+        let cdx = dir.join("reaction.cdx");
+        doc.editor.molecule.add_atom("C".to_owned(), [30.0, 0.0], 0);
+        doc.save_as(&cdx, Format::Cdx).unwrap();
+        assert!(!doc.is_dirty(), "the drawing is saved");
+        assert_eq!(
+            doc.unheld_work(),
+            vec![LeftOut::Model3d],
+            "the model is not"
+        );
+
+        let package = dir.join("reaction.odchem");
+        doc.save_as(&package, Format::Package).unwrap();
+        assert!(!doc.has_unsaved_work());
+        assert!(reopened(&package).three_d.model().is_some());
+
+        // Back to a ChemDraw file: the package's model is not in it.
+        doc.save_as(&dir.join("again.cdxml"), Format::Cdxml)
+            .unwrap();
+        assert!(!doc.is_dirty());
+        assert_eq!(doc.unheld_work(), vec![LeftOut::Model3d]);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A CDX document restored after a crash brings back its 3D model, assembly and results
+    /// from the copy, as work its file does not hold: saving the drawing to it leaves them
+    /// unsaved, saving as a package does not.
+    #[test]
+    fn a_restored_chemdraw_document_keeps_its_3d_work_unsaved_until_saved_in_a_package() {
+        let mut doc = with_results();
+        doc.assembly.replace(small_design());
+        let (saving, _) = doc.to_package();
+        let dir = temp_dir("chemdraw-restored");
+        let copy = dir.join("copy.odchem");
+        std::fs::write(&copy, package::encode(&saving).unwrap()).unwrap();
+        let cdx = dir.join("butane.cdx");
+
+        let mut restored = Document::recovered(
+            &Config::default(),
+            package::load(&copy).unwrap(),
+            Some(cdx.clone()),
+            Format::Cdx,
+            false,
+            0,
+        );
+        assert_eq!(restored.format, Format::Cdx);
+        assert_eq!(restored.path.as_deref(), Some(cdx.as_path()));
+        assert_eq!(restored.three_d.model(), doc.three_d.model());
+        assert_eq!(restored.assembly.design, doc.assembly.design);
+        assert!(restored.conformers.is_some() && restored.scan.is_some());
+        let all = vec![
+            LeftOut::Model3d,
+            LeftOut::Assembly,
+            LeftOut::Conformers,
+            LeftOut::Scan,
+        ];
+        assert!(restored.is_dirty());
+        assert_eq!(restored.unheld_work(), all);
+
+        restored.save().unwrap().expect("saved to its own file");
+        assert!(!restored.is_dirty());
+        assert_eq!(restored.unheld_work(), all, "a CDX file holds none of it");
+        restored
+            .save_as(&dir.join("butane.odchem"), Format::Package)
+            .unwrap();
+        assert!(!restored.has_unsaved_work());
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -1450,8 +1629,8 @@ pub(crate) mod tests {
     }
 
     /// In a package document a conformer search or scan run since it was opened or saved is
-    /// an unsaved change; saving saves it. Beside a CDX/CDXML file it is not (no file holds
-    /// it there).
+    /// an unsaved change; saving saves it. A CDX/CDXML file cannot hold it, so there it is
+    /// work still to be saved, as a package.
     #[test]
     fn a_new_search_or_scan_is_unsaved_in_a_package() {
         let dir = temp_dir("package-results-dirty");
@@ -1495,6 +1674,12 @@ pub(crate) mod tests {
             .unwrap();
         chemdraw.scan = Some(crate::scan::saved::tests::relaxed_butane_scan(&model));
         assert!(!chemdraw.is_dirty(), "a CDXML file holds no scan");
+        assert_eq!(
+            chemdraw.unheld_work(),
+            vec![LeftOut::Model3d, LeftOut::Conformers, LeftOut::Scan],
+            "but the document has it, with the model and the search"
+        );
+        assert!(chemdraw.has_unsaved_work());
         std::fs::remove_dir_all(&dir).ok();
     }
 

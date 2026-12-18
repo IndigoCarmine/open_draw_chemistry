@@ -441,32 +441,35 @@ mod tests {
 
         let mut value = 1.0f32;
         let mut h = Harness::new();
-        let mut show = |ui: &mut Ui| {
-            HoverSlider::new("width", &mut value, range.clone())
-                .slider_range(slide.clone())
-                .width(110.0)
-                .show(ui);
-        };
-        h.frame(Vec::new(), &mut show);
-        let at = h.pos("width");
-        let right = pos2(at.x + 200.0, at.y);
-        h.frame(vec![egui::Event::PointerMoved(at)], &mut show);
-        h.frame(vec![pointer(at, true)], &mut show);
-        h.frame(vec![egui::Event::PointerMoved(right)], &mut show);
-        h.frame(vec![pointer(right, false)], &mut show);
-        h.frame(Vec::new(), &mut show);
-        h.click_at(at, egui::PointerButton::Primary, &mut show);
-        h.frame(Vec::new(), &mut show);
-        drop(show);
+        // In blocks: `show` borrows `value`.
+        {
+            let mut show = |ui: &mut Ui| {
+                HoverSlider::new("width", &mut value, range.clone())
+                    .slider_range(slide.clone())
+                    .width(110.0)
+                    .show(ui);
+            };
+            h.frame(Vec::new(), &mut show);
+            let at = h.pos("width");
+            let right = pos2(at.x + 200.0, at.y);
+            h.frame(vec![egui::Event::PointerMoved(at)], &mut show);
+            h.frame(vec![pointer(at, true)], &mut show);
+            h.frame(vec![egui::Event::PointerMoved(right)], &mut show);
+            h.frame(vec![pointer(right, false)], &mut show);
+            h.frame(Vec::new(), &mut show);
+            h.click_at(at, egui::PointerButton::Primary, &mut show);
+            h.frame(Vec::new(), &mut show);
+        }
         assert_eq!(value, 3.0, "a drag stops at the slider's end");
-        let mut show = |ui: &mut Ui| {
-            HoverSlider::new("width", &mut value, range.clone())
-                .slider_range(slide.clone())
-                .width(110.0)
-                .show(ui);
-        };
-        h.type_text("8", &mut show);
-        drop(show);
+        {
+            let mut show = |ui: &mut Ui| {
+                HoverSlider::new("width", &mut value, range.clone())
+                    .slider_range(slide.clone())
+                    .width(110.0)
+                    .show(ui);
+            };
+            h.type_text("8", &mut show);
+        }
         assert_eq!(value, 8.0, "typing reaches the whole range");
     }
 
@@ -486,25 +489,28 @@ mod tests {
         let mut value = 0.5f32;
         let mut changes: Vec<Change> = Vec::new();
         let mut h = Harness::new();
-        let mut show = |ui: &mut Ui| {
-            let (_, change) = HoverSlider::new("blur", &mut value, 0.0..=3.0)
-                .width(100.0)
-                .show(ui);
-            changes.extend(change);
+        // In blocks: `show` borrows `value` and `changes`.
+        let at = {
+            let mut show = |ui: &mut Ui| {
+                let (_, change) = HoverSlider::new("blur", &mut value, 0.0..=3.0)
+                    .width(100.0)
+                    .show(ui);
+                changes.extend(change);
+            };
+            h.frame(Vec::new(), &mut show);
+            let at = h.pos("blur");
+            let left = at.x - 50.0;
+            // Press at the middle, drag to the right end and beyond.
+            h.frame(vec![egui::Event::PointerMoved(at)], &mut show);
+            h.frame(vec![pointer(at, true)], &mut show);
+            for x in [left + 60.0, left + 80.0, left + 140.0] {
+                h.frame(vec![egui::Event::PointerMoved(pos2(x, at.y))], &mut show);
+            }
+            let end = pos2(left + 140.0, at.y);
+            h.frame(vec![pointer(end, false)], &mut show);
+            h.frame(Vec::new(), &mut show);
+            at
         };
-        h.frame(Vec::new(), &mut show);
-        let at = h.pos("blur");
-        let left = at.x - 50.0;
-        // Press at the middle, drag to the right end and beyond.
-        h.frame(vec![egui::Event::PointerMoved(at)], &mut show);
-        h.frame(vec![pointer(at, true)], &mut show);
-        for x in [left + 60.0, left + 80.0, left + 140.0] {
-            h.frame(vec![egui::Event::PointerMoved(pos2(x, at.y))], &mut show);
-        }
-        let end = pos2(left + 140.0, at.y);
-        h.frame(vec![pointer(end, false)], &mut show);
-        h.frame(Vec::new(), &mut show);
-        drop(show);
         assert_eq!(value, 3.0, "kept within the range");
         assert!(changes.len() >= 2, "{changes:?}");
         let first = changes[0].gesture;
@@ -513,16 +519,17 @@ mod tests {
 
         // A click opens the box; typing a number puts it in.
         let mut changes: Vec<Change> = Vec::new();
-        let mut show = |ui: &mut Ui| {
-            let (_, change) = HoverSlider::new("blur", &mut value, 0.0..=3.0)
-                .width(100.0)
-                .show(ui);
-            changes.extend(change);
-        };
-        h.click_at(at, egui::PointerButton::Primary, &mut show);
-        h.frame(Vec::new(), &mut show);
-        h.type_text("1.25", &mut show);
-        drop(show);
+        {
+            let mut show = |ui: &mut Ui| {
+                let (_, change) = HoverSlider::new("blur", &mut value, 0.0..=3.0)
+                    .width(100.0)
+                    .show(ui);
+                changes.extend(change);
+            };
+            h.click_at(at, egui::PointerButton::Primary, &mut show);
+            h.frame(Vec::new(), &mut show);
+            h.type_text("1.25", &mut show);
+        }
         assert_eq!(value, 1.25);
         assert!(
             changes

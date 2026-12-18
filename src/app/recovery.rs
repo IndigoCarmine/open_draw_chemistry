@@ -52,6 +52,19 @@ impl OpenDrawApp {
         }
     }
 
+    /// Remove the copy of the document at `index`, just saved, unless it still has work its
+    /// file cannot hold (see [`Document::unheld_work`]): the copy keeps that until it is saved
+    /// as a package or closed.
+    pub(super) fn forget_saved_recovery(&mut self, index: usize) {
+        if self
+            .docs
+            .get(index)
+            .is_some_and(|doc| !doc.has_unsaved_work())
+        {
+            self.forget_recovery(index);
+        }
+    }
+
     /// End autosave as the app quits (see [`Autosave::finish`]): the copies go when the user
     /// chose to quit, and are kept for the next start when the app was closed without asking.
     pub(super) fn finish_recovery(&mut self) {
