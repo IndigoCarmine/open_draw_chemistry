@@ -2681,6 +2681,59 @@ mod tests {
         assert_eq!(rig.drag_from(corner, Modifiers::SHIFT), Vec::<usize>::new());
     }
 
+    /// A double-click on empty space frames the whole model exactly as 全体表示 (Ctrl+0) does.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn a_double_click_on_empty_space_fits_the_view_as_ctrl_0_does() {
+        use egui::Modifiers;
+        let Some(mut rig) = Rig::showing(molecules(true)) else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let corner = Pos2::new(20.0, 20.0);
+        let camera = |rig: &Rig| rig.view.camera().expect("shown").0;
+        // Panned with the right button, which moves the centre the camera turns about.
+        let turned = |rig: &mut Rig| {
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: Modifiers::NONE,
+            };
+            rig.point(corner, Modifiers::NONE);
+            rig.frame(vec![button(corner, true)], Modifiers::NONE);
+            for step in 1..=6 {
+                rig.point(
+                    corner + vec2(10.0 * step as f32, 6.0 * step as f32),
+                    Modifiers::NONE,
+                );
+            }
+            rig.frame(
+                vec![button(corner + vec2(60.0, 36.0), false)],
+                Modifiers::NONE,
+            );
+            rig.frame(Vec::new(), Modifiers::NONE);
+        };
+        turned(&mut rig);
+        let moved = camera(&rig);
+        rig.view.reset_view();
+        rig.frame(Vec::new(), Modifiers::NONE);
+        let fitted = camera(&rig);
+        assert_ne!(moved, fitted);
+
+        turned(&mut rig);
+        assert_ne!(camera(&rig), fitted);
+        rig.point(corner, Modifiers::NONE);
+        for _ in 0..2 {
+            rig.button(corner, true, Modifiers::NONE);
+            rig.button(corner, false, Modifiers::NONE);
+        }
+        rig.frame(Vec::new(), Modifiers::NONE);
+        let clicked = camera(&rig);
+        assert_eq!(clicked.center, fitted.center);
+        assert_eq!(clicked.radius, fitted.radius);
+    }
+
     /// A right click on an atom fixes it, as before; one on the background opens the menu with
     /// 配座を保ったまま2Dへ (greyed here: the model was not generated from the drawing).
     #[test]
