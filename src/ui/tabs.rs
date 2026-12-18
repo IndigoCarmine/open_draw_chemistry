@@ -108,7 +108,7 @@ fn tab(ui: &mut egui::Ui, doc: &Document, i: usize, is_active: bool, out: &mut V
             muted
         };
         let c = close_rect.center();
-        match close_glyph(doc.is_dirty(), close.hovered()) {
+        match close_glyph(doc.has_unsaved_work(), close.hovered()) {
             CloseGlyph::Dot => {
                 painter.circle_filled(c, 3.5, glyph_color);
             }
@@ -126,7 +126,7 @@ fn tab(ui: &mut egui::Ui, doc: &Document, i: usize, is_active: bool, out: &mut V
     } else if body.clicked() {
         out.push(Command::SelectTab(i));
     }
-    let close_tip = if doc.is_dirty() {
+    let close_tip = if doc.has_unsaved_work() {
         t!("tabs.close_unsaved")
     } else {
         t!("tabs.close")

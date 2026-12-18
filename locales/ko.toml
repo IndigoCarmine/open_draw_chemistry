@@ -107,6 +107,11 @@ quit_title = "끝내기 전에 저장할까요?"
 quit_message = "저장하지 않은 변경 내용이 있는 문서가 {n}개 있습니다."
 save = "저장"
 discard = "저장 안 함"
+work_message = "‘{name}’에 ChemDraw 파일에 저장할 수 없는 작업이 있습니다: {items}. 보존하려면 .odchem으로 저장하세요."
+changes_and_work_message = "‘{name}’에 저장하지 않은 변경 내용과 ChemDraw 파일에 저장할 수 없는 작업이 있습니다: {items}. 모두 보존하려면 .odchem으로 저장하거나, 그림만 ChemDraw 파일에 저장하세요."
+quit_work_note = "ChemDraw 파일에 저장할 수 없는 작업(3D 모델, 집합체, 계산 결과)은 .odchem으로 저장합니다. 저장할 위치를 묻습니다."
+save_package = ".odchem으로 저장…"
+save_drawing = "그림만 저장"
 
 [dialog.about]
 title = "정보"

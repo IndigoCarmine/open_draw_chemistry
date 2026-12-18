@@ -93,6 +93,11 @@ quit_title = "終了する前に保存しますか？"
 quit_message = "保存されていない文書が {n} 件あります。"
 save = "保存"
 discard = "保存しない"
+work_message = "「{name}」には ChemDraw ファイルに保存できない作業（{items}）があります。残すにはパッケージ（.odchem）として保存してください。"
+changes_and_work_message = "「{name}」には保存されていない変更と、ChemDraw ファイルに保存できない作業（{items}）があります。すべて残すにはパッケージ（.odchem）として保存してください。描画だけを ChemDraw ファイルに保存することもできます。"
+quit_work_note = "ChemDraw ファイルに保存できない作業（3D モデル・集合体・計算結果）はパッケージ（.odchem）として保存します。保存先はこのあと尋ねます。"
+save_package = ".odchem で保存…"
+save_drawing = "描画だけ保存"
 
 [update]
 failed = "更新を自動でインストールできませんでした（{error}）。リリースページを開きます。"

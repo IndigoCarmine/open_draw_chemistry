@@ -122,7 +122,10 @@ running app holds a lock on its session's `session.lock` (the OS releases it whe
 ends, however it ends), so several apps can run at once: a start takes over only the sessions
 whose lock it can take, and offers their copies in a dialog (Restore / Discard / Decide later).
 A restored document opens as the unsaved changes of its original file and keeps its copy until
-it is saved. The OLE server (embedded objects) does not autosave.
+it is saved. A CDX/CDXML document's 3D model, assembly and results, which its file cannot hold,
+count as unsaved until it is saved as a package (`Document::unheld_work`): the copy keeps them,
+and restores them, through a save to the ChemDraw file. The OLE server (embedded objects) does
+not autosave.
 
 Reading a file (opening or dropping it) and pasting go through `io::guarded`, so a panic in a
 parser is a "could not read" error instead of the end of the app. A panic on the main thread

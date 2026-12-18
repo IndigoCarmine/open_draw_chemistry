@@ -97,6 +97,11 @@ quit_title = "Vor dem Beenden speichern?"
 quit_message = { one = "{n} Dokument enthält ungespeicherte Änderungen.", other = "{n} Dokumente enthalten ungespeicherte Änderungen." }
 save = "Speichern"
 discard = "Nicht speichern"
+work_message = "„{name}“ enthält Arbeit, die seine ChemDraw-Datei nicht aufnehmen kann: {items}. Als .odchem speichern, um sie zu behalten."
+changes_and_work_message = "„{name}“ enthält ungespeicherte Änderungen und Arbeit, die seine ChemDraw-Datei nicht aufnehmen kann: {items}. Als .odchem speichern, um alles zu behalten, oder nur die Zeichnung in der ChemDraw-Datei speichern."
+quit_work_note = "Was eine ChemDraw-Datei nicht aufnehmen kann (ein 3D-Modell, ein Aggregat, Rechenergebnisse), wird als .odchem gespeichert: Beim Speichern wird nach dem Ort gefragt."
+save_package = "Als .odchem speichern…"
+save_drawing = "Nur Zeichnung speichern"
 
 [dialog.about]
 title = "Über"
