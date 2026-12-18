@@ -202,6 +202,14 @@ pub struct Frame3d {
     pub drag: Option<egui::Vec2>,
 }
 
+/// Whether a left drag with `modifiers` held is one that moves (Shift) or turns (Alt) what is
+/// selected, as in every view: one the caller does not take ([`Viewport3d::claim_drag`]),
+/// having nothing to move, then does nothing — it neither orbits nor pans the camera (the
+/// right and middle buttons pan).
+pub fn moves_or_turns(modifiers: egui::Modifiers) -> bool {
+    modifiers.shift || modifiers.alt
+}
+
 /// Everything a hover pick depends on, so a still pointer over a still scene reuses the last
 /// answer instead of ray-testing every atom and bond each frame.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -1049,12 +1057,10 @@ impl Viewport3d {
         let delta = response.drag_delta();
         if response.dragged_by(PointerButton::Primary) && self.drag_claimed {
             out.drag = Some(delta);
-        } else if response.dragged_by(PointerButton::Primary) {
-            if ctx.input(|i| i.modifiers.shift) {
-                self.camera.pan(Vec2::new(delta.x * 0.01, delta.y * 0.01));
-            } else {
-                self.camera.orbit(delta.x * 0.006, delta.y * 0.006);
-            }
+        } else if response.dragged_by(PointerButton::Primary)
+            && !moves_or_turns(ctx.input(|i| i.modifiers))
+        {
+            self.camera.orbit(delta.x * 0.006, delta.y * 0.006);
         }
         if response.dragged_by(PointerButton::Secondary)
             || response.dragged_by(PointerButton::Middle)

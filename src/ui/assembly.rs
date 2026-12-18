@@ -3,9 +3,10 @@
 //! exporting and saving it. The model is [`crate::assembly`]; this module only draws it and
 //! turns clicks into edits.
 //!
-//! In the viewer: drag to orbit, Shift+drag or right/middle drag to pan, wheel to zoom,
-//! double-click empty space to reframe, click an atom to select its molecule. A selected
-//! molecule placed by hand turns with Alt+drag and moves with Shift+drag instead ([`place`]).
+//! In the viewer: drag to orbit, right/middle drag to pan, wheel to zoom, double-click empty
+//! space to reframe, click an atom to select its molecule. A selected molecule placed by hand
+//! turns with Alt+drag and moves with Shift+drag, started anywhere ([`place`]); with none
+//! selected those drags do nothing.
 //! While a monomer is being oriented the viewer shows that monomer alone, and three clicks
 //! pick its atoms. In measuring mode (M) clicks pick up to four atoms of any molecules instead
 //! of selecting, for the distance, angle or dihedral between them ([`crate::assembly::measure`]).
