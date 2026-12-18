@@ -3,7 +3,10 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
-## Unreleased
+## 0.17.0
+
+The last 0.x before 1.0.0: fixes to how files and settings are read and kept, released to be
+tried before 1.0.0 promises them.
 
 ### Fixed
 
