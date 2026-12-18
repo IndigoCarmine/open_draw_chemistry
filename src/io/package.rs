@@ -25,11 +25,16 @@
 //! calculation's results can be: one whose part cannot be read is left out and said to be
 //! (see [`Package::unread`]), and the rest of the document opens.
 //!
+//! A part this version does not know, which a later version wrote, is kept as it is
+//! ([`Package::unknown_parts`]): the document carries it, and saving writes it back unchanged,
+//! so opening a later version's file here and saving it does not lose what that version added.
+//!
 //! [`Writer`] and [`Reader`] handle the archive and the manifest; [`encode`] and [`decode`]
 //! turn a [`Saving`] into bytes and the bytes into a [`Package`]. A new kind of content is a
-//! new part: a name in [`part`], a field in both, a few lines in each. The manifest's
-//! [`VERSION`] goes up only when a file of the new kind would be misread by this version
-//! (an unknown part is ignored), as [`crate::assembly::file::VERSION`] does for `.odasm`.
+//! new part: a name in [`part`] (and in [`part::KNOWN`]), a field in both, a few lines in
+//! each. The manifest's [`VERSION`] goes up only when a file of the new kind would be misread
+//! by this version (an unknown part is carried along unread), as
+//! [`crate::assembly::file::VERSION`] does for `.odasm`.
 
 use std::fmt;
 use std::io::{Cursor, Read, Write};
@@ -59,6 +64,13 @@ pub const VERSION: u32 = 1;
 /// or hostile file can make the app allocate.
 const MAX_PART_BYTES: u64 = 256 * 1024 * 1024;
 
+/// The most unknown parts a package keeps (see [`Package::unknown_parts`]): far more than a
+/// later version would add, and a limit on what a damaged or hostile file can make the app hold.
+const MAX_UNKNOWN_PARTS: usize = 1024;
+
+/// The most bytes, uncompressed, of all the unknown parts a package keeps together.
+const MAX_UNKNOWN_BYTES: u64 = MAX_PART_BYTES;
+
 /// The names of the parts in the archive.
 pub mod part {
     pub const MANIFEST: &str = "manifest.json";
@@ -73,6 +85,20 @@ pub mod part {
     pub const CONFORMERS: &str = "conformers/conformers.sdf";
     pub const CONFORMERS_META: &str = "conformers/meta.json";
     pub const SCAN: &str = "scan/scan.json";
+
+    /// Every part this version reads or writes: any other is an unknown part, which a later
+    /// version wrote (see [`super::Package::unknown_parts`]).
+    pub const KNOWN: [&str; 9] = [
+        MANIFEST,
+        DRAWING,
+        ASSEMBLY,
+        VIEW,
+        MODEL3D,
+        MODEL3D_META,
+        CONFORMERS,
+        CONFORMERS_META,
+        SCAN,
+    ];
 }
 
 /// Why a file could not be read as a package.
@@ -226,6 +252,9 @@ pub struct Saving<'a> {
     pub conformers: Option<SavedConformers>,
     /// The last parameter scan, when it has ended; `None` writes no `scan/` part.
     pub scan: Option<SavedScan>,
+    /// The parts a later version wrote that the document was opened with, written back as
+    /// they were read (see [`Package::unknown_parts`]).
+    pub unknown_parts: &'a [UnknownPart],
 }
 
 /// What a package holds (see [`decode`]).
@@ -245,8 +274,24 @@ pub struct Package {
     pub scan: Option<SavedScan>,
     /// The results in the file that could not be read and were left out.
     pub unread: Vec<Unread>,
+    /// The parts this version does not know (not in [`part::KNOWN`]), which a later version
+    /// wrote: not read, but kept byte for byte, in the order the archive has them, for saving
+    /// to write back (see [`Saving::unknown_parts`]). They are written back as they are even
+    /// when the document has changed since, so a later version reading one must check it still
+    /// fits what it goes with. At most [`MAX_UNKNOWN_PARTS`] of them, of at most
+    /// [`MAX_UNKNOWN_BYTES`] together: those past that are left out and said to be
+    /// ([`Unread::UnknownParts`]).
+    pub unknown_parts: Vec<UnknownPart>,
     /// The manifest as read.
     pub manifest: Manifest,
+}
+
+/// A part of a package that this version does not know: its name in the archive and its bytes,
+/// uncompressed, as they were read.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct UnknownPart {
+    pub name: String,
+    pub bytes: Vec<u8>,
 }
 
 /// A calculation's results in a package that could not be read: the rest of the document
@@ -257,6 +302,9 @@ pub enum Unread {
     Conformers(String),
     /// The parameter scan, and why.
     Scan(String),
+    /// How many parts a later version wrote were left out, over the limits of what is kept
+    /// (see [`Package::unknown_parts`]): saving the document does not write them.
+    UnknownParts(usize),
 }
 
 impl Unread {
@@ -265,6 +313,7 @@ impl Unread {
         match self {
             Unread::Conformers(detail) => t!("io.package.unread_conformers", detail = detail),
             Unread::Scan(detail) => t!("io.package.unread_scan", detail = detail),
+            Unread::UnknownParts(count) => tn!("io.package.unread_unknown_parts", *count),
         }
     }
 }
@@ -357,6 +406,49 @@ impl Reader {
         self.archive.index_for_name(name).is_some()
     }
 
+    /// The parts not in [`part::KNOWN`], in the order the archive has them (directories, which
+    /// hold nothing, and names that are not UTF-8 aside), each read as [`Reader::part`] reads
+    /// one. Past [`MAX_UNKNOWN_PARTS`] or [`MAX_UNKNOWN_BYTES`], the rest are left out and
+    /// counted in `unread` ([`Unread::UnknownParts`]); a part that cannot be unpacked fails
+    /// the file, as a known one does.
+    pub fn unknown_parts(&mut self, unread: &mut Vec<Unread>) -> Result<Vec<UnknownPart>, Error> {
+        let names: Vec<String> = self
+            .archive
+            .file_names()
+            .filter_map(Result::ok)
+            .filter(|name| !name.ends_with('/') && !part::KNOWN.contains(&name.as_ref()))
+            .map(String::from)
+            .collect();
+        let mut kept = Vec::new();
+        let mut bytes_kept = 0u64;
+        let mut left_out = 0;
+        for name in names {
+            let size = match self.archive.by_name(&name) {
+                Ok(file) => file.size(),
+                Err(e) => return Err(Error::Damaged(e.to_string())),
+            };
+            if kept.len() >= MAX_UNKNOWN_PARTS || bytes_kept + size > MAX_UNKNOWN_BYTES {
+                left_out += 1;
+                continue;
+            }
+            let Some(bytes) = self.part(&name)? else {
+                continue;
+            };
+            // The size in the header could be a lie: count what was read.
+            let total = bytes_kept + bytes.len() as u64;
+            if total > MAX_UNKNOWN_BYTES {
+                left_out += 1;
+                continue;
+            }
+            bytes_kept = total;
+            kept.push(UnknownPart { name, bytes });
+        }
+        if left_out > 0 {
+            unread.push(Unread::UnknownParts(left_out));
+        }
+        Ok(kept)
+    }
+
     /// The part `name` as text; `None` when the archive has none.
     pub fn text(&mut self, name: &'static str) -> Result<Option<String>, Error> {
         self.part(name)?
@@ -430,6 +522,12 @@ pub fn encode(saving: &Saving) -> Result<Vec<u8>, super::Error> {
     }
     if let Some(saved) = &saving.scan {
         writer.add(part::SCAN, saved.to_json());
+    }
+    for unknown in saving.unknown_parts {
+        // Never one of the parts written above: those are known.
+        if !part::KNOWN.contains(&unknown.name.as_str()) {
+            writer.add(&unknown.name, unknown.bytes.as_slice());
+        }
     }
     writer.finish()
 }
@@ -510,6 +608,7 @@ pub fn decode(bytes: &[u8]) -> Result<Package, super::Error> {
             None
         }
     };
+    let unknown_parts = reader.unknown_parts(&mut unread)?;
     Ok(Package {
         drawing,
         assembly,
@@ -518,6 +617,7 @@ pub fn decode(bytes: &[u8]) -> Result<Package, super::Error> {
         conformers,
         scan,
         unread,
+        unknown_parts,
         manifest: reader.manifest().clone(),
     })
 }
@@ -587,6 +687,7 @@ mod tests {
             model3d: None,
             conformers: None,
             scan: None,
+            unknown_parts: &[],
         })
         .unwrap();
         let mut reader = Reader::new(bytes.clone()).unwrap();
@@ -616,6 +717,7 @@ mod tests {
             model3d: None,
             conformers: None,
             scan: None,
+            unknown_parts: &[],
         })
         .unwrap();
         assert_eq!(bytes, again);
@@ -673,20 +775,93 @@ mod tests {
     }
 
     /// An unknown part (from a later version that did not need a new format version) is
-    /// ignored, and a damaged view only loses the view.
+    /// kept unread, and a damaged view only loses the view.
     #[test]
-    fn unknown_parts_are_ignored_and_a_bad_view_is_left_out() {
+    fn unknown_parts_are_kept_and_a_bad_view_is_left_out() {
         let cdxml = super::super::encode(Format::Cdxml, &ethanol(), None).unwrap();
         let bytes = zip_of(&[
             (part::MANIFEST, &manifest(VERSION)),
             (part::DRAWING, &cdxml),
             ("later/part.bin", b"\x00\x01"),
             (part::VIEW, b"[1, 2"),
+            ("later/", b""),
+            ("later.json", b"{\"x\": 1}"),
         ]);
         let package = decode(&bytes).unwrap();
         assert_eq!(package.drawing.molecule.atoms.len(), 3);
         assert_eq!(package.view, None);
         assert_eq!(package.assembly, Design::default());
+        assert!(package.unread.is_empty(), "{:?}", package.unread);
+        assert_eq!(
+            package.unknown_parts,
+            [
+                UnknownPart {
+                    name: "later/part.bin".to_owned(),
+                    bytes: b"\x00\x01".to_vec(),
+                },
+                UnknownPart {
+                    name: "later.json".to_owned(),
+                    bytes: b"{\"x\": 1}".to_vec(),
+                },
+            ],
+            "in the archive's order, the directory and the known parts aside"
+        );
+    }
+
+    /// Opened and saved again, a package keeps the parts a later version wrote, byte for byte,
+    /// after the parts this version writes; a part of a known name is never one of them.
+    #[test]
+    fn unknown_parts_are_written_back_unchanged() {
+        let later: &[u8] = b"\x89PNG\r\n\x1a\n binary \x00\xff and CRLF\r\n";
+        let package = decode(&with_parts(&[
+            ("later/thumbnail.png", later),
+            ("notes.txt", b"kept"),
+        ]))
+        .unwrap();
+        let mut unknown_parts = package.unknown_parts.clone();
+        // Not a part this version would read back: a known name is written as this version
+        // writes it, never from the parts carried along.
+        unknown_parts.push(UnknownPart {
+            name: part::SCAN.to_owned(),
+            bytes: b"not a scan".to_vec(),
+        });
+        let saved = encode(&Saving {
+            molecule: &package.drawing.molecule,
+            original: Some(&package.drawing.original),
+            assembly: None,
+            view: None,
+            model3d: None,
+            conformers: None,
+            scan: None,
+            unknown_parts: &unknown_parts,
+        })
+        .unwrap();
+        let mut reader = Reader::new(saved.clone()).unwrap();
+        assert_eq!(
+            reader.manifest().parts,
+            [part::DRAWING, "later/thumbnail.png", "notes.txt"]
+        );
+        assert_eq!(reader.part("later/thumbnail.png").unwrap().unwrap(), later);
+        assert_eq!(reader.part("notes.txt").unwrap().unwrap(), b"kept");
+        assert!(!reader.has(part::SCAN));
+        let again = decode(&saved).unwrap();
+        assert_eq!(again.unknown_parts, package.unknown_parts);
+    }
+
+    /// Past the limits on how many unknown parts are kept, the rest are left out and said to
+    /// be, and the document opens.
+    #[test]
+    fn unknown_parts_past_the_limit_are_left_out_and_said_to_be() {
+        let names: Vec<String> = (0..MAX_UNKNOWN_PARTS + 3)
+            .map(|i| format!("later/{i:04}"))
+            .collect();
+        let parts: Vec<(&str, &[u8])> = names.iter().map(|n| (n.as_str(), &b"x"[..])).collect();
+        let package = decode(&with_parts(&parts)).unwrap();
+        assert_eq!(package.unknown_parts.len(), MAX_UNKNOWN_PARTS);
+        assert_eq!(package.unknown_parts[0].name, "later/0000");
+        assert_eq!(package.unread, [Unread::UnknownParts(3)]);
+        let note = package.unread[0].note();
+        assert!(note.contains('3'), "{note}");
     }
 
     #[test]
@@ -786,6 +961,7 @@ mod tests {
             model3d: Some(saved.clone()),
             conformers: None,
             scan: None,
+            unknown_parts: &[],
         })
         .unwrap();
         let mut reader = Reader::new(bytes.clone()).unwrap();
@@ -942,6 +1118,7 @@ mod tests {
             model3d: None,
             conformers: Some(conformers.clone()),
             scan: Some(scan.clone()),
+            unknown_parts: &[],
         })
         .unwrap();
         let mut reader = Reader::new(bytes.clone()).unwrap();

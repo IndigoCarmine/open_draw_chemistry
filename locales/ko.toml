@@ -319,6 +319,7 @@ saved_without_running_conformers = ". 진행 중인 형태 탐색은 파일에 �
 saved_without_running_scan = ". 진행 중인 매개변수 스캔은 파일에 저장되지 않았습니다. 끝나면 다시 저장하세요"
 unread_conformers = ". 파일의 형태 탐색 결과를 읽을 수 없어 제외했습니다 ({detail})"
 unread_scan = ". 파일의 매개변수 스캔 결과를 읽을 수 없어 제외했습니다 ({detail})"
+unread_unknown_parts = ". 더 새로운 버전의 앱이 추가한 파일의 데이터 {n}개는 개수나 크기가 한도를 넘어 제외했습니다. 저장해도 유지되지 않습니다"
 conformers_mismatch = "형태가 탐색한 구조와 일치하지 않습니다"
 scan_mismatch = "스캔의 점이나 매개변수가 스캔한 대상과 일치하지 않습니다"
 

@@ -316,6 +316,7 @@ saved_without_running_conformers = "。正在进行的构象搜索未保存到�
 saved_without_running_scan = "。正在进行的参数扫描未保存到文件中：完成后请再次保存"
 unread_conformers = "。文件中的构象搜索结果无法读取，已略去（{detail}）"
 unread_scan = "。文件中的参数扫描结果无法读取，已略去（{detail}）"
+unread_unknown_parts = "。文件中由更新版本的应用添加的 {n} 个部分因数量或大小超出上限已略去，保存时不会保留"
 conformers_mismatch = "构象与所搜索的结构不一致"
 scan_mismatch = "扫描的点或参数与扫描对象不一致"
 

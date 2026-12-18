@@ -356,6 +356,7 @@ pub fn encode(format: Format, mol: &Molecule, original: Option<&[u8]>) -> Result
             model3d: None,
             conformers: None,
             scan: None,
+            unknown_parts: &[],
         });
     }
     let standard = match original {

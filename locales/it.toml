@@ -310,6 +310,7 @@ saved_without_running_conformers = ". La ricerca conformazionale in corso non è
 saved_without_running_scan = ". La scansione dei parametri in corso non è nel file: salva di nuovo quando è finita"
 unread_conformers = ". I risultati della ricerca conformazionale nel file non si possono leggere e sono stati tralasciati ({detail})"
 unread_scan = ". La scansione dei parametri nel file non si può leggere ed è stata tralasciata ({detail})"
+unread_unknown_parts = { one = ". {n} parte del file aggiunta da una versione più recente dell’app è stata tralasciata (troppe o troppo grandi da conservare): salvando non verrà mantenuta", other = ". {n} parti del file aggiunte da una versione più recente dell’app sono state tralasciate (troppe o troppo grandi da conservare): salvando non verranno mantenute" }
 conformers_mismatch = "i conformeri non corrispondono alla struttura cercata"
 scan_mismatch = "i punti o i parametri della scansione non corrispondono a ciò che è stato scansionato"
 

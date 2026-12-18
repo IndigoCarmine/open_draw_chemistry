@@ -307,6 +307,7 @@ saved_without_running_conformers = ". La recherche de conformères en cours n’
 saved_without_running_scan = ". Le balayage de paramètres en cours n’est pas dans le fichier : enregistrez à nouveau une fois qu’il est terminé"
 unread_conformers = ". Les résultats de la recherche de conformères du fichier sont illisibles et ont été laissés de côté ({detail})"
 unread_scan = ". Le balayage de paramètres du fichier est illisible et a été laissé de côté ({detail})"
+unread_unknown_parts = { one = ". {n} partie du fichier ajoutée par une version plus récente de l’application a été laissée de côté (trop nombreuses ou trop volumineuses pour être conservées) : l’enregistrement ne la conservera pas", other = ". {n} parties du fichier ajoutées par une version plus récente de l’application ont été laissées de côté (trop nombreuses ou trop volumineuses pour être conservées) : l’enregistrement ne les conservera pas" }
 conformers_mismatch = "les conformères ne correspondent pas à la structure recherchée"
 scan_mismatch = "les points ou les paramètres du balayage ne correspondent pas à ce qui a été balayé"
 

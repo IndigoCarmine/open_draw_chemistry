@@ -490,6 +490,9 @@ saved_without_running_scan = ". The parameter scan still running is not in the f
 unread_conformers = ". The conformer search results in the file cannot be read and were left out ({detail})"
 # Appended to “Opened {name}” when the parameter scan in an .odchem file cannot be read. {detail}: why
 unread_scan = ". The parameter scan in the file cannot be read and was left out ({detail})"
+# Appended to “Opened {name}” when an .odchem file has more parts added by a newer version of
+# the app than are kept. {n}: how many were left out
+unread_unknown_parts = { one = ". {n} part of the file that a newer version of the app added was left out (too many or too large to keep): saving will not keep it", other = ". {n} parts of the file that a newer version of the app added were left out (too many or too large to keep): saving will not keep them" }
 # Why the conformer search results in an .odchem file cannot be read
 conformers_mismatch = "the conformers do not match the structure searched"
 # Why the parameter scan in an .odchem file cannot be read

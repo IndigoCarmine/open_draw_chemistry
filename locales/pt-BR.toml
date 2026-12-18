@@ -311,6 +311,7 @@ saved_without_running_conformers = ". A busca conformacional em andamento não e
 saved_without_running_scan = ". A varredura de parâmetros em andamento não está no arquivo: salve novamente quando terminar"
 unread_conformers = ". Os resultados da busca conformacional no arquivo não podem ser lidos e foram deixados de fora ({detail})"
 unread_scan = ". A varredura de parâmetros no arquivo não pode ser lida e foi deixada de fora ({detail})"
+unread_unknown_parts = { one = ". {n} parte do arquivo adicionada por uma versão mais recente do aplicativo foi deixada de fora (muitas ou grandes demais para manter): ao salvar, ela não será mantida", other = ". {n} partes do arquivo adicionadas por uma versão mais recente do aplicativo foram deixadas de fora (muitas ou grandes demais para manter): ao salvar, elas não serão mantidas" }
 conformers_mismatch = "os confôrmeros não correspondem à estrutura buscada"
 scan_mismatch = "os pontos ou parâmetros da varredura não correspondem ao que foi varrido"
 
