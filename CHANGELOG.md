@@ -20,8 +20,26 @@ everything, so it looks the same until one of its settings is changed.
   pictures and in copies to Word and PowerPoint.
 - **PDB and MOL2** carry the segments as residues (name, number, chain) and substructures, when
   they are saved or exported and when they are opened.
-- Making, splitting, releasing and changing segments are undone like any edit; regenerating the
-  model from the drawing clears them.
+- Making, splitting, releasing and changing segments are undone like any edit. Regenerating the
+  model from the drawing keeps them, atom by atom of the drawing (as it keeps the fixed atom,
+  restraints and dihedral terms); what no longer matches is dropped, and the panel says so.
+
+### The 3D model follows the drawing
+
+- Showing the 3D view regenerates the model when the drawing has changed since it was made, as
+  the regenerate button does (one undo step; undone, it is not redone until the drawing changes
+  again). There is no first model until you make one, and a model read from a 3D file is left
+  alone.
+
+### The assembly takes after the 3D view
+
+- The 3D and assembly views share their style, look, outlines and background.
+- An assembly's monomers keep their 3D model's segments: every molecule is drawn with them, and
+  PDB and MOL2 exports write them as residues of each molecule.
+- The monomer made from the document's 3D model ("Follows 3D" on its card) takes in the model's
+  later changes (edits, optimisation, regeneration, segments) as one undoable step, keeping the
+  assembly's steps; orientation atoms that cannot be found again are reset, and the status bar
+  says so.
 
 ### Fixed
 
