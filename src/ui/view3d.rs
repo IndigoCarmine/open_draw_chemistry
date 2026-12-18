@@ -32,7 +32,7 @@ use super::Command;
 use super::interactions::{self as contacts, ShowInteractions};
 use super::panel;
 use super::viewport3d::{
-    CameraState, Frame3d, Hit, OutlineMode, Outlines, Style3d, ViewLook, Viewport3d,
+    CameraState, Display3d, Frame3d, Hit, OutlineMode, Outlines, Style3d, ViewLook, Viewport3d,
     exclusive_groups, moves_or_turns,
 };
 use crate::assembly::place::{self, ScreenBasis};
@@ -80,6 +80,11 @@ const LABEL_BACK: Color32 = Color32::from_rgba_premultiplied(0x14, 0x12, 0x10, 0
 /// The 3D panel's state shared by every document: the viewer (one GPU target, reloaded when
 /// the active model changes) and the display options, which are remembered. Settings saved by
 /// earlier versions load as they were shown (see [`Outlines::saved`]).
+///
+/// Its style, look, outlines and background are those of the assembly view too
+/// ([`View3d::display`]): one set for both views. They are saved here, under the names they
+/// always had, so the 3D view's settings of an earlier version (which kept the assembly view's
+/// apart) become both views'.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, remote = "Self")]
 pub struct View3d {
@@ -165,6 +170,30 @@ pub struct View3d {
     /// The Segments section's rows opened and fields being typed.
     #[serde(skip)]
     segments_ui: segments::SegmentsUi,
+}
+
+impl View3d {
+    /// The display settings the 3D view and the assembly view share.
+    pub fn display(&self) -> Display3d {
+        Display3d {
+            style: self.style,
+            look: self.look,
+            outlines: self.outlines,
+            background: self.background,
+        }
+    }
+
+    /// Change the display settings both views share.
+    pub fn set_display(&mut self, display: Display3d) {
+        let Display3d {
+            style,
+            look,
+            outlines,
+            background,
+        } = display;
+        (self.style, self.look, self.outlines, self.background) =
+            (style, look, outlines, background);
+    }
 }
 
 impl Serialize for View3d {
@@ -674,11 +703,9 @@ fn viewer(
     let Some(model) = job.shown_model() else {
         return;
     };
+    let display = view.display();
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
-    viewport.set_style(view.style);
-    viewport.set_look(view.look);
-    viewport.set_outline(view.outlines.get(view.look.kind));
-    viewport.set_background(ground, view.background.is_some());
+    viewport.set_display(&display, ground);
     viewport.sync(Some(model));
     viewport.set_segments(&job.edit.segments);
     // With Ctrl held a drag draws the selection rectangle instead of turning the view; with

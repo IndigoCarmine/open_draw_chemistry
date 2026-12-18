@@ -24,8 +24,8 @@ use style::Look;
 
 use super::panel;
 use super::viewport3d::{
-    CellImages, Frame3d, Hit, OutlineMode, Outlines, Paint, Scene, Style3d, ViewLook, Viewport3d,
-    exclusive_groups, moves_or_turns,
+    CellImages, Display3d, Frame3d, Hit, Paint, Scene, Style3d, Viewport3d, exclusive_groups,
+    moves_or_turns,
 };
 use super::{Command, view3d};
 use crate::assembly::measure::{self, AtomRef, MeasurePick};
@@ -134,36 +134,14 @@ pub enum PanelTab {
 }
 
 /// The assembly view's state shared by every document: the viewer and the display options
-/// (remembered between runs), and the orientation being picked. Settings saved by earlier
-/// versions load as they were shown (see [`Outlines::saved`]).
+/// of its own (remembered between runs), and the orientation being picked.
+///
+/// Its style, look, outlines and background are the 3D view's ([`Display3d`], kept in
+/// [`view3d::View3d`]): one set for both views. Those an earlier version saved here, apart
+/// from the 3D view's, are not read: the 3D view's are taken.
 #[derive(Default, Serialize, Deserialize)]
-#[serde(default, remote = "Self")]
+#[serde(default)]
 pub struct AssemblyView {
-    pub style: Style3d,
-    /// Which renderer and preset draws the assembly (the standard one unless chosen).
-    pub look: ViewLook,
-    /// The 輪郭線 checkbox of each look: lines on or off (none in the standard renderer's
-    /// wireframe, which draws no atoms).
-    pub outlines: Outlines,
-    /// The background colour the user picked (straight RGB), shown in any look; `None` shows
-    /// the look's own ([`ViewLook::screen_background`]).
-    pub background: Option<[u8; 3]>,
-    /// The 輪郭線 list of the version before the checkbox, as it saved it: read, never
-    /// written.
-    #[serde(
-        rename = "outline_mode",
-        skip_serializing,
-        deserialize_with = "super::viewport3d::deserialize_saved"
-    )]
-    saved_mode: Option<OutlineMode>,
-    /// The 輪郭線 checkbox of the versions before that, for every look at once, as they saved
-    /// it: read, never written.
-    #[serde(
-        rename = "outline",
-        skip_serializing,
-        deserialize_with = "super::viewport3d::deserialize_saved"
-    )]
-    saved_checkbox: Option<bool>,
     pub color: ColorMode,
     pub crystal: CrystalDisplay,
     /// Which hydrogen bonds and π-stacks are drawn.
@@ -197,23 +175,6 @@ pub struct AssemblyView {
     /// Hydrogen bonds and π-stacks, found when the build changes.
     #[serde(skip)]
     contacts: contacts::ContactCheck,
-}
-
-impl Serialize for AssemblyView {
-    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        AssemblyView::serialize(self, serializer)
-    }
-}
-
-impl<'de> Deserialize<'de> for AssemblyView {
-    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
-        let mut view = AssemblyView::deserialize(deserializer)?;
-        let (mode, checkbox) = (view.saved_mode.take(), view.saved_checkbox.take());
-        if let Some(outlines) = Outlines::saved(mode, checkbox, view.look.kind) {
-            view.outlines = outlines;
-        }
-        Ok(view)
-    }
 }
 
 impl AssemblyView {
@@ -288,17 +249,19 @@ pub fn atom_paints(built: &Built, mode: ColorMode) -> Vec<Paint> {
     }
 }
 
-/// The central area in the assembly view, on its background (the look's own, or the colour
-/// picked for this view): what is drawn on it takes the colours that read on it.
+/// The central area in the assembly view, drawn as `display` says (the settings it shares
+/// with the 3D view), on its background (the look's own, or the colour picked): what is drawn
+/// on it takes the colours that read on it.
 pub fn viewer_area(
     ui: &mut egui::Ui,
     _title: &str,
     doc: Option<&mut Document>,
     view: &mut AssemblyView,
+    display: &Display3d,
     render_state: Option<&RenderState>,
 ) {
     // The look's own background, or the one picked.
-    let ground = super::background::color(view.look.screen_background(view.background));
+    let ground = super::background::color(display.screen_background());
     let ink = theme::OnGround::of(ground);
     let rect = ui.max_rect();
     ui.painter().rect_filled(rect, 0.0, ground);
@@ -337,7 +300,14 @@ pub fn viewer_area(
     };
     match (message, render_state) {
         (None, Some(render_state)) => {
-            viewer(ui, &mut doc.assembly, view, render_state, (ground, ink));
+            viewer(
+                ui,
+                &mut doc.assembly,
+                view,
+                display,
+                render_state,
+                (ground, ink),
+            );
         }
         (message, _) => {
             ui.centered_and_justified(|ui| {
@@ -504,14 +474,12 @@ fn viewer(
     ui: &mut egui::Ui,
     state: &mut AssemblyState,
     view: &mut AssemblyView,
+    display: &Display3d,
     render_state: &RenderState,
     (ground, ink): (Color32, theme::OnGround),
 ) {
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
-    viewport.set_style(view.style);
-    viewport.set_look(view.look);
-    viewport.set_outline(view.outlines.get(view.look.kind));
-    viewport.set_background(ground, view.background.is_some());
+    viewport.set_display(display, ground);
 
     if let Some(pick) = view.orient.clone() {
         view.band = None;
@@ -981,6 +949,7 @@ pub fn panel(
     ui: &mut egui::Ui,
     doc: Option<&mut Document>,
     view: &mut AssemblyView,
+    display: &mut Display3d,
     out: &mut Vec<Command>,
 ) {
     let ink = Ink::of(ui);
@@ -1022,7 +991,7 @@ pub fn panel(
                 );
             }
             PanelTab::Display => {
-                display_tab(ui, state, view, (&look, &ink), out);
+                display_tab(ui, state, view, display, (&look, &ink), out);
             }
         }
     });
@@ -1176,12 +1145,13 @@ fn softcore_row(
     }
 }
 
-/// The 表示 tab: how the assembly is shown (its style, look, outline, colours and background),
-/// what it holds, and writing it out.
+/// The 表示 tab: how the assembly is shown (its style, look, outline and background, which the
+/// 3D view shares, and its colours), what it holds, and writing it out.
 fn display_tab(
     ui: &mut egui::Ui,
     state: &mut AssemblyState,
     view: &mut AssemblyView,
+    display: &mut Display3d,
     (look, ink): (&Look, &Ink),
     out: &mut Vec<Command>,
 ) {
@@ -1191,24 +1161,22 @@ fn display_tab(
         ui.horizontal_wrapped(|ui| {
             ui.label(ink.muted(t!("assembly.view.style")));
             egui::ComboBox::from_id_salt("assembly_style")
-                .selected_text(view.style.label())
+                .selected_text(display.style.label())
                 .show_ui(ui, |ui| {
                     for style in Style3d::ALL {
-                        ui.selectable_value(&mut view.style, style, style.label());
+                        ui.selectable_value(&mut display.style, style, style.label());
                     }
                 });
-            if let Some(on) = super::look_picker::outline(
-                ui,
-                view.outlines.get(view.look.kind),
-                view.look.takes_outline(view.style == Style3d::Wireframe),
-            ) {
-                view.outlines.set(view.look.kind, on);
+            if let Some(on) =
+                super::look_picker::outline(ui, display.outline(), display.takes_outline())
+            {
+                display.set_outline(on);
             }
         });
         ui.horizontal_wrapped(|ui| {
             ui.label(ink.muted(t!("three_d.look.label")));
-            if let Some(look) = super::look_picker::show(ui, "assembly_look", view.look) {
-                view.look = look;
+            if let Some(look) = super::look_picker::show(ui, "assembly_look", display.look) {
+                display.look = look;
             }
         });
         ui.horizontal_wrapped(|ui| {
@@ -1217,7 +1185,7 @@ fn display_tab(
                 ui.selectable_value(&mut view.color, mode, mode.label());
             }
         });
-        super::background::row(ui, view.background, view.look, ink.muted, out);
+        super::background::row(ui, display.background, display.look, ink.muted, out);
         crystal_display(ui, &mut view.crystal, has_crystal, ink);
         if ui
             .add_enabled(
@@ -2393,7 +2361,14 @@ mod tests {
                 ..Default::default()
             };
             let mut output = ctx.run_ui(raw, |ui| {
-                viewer_area(ui, "test", Some(doc), view, Some(&render_state));
+                viewer_area(
+                    ui,
+                    "test",
+                    Some(doc),
+                    view,
+                    &Display3d::default(),
+                    Some(&render_state),
+                );
             });
             output.textures_delta.clear();
         };
@@ -2767,8 +2742,21 @@ mod tests {
                 false,
             );
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(&mut doc), &mut view, &mut commands);
-                viewer_area(ui, "test", Some(&mut doc), &mut view, None);
+                panel(
+                    ui,
+                    Some(&mut doc),
+                    &mut view,
+                    &mut Display3d::default(),
+                    &mut commands,
+                );
+                viewer_area(
+                    ui,
+                    "test",
+                    Some(&mut doc),
+                    &mut view,
+                    &Display3d::default(),
+                    None,
+                );
             });
             output.textures_delta.clear();
         }
@@ -2785,8 +2773,21 @@ mod tests {
         let mut commands = Vec::new();
         for round in 0..2 {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(&mut doc), &mut view, &mut commands);
-                viewer_area(ui, "test", Some(&mut doc), &mut view, None);
+                panel(
+                    ui,
+                    Some(&mut doc),
+                    &mut view,
+                    &mut Display3d::default(),
+                    &mut commands,
+                );
+                viewer_area(
+                    ui,
+                    "test",
+                    Some(&mut doc),
+                    &mut view,
+                    &Display3d::default(),
+                    None,
+                );
             });
             output.textures_delta.clear();
             if round == 0 {
@@ -2813,8 +2814,14 @@ mod tests {
         let mut commands = Vec::new();
         let mut frame = |doc: &mut Document, view: &mut AssemblyView| {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(doc), view, &mut commands);
-                viewer_area(ui, "test", Some(doc), view, None);
+                panel(
+                    ui,
+                    Some(doc),
+                    view,
+                    &mut Display3d::default(),
+                    &mut commands,
+                );
+                viewer_area(ui, "test", Some(doc), view, &Display3d::default(), None);
             });
             output.textures_delta.clear();
         };
@@ -3006,7 +3013,13 @@ mod tests {
             view.expanded = expanded;
             view.renaming = Some((1, true));
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, Some(&mut doc), &mut view, &mut commands);
+                panel(
+                    ui,
+                    Some(&mut doc),
+                    &mut view,
+                    &mut Display3d::default(),
+                    &mut commands,
+                );
             });
             output.textures_delta.clear();
             assert_eq!(view.expanded, expanded);

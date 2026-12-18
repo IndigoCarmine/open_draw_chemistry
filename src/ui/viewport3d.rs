@@ -105,6 +105,44 @@ impl Style3d {
     }
 }
 
+/// How the 3D view and the assembly view draw what they show: the style, the look, each look's
+/// 輪郭線 checkbox and the background picked. One set for both views (kept, and remembered, in
+/// [`super::view3d::View3d`]): changing it in either changes both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Display3d {
+    pub style: Style3d,
+    /// Which renderer and preset draws (the standard one unless chosen).
+    pub look: ViewLook,
+    /// The 輪郭線 checkbox of each look: lines on or off (none in the standard renderer's
+    /// wireframe, which draws no atoms).
+    pub outlines: Outlines,
+    /// The background colour the user picked (straight RGB), shown in any look; `None` shows
+    /// the look's own ([`ViewLook::screen_background`]).
+    pub background: Option<[u8; 3]>,
+}
+
+impl Display3d {
+    /// The 輪郭線 checkbox of the look shown.
+    pub fn outline(&self) -> bool {
+        self.outlines.get(self.look.kind)
+    }
+
+    /// Set the 輪郭線 checkbox of the look shown.
+    pub fn set_outline(&mut self, on: bool) {
+        self.outlines.set(self.look.kind, on);
+    }
+
+    /// The background shown (straight RGB): the colour picked, or the look's own.
+    pub fn screen_background(&self) -> [u8; 3] {
+        self.look.screen_background(self.background)
+    }
+
+    /// Whether the look shown can draw lines in the style shown.
+    pub fn takes_outline(&self) -> bool {
+        self.look.takes_outline(self.style == Style3d::Wireframe)
+    }
+}
+
 /// The rim drawn around each atom when the outline is on ([`Viewport3d::set_outline`]):
 /// 1.5 logical points (egui points on screen) of near-black. It parts touching atoms and edges
 /// light atoms (hydrogen, carbon) on a light background as well as on the dark default
@@ -516,6 +554,14 @@ impl Viewport3d {
             right: axis(Vec3::new(1.0, 0.0, 0.0)),
             up: axis(Vec3::new(0.0, 1.0, 0.0)),
         }
+    }
+
+    /// Draw as `display` says, on `ground` (its background as egui paints it).
+    pub fn set_display(&mut self, display: &Display3d, ground: egui::Color32) {
+        self.set_style(display.style);
+        self.set_look(display.look);
+        self.set_outline(display.outline());
+        self.set_background(ground, display.background.is_some());
     }
 
     pub fn set_style(&mut self, style: Style3d) {

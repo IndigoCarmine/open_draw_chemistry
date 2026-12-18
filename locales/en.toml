@@ -903,7 +903,7 @@ show_clashes_tip = "Mark atoms that are too close together in red, joined by a d
 # Label of the color chip that picks the 3D and assembly viewers' background.
 background = "Background"
 # Tooltip of that color chip.
-background_tip = "Background color of this view, in any look (on screen only: saved and copied pictures keep a transparent background)"
+background_tip = "Background color of the 3D and assembly views, in any look (on screen only: saved and copied pictures keep a transparent background)"
 # Small button: back to the default (dark) background.
 background_look = "Look's default"
 background_look_tip = "Back to the look's own background"

@@ -273,20 +273,16 @@ impl<'de> Deserialize<'de> for OpenDrawApp {
 }
 
 impl OpenDrawApp {
-    /// Settings saved by an earlier version: its one background for both viewers becomes each
-    /// view's own, as it was shown. It was shown in the standard look only, so a view in the
-    /// standard look keeps it (unless it is the default, which is that look's own); a view in
-    /// another look showed the look's background, which it keeps showing.
+    /// Settings saved by an earlier version: its one background for both viewers becomes the
+    /// one the 3D and the assembly views share, as the 3D view showed it. It was shown in the
+    /// standard look only, so in the standard look it is kept (unless it is the default, which
+    /// is that look's own); another look showed the look's background, which it keeps showing.
     fn adopt_saved_background(&mut self) {
         let Some(saved) = self.saved_background.take() else {
             return;
         };
-        let picked = |look: ui::viewport3d::ViewLook| {
-            (look.kind == ui::viewport3d::LookKind::Standard && saved != theme::VIEWER_BACKGROUND)
-                .then_some(saved)
-        };
-        self.view3d.background = picked(self.view3d.look);
-        self.assembly_view.background = picked(self.assembly_view.look);
+        let standard = self.view3d.look.kind == ui::viewport3d::LookKind::Standard;
+        self.view3d.background = (standard && saved != theme::VIEWER_BACKGROUND).then_some(saved);
     }
 
     /// Builds the app, restoring persisted state, and opens `files` (or an empty document).
@@ -734,15 +730,9 @@ impl OpenDrawApp {
         theme::is_light_ground(ui::background::color(shown))
     }
 
-    /// The background the 3D or the assembly viewer shows (straight RGB), whichever `view` is.
-    fn viewer_background(&self, view: ViewMode) -> [u8; 3] {
-        match view {
-            ViewMode::Assembly => self
-                .assembly_view
-                .look
-                .screen_background(self.assembly_view.background),
-            _ => self.view3d.look.screen_background(self.view3d.background),
-        }
+    /// The background the 3D and the assembly viewers show (straight RGB): they share it.
+    fn viewer_background(&self) -> [u8; 3] {
+        self.view3d.display().screen_background()
     }
 
     /// Ask where to save `view` (the 3D view or the assembly) as a transparent PNG. The
@@ -1092,25 +1082,11 @@ impl OpenDrawApp {
                 ViewMode::Assembly => self.assembly_view.reset_view(),
                 _ => self.view3d.reset_view(),
             },
-            Command::SetStyle3d(style) => match self.view {
-                ViewMode::Assembly => self.assembly_view.style = style,
-                _ => self.view3d.style = style,
-            },
-            Command::SetLook3d(look) => match self.view {
-                ViewMode::Assembly => self.assembly_view.look = look,
-                _ => self.view3d.look = look,
-            },
-            Command::SetOutline(on) => match self.view {
-                ViewMode::Assembly => {
-                    let kind = self.assembly_view.look.kind;
-                    self.assembly_view.outlines.set(kind, on);
-                }
-                _ => self.view3d.outlines.set(self.view3d.look.kind, on),
-            },
-            Command::SetBackground3d(rgb) => match self.view {
-                ViewMode::Assembly => self.assembly_view.background = rgb,
-                _ => self.view3d.background = rgb,
-            },
+            // The 3D and the assembly views share these, from either view.
+            Command::SetStyle3d(style) => self.view3d.style = style,
+            Command::SetLook3d(look) => self.view3d.look = look,
+            Command::SetOutline(on) => self.view3d.outlines.set(self.view3d.look.kind, on),
+            Command::SetBackground3d(rgb) => self.view3d.background = rgb,
             Command::OpenScan => self.scan_window.open = true,
             Command::OpenConformers => self.conformer_window.open = true,
             Command::InsertReactionTable => {
@@ -1551,21 +1527,9 @@ impl OpenDrawApp {
             },
             can_fit: self.view_has_content(),
             can_save_image: !self.view.is_drawing() && self.view_has_content(),
-            style_3d: match self.view {
-                ViewMode::Assembly => self.assembly_view.style,
-                _ => self.view3d.style,
-            },
-            look_3d: match self.view {
-                ViewMode::Assembly => self.assembly_view.look,
-                _ => self.view3d.look,
-            },
-            outline_3d: match self.view {
-                ViewMode::Assembly => self
-                    .assembly_view
-                    .outlines
-                    .get(self.assembly_view.look.kind),
-                _ => self.view3d.outlines.get(self.view3d.look.kind),
-            },
+            style_3d: self.view3d.style,
+            look_3d: self.view3d.look,
+            outline_3d: self.view3d.display().outline(),
             can_save: self.active_doc().is_some(),
             can_create_assembly: editor.is_some(),
             language: crate::i18n::language(),
@@ -2202,7 +2166,15 @@ impl OpenDrawApp {
         };
         ui::panel::expanded(ui, ui::panel::title(view), |ui| match view {
             ViewMode::Assembly => {
-                ui::assembly::panel(ui, Some(doc), &mut self.assembly_view, commands);
+                let mut display = self.view3d.display();
+                ui::assembly::panel(
+                    ui,
+                    Some(doc),
+                    &mut self.assembly_view,
+                    &mut display,
+                    commands,
+                );
+                self.view3d.set_display(display);
             }
             ViewMode::ThreeD => ui::view3d::edit_panel(ui, Some(doc), &mut self.view3d, commands),
             ViewMode::TwoD => {
@@ -2428,7 +2400,7 @@ impl eframe::App for OpenDrawApp {
         // The central area shows one view: the drawing, or the 3D model or the assembly (on
         // its look's background or the one the user picked for it, in both themes).
         let central = if !view.is_drawing() && !self.docs.is_empty() {
-            egui::Frame::new().fill(ui::background::color(self.viewer_background(view)))
+            egui::Frame::new().fill(ui::background::color(self.viewer_background()))
         } else {
             egui::Frame::new()
                 .fill(theme::canvas_back(dark))
@@ -2449,6 +2421,7 @@ impl eframe::App for OpenDrawApp {
                     &title,
                     Some(doc),
                     &mut self.assembly_view,
+                    &self.view3d.display(),
                     render_state,
                 ),
                 Some(doc) => editor_canvas(
@@ -2850,26 +2823,20 @@ mod tests {
             // Saved before the outline existed: each look's checkbox as it is designed (off in
             // the standard look), as it was.
             assert_eq!(app.view3d.outlines, Outlines::designed(), "{saved}");
-            assert_eq!(app.assembly_view.outlines, Outlines::designed());
             assert!(!app.show_properties, "{saved}");
             // Saved before the background could be picked: the look's own, dark, as it was.
             assert_eq!(app.view3d.background, None, "{saved}");
-            assert_eq!(app.assembly_view.background, None, "{saved}");
-            assert_eq!(
-                app.viewer_background(ViewMode::ThreeD),
-                theme::VIEWER_BACKGROUND
-            );
+            assert_eq!(app.viewer_background(), theme::VIEWER_BACKGROUND);
             // Saved before looks existed: the standard renderer in both views.
             assert_eq!(app.view3d.look, ViewLook::STANDARD, "{saved}");
-            assert_eq!(app.assembly_view.look, ViewLook::STANDARD, "{saved}");
         }
         // The default looks as it did before: ball-and-stick.
         assert_eq!(Style3d::default(), Style3d::BallAndStick);
     }
 
     /// Each look, with the schematic's and the sketch's options, is saved and restored as
-    /// chosen in the 3D view and the assembly view, the two apart; the toolbar's command sets
-    /// the one the view shows.
+    /// chosen; the toolbar's command sets the one the 3D and the assembly views share, from
+    /// either of them.
     #[test]
     fn the_3d_look_round_trips() {
         use crate::ui::viewport3d::{LookKind, RingStyle, SchematicColors, SketchMedium};
@@ -2886,7 +2853,6 @@ mod tests {
             eframe::set_value(&mut storage, eframe::APP_KEY, &app);
             let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
             assert_eq!(back.view3d.look, look);
-            assert_eq!(back.assembly_view.look, ViewLook::STANDARD);
         }
         let ctx = egui::Context::default();
         let mut app = app_with_one_untitled();
@@ -2896,15 +2862,14 @@ mod tests {
         };
         app.view = ViewMode::Assembly;
         app.run(&ctx, Command::SetLook3d(schematic));
-        assert_eq!(app.assembly_view.look, schematic);
-        assert_eq!(app.view3d.look, ViewLook::STANDARD);
-        app.view = ViewMode::TwoD;
+        assert_eq!(app.view3d.look, schematic, "the 3D view's too");
+        app.view = ViewMode::ThreeD;
         app.run(&ctx, Command::SetLook3d(ViewLook::STANDARD));
-        assert_eq!(app.assembly_view.look, schematic, "not from the drawing");
+        assert_eq!(app.view3d.display().look, ViewLook::STANDARD);
     }
 
-    /// Each 3D style and each look's 輪郭線 checkbox, in the 3D view and the assembly view, is
-    /// saved and restored as chosen, the two views apart.
+    /// Each 3D style and each look's 輪郭線 checkbox, which the 3D view and the assembly view
+    /// share, is saved and restored as chosen.
     #[test]
     fn the_3d_style_round_trips() {
         use crate::ui::viewport3d::Style3d;
@@ -2915,82 +2880,62 @@ mod tests {
             Outlines::from_fn(|_| false),
         ];
         for style in Style3d::ALL {
-            for (i, outlines) in patterns.into_iter().enumerate() {
-                let other = patterns[(i + 1) % patterns.len()];
+            for outlines in patterns {
                 let mut storage = SavedState(String::new());
                 let mut app = OpenDrawApp::default();
                 app.view3d.style = style;
                 app.view3d.outlines = outlines;
-                app.assembly_view.style = style;
-                app.assembly_view.outlines = other;
                 eframe::set_value(&mut storage, eframe::APP_KEY, &app);
                 assert!(!storage.0.contains("outline_mode"), "{}", storage.0);
                 let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
                 assert_eq!(back.view3d.style, style);
                 assert_eq!(back.view3d.outlines, outlines);
-                assert_eq!(back.assembly_view.style, style);
-                assert_eq!(back.assembly_view.outlines, other);
             }
         }
     }
 
-    /// Each viewer's background is its own: picked in the 3D view or the assembly view for
-    /// that view, put back to the look's own with `None`, ignored in the drawing, and
-    /// remembered. A colour picked is shown in any look.
+    /// The viewers' background is one for both: picked in the 3D view or the assembly view for
+    /// both, put back to the look's own with `None`, ignored in the drawing, and remembered. A
+    /// colour picked is shown in any look.
     #[test]
-    fn the_viewer_background_is_set_per_view_and_remembered() {
+    fn the_viewer_background_is_shared_by_both_views_and_remembered() {
         use crate::ui::viewport3d::LookKind;
         let ctx = egui::Context::default();
         let mut app = OpenDrawApp::default();
-        assert_eq!(
-            (app.view3d.background, app.assembly_view.background),
-            (None, None)
-        );
+        assert_eq!(app.view3d.background, None);
         app.view = ViewMode::ThreeD;
         app.run(&ctx, Command::SetBackground3d(Some([255, 255, 255])));
-        assert_eq!(app.view3d.background, Some([255, 255, 255]));
-        assert_eq!(app.assembly_view.background, None, "the other view's stays");
+        assert_eq!(app.view3d.display().background, Some([255, 255, 255]));
         app.view = ViewMode::Assembly;
         app.run(&ctx, Command::SetBackground3d(Some([10, 20, 30])));
-        assert_eq!(app.assembly_view.background, Some([10, 20, 30]));
-        assert_eq!(app.view3d.background, Some([255, 255, 255]));
+        assert_eq!(app.view3d.display().background, Some([10, 20, 30]));
         app.view = ViewMode::TwoD;
         app.run(&ctx, Command::SetBackground3d(None));
         assert_eq!(
-            app.assembly_view.background,
-            Some([10, 20, 30]),
-            "not from the drawing"
-        );
-        assert_eq!(
             app.view3d.background,
-            Some([255, 255, 255]),
+            Some([10, 20, 30]),
             "not from the drawing"
         );
 
         // In any look.
-        app.assembly_view.look.kind = LookKind::Sketch;
-        assert_eq!(app.viewer_background(ViewMode::Assembly), [10, 20, 30]);
+        app.view3d.look.kind = LookKind::Sketch;
+        assert_eq!(app.viewer_background(), [10, 20, 30]);
 
         let mut storage = SavedState(String::new());
         eframe::set_value(&mut storage, eframe::APP_KEY, &app);
         let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
-        assert_eq!(back.view3d.background, Some([255, 255, 255]));
-        assert_eq!(back.assembly_view.background, Some([10, 20, 30]));
+        assert_eq!(back.view3d.background, Some([10, 20, 30]));
 
-        app.view = ViewMode::ThreeD;
+        app.view = ViewMode::Assembly;
         app.run(&ctx, Command::SetBackground3d(None));
         assert_eq!(app.view3d.background, None);
+        assert_eq!(app.viewer_background(), app.view3d.look.own_background());
+        app.view3d.look.kind = LookKind::Standard;
         assert_eq!(
-            app.viewer_background(ViewMode::ThreeD),
+            app.viewer_background(),
             theme::VIEWER_BACKGROUND,
             "the standard look's own"
         );
-        app.view = ViewMode::Assembly;
-        app.run(&ctx, Command::SetBackground3d(None));
-        assert_eq!(app.viewer_background(ViewMode::Assembly), {
-            let sketch = app.assembly_view.look;
-            sketch.own_background()
-        });
     }
 
     /// Settings saved by the versions with one background for both viewers and a 輪郭線
@@ -3013,42 +2958,25 @@ mod tests {
                      assembly_view: (look: (kind: {kind:?}), outline: {on}))"
                 ));
                 let standard = kind == LookKind::Standard;
-                for (view, look, outlines, background) in [
-                    (
-                        "3D",
-                        app.view3d.look,
-                        app.view3d.outlines,
-                        app.view3d.background,
-                    ),
-                    (
-                        "assembly",
-                        app.assembly_view.look,
-                        app.assembly_view.outlines,
-                        app.assembly_view.background,
-                    ),
-                ] {
-                    assert_eq!(look.kind, kind, "{view}");
-                    assert_eq!(
-                        background,
-                        standard.then_some([10, 20, 30]),
-                        "{view} {kind:?}"
-                    );
-                    assert_eq!(
-                        outlines,
-                        OutlineMode::from_checkbox(on, kind).outlines(),
-                        "{view} {kind:?} {on}"
-                    );
-                }
+                let display = app.view3d.display();
+                assert_eq!(display.look.kind, kind);
+                assert_eq!(
+                    display.background,
+                    standard.then_some([10, 20, 30]),
+                    "{kind:?}"
+                );
+                assert_eq!(
+                    display.outlines,
+                    OutlineMode::from_checkbox(on, kind).outlines(),
+                    "{kind:?} {on}"
+                );
                 // Saved again, the earlier keys are gone and the checkboxes stay.
                 let mut storage = SavedState(String::new());
                 eframe::set_value(&mut storage, eframe::APP_KEY, &app);
                 assert!(!storage.0.contains("background_3d"), "{}", storage.0);
                 assert!(!storage.0.contains("outline:"), "{}", storage.0);
                 let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
-                assert_eq!(back.view3d.outlines, app.view3d.outlines);
-                assert_eq!(back.assembly_view.outlines, app.assembly_view.outlines);
-                assert_eq!(back.view3d.background, app.view3d.background);
-                assert_eq!(back.assembly_view.background, app.assembly_view.background);
+                assert_eq!(back.view3d.display(), app.view3d.display());
             }
         }
         // The default dark background is the standard look's own.
@@ -3063,8 +2991,11 @@ mod tests {
         .unwrap();
         assert_eq!(app.view3d.background, Some([1, 2, 3]));
         assert_eq!(app.view3d.outlines, Outlines::from_fn(|_| true));
-        assert_eq!(app.assembly_view.background, None);
-        assert_eq!(app.assembly_view.outlines, Outlines::designed());
+        assert_eq!(
+            app.view3d.look.kind,
+            LookKind::Standard,
+            "the 3D view's look"
+        );
     }
 
     /// Settings saved by the version with the 輪郭線 list (one setting for every look: the
@@ -3088,8 +3019,12 @@ mod tests {
                      assembly_view: (look: (kind: {kind:?}), outline_mode: {other:?}, \
                      outline: true))"
                 ));
-                assert_eq!(app.view3d.outlines, mode.outlines(), "{kind:?} {mode:?}");
-                assert_eq!(app.assembly_view.outlines, other.outlines());
+                // The 3D view's, which both views now share.
+                assert_eq!(
+                    app.view3d.outlines,
+                    mode.outlines(),
+                    "{kind:?} {mode:?} {other:?}"
+                );
                 // The look shown draws what it drew.
                 assert_eq!(app.view3d.outlines.get(kind), mode.draws(kind));
                 let mut storage = SavedState(String::new());
@@ -3097,7 +3032,6 @@ mod tests {
                 assert!(!storage.0.contains("outline_mode"), "{}", storage.0);
                 let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
                 assert_eq!(back.view3d.outlines, app.view3d.outlines);
-                assert_eq!(back.assembly_view.outlines, app.assembly_view.outlines);
             }
         }
         // The same in JSON.
@@ -3107,7 +3041,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(app.view3d.outlines, Outlines::from_fn(|_| false));
-        assert_eq!(app.assembly_view.outlines, Outlines::designed());
     }
 
     #[test]
@@ -3553,7 +3486,8 @@ mod tests {
         app.remember(Path::new("x.cdxml"));
         app.show_properties = false;
         app.view3d.background = Some([0xFA, 0xF0, 0xE6]);
-        app.assembly_view.outlines.set(LookKind::Paper, false);
+        app.view3d.outlines.set(LookKind::Paper, true);
+        app.assembly_view.color = ui::assembly::ColorMode::Component;
         app.new_document();
 
         let json = serde_json::to_string(&app).expect("serialize");
@@ -3562,8 +3496,11 @@ mod tests {
         assert_eq!(restored.recent, vec![PathBuf::from("x.cdxml")]);
         assert!(!restored.show_properties);
         assert_eq!(restored.view3d.background, Some([0xFA, 0xF0, 0xE6]));
-        assert!(!restored.assembly_view.outlines.get(LookKind::Paper));
-        assert_eq!(restored.view3d.outlines, Outlines::designed());
+        assert!(restored.view3d.outlines.get(LookKind::Paper));
+        assert_eq!(
+            restored.assembly_view.color,
+            ui::assembly::ColorMode::Component
+        );
         assert!(restored.docs.is_empty(), "documents are not persisted");
     }
 
@@ -4072,6 +4009,7 @@ mod tests {
                 ui,
                 app.docs.first_mut(),
                 &mut app.assembly_view,
+                &mut ui::viewport3d::Display3d::default(),
                 &mut commands,
             );
             ui::assembly::viewer_area(
@@ -4079,6 +4017,7 @@ mod tests {
                 "test",
                 app.docs.first_mut(),
                 &mut app.assembly_view,
+                &ui::viewport3d::Display3d::default(),
                 None,
             );
         });
@@ -4114,19 +4053,36 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// A saved assembly view (and its display options) loads as saved.
+    /// A saved assembly view (and its display options) loads as saved; the style, look,
+    /// outlines and background an earlier version saved for it apart from the 3D view's give
+    /// way to the 3D view's, which both views now share.
     #[test]
     fn the_assembly_view_and_its_options_are_remembered() {
+        use crate::ui::viewport3d::Style3d;
         let storage = SavedState(
-            "(view: Assembly, assembly_view: (style: Wireframe, color: Molecule))".to_owned(),
+            "(view: Assembly, view3d: (style: Spheres, background: Some((1, 2, 3))), \
+             assembly_view: (style: Wireframe, look: (kind: Sketch), background: Some((9, 9, 9)), \
+             outlines: (standard: true), color: Molecule))"
+                .to_owned(),
         );
         let app: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
         assert_eq!(app.view, ViewMode::Assembly);
         assert_eq!(app.assembly_view.color, ui::assembly::ColorMode::Molecule);
-        assert_eq!(
-            app.assembly_view.style,
-            crate::ui::viewport3d::Style3d::Wireframe
-        );
+        let display = app.view3d.display();
+        assert_eq!(display.style, Style3d::Spheres, "the 3D view's");
+        assert_eq!(display.look, ViewLook::STANDARD);
+        assert_eq!(display.background, Some([1, 2, 3]));
+        assert_eq!(display.outlines, Outlines::designed());
+        // Saved again, the assembly view's own are gone.
+        let mut storage = SavedState(String::new());
+        eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+        let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+        assert_eq!(back.view3d.display(), display);
+        assert_eq!(back.assembly_view.color, ui::assembly::ColorMode::Molecule);
+        // Without the 3D view's saved, the defaults: still not the assembly view's.
+        let storage = SavedState("(assembly_view: (style: Wireframe))".to_owned());
+        let app: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+        assert_eq!(app.view3d.style, Style3d::default());
     }
 
     /// The canvas's 3D化 is disabled with nothing drawn.
@@ -5059,8 +5015,8 @@ mod tests {
             assert!(!h.enabled(fit) && !h.enabled(image), "{view:?}");
         }
 
-        // With a model, the 3D view's controls are on, and its style list sets the 3D style
-        // (the assembly's stays as it was).
+        // With a model, the 3D view's controls are on, and its style list sets the style the
+        // 3D and the assembly views share.
         let drawing = app.docs[0].editor.molecule.clone();
         app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
         app.view = ViewMode::ThreeD;
@@ -5071,25 +5027,23 @@ mod tests {
             h.click(Style3d::Wireframe.label(), show);
         });
         assert_eq!(app.view3d.style, Style3d::Wireframe);
-        assert_eq!(app.assembly_view.style, Style3d::BallAndStick);
 
-        // The assembly view's list sets the assembly's.
+        // The assembly view's list shows and sets the same.
         app.run(&egui::Context::default(), Command::CreateAssembly);
         assert_eq!(app.view, ViewMode::Assembly);
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
             assert!(h.enabled(fit) && h.enabled(image));
-            let style = h.value_pos(Style3d::BallAndStick.label());
+            let style = h.value_pos(Style3d::Wireframe.label());
             h.click_at(style, egui::PointerButton::Primary, &mut *show);
             h.click(Style3d::Spheres.label(), show);
         });
-        assert_eq!(app.assembly_view.style, Style3d::Spheres);
-        assert_eq!(app.view3d.style, Style3d::Wireframe);
+        assert_eq!(app.view3d.style, Style3d::Spheres);
     }
 
-    /// The 3D and assembly toolbars' 輪郭線 checkbox sets the lines of the look the view shows
-    /// (the other looks' and the other view's stay as they were), as the assembly panel's
-    /// does, in every look; each look comes back with its own, at first as designed. It is
-    /// greyed out only in the standard look's wireframe, which draws no atoms to outline.
+    /// The 3D and assembly toolbars' 輪郭線 checkbox sets the lines of the look shown (the other
+    /// looks' stay as they were) for both views, as the assembly panel's does, in every look;
+    /// each look comes back with its own, at first as designed. It is greyed out only in the
+    /// standard look's wireframe, which draws no atoms to outline.
     #[test]
     fn the_toolbar_s_outline_follows_the_view_the_look_and_the_style() {
         use crate::ui::viewport3d::Style3d;
@@ -5116,23 +5070,18 @@ mod tests {
             h.click(outline, show);
         });
         assert!(app.view3d.outlines.get(LookKind::Standard));
-        assert_eq!(app.assembly_view.outlines, Outlines::designed());
 
         app.view = ViewMode::Assembly;
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert_eq!(h.toggled(outline), toggled(true), "the 3D view's");
+            h.click(outline, show);
+        });
+        assert!(!app.view3d.outlines.get(LookKind::Standard), "for both");
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
             assert_eq!(h.toggled(outline), toggled(false));
             h.click(outline, show);
         });
-        assert!(app.assembly_view.outlines.get(LookKind::Standard));
-        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
-            assert_eq!(h.toggled(outline), toggled(true));
-            h.click(outline, show);
-        });
-        assert!(!app.assembly_view.outlines.get(LookKind::Standard));
-        assert!(
-            app.view3d.outlines.get(LookKind::Standard),
-            "the 3D view's stays"
-        );
+        assert!(app.view3d.outlines.get(LookKind::Standard));
 
         // Each look shows its own checkbox, as designed until changed, and keeps it.
         app.view = ViewMode::ThreeD;
@@ -5154,7 +5103,6 @@ mod tests {
             app.view3d.outlines,
             Outlines::from_fn(|kind| kind != LookKind::Standard && !kind.designed_outline())
         );
-        assert_eq!(app.assembly_view.outlines, Outlines::designed());
         for kind in LookKind::ALL {
             app.run(&ctx, Command::SetLook3d(with(kind)));
             let kept = app.view3d.outlines.get(kind);
@@ -5170,7 +5118,7 @@ mod tests {
                 for style in Style3d::ALL {
                     app.run(&ctx, Command::SetLook3d(with(kind)));
                     app.run(&ctx, Command::SetStyle3d(style));
-                    let before = (app.view3d.outlines, app.assembly_view.outlines);
+                    let before = app.view3d.outlines;
                     let offered = !(kind == LookKind::Standard && style == Style3d::Wireframe);
                     on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
                         assert_eq!(h.enabled(outline), offered, "{view:?} {kind:?} {style:?}");
@@ -5178,20 +5126,20 @@ mod tests {
                             h.click(outline, show);
                         }
                     });
-                    assert_eq!((app.view3d.outlines, app.assembly_view.outlines), before);
+                    assert_eq!(app.view3d.outlines, before);
                 }
             }
         }
         // The command does nothing to the drawing's view.
         app.view = ViewMode::TwoD;
-        let before = (app.view3d.outlines, app.assembly_view.outlines);
+        let before = app.view3d.outlines;
         app.run(&ctx, Command::SetOutline(true));
         app.run(&ctx, Command::SetOutline(false));
-        assert_eq!((app.view3d.outlines, app.assembly_view.outlines), before);
+        assert_eq!(app.view3d.outlines, before);
     }
 
     /// The 3D view's copy is drawn and embedded with the look on screen: its style and its
-    /// outline (the assembly view's own setting does not count).
+    /// outline.
     #[test]
     fn the_3d_copy_takes_the_views_style_and_outline() {
         use crate::ui::viewport3d::Style3d;
@@ -5205,9 +5153,8 @@ mod tests {
         ] {
             app.view3d.style = style;
             app.view3d.look.kind = kind;
-            // The checkbox of the look shown, not another look's nor the assembly view's.
+            // The checkbox of the look shown, not another look's.
             app.view3d.outlines = Outlines::from_fn(|k| (k == kind) == outline);
-            app.assembly_view.outlines = Outlines::from_fn(|_| !outline);
             let look = app.shown_look_3d();
             assert_eq!((look.style, look.outline), (style, outline));
         }
@@ -5228,8 +5175,6 @@ mod tests {
         assert!(!app.shown_look_3d().light_background, "the dark default");
         app.view3d.background = Some([255, 255, 255]);
         assert!(app.shown_look_3d().light_background);
-        app.assembly_view.background = Some([0, 0, 0]);
-        assert!(app.shown_look_3d().light_background, "the 3D view's own");
     }
 
     /// Every view's 全体表示 button says what it fits and that Ctrl+0 does it too.
@@ -6556,6 +6501,7 @@ mod tests {
                     "test",
                     doc,
                     &mut app.assembly_view,
+                    &app.view3d.display(),
                     Some(&render_state),
                 );
                 if copy {
