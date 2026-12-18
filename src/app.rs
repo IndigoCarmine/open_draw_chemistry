@@ -4153,6 +4153,53 @@ mod tests {
         out
     }
 
+    /// Format ▸ Design stays open after a design, a line style or a colour style is picked, so
+    /// another can be picked next to compare them on the drawing.
+    #[test]
+    fn the_design_menu_stays_open_to_compare_designs() {
+        use Step::{Click, Hover};
+        use chembuider_rs::molecule::design::{COLOR_STYLES, PRESETS};
+
+        let mut app = app_with_one_untitled();
+        let mol = &mut app.docs[0].editor.molecule;
+        let a = mol.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        let b = mol.add_atom("O".to_owned(), [1.5, 0.0], 0);
+        mol.add_bond(a, b, chembuider_rs::BondOrder::Single);
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut appearance = ui::appearance::Appearance::default();
+        let caption = |n: usize| format!("{:02} {}", PRESETS[n].number, PRESETS[n].name);
+        let (first, second, third) = (caption(0), caption(1), caption(2));
+        let format = t!("menu.format.title");
+        let design = t!("format.design");
+        let steps = [
+            Click(format),
+            Hover(design),
+            Click(&first),
+            Click(&second),
+            Click(&third),
+        ];
+        let out = through_menu(&mut h, &app, &mut appearance, &steps);
+        assert_eq!(
+            out,
+            [0, 1, 2].map(|n| Command::ApplyDesign(PRESETS[n].id)),
+            "each click picks its design, the menu still open"
+        );
+
+        let colours = [COLOR_STYLES[0].name, COLOR_STYLES[1].name];
+        let steps = [
+            Click(format),
+            Hover(design),
+            Hover(t!("format.color_style")),
+            Click(colours[0]),
+            Click(colours[1]),
+        ];
+        let out = through_menu(&mut h, &app, &mut appearance, &steps);
+        assert_eq!(
+            out,
+            [0, 1].map(|n| Command::ApplyColorStyle(COLOR_STYLES[n].id))
+        );
+    }
+
     /// Tools ▸ Periodic table opens the palette's own periodic table, and an element picked
     /// there is what the bond tool places next, as when the table is opened from the palette.
     #[test]

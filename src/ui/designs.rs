@@ -9,7 +9,8 @@
 //!   styles and widths left as they are ([`Command::ApplyColorStyle`]).
 //!
 //! A click gives the structures the selection touches (every structure with nothing selected)
-//! what was clicked, as one undo step. The pictures are drawn as the fragment palette's are
+//! what was clicked, as one undo step. The menu stays open, so one design after another can be
+//! tried on the drawing and compared; a click outside it closes it. The pictures are drawn as the fragment palette's are
 //! ([`super::fragments::thumbnail_scene`]) and the canvas paints a structure, so each shows
 //! what it will look like. Their names are chembuider-rs's own, in English, in every language:
 //! they name a style, as a font's name does.
@@ -110,7 +111,7 @@ pub fn presets(
 }
 
 /// `items` as a grid of [`COLUMNS`] a row, each drawn by `cell`, whose command (when it was
-/// clicked) goes into `out` and closes the menu.
+/// clicked) goes into `out`. The menu is left open, for the next one to be tried.
 fn grid<'a, T: 'a>(
     ui: &mut egui::Ui,
     id: &str,
@@ -123,7 +124,6 @@ fn grid<'a, T: 'a>(
         for (i, item) in items.enumerate() {
             if let Some(command) = cell(ui, item) {
                 out.push(command);
-                ui.close();
             }
             if (i + 1) % columns.max(1) == 0 {
                 ui.end_row();
@@ -169,6 +169,7 @@ fn tile_sized(
                 visuals.text_color(),
             );
     }
+    response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, caption));
     response.on_hover_text(caption)
 }
 
