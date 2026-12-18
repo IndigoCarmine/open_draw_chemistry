@@ -29,14 +29,35 @@ are a promise kept through 1.x.
   `chembuilder_config.json`, is read from there too; one in the folder the app is started from
   is still read when the configuration folder has none.
 
+### The 2D, 3D and assembly views work alike
+
+The same gesture now means the same thing in every view (see the [keyboard and mouse
+reference](docs/KEYS.md)):
+
+- **Right or middle drag** moves the view; 2D gains the right drag (a right click still opens
+  the menu). **Shift+drag no longer pans** the 3D and assembly views.
+- **Ctrl+0 or a double-click on empty space** fits everything in the view. Ctrl+0 no longer puts
+  the UI scale back to 100%: View → Larger UI / Smaller UI / UI at 100% do that, and Ctrl+= and
+  Ctrl+- still change it.
+- **Esc** clears the selection in every view; an Esc that closes a menu or a text box closes only
+  that.
+- **Delete** removes what is selected, now in the assembly view too.
+- **Undo, Redo and Copy**, from the keys, the menu or the toolbar, act on the view shown: Copy in
+  the assembly view copies a picture of it.
+- **Shift+drag moves and Alt+drag turns what is selected**: in 2D the selection, from anywhere;
+  in 3D the molecule dragged or the one holding the selected atoms; in the assembly the selected
+  molecules.
+- **Ctrl+drag a rectangle** (⌘+drag on macOS) adds to the selection, in 2D (in every tool, from
+  anywhere) and in the assembly view (molecules; Ctrl+click adds or removes one), as in 3D.
+- **The right panel** reads the same in every view: its title, then what is going on, then tabs.
+  The 3D panel's sections are now tabs (Display, Model, Edit, Push).
+
 ### New
 
 - **Updates install themselves.** Release assets are signed, and the app checks the signature
   before it installs an update (on 0.x the app only pointed to the Release page).
 - **Double-click an `.odchem` file** to open it, on Windows (the installer's "associate" option,
   on by default) and on Linux (.deb). Not yet on macOS.
-- **Ctrl+drag a rectangle in 2D** (⌘+drag on macOS) to add what it encloses to the selection, in
-  every tool and from anywhere, as Ctrl+drag does in the 3D view.
 - **Tools → Periodic table** opens the periodic table, as the palette's button does.
 - **Every language is complete**: the texts that showed in English in German, French, Italian,
   Spanish, Brazilian Portuguese, Russian, Korean and Chinese are translated. These are machine
@@ -45,6 +66,8 @@ are a promise kept through 1.x.
 
 ### Fixed
 
+- Expanding TDP draws its arms OC₁₂H₂₅, the counts as subscripts as in a typed label; they were
+  drawn OC12H25 on the baseline.
 - Opening a CDX or CDXML file (or an `.odchem` file, or an embedded object) whose drawing was
   changed outside the app, in ChemDraw say, no longer drops the app's extra data without a word:
   the status bar says that the extra data (atom ids, fonts, transparency) was not used.
