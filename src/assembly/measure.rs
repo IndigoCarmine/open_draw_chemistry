@@ -134,6 +134,7 @@ mod tests {
                 })
                 .collect(),
             orient: None,
+            ..Default::default()
         }
     }
 

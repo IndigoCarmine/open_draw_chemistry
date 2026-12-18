@@ -18,6 +18,12 @@ pub const EXTENSION: &str = "odasm";
 /// it damaged. 3 added the move/rotate step (`Transform`) the same way, and 4 the arc step
 /// (`Bend`).
 ///
+/// A monomer's segments and its link to the document's 3D model
+/// ([`super::Component::segments`], [`super::Component::from_document_model`]) need no version:
+/// they are written only when a monomer has them, an older app ignores them (fields it does
+/// not know are skipped), and a file without them reads as none. Their own enums (a segment's
+/// colour rule and style) are read leniently.
+///
 /// A design's enums are read strictly: a step, a pivot or a bend's orientation this version
 /// does not have cannot stand in for one it does without building another assembly. So a new
 /// variant of any of them ([`Step`], [`super::model::Pivot`], [`super::model::BendOrient`])
@@ -103,6 +109,18 @@ pub fn from_str(text: &str) -> Result<Design, Error> {
     // The build looks excluded copies up by binary search and counts them once each.
     design.excluded.sort_unstable();
     design.excluded.dedup();
+    // Segments that do not fit their monomer's atoms (a damaged file) are left out, and only
+    // the last monomer taken from the document's model follows it.
+    for c in &mut design.components {
+        c.segments = std::mem::take(&mut c.segments).normalized(c.atoms.len());
+    }
+    let linked = design
+        .components
+        .iter()
+        .rposition(|c| c.from_document_model);
+    for (i, c) in design.components.iter_mut().enumerate() {
+        c.from_document_model = Some(i) == linked;
+    }
     Ok(design)
 }
 
@@ -179,6 +197,7 @@ mod tests {
                     order: 2,
                 }],
                 orient: Some([0, 1, 2]),
+                ..Default::default()
             }],
             base: 0,
             steps: vec![Step::new_ring(), stack, off],
@@ -218,6 +237,7 @@ mod tests {
             atoms: vec![atom],
             bonds: Vec::new(),
             orient: None,
+            ..Default::default()
         };
         let placed = |x| Instance {
             component: 0,
@@ -240,6 +260,72 @@ mod tests {
         let back = from_str(&to_string(&design)).unwrap();
         assert_eq!(back, design);
         assert_eq!(back.molecule_of(third), Some(2));
+    }
+
+    /// A monomer's segments and its link to the document's model are saved and read back; a
+    /// design without them is written as before (no new keys, the same version), and a file
+    /// of an earlier version, without them, opens with none. Segments that do not fit their
+    /// monomer are left out, and only the last linked monomer stays linked.
+    #[test]
+    fn segments_and_the_model_link_are_saved_and_older_files_open_without_them() {
+        use crate::three_d::Segments;
+        use crate::three_d::segments::{SegmentColor, SegmentStyle};
+        let atom = |e: &str, x| Atom3d {
+            element: e.into(),
+            pos: [x, 0.0, 0.0],
+        };
+        let plain = Component {
+            name: "c".into(),
+            atoms: vec![atom("C", 0.0), atom("O", 1.2), atom("H", 2.0)],
+            ..Default::default()
+        };
+        let design = Design {
+            components: vec![plain.clone()],
+            steps: vec![Step::new_ring()],
+            ..Default::default()
+        };
+        let text = to_string(&design);
+        assert!(!text.contains("segments") && !text.contains("from_document_model"));
+        assert!(text.contains("\"version\": 2"));
+
+        let (mut segments, id) = Segments::default().with_new(&[1, 2], 3).unwrap();
+        let segment = segments.segment_mut(id).unwrap();
+        segment.name = "OH".into();
+        segment.color = SegmentColor::Uniform;
+        segment.style = SegmentStyle::Spheres;
+        segment.opacity = 0.5;
+        segment.visible = false;
+        let mut with = design.clone();
+        with.components[0].segments = segments;
+        with.components[0].from_document_model = true;
+        let text = to_string(&with);
+        assert!(text.contains("\"version\": 2"), "no new version");
+        let back = from_str(&text).unwrap();
+        assert_eq!(back, with);
+        assert_eq!(build(&back, 1).unwrap().segments.list.len(), 1);
+
+        // A file of an earlier version: none.
+        let old = r#"{"version": 4, "components": [{"name": "c", "atoms": [{"element": "C", "pos": [0, 0, 0]}], "bonds": [], "orient": null}]}"#;
+        let back = from_str(old).unwrap();
+        assert!(back.components[0].segments.is_empty());
+        assert!(!back.components[0].from_document_model);
+
+        // Damaged: segments of another atom count, two monomers linked.
+        let mut damaged = with.clone();
+        damaged.components[0].segments.of_atom.push(None);
+        damaged.components.push(Component {
+            from_document_model: true,
+            ..plain
+        });
+        let back = from_str(&to_string(&damaged)).unwrap();
+        assert!(back.components[0].segments.is_empty());
+        assert_eq!(
+            back.components
+                .iter()
+                .map(|c| c.from_document_model)
+                .collect::<Vec<_>>(),
+            [false, true]
+        );
     }
 
     #[test]
@@ -269,6 +355,7 @@ mod tests {
                 }],
                 bonds: Vec::new(),
                 orient: None,
+                ..Default::default()
             }],
             steps: vec![Step::Array(Array {
                 enabled: true,
@@ -350,6 +437,7 @@ mod tests {
                 ],
                 bonds: Vec::new(),
                 orient: None,
+                ..Default::default()
             }],
             steps: vec![
                 Step::new_ring(),
@@ -406,6 +494,7 @@ mod tests {
                 ],
                 bonds: Vec::new(),
                 orient: None,
+                ..Default::default()
             }],
             steps: vec![
                 Step::new_stack(),
@@ -461,6 +550,7 @@ mod tests {
                 ],
                 bonds: Vec::new(),
                 orient: None,
+                ..Default::default()
             }],
             steps: vec![Step::Lattice(Lattice {
                 enabled: true,

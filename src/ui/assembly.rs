@@ -11,6 +11,9 @@
 //! While a monomer is being oriented the viewer shows that monomer alone, and three clicks
 //! pick its atoms. In measuring mode (M) clicks pick up to four atoms of any molecules instead
 //! of selecting, for the distance, angle or dihedral between them ([`crate::assembly::measure`]).
+//!
+//! The view draws as the 3D view does (the style, look, outlines and background are one set for
+//! both, [`Display3d`]), and each monomer's segments as the 3D view draws them ([`ColorMode`]).
 
 mod contacts;
 mod pipeline;
@@ -36,6 +39,7 @@ use crate::assembly::symop::{self, SymOp};
 use crate::assembly::{AssemblyExport, AssemblyState, Built, Component, Step};
 use crate::document::Document;
 use crate::theme::{self, dark};
+use crate::three_d::Segments;
 use crate::three_d::edit::Measure;
 
 /// The selected molecule's highlight in the viewer, and its colour in labels.
@@ -44,6 +48,11 @@ const PICK_STROKE: Color32 = Color32::from_rgb(0xF5, 0x8A, 0x4F);
 const LABEL_BACK: Color32 = Color32::from_rgba_premultiplied(0x14, 0x12, 0x10, 0xD8);
 
 /// How the atoms are coloured.
+///
+/// A monomer's segments ([`Component::segments`]) are drawn in every copy as the 3D view draws
+/// them: a segment with a colour rule of its own (by element, its colour, its colour on the
+/// carbons) keeps it whatever the mode, and one that follows the view takes the mode's colours,
+/// as the atoms in no segment do. Its style, size, opacity and visibility hold in every mode.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 pub enum ColorMode {
     /// By molecule: a different hue for each copy.
@@ -494,6 +503,8 @@ fn viewer(
                 revision: state.revision(),
                 atoms: &component.atoms,
                 bonds: &component.bonds,
+                // Its segments, as every copy of it is drawn.
+                segments: component.atom_segments().unwrap_or(Segments::none()),
             }),
             0,
             || vec![Paint::Element; component.atoms.len()],
@@ -524,6 +535,7 @@ fn viewer(
             revision: built.revision,
             atoms: &built.atoms,
             bonds: &built.bonds,
+            segments: &built.segments,
         }),
         color as u64,
         || atom_paints(&built, color),
@@ -1391,7 +1403,8 @@ fn apply(change: Change, doc: &mut Document, model_name: &str, view: &mut Assemb
     match change {
         Change::AddModel => {
             if let Some(model) = doc.three_d.model() {
-                let component = Component::from_model(model_name, model);
+                let component =
+                    Component::with_segments(model_name, model, &doc.three_d.edit.segments);
                 view.report = Some((
                     tn!(
                         "assembly.view.monomer_added",
@@ -2245,6 +2258,7 @@ mod tests {
                 },
             ],
             orient: None,
+            ..Default::default()
         }
     }
 
@@ -2271,6 +2285,90 @@ mod tests {
             by_component.iter().all(|c| *c == Paint::Unit(0)),
             "one monomer"
         );
+    }
+
+    /// Every molecule's atoms are drawn as its monomer's segments say, through the 3D view's
+    /// per-atom path: a segment's own colour rule wins over the colour mode, one that follows
+    /// the view takes the mode's colours; its size, style, opacity and visibility hold in every
+    /// copy. Without segments the assembly is drawn as before.
+    #[test]
+    fn segments_are_drawn_in_every_molecule() {
+        use crate::three_d::segments::{SegmentColor, SegmentStyle};
+        use moleucle_3dview_rs::{AtomMode, AtomStyle};
+        let ring = |component: Component| {
+            let mut state = AssemblyState::with_design(Design {
+                components: vec![component],
+                steps: vec![Step::new_ring()],
+                ..Default::default()
+            });
+            state.built().unwrap()
+        };
+        let draw = |view: &mut Viewport3d, built: &Built, mode: ColorMode, source: u64| {
+            view.sync_scene(
+                Some(Scene {
+                    source,
+                    revision: built.revision,
+                    atoms: &built.atoms,
+                    bonds: &built.bonds,
+                    segments: &built.segments,
+                }),
+                mode as u64,
+                || atom_paints(built, mode),
+            );
+            view.drawn_atoms()
+        };
+        let plain = ring(water());
+        assert!(plain.segments.is_empty());
+        let mut view = Viewport3d::new();
+        let before = draw(&mut view, &plain, ColorMode::Molecule, 1);
+        assert_eq!((before.2.clone(), before.3.clone()), (None, None));
+
+        // The oxygen red and twice as large, the first hydrogen half clear spheres.
+        let red = [220, 20, 20];
+        let mut component = water();
+        let (segments, o) = Segments::default().with_new(&[0], 3).unwrap();
+        let (mut segments, h) = segments.with_new(&[1], 3).unwrap();
+        let s = segments.segment_mut(o).unwrap();
+        (s.color, s.rgb, s.scale) = (SegmentColor::Uniform, red, 2.0);
+        let s = segments.segment_mut(h).unwrap();
+        (s.style, s.opacity) = (SegmentStyle::Spheres, 0.5);
+        component.segments = segments;
+        let built = ring(component.clone());
+        assert_eq!(built.segments.of_atom.len(), built.atoms.len());
+        let (colors, radii, visible, styles) = draw(&mut view, &built, ColorMode::Molecule, 2);
+        let (colors, radii, styles) = (colors.unwrap(), radii.unwrap(), styles.unwrap());
+        let (old_colors, old_radii) = (before.0.clone().unwrap(), before.1.clone().unwrap());
+        assert!(visible.is_none());
+        for m in 0..built.molecule_count() {
+            let [ox, h1, h2] = [0, 1, 2].map(|k| built.molecule_start[m] + k);
+            assert_eq!(colors[ox], [220.0 / 255.0, 20.0 / 255.0, 20.0 / 255.0, 1.0]);
+            assert_eq!(radii[ox], old_radii[ox] * 2.0);
+            // Following the view: the molecule's colour, as without segments.
+            assert_eq!(colors[h1], old_colors[h1], "molecule {m}");
+            assert_eq!((colors[h2], radii[h2]), (old_colors[h2], old_radii[h2]));
+            assert_eq!(styles[h1], AtomStyle::new(AtomMode::Spheres, 0.5));
+            assert_eq!(styles[ox], AtomStyle::opaque(AtomMode::BallStick));
+            assert_eq!(styles[h2], AtomStyle::opaque(AtomMode::BallStick));
+        }
+        // Another colour mode: the red stays, the rest follows the mode.
+        let (colors, ..) = draw(&mut view, &built, ColorMode::Element, 2);
+        let colors = colors.unwrap();
+        let (by_element, ..) = draw(&mut Viewport3d::new(), &plain, ColorMode::Element, 1);
+        let by_element = by_element.unwrap();
+        assert_eq!(colors[3], [220.0 / 255.0, 20.0 / 255.0, 20.0 / 255.0, 1.0]);
+        assert_eq!(colors[4], by_element[4]);
+
+        // A hidden segment is hidden in every copy.
+        component.segments.segment_mut(o).unwrap().visible = false;
+        let built = ring(component);
+        let (_, _, visible, _) = draw(&mut view, &built, ColorMode::Molecule, 3);
+        let visible = visible.unwrap();
+        for m in 0..built.molecule_count() {
+            let start = built.molecule_start[m];
+            assert_eq!(visible[start..start + 3], [false, true, true]);
+        }
+        // And back to an assembly without: as before.
+        assert_eq!(draw(&mut view, &plain, ColorMode::Molecule, 1), before);
     }
 
     #[test]

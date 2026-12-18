@@ -102,6 +102,7 @@ fn design() -> Design {
             ],
             bonds: vec![bond(1), bond(2)],
             orient: Some([0, 1, 2]),
+            ..Default::default()
         }],
         steps: vec![ring, stack, transform, Step::new_bend()],
         manual: vec![placed(0.0), placed(3.0)],

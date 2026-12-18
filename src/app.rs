@@ -1249,7 +1249,11 @@ impl OpenDrawApp {
             self.status = t!("app.status.no_model_for_monomer").to_owned();
             return;
         };
-        let component = Component::from_model(ui::assembly::model_name(doc), model);
+        let component = Component::with_segments(
+            ui::assembly::model_name(doc),
+            model,
+            &doc.three_d.edit.segments,
+        );
         self.status = tn!(
             "app.status.assembly_created",
             component.atoms.len(),
@@ -1974,7 +1978,8 @@ fn read_component(path: &Path) -> Result<Component, String> {
         || "monomer".to_owned(),
         |s| s.to_string_lossy().into_owned(),
     );
-    Ok(Component::from_model(name, &model))
+    // A PDB file's residues, a MOL2 file's substructures: the monomer's segments.
+    Ok(Component::with_segments(name, &model, &opened.segments))
 }
 
 /// The status bar after `doc` was saved as `format`: that it was, and what the file leaves out

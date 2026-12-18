@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::math::{self, Cell, Rigid, Vec3};
 use super::symop::{self, SymOp};
-use crate::three_d::{Atom3d, Bond3d, Model3d};
+use crate::three_d::{Atom3d, Bond3d, Model3d, Segments};
 
 /// How many undo steps are kept.
 pub const HISTORY_LIMIT: usize = 100;
@@ -39,8 +39,14 @@ pub const MAX_ATOMS: usize = 1_000_000;
 /// with far more bonds than atoms is caught here.
 pub const MAX_BONDS: usize = 2 * MAX_ATOMS;
 
-/// A monomer: atoms and bonds in its own frame, with an optional orientation by three atoms.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// A monomer: atoms and bonds in its own frame, with an optional orientation by three atoms,
+/// and the segments of the 3D model it was taken from.
+///
+/// The segments and the link to the document's model are newer than the `.odasm` format's
+/// version 4 and need none of their own: they are written only when there are any (so a file
+/// without them is as it was), an older app reading a file with them leaves them out (its
+/// reader ignores fields it does not know), and a file without them reads as none.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Component {
     pub name: String,
     pub atoms: Vec<Atom3d>,
@@ -48,6 +54,16 @@ pub struct Component {
     /// Orient the monomer by these atoms before placing it (see [`orientation`]).
     #[serde(default)]
     pub orient: Option<[usize; 3]>,
+    /// The segments of the 3D model it was taken from (see [`crate::three_d::segments`]),
+    /// drawn and written in every copy as the 3D view draws and writes them; none for a monomer
+    /// without (or one read from a file of a single residue).
+    #[serde(default, skip_serializing_if = "Segments::is_empty")]
+    pub segments: Segments,
+    /// It is the document's 3D model, and follows it: when the model or its segments change
+    /// it is taken again ([`AssemblyState::follow_model`]). At most one monomer of a design is,
+    /// the one taken last; a monomer read from a file never is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub from_document_model: bool,
 }
 
 impl Component {
@@ -58,8 +74,22 @@ impl Component {
             name: name.into(),
             atoms: model.atoms.clone(),
             bonds: model.bonds.clone(),
-            orient: None,
+            ..Self::default()
         }
+    }
+
+    /// A monomer from a 3D model with its `segments` (those that fit it).
+    pub fn with_segments(name: impl Into<String>, model: &Model3d, segments: &Segments) -> Self {
+        Self {
+            segments: segments.clone().normalized(model.atoms.len()),
+            ..Self::from_model(name, model)
+        }
+    }
+
+    /// The segments of its atoms, when they fit them (none otherwise).
+    pub fn atom_segments(&self) -> Option<&Segments> {
+        (!self.segments.is_empty() && self.segments.fits(self.atoms.len()))
+            .then_some(&self.segments)
     }
 
     /// The transform that orients the monomer ([`Rigid::IDENTITY`] without an orientation).
@@ -1514,6 +1544,7 @@ mod tests {
                     order: 1,
                 }],
                 orient: None,
+                ..Default::default()
             }],
             base: 0,
             steps: vec![Step::new_ring(), Step::new_stack()],
@@ -1639,6 +1670,7 @@ mod tests {
                 atoms: vec![atom("O", [0.0; 3]), atom("H", [2.0, 0.0, 0.0])],
                 bonds: Vec::new(),
                 orient: None,
+                ..Default::default()
             }],
             steps,
             ..Default::default()

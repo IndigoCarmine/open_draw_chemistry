@@ -395,6 +395,7 @@ mod tests {
                 order: 2,
             }],
             orient: None,
+            ..Default::default()
         }
     }
 

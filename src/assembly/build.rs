@@ -11,7 +11,7 @@ use std::sync::Arc;
 
 use super::math::Cell;
 use super::model::{AssemblyState, Crystal, Design, MAX_ATOMS, MAX_BONDS, OrientError, SizeBound};
-use crate::three_d::{Atom3d, Bond3d};
+use crate::three_d::{Atom3d, Bond3d, Segments};
 
 /// A built assembly. Molecules are contiguous runs of atoms, in the order the design places
 /// them (see [`Design::instances`]).
@@ -32,6 +32,12 @@ pub struct Built {
     pub cell: Option<Cell>,
     /// The crystal a lattice step made: unit cell, operations, asymmetric unit, Z.
     pub crystal: Option<Crystal>,
+    /// The segments of every molecule's atoms, as the monomer it is a copy of has them
+    /// ([`super::Component::segments`]): each segment of a monomer is one segment here, with
+    /// an id of its own ([`component_segment_ids`]), which all the monomer's copies share. Empty
+    /// when no monomer has segments, so an assembly without them is drawn and written as
+    /// before there were any.
+    pub segments: Segments,
     /// The state's revision this was built at.
     pub revision: u64,
 }
@@ -146,6 +152,7 @@ pub fn build(design: &Design, revision: u64) -> Result<Built, BuildError> {
         component_of_molecule: Vec::with_capacity(instances.len()),
         cell: crystal.as_ref().map(|c| c.cell.scaled(c.reps)),
         crystal,
+        segments: Segments::default(),
         revision,
     };
     for instance in &instances {
@@ -177,7 +184,77 @@ pub fn build(design: &Design, revision: u64) -> Result<Built, BuildError> {
         );
     }
     built.molecule_start.push(built.atoms.len());
+    built.segments = built_segments(design, &built);
     Ok(built)
+}
+
+/// The id each monomer's segments have in a build of `design`, by monomer and then by the
+/// segment's place in its list: one after another, from 1, over the monomers in order. None
+/// for a monomer without segments (or with some that do not fit it).
+pub fn component_segment_ids(design: &Design) -> Vec<Vec<u32>> {
+    let mut next = 1;
+    design
+        .components
+        .iter()
+        .map(|c| {
+            let count = c.atom_segments().map_or(0, |s| s.list.len());
+            let ids = (next..).take(count).collect();
+            next += count as u32;
+            ids
+        })
+        .collect()
+}
+
+/// The segments of `built`'s atoms (see [`Built::segments`]); empty when no monomer has any.
+fn built_segments(design: &Design, built: &Built) -> Segments {
+    let ids = component_segment_ids(design);
+    if ids.iter().all(Vec::is_empty) {
+        return Segments::default();
+    }
+    // Each monomer's segment ids, from its own to the build's.
+    let maps: Vec<std::collections::HashMap<u32, u32>> = design
+        .components
+        .iter()
+        .zip(&ids)
+        .map(|(c, ids)| {
+            c.atom_segments()
+                .map(|s| {
+                    s.list
+                        .iter()
+                        .map(|seg| seg.id)
+                        .zip(ids.iter().copied())
+                        .collect()
+                })
+                .unwrap_or_default()
+        })
+        .collect();
+    let mut of_atom = Vec::with_capacity(built.atoms.len());
+    for (m, &c) in built.component_of_molecule.iter().enumerate() {
+        let atoms = built.molecule_atoms(m).len();
+        match design.components[c].atom_segments() {
+            Some(segments) => of_atom.extend(
+                segments
+                    .of_atom
+                    .iter()
+                    .map(|id| id.and_then(|id| maps[c].get(&id).copied())),
+            ),
+            None => of_atom.extend(std::iter::repeat_n(None, atoms)),
+        }
+    }
+    let list = design
+        .components
+        .iter()
+        .zip(&ids)
+        .filter_map(|(c, ids)| Some((c.atom_segments()?, ids)))
+        .flat_map(|(segments, ids)| {
+            segments
+                .list
+                .iter()
+                .zip(ids)
+                .map(|(s, &id)| crate::three_d::Segment { id, ..s.clone() })
+        })
+        .collect();
+    Segments { of_atom, list }
 }
 
 /// The last build and the revision it was made at.
@@ -232,6 +309,7 @@ mod tests {
                 },
             ],
             orient: None,
+            ..Default::default()
         }
     }
 

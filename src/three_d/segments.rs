@@ -248,6 +248,15 @@ impl std::fmt::Display for SplitError {
 }
 
 impl Segments {
+    /// No segments, for as long as needed.
+    pub fn none() -> &'static Segments {
+        static NONE: Segments = Segments {
+            of_atom: Vec::new(),
+            list: Vec::new(),
+        };
+        &NONE
+    }
+
     /// Whether the model has no segments.
     pub fn is_empty(&self) -> bool {
         self.list.is_empty()
