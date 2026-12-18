@@ -38,6 +38,17 @@ const DEFAULT_UI_ZOOM: f32 = 1.1;
 const UI_ZOOM_RANGE: std::ops::RangeInclusive<f32> = 0.5..=4.0;
 
 /// `zoom` when it is usable as a UI scale, else the default.
+/// The keyboard shortcuts and drawing style the user saved: `chembuilder_config.json` in
+/// `user_dir` (the app's per-user directory, [`crate::user_dir`]). While that has none, the one
+/// in the folder the app was started from, where versions before 1.0 read it, so a file put
+/// there keeps working; without either, the defaults.
+fn load_config(user_dir: Option<&std::path::Path>) -> Config {
+    match user_dir {
+        Some(dir) if Config::is_saved_in(dir) => Config::load_from(dir),
+        _ => Config::load(),
+    }
+}
+
 fn sanitized_ui_zoom(zoom: f32) -> f32 {
     if zoom.is_finite() {
         zoom.clamp(*UI_ZOOM_RANGE.start(), *UI_ZOOM_RANGE.end())
@@ -263,9 +274,9 @@ impl OpenDrawApp {
         app.ui_zoom = sanitized_ui_zoom(app.ui_zoom);
         cc.egui_ctx.set_zoom_factor(app.ui_zoom);
         app.apply_language(app.language.unwrap_or_else(Lang::system));
-        // User shortcuts from the working directory when present; fragments are the built-in
-        // ones plus the user's, from their config directory.
-        app.config = Config::load();
+        // The user's shortcuts and drawing style; fragments are the built-in ones plus the
+        // user's, from their config directory.
+        app.config = load_config(crate::user_dir().as_deref());
         // Embedded objects' pictures are drawn as the canvas draws.
         crate::ole_server::set_picture_style(app.config.style.clone());
         app.reload_fragments();
@@ -2911,6 +2922,30 @@ mod tests {
         let config = Config::default();
         app.docs = vec![Document::new(&config, 1)];
         app
+    }
+
+    /// The shortcuts and drawing style saved in the user's directory win; without them, the
+    /// defaults (or a file in the folder the app was started from).
+    #[test]
+    fn the_shortcuts_come_from_the_user_directory_when_it_has_them() {
+        let dir = std::env::temp_dir().join(format!("odc-app-config-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let default_width = Config::default().style.bond_width;
+
+        // An empty user directory: the defaults (the tests start in the repository, which has
+        // no `chembuilder_config.json`).
+        std::fs::create_dir_all(&dir).unwrap();
+        assert_eq!(load_config(Some(&dir)).style.bond_width, default_width);
+        assert_eq!(load_config(None).style.bond_width, default_width);
+
+        let mut saved = Config::default();
+        saved.style.bond_width = default_width * 2.0;
+        saved.save_to(&dir).unwrap();
+        assert_eq!(
+            load_config(Some(&dir)).style.bond_width,
+            default_width * 2.0
+        );
+        std::fs::remove_dir_all(&dir).unwrap();
     }
 
     /// The update check is on unless the user turned it off, including for the state files of

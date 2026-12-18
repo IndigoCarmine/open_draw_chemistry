@@ -232,7 +232,7 @@ Capitals are typed with `Shift`. ● marks the keys that are also element keys (
 
 Pressing a kind key (wedge, bold, dashed, wavy) again puts the plain bond back.
 
-The key assignments can be changed with a `chembuilder_config.json` in the folder the app is started from. The tables above are the defaults.
+The key assignments can be changed with a `chembuilder_config.json` in the app's settings folder: `%APPDATA%\OpenDrawChemistry` on Windows, `~/Library/Application Support/OpenDrawChemistry` on macOS and `~/.config/open-draw-chemistry` on Linux. While that folder has none, one in the folder the app is started from is read, as before 1.0. The tables above are the defaults.
 
 ### 2.4 Select tool
 

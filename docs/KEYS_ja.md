@@ -232,7 +232,7 @@ Open DrawChemistry の全画面について、キーボード操作と、修飾�
 
 種類のキー（楔、太線、破線、波線）をもう一度押すと、普通の結合に戻ります。
 
-キーの割り当ては、アプリを起動したフォルダに `chembuilder_config.json` を置くと変えられます。上の表は既定の割り当てです。
+キーの割り当ては、アプリの設定フォルダに `chembuilder_config.json` を置くと変えられます。設定フォルダは、Windows では `%APPDATA%\OpenDrawChemistry`、macOS では `~/Library/Application Support/OpenDrawChemistry`、Linux では `~/.config/open-draw-chemistry` です。設定フォルダにない場合は、1.0 より前と同じく、アプリを起動したフォルダのものを読み込みます。上の表は既定の割り当てです。
 
 ### 2.4 選択ツール
 
