@@ -273,6 +273,7 @@ impl OpenDrawApp {
         // it instead, leaving the UI tiny on a display scaled to 150% or 200%.)
         app.ui_zoom = sanitized_ui_zoom(app.ui_zoom);
         cc.egui_ctx.set_zoom_factor(app.ui_zoom);
+        app.prepare_context(&cc.egui_ctx);
         app.apply_language(app.language.unwrap_or_else(Lang::system));
         // The user's shortcuts and drawing style; fragments are the built-in ones plus the
         // user's, from their config directory.
@@ -287,6 +288,13 @@ impl OpenDrawApp {
             app.new_document();
         }
         app
+    }
+
+    /// What the app needs of egui's own settings: the UI scale changes only by the app's keys
+    /// and menu items ([`ui_zoom_keys`]), not by egui's keyboard zoom, whose Ctrl+0 would reset
+    /// it each time a view is fitted.
+    fn prepare_context(&self, ctx: &egui::Context) {
+        ctx.options_mut(|o| o.zoom_with_keyboard = false);
     }
 
     /// Start this run's one update check, unless the user has turned it off. Only a normal start
@@ -1976,6 +1984,18 @@ fn after_bars(
     }
 }
 
+/// Before the central view: an Escape pressed while a popup had the keyboard (one was open as
+/// the frame began, `popup_was_open`) is the popup's, to close it, not the view's to clear its
+/// selection with. A popup the view draws itself (the canvas's or the 3D view's right-click
+/// menu) would only see the key after the view, so it is closed here; one drawn earlier (a
+/// menu, a list in a bar or a panel) has closed already.
+fn escape_for_popups(ctx: &egui::Context, popup_was_open: bool) {
+    if popup_was_open && ctx.input_mut(|i| i.consume_key(egui::Modifiers::NONE, egui::Key::Escape))
+    {
+        egui::Popup::close_all(ctx);
+    }
+}
+
 /// The analysis panel, labelled in Japanese like the rest of the window.
 /// The canvas of the active document, with a menu on right-click: ChemDraw's bond menu on a
 /// bond, 3D化 for the molecule clicked on (or the selected ones, or the whole drawing), and the
@@ -2323,6 +2343,7 @@ impl eframe::App for OpenDrawApp {
                     ui::tabs::tab_strip(ui, &self.docs, self.active, &mut commands)
                 });
         }
+        escape_for_popups(&ctx, popup_was_open);
         let title = self.active_doc().map(Document::title).unwrap_or_default();
         let render_state = frame.wgpu_render_state();
         if view.is_3d() {
@@ -5790,5 +5811,125 @@ mod tests {
         });
         assert_eq!(open_box(&app), Some("Typed THF"));
         assert!(!egui::Popup::is_any_open(&narrow.ctx));
+    }
+
+    /// The whole window, a frame at a time, as eframe runs it (without a GPU: the 3D and
+    /// assembly viewers show why they cannot draw).
+    struct Window {
+        h: ui::appearance::tests::Harness,
+        app: OpenDrawApp,
+        frame: eframe::Frame,
+    }
+
+    impl Window {
+        fn new(app: OpenDrawApp) -> Self {
+            let mut window = Self {
+                h: ui::appearance::tests::Harness::new(),
+                app,
+                frame: eframe::Frame::_new_kittest(),
+            };
+            window.app.prepare_context(&window.h.ctx);
+            window.frame(Vec::new());
+            window.frame(Vec::new());
+            window
+        }
+
+        fn frame(&mut self, events: Vec<egui::Event>) {
+            let (app, frame) = (&mut self.app, &mut self.frame);
+            self.h.frame(events, |ui| eframe::App::ui(app, ui, frame));
+        }
+
+        /// Press and release `key` with `modifiers`.
+        fn key(&mut self, key: egui::Key, modifiers: egui::Modifiers) {
+            let event = |pressed| egui::Event::Key {
+                key,
+                physical_key: None,
+                pressed,
+                repeat: false,
+                modifiers,
+            };
+            self.frame(vec![egui::Event::ModifiersChanged(modifiers), event(true)]);
+            self.frame(vec![
+                event(false),
+                egui::Event::ModifiersChanged(Default::default()),
+            ]);
+            self.frame(Vec::new());
+        }
+
+        /// Drag with the left button from `from` to `to`, `modifiers` held.
+        fn drag(&mut self, from: egui::Pos2, to: egui::Pos2, modifiers: egui::Modifiers) {
+            let button = |pos, pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers,
+            };
+            let held = egui::Event::ModifiersChanged(modifiers);
+            self.frame(vec![held.clone(), egui::Event::PointerMoved(from)]);
+            self.frame(vec![held.clone(), button(from, true)]);
+            for step in 1..=8 {
+                let at = from + (to - from) * (step as f32 / 8.0);
+                self.frame(vec![held.clone(), egui::Event::PointerMoved(at)]);
+            }
+            self.frame(vec![held, button(to, false)]);
+            self.frame(vec![egui::Event::ModifiersChanged(Default::default())]);
+            self.frame(Vec::new());
+        }
+
+        /// Click the right button at `at`.
+        fn right_click(&mut self, at: egui::Pos2) {
+            let button = |pressed| egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Secondary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            self.frame(vec![egui::Event::PointerMoved(at)]);
+            self.frame(vec![button(true)]);
+            self.frame(vec![button(false)]);
+            self.frame(Vec::new());
+        }
+    }
+
+    /// Escape clears the drawing's selection, as it does in the 3D and assembly views, however
+    /// it was selected and wherever the pointer is; the Escape that closes the canvas's menu
+    /// only closes the menu.
+    #[test]
+    fn escape_clears_the_drawing_s_selection() {
+        let mut app = app_with_one_untitled();
+        let [c1, c2, ..] = draw_two_molecules(&mut app);
+        let mut w = Window::new(app);
+        w.app.docs[0].editor.selected_atoms = [c1, c2].into();
+        w.key(egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(w.app.docs[0].editor.selected_atoms.is_empty());
+
+        // Selected on the canvas by a Ctrl+drag over everything, the pointer still on it.
+        for tool in [chembuider_rs::Tool::Select, chembuider_rs::Tool::Bond] {
+            w.app.docs[0].editor.set_tool(tool.clone());
+            let ctrl = egui::Modifiers::CTRL | egui::Modifiers::COMMAND;
+            w.drag(egui::pos2(150.0, 150.0), egui::pos2(1000.0, 850.0), ctrl);
+            assert!(!w.app.docs[0].editor.selected_atoms.is_empty(), "{tool:?}");
+            w.key(egui::Key::Escape, egui::Modifiers::NONE);
+            assert!(w.app.docs[0].editor.selected_atoms.is_empty(), "{tool:?}");
+        }
+
+        // With the canvas's menu open, Escape closes the menu and leaves the selection; the next
+        // one clears it.
+        w.app.docs[0].editor.selected_atoms = [c1, c2].into();
+        w.right_click(egui::pos2(900.0, 700.0));
+        assert!(
+            egui::Popup::is_any_open(&w.h.ctx),
+            "the canvas menu is open"
+        );
+        assert_eq!(
+            w.app.docs[0].editor.selected_atoms.len(),
+            2,
+            "kept by the right click"
+        );
+        w.key(egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(!egui::Popup::is_any_open(&w.h.ctx), "the menu closed");
+        assert_eq!(w.app.docs[0].editor.selected_atoms.len(), 2);
+        w.key(egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(w.app.docs[0].editor.selected_atoms.is_empty());
     }
 }
