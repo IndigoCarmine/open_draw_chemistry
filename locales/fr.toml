@@ -364,7 +364,7 @@ saved_without_generating_3d = ". Le modèle 3D en cours de génération n’est 
 saved_before_generating_3d = ". Le modèle 3D est enregistré tel qu’il était avant la génération en cours"
 saved_before_optimizing_3d = ". Le modèle 3D est enregistré tel qu’il était avant l’optimisation en cours"
 model3d_mismatch = "les atomes du modèle 3D ne correspondent pas à son molfile"
-model3d_bad_atom = "une contrainte ou l’atome fixe désigne un atome que le modèle 3D n’a pas"
+unread_model3d = { one = ". {n} contrainte, interaction dièdre, segment ou atome fixe du modèle 3D, écrit par une version plus récente de l’application, est inutilisable ici et a été laissé de côté : l’enregistrement ne le conservera pas", other = ". {n} contraintes, interactions dièdres, segments ou atomes fixes du modèle 3D, écrits par une version plus récente de l’application, sont inutilisables ici et ont été laissés de côté : l’enregistrement ne les conservera pas" }
 saved_without_running_conformers = ". La recherche de conformères en cours n’est pas dans le fichier : enregistrez à nouveau une fois qu’elle est terminée"
 saved_without_running_scan = ". Le balayage de paramètres en cours n’est pas dans le fichier : enregistrez à nouveau une fois qu’il est terminé"
 unread_conformers = ". Les résultats de la recherche de conformères du fichier sont illisibles et ont été laissés de côté ({detail})"

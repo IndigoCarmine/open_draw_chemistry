@@ -9,8 +9,12 @@
 //!   that default ([`lenient_unit_enum!`]): the force field, the solvent, a search's method,
 //!   the push's kind, the right panel's tabs (with the drawing and with the 3D model);
 //! - a list a later version may add kinds of element to keeps the elements this version can
-//!   read and leaves out the others ([`known_elements`]): the 3D model's restraints and
-//!   dihedral interactions, a conformer search's restraints.
+//!   read and leaves out the others ([`known_elements`], or [`Known`] to count them): the 3D
+//!   model's restraints and dihedral interactions, a conformer search's restraints, a model's
+//!   or a monomer's segments (see [`crate::three_d::Segments::from_json`]);
+//! - a value that only helps, which the file is worth opening without, reads as `None` when it
+//!   cannot be read ([`or_none`]): the 3D camera of a package's view, and what its 3D model was
+//!   generated from.
 //!
 //! What cannot be stood in for stays strict: a scan's parameters and what was scanned (a scan
 //! that cannot be read is left out of a package and said to be, see
@@ -22,8 +26,8 @@
 
 use std::fmt;
 
-use serde::Deserialize;
 use serde::de::{DeserializeOwned, Deserializer, EnumAccess, VariantAccess, Visitor};
+use serde::{Deserialize, Serialize, Serializer};
 
 /// Implement `Serialize` and `Deserialize` for the unit enum `$ty`, which derives both with
 /// `#[serde(remote = "Self")]` (so that the derived code is its inherent `serialize` and
@@ -123,11 +127,72 @@ where
     D: Deserializer<'de>,
     T: DeserializeOwned,
 {
-    let items = Vec::<serde_json::Value>::deserialize(deserializer)?;
-    Ok(items
-        .into_iter()
-        .filter_map(|item| serde_json::from_value(item).ok())
-        .collect())
+    Ok(Known::deserialize(deserializer)?.items)
+}
+
+/// A list in a JSON file read as [`known_elements`] reads one, counting the elements left out,
+/// for a reader that tells the user what it did not read. Written as the list it holds.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Known<T> {
+    pub items: Vec<T>,
+    /// How many elements could not be read.
+    pub left_out: usize,
+}
+
+impl<T> Default for Known<T> {
+    fn default() -> Self {
+        Self {
+            items: Vec::new(),
+            left_out: 0,
+        }
+    }
+}
+
+impl<T> From<Vec<T>> for Known<T> {
+    fn from(items: Vec<T>) -> Self {
+        Self { items, left_out: 0 }
+    }
+}
+
+impl<T: Serialize> Serialize for Known<T> {
+    fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        self.items.serialize(serializer)
+    }
+}
+
+impl<'de, T: DeserializeOwned> Deserialize<'de> for Known<T> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from_values(Vec::<serde_json::Value>::deserialize(
+            deserializer,
+        )?))
+    }
+}
+
+impl<T: DeserializeOwned> Known<T> {
+    /// The elements of `values` that read as `T`, in order, and how many did not.
+    pub fn from_values(values: Vec<serde_json::Value>) -> Self {
+        let total = values.len();
+        let items: Vec<T> = values
+            .into_iter()
+            .filter_map(|item| serde_json::from_value(item).ok())
+            .collect();
+        Self {
+            left_out: total - items.len(),
+            items,
+        }
+    }
+}
+
+/// For a field holding an `Option` in a JSON file (`#[serde(deserialize_with = …)]`): the
+/// value, or `None` when it is not one (a damaged file's, or a later version's of another
+/// shape). What is not JSON at all fails as it did.
+pub fn or_none<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
+where
+    D: Deserializer<'de>,
+    T: DeserializeOwned,
+{
+    let value = serde_json::Value::deserialize(deserializer)?;
+    Ok(serde_json::from_value(value).ok())
 }
 
 #[cfg(test)]
@@ -152,6 +217,13 @@ mod tests {
         maybe: Option<Colour>,
         #[serde(deserialize_with = "known_elements", default)]
         list: Vec<Shape>,
+    }
+
+    #[derive(Debug, PartialEq, Deserialize)]
+    struct Counting {
+        list: Known<Shape>,
+        #[serde(deserialize_with = "or_none", default)]
+        maybe: Option<Shape>,
     }
 
     #[derive(Debug, PartialEq, Deserialize)]
@@ -202,6 +274,29 @@ mod tests {
         assert!(
             serde_json::from_str::<Holder>(r#"{"colour": "Red", "maybe": null, "list": 3}"#)
                 .is_err()
+        );
+    }
+
+    /// [`Known`] reads as [`known_elements`] does, counting what it left out, and writes the
+    /// list; [`or_none`] reads what it cannot as `None`.
+    #[test]
+    fn a_counted_list_says_how_many_it_left_out_and_an_option_reads_as_none() {
+        let read: Counting = serde_json::from_str(
+            r#"{"list": [{"Dot": 1}, {"Square": [1, 2, 3]}, {"Line": [2, 3]}, "Gone"],
+                "maybe": {"Square": 4}}"#,
+        )
+        .unwrap();
+        assert_eq!(read.list.items, [Shape::Dot(1), Shape::Line([2, 3])]);
+        assert_eq!(read.list.left_out, 2);
+        assert_eq!(read.maybe, None);
+        let read: Counting = serde_json::from_str(r#"{"list": [], "maybe": {"Dot": 4}}"#).unwrap();
+        assert_eq!(
+            (read.list, read.maybe),
+            (Known::default(), Some(Shape::Dot(4)))
+        );
+        assert_eq!(
+            serde_json::to_string(&Known::from(vec![1, 2])).unwrap(),
+            "[1,2]"
         );
     }
 }

@@ -16,7 +16,7 @@
 use std::collections::BTreeMap;
 use std::ops::RangeInclusive;
 
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use super::geom::Graph;
 
@@ -216,8 +216,11 @@ pub fn clean_chain(chain: char) -> char {
 /// Every atom is in one segment or in none. A model without segments has an empty
 /// [`Segments::of_atom`] and [`Segments::list`] (the default), and every segment in the list
 /// has atoms: one left without any is let go.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+///
+/// Read leniently ([`Segments::from_json`]), wherever it is read (a package's 3D model, an
+/// `.odasm` monomer, an embedded model's look): a segment that cannot be read is left out, and
+/// segments that cannot be read at all are none, rather than failing what holds them.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
 pub struct Segments {
     /// The segment (by [`Segment::id`]) each atom of the model is in, by index; empty when
     /// there are no segments.
@@ -247,7 +250,44 @@ impl std::fmt::Display for SplitError {
     }
 }
 
+impl<'de> Deserialize<'de> for Segments {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        Ok(Self::from_json(serde_json::Value::deserialize(deserializer)?).0)
+    }
+}
+
 impl Segments {
+    /// The segments `value` holds, as [`Segments`] is written, and how many of its segments
+    /// were left out. A segment that cannot be read (a later version's, of a shape this one
+    /// does not know) is left out, the others kept: its atoms are then in no segment, once
+    /// [`Segments::normalized`]. Without an atom list that can be read, or not an object at
+    /// all, there are none (and every segment listed is left out). A field left out reads as
+    /// empty. Not normalized: whether they fit the model is for [`Segments::normalized`].
+    pub fn from_json(value: serde_json::Value) -> (Self, usize) {
+        let serde_json::Value::Object(mut fields) = value else {
+            return (Self::default(), 0);
+        };
+        let list = match fields.remove("list") {
+            Some(serde_json::Value::Array(values)) => {
+                crate::serde_compat::Known::<Segment>::from_values(values)
+            }
+            _ => crate::serde_compat::Known::default(),
+        };
+        let of_atom = fields
+            .remove("of_atom")
+            .map_or(Ok(Vec::new()), serde_json::from_value);
+        match of_atom {
+            Ok(of_atom) => (
+                Self {
+                    of_atom,
+                    list: list.items,
+                },
+                list.left_out,
+            ),
+            Err(_) => (Self::default(), list.items.len() + list.left_out),
+        }
+    }
+
     /// No segments, for as long as needed.
     pub fn none() -> &'static Segments {
         static NONE: Segments = Segments {

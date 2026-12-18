@@ -21,8 +21,11 @@ pub const EXTENSION: &str = "odasm";
 /// A monomer's segments and its link to the document's 3D model
 /// ([`super::Component::segments`], [`super::Component::from_document_model`]) need no version:
 /// they are written only when a monomer has them, an older app ignores them (fields it does
-/// not know are skipped), and a file without them reads as none. Their own enums (a segment's
-/// colour rule and style) are read leniently.
+/// not know are skipped), and a file without them reads as none. They are read leniently: a
+/// segment's colour rule or style it does not know as following the view, a segment it cannot
+/// read (of a later version's shape) left out, segments it cannot read at all as none (see
+/// [`crate::three_d::Segments::from_json`]), so a later version's segments never keep the file
+/// from opening.
 ///
 /// A design's enums are read strictly: a step, a pivot or a bend's orientation this version
 /// does not have cannot stand in for one it does without building another assembly. So a new
@@ -326,6 +329,60 @@ mod tests {
                 .collect::<Vec<_>>(),
             [false, true]
         );
+    }
+
+    /// A segment a later version writes in a shape this one cannot read (a chain of two
+    /// letters, a colour of four values, a colour rule carrying data) is left out, its atoms in
+    /// none, the monomer's other segments and the rest of the design kept; segments that cannot
+    /// be read at all are none. The file opens either way.
+    #[test]
+    fn a_segment_this_version_cannot_read_is_left_out() {
+        use crate::three_d::Segments;
+        let atoms: Vec<Atom3d> = (0..4)
+            .map(|i| Atom3d {
+                element: "C".into(),
+                pos: [f64::from(i), 0.0, 0.0],
+            })
+            .collect();
+        let (segments, first) = Segments::default().with_new(&[0, 1], 4).unwrap();
+        let (segments, second) = segments.with_new(&[2, 3], 4).unwrap();
+        let design = Design {
+            components: vec![Component {
+                name: "c".into(),
+                atoms,
+                segments: segments.clone(),
+                ..Default::default()
+            }],
+            steps: vec![Step::new_ring()],
+            ..Default::default()
+        };
+        let text = to_string(&design);
+        for later in [
+            serde_json::json!("AB"),
+            serde_json::json!({"Gradient": [1, 2]}),
+        ] {
+            let mut json: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let segment = &mut json["components"][0]["segments"]["list"][0];
+            assert_eq!(segment["id"], first);
+            if later.is_string() {
+                segment["chain"] = later;
+                segment["rgb"] = serde_json::json!([1, 2, 3, 4]);
+            } else {
+                segment["color"] = later;
+            }
+            let back = from_str(&json.to_string()).unwrap();
+            let read = &back.components[0].segments;
+            assert_eq!(read.list, [segments.segment(second).unwrap().clone()]);
+            assert_eq!(read.of_atom, [None, None, Some(second), Some(second)]);
+            assert_eq!(back.steps, design.steps);
+            assert_eq!(back.components[0].atoms, design.components[0].atoms);
+        }
+
+        let mut json: serde_json::Value = serde_json::from_str(&text).unwrap();
+        json["components"][0]["segments"] = serde_json::json!({"of_atom": "later", "list": []});
+        let back = from_str(&json.to_string()).unwrap();
+        assert!(back.components[0].segments.is_empty());
+        assert_eq!(back.components[0].atoms, design.components[0].atoms);
     }
 
     #[test]
