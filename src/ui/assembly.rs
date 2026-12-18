@@ -2387,8 +2387,9 @@ mod tests {
         let (colors, radii, styles) = (colors.unwrap(), radii.unwrap(), styles.unwrap());
         let (old_colors, old_radii) = (before.0.clone().unwrap(), before.1.clone().unwrap());
         assert!(visible.is_none());
-        for m in 0..built.molecule_count() {
-            let [ox, h1, h2] = [0, 1, 2].map(|k| built.molecule_start[m] + k);
+        let starts = built.molecule_start.iter().take(built.molecule_count());
+        for (m, &start) in starts.enumerate() {
+            let [ox, h1, h2] = [0, 1, 2].map(|k| start + k);
             assert_eq!(colors[ox], [220.0 / 255.0, 20.0 / 255.0, 20.0 / 255.0, 1.0]);
             assert_eq!(radii[ox], old_radii[ox] * 2.0);
             // Following the view: the molecule's colour, as without segments.
@@ -2411,8 +2412,7 @@ mod tests {
         let built = ring(component);
         let (_, _, visible, _) = draw(&mut view, &built, ColorMode::Molecule, 3);
         let visible = visible.unwrap();
-        for m in 0..built.molecule_count() {
-            let start = built.molecule_start[m];
+        for &start in built.molecule_start.iter().take(built.molecule_count()) {
             assert_eq!(visible[start..start + 3], [false, true, true]);
         }
         // And back to an assembly without: as before.
