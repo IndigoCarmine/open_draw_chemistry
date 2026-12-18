@@ -13,6 +13,22 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   autosave did not keep them. Now they do: the tab and the window title mark them, closing
   offers to save the document as a package (.odchem) — or only the drawing, when that has
   changes too — and autosave keeps them for crash recovery, restored with the document.
+- **The data the app keeps in a CDX/CDXML file is checked against a frozen outline.** It was
+  used only while a hash of how the structure editor reads the file still matched, so a later
+  version of the editor could have made every file saved before it open as changed in ChemDraw,
+  losing the app's own data (ids, fonts, transparency). Files now also hold an outline of the
+  drawing (atoms, bonds, arrows, texts, tables and brackets, positions to 1/1000) defined for
+  all of 1.x, which is checked first; 0.15 and 0.16 still read the files as before. A file
+  changed in ChemDraw only in its look (a colour, a line width, a font) keeps the app's data.
+- **Settings survive a later version's new kind of push.** The push's strength of each kind was
+  read as exactly three numbers, so a later version with a fourth kind would have reset every
+  setting when this version ran again. A kind this version does not know is now left out.
+- **A later 1.x file's 3D model opens short of what this version cannot use.** A restraint,
+  dihedral term or fixed atom this version cannot use (an atom past the model's, a periodicity
+  above 6) is left out with a note in the status bar, as one of an unknown kind already was,
+  instead of the file failing to open. A segment that cannot be read is left out alone, its
+  atoms in no segment, in a package, an `.odasm` monomer or an embedded 3D object; what the
+  model was generated from that cannot be read leaves the model as it is, not regenerated.
 
 ## 0.16.0
 
