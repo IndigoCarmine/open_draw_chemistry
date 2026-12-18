@@ -1299,19 +1299,22 @@ pub(crate) mod tests {
     ) -> (Vec<Command>, Vec<String>) {
         let mut out = Vec::new();
         let mut h = Harness::new();
-        let mut show = |ui: &mut egui::Ui| {
-            ui.menu_button("Format", |ui| {
-                items(ui, appearance, Some(selection), &mut out)
-            });
+        // In a block: `show` borrows `out`.
+        let labels = {
+            let mut show = |ui: &mut egui::Ui| {
+                ui.menu_button("Format", |ui| {
+                    items(ui, appearance, Some(selection), &mut out)
+                });
+            };
+            h.frame(Vec::new(), &mut show);
+            h.click("Format", &mut show);
+            h.hover(submenu, &mut show);
+            let labels = h.labels();
+            if let Some(label) = click {
+                h.click(label, &mut show);
+            }
+            labels
         };
-        h.frame(Vec::new(), &mut show);
-        h.click("Format", &mut show);
-        h.hover(submenu, &mut show);
-        let labels = h.labels();
-        if let Some(label) = click {
-            h.click(label, &mut show);
-        }
-        drop(show);
         (out, labels)
     }
 

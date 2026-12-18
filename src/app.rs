@@ -2730,32 +2730,34 @@ mod tests {
                 .collect::<Vec<_>>()
         };
 
-        // No model: a click on 編集 does nothing.
-        let mut show = |ui: &mut egui::Ui| {
-            app.right_panel(ui, &mut commands);
-        };
-        h.frame(Vec::new(), &mut show);
-        assert_eq!(current(&h).as_deref(), Some(model));
-        assert_eq!(enabled(&h), [display, model]);
-        h.click(edit, &mut show);
-        h.click(display, &mut show);
-        assert_eq!(current(&h).as_deref(), Some(display));
-        drop(show);
+        // No model: a click on 編集 does nothing. (In a block: `show` borrows `app`.)
+        {
+            let mut show = |ui: &mut egui::Ui| {
+                app.right_panel(ui, &mut commands);
+            };
+            h.frame(Vec::new(), &mut show);
+            assert_eq!(current(&h).as_deref(), Some(model));
+            assert_eq!(enabled(&h), [display, model]);
+            h.click(edit, &mut show);
+            h.click(display, &mut show);
+            assert_eq!(current(&h).as_deref(), Some(display));
+        }
         assert_eq!(app.view3d.tab, Tab3d::Display);
 
         // A model: every tab can be opened, and the default is 編集.
         let drawing = app.docs[0].editor.molecule.clone();
         app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
         app.view3d.tab = Tab3d::default();
-        let mut show = |ui: &mut egui::Ui| {
-            app.right_panel(ui, &mut commands);
-        };
-        h.frame(Vec::new(), &mut show);
-        assert_eq!(enabled(&h), [display, model, edit, push]);
-        assert_eq!(current(&h).as_deref(), Some(edit));
-        h.click(push, &mut show);
-        assert_eq!(current(&h).as_deref(), Some(push));
-        drop(show);
+        {
+            let mut show = |ui: &mut egui::Ui| {
+                app.right_panel(ui, &mut commands);
+            };
+            h.frame(Vec::new(), &mut show);
+            assert_eq!(enabled(&h), [display, model, edit, push]);
+            assert_eq!(current(&h).as_deref(), Some(edit));
+            h.click(push, &mut show);
+            assert_eq!(current(&h).as_deref(), Some(push));
+        }
         assert_eq!(app.view3d.tab, Tab3d::Push);
 
         // The O–H bond picked: its length shows above the tabs on any tab.
@@ -2807,27 +2809,29 @@ mod tests {
         let by_molecule = t!("three_d.segments.by_molecule");
         let from_selection = t!("three_d.segments.from_selection");
 
-        let mut show = |ui: &mut egui::Ui| {
-            app.right_panel(ui, &mut commands);
-        };
-        h.frame(Vec::new(), &mut show);
-        let labels = h.labels();
-        assert!(labels.iter().any(|l| l == header), "{labels:?}");
-        assert!(!labels.iter().any(|l| l == hint), "collapsed");
-        h.click(header, &mut show);
-        // Past the section's opening animation.
-        for _ in 0..30 {
+        // In blocks: `show` borrows `app` and `commands`.
+        {
+            let mut show = |ui: &mut egui::Ui| {
+                app.right_panel(ui, &mut commands);
+            };
             h.frame(Vec::new(), &mut show);
+            let labels = h.labels();
+            assert!(labels.iter().any(|l| l == header), "{labels:?}");
+            assert!(!labels.iter().any(|l| l == hint), "collapsed");
+            h.click(header, &mut show);
+            // Past the section's opening animation.
+            for _ in 0..30 {
+                h.frame(Vec::new(), &mut show);
+            }
+            assert!(h.labels().iter().any(|l| l == hint));
+            assert!(!h.enabled(from_selection), "nothing selected");
+            assert!(
+                h.labels()
+                    .iter()
+                    .all(|l| l != t!("three_d.segments.release_all"))
+            );
+            h.click(by_molecule, &mut show);
         }
-        assert!(h.labels().iter().any(|l| l == hint));
-        assert!(!h.enabled(from_selection), "nothing selected");
-        assert!(
-            h.labels()
-                .iter()
-                .all(|l| l != t!("three_d.segments.release_all"))
-        );
-        h.click(by_molecule, &mut show);
-        drop(show);
         assert_eq!(commands, [Command::Segments(Action::ByMolecule)]);
         let ctx = egui::Context::default();
         for command in std::mem::take(&mut commands) {
@@ -2838,20 +2842,21 @@ mod tests {
 
         // Its row: clicking it selects its atoms; the eye hides it (an undoable step).
         let row = format!("1 UNL A · {}", tn!("three_d.segments.atoms", 3));
-        let mut show = |ui: &mut egui::Ui| {
-            app.right_panel(ui, &mut commands);
-        };
-        h.frame(Vec::new(), &mut show);
-        assert!(
-            h.labels()
-                .iter()
-                .any(|l| l == &t!("three_d.segments.header_count", count = 1))
-        );
-        h.click(&row, &mut show);
-        h.click(t!("three_d.segments.hide"), &mut show);
-        h.click(t!("three_d.segments.open_row"), &mut show);
-        assert!(h.labels().iter().any(|l| l == t!("three_d.segments.chain")));
-        drop(show);
+        {
+            let mut show = |ui: &mut egui::Ui| {
+                app.right_panel(ui, &mut commands);
+            };
+            h.frame(Vec::new(), &mut show);
+            assert!(
+                h.labels()
+                    .iter()
+                    .any(|l| l == &t!("three_d.segments.header_count", count = 1))
+            );
+            h.click(&row, &mut show);
+            h.click(t!("three_d.segments.hide"), &mut show);
+            h.click(t!("three_d.segments.open_row"), &mut show);
+            assert!(h.labels().iter().any(|l| l == t!("three_d.segments.chain")));
+        }
         let edit = &app.docs[0].three_d.edit;
         assert_eq!(edit.selected, [0, 1, 2].into());
         assert!(!edit.segments.list[0].visible);
