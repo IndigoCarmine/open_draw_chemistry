@@ -57,6 +57,8 @@ pub enum PushKind {
 crate::serde_compat::lenient_unit_enum!(PushKind);
 
 impl PushKind {
+    /// Every kind, in the panel's order, which is also the order their strengths are saved in
+    /// (see [`crate::push::Settings`]): a kind added goes at the end.
     pub const ALL: [PushKind; 3] = [PushKind::Dryer, PushKind::Spin, PushKind::Floor];
 
     /// The largest strength of this kind of push.

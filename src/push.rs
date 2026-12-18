@@ -9,14 +9,18 @@
 //! user brings it from ([`Run::set_plate`]), wherever the camera is. The whole run is one
 //! undoable step.
 
+use std::fmt;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use serde::{Deserialize, Serialize};
+use serde::de::value::StrDeserializer;
+use serde::de::{IgnoredAny, MapAccess, SeqAccess, Visitor};
+use serde::{Deserialize, Deserializer, Serialize};
 
 use crate::assembly::place::ScreenBasis;
+use crate::serde_compat;
 use crate::three_d::edit::LiveStep;
 use crate::three_d::geom::{self, Vec3};
 use crate::three_d::push::{self as forces, Params, Plate, Pull, PushKind};
@@ -28,7 +32,9 @@ use crate::three_d::{self, Constraint, ForceField, Model3d, PeriodicTorsion, Sol
 #[serde(default)]
 pub struct Settings {
     pub kind: PushKind,
-    /// The strength of each kind, in [`PushKind::ALL`]'s order.
+    /// The strength of each kind, in [`PushKind::ALL`]'s order: saved so, as 0.15 and 0.16
+    /// saved it, and read however many kinds were saved ([`read_strengths`]).
+    #[serde(deserialize_with = "read_strengths")]
     pub strengths: [f64; 3],
     /// The Dryer's direction on the screen, in degrees anticlockwise from the right.
     pub angle: f64,
@@ -62,6 +68,69 @@ impl Settings {
     pub fn screen_direction(&self) -> [f64; 2] {
         let radians = self.angle.to_radians();
         [radians.cos(), radians.sin()]
+    }
+}
+
+/// The strengths as saved: one for each kind in [`PushKind::ALL`]'s order (as this version
+/// writes them), however many a later version wrote, or by kind (`{Dryer: 5.0, ..}`), which a
+/// later version may write instead. A kind this version does not know is left out, a kind
+/// missing takes its default strength: a kind a later version adds does not fail every
+/// setting. Neither a list nor a map fails as it did.
+///
+/// So a later version keeps the kinds that are here in this order, adding a kind after them,
+/// or saves the strengths by kind.
+fn read_strengths<'de, D: Deserializer<'de>>(deserializer: D) -> Result<[f64; 3], D::Error> {
+    // RON writes an array as a tuple, `(5.0, 2.0, 5.0)`, and a `Vec` as a list, `[..]`: only
+    // `deserialize_any` reads both (and a map).
+    deserializer.deserialize_any(Strengths)
+}
+
+struct Strengths;
+
+impl<'de> Visitor<'de> for Strengths {
+    type Value = [f64; 3];
+
+    fn expecting(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str("the strength of each kind of push")
+    }
+
+    fn visit_seq<A: SeqAccess<'de>>(self, mut seq: A) -> Result<Self::Value, A::Error> {
+        let mut strengths = Settings::default().strengths;
+        for strength in &mut strengths {
+            match seq.next_element()? {
+                Some(saved) => *strength = saved,
+                None => return Ok(strengths),
+            }
+        }
+        while seq.next_element::<IgnoredAny>()?.is_some() {}
+        Ok(strengths)
+    }
+
+    fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
+        let mut strengths = Settings::default().strengths;
+        while let Some(SavedKind(kind)) = map.next_key()? {
+            match kind {
+                Some(kind) => strengths[Settings::index(kind)] = map.next_value()?,
+                None => {
+                    map.next_value::<IgnoredAny>()?;
+                }
+            }
+        }
+        Ok(strengths)
+    }
+}
+
+/// A kind of push as a key of the strengths: `None` for one this version does not know, which
+/// [`PushKind`]'s own reading would take for the default kind.
+struct SavedKind(Option<PushKind>);
+
+impl<'de> Deserialize<'de> for SavedKind {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let name = serde_compat::unit_name(deserializer)?;
+        // The derived reading (`#[serde(remote = "Self")]`), which fails on a name it does not
+        // know.
+        let kind = PushKind::deserialize(StrDeserializer::<serde::de::value::Error>::new(&name));
+        Ok(SavedKind(kind.ok()))
     }
 }
 

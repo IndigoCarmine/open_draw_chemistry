@@ -2627,6 +2627,55 @@ mod tests {
         assert_eq!(back.view3d.push.kind, PushKind::Spin);
     }
 
+    /// The push's strengths read however many kinds were saved: as 0.16 saved them (and this
+    /// version does), with a kind a later version added after them, as a list, with fewer, or
+    /// by kind with one this version does not know. The other settings load as saved.
+    #[test]
+    fn the_push_strengths_of_any_version_load_with_the_other_settings() {
+        use crate::three_d::push::PushKind;
+        let defaults = crate::push::Settings::default().strengths;
+        for (strengths, expected) in [
+            ("(6.0, 3.0, 7.0)", [6.0, 3.0, 7.0]),
+            ("(6.0, 3.0, 7.0, 4.0)", [6.0, 3.0, 7.0]),
+            ("[6.0, 3.0, 7.0, 4.0, 1.0]", [6.0, 3.0, 7.0]),
+            ("(6.0,)", [6.0, defaults[1], defaults[2]]),
+            (
+                "{Floor: 7.0, Magnet: 4.0, Dryer: 6.0}",
+                [6.0, defaults[1], 7.0],
+            ),
+        ] {
+            let storage = SavedState(format!(
+                "(recent: [\"a.cdxml\"], show_properties: false, \
+                 view3d: (numbers: true, push: (kind: Spin, strengths: {strengths}, angle: 30.0)), \
+                 check_updates: false)"
+            ));
+            let app: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY)
+                .unwrap_or_else(|| panic!("{strengths}: the saved state did not load"));
+            let push = app.view3d.push;
+            assert_eq!(push.strengths, expected, "{strengths}");
+            assert_eq!(
+                (push.kind, push.angle),
+                (PushKind::Spin, 30.0),
+                "{strengths}"
+            );
+            assert!(app.view3d.numbers && !app.show_properties && !app.check_updates);
+            assert_eq!(app.recent, [PathBuf::from("a.cdxml")], "{strengths}");
+        }
+
+        // Written as 0.16 wrote them, one for each kind in order, and read back.
+        let mut storage = SavedState(String::new());
+        let mut app = OpenDrawApp::default();
+        app.view3d.push.strengths = [6.0, 3.0, 7.0];
+        eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+        assert!(
+            storage.0.contains("strengths:(6.0,3.0,7.0)"),
+            "{}",
+            storage.0
+        );
+        let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+        assert_eq!(back.view3d.push.strengths, [6.0, 3.0, 7.0]);
+    }
+
     /// The 3D panel's tab is remembered with the settings; one a later version added, or none
     /// saved (an earlier version's settings), reads as the default, 編集, the rest as saved.
     #[test]

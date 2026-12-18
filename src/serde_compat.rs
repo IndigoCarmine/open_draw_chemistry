@@ -10,7 +10,9 @@
 //!   the push's kind, the right panel's tabs (with the drawing and with the 3D model);
 //! - a list a later version may add kinds of element to keeps the elements this version can
 //!   read and leaves out the others ([`known_elements`]): the 3D model's restraints and
-//!   dihedral interactions, a conformer search's restraints.
+//!   dihedral interactions, a conformer search's restraints;
+//! - the push's strength of each kind reads however many kinds were saved, leaving out the
+//!   kinds this version does not know (see [`crate::push::Settings`]).
 //!
 //! What cannot be stood in for stays strict: a scan's parameters and what was scanned (a scan
 //! that cannot be read is left out of a package and said to be, see
@@ -67,8 +69,14 @@ where
     D: Deserializer<'de>,
     T: Default,
 {
-    let name = deserializer.deserialize_enum("", &[], VariantName)?;
-    Ok(parse(&name).unwrap_or_default())
+    Ok(parse(&unit_name(deserializer)?).unwrap_or_default())
+}
+
+/// The name of the unit variant `deserializer` holds, whatever it is: for where a variant this
+/// version does not know is to be told apart from the default rather than read as it (a key
+/// of the push's strengths, see [`crate::push::Settings`]).
+pub fn unit_name<'de, D: Deserializer<'de>>(deserializer: D) -> Result<String, D::Error> {
+    deserializer.deserialize_enum("", &[], VariantName)
 }
 
 /// The name of a unit variant, whatever it is.
