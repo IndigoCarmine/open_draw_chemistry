@@ -8,6 +8,14 @@
 cancel = "Cancelar"
 coming_soon = "Próximamente"
 
+[fatal]
+# The message box shown when the app cannot open its window. {app} is the app's name.
+startup = "{app} no se pudo iniciar."
+# Added when no graphics device could be used. Keep the API names as they are.
+graphics = "No se encontró ningún dispositivo gráfico utilizable. La aplicación dibuja con Direct3D 12, Vulkan u OpenGL: actualiza el controlador gráfico y vuelve a iniciar la aplicación."
+# {error} is the technical reason (in English).
+details = "Detalles: {error}"
+
 [language]
 menu = "Idioma (Language)"
 tooltip = "Idioma (Language)"
@@ -97,6 +105,52 @@ title = "Acerca de"
 version = "Versión {version}"
 license = "Licencia: {license}"
 third_party = "Licencias de terceros"
+
+[update]
+# In the status bar, as the browser opens. {error} says what went wrong.
+failed = "No se pudo instalar la actualización automáticamente ({error}). Abriendo la página de la versión."
+# Title of the message box when an update stopped half way and could not be undone.
+stranded_title = "Actualización sin terminar"
+
+[update.prompt]
+# The dialog at startup when there is a newer version.
+title = "Actualización disponible"
+# {version} is the new version, {current} the one running.
+message = "Open DrawChemistry {version} está disponible. Tu versión es la {current}."
+# A link to the release's page on GitHub.
+release_notes = "Notas de la versión"
+# The question when Yes installs the update.
+install = "¿Descargarla e instalarla ahora? La aplicación se reiniciará al terminar."
+# The question when this copy cannot update itself.
+open_page = "Esta copia no puede actualizarse sola. ¿Abrir la página de la versión en el navegador?"
+yes = "Sí"
+no = "No"
+
+[update.download]
+# The small window showing the download's progress.
+title = "Descargando actualización"
+message = "Descargando Open DrawChemistry {version}"
+
+[update.ready]
+# Shown when the download finished during a parameter scan or 3D job, which quitting would end,
+# or when the user cancelled the quit that would have installed the update.
+title = "Actualización lista"
+message = "La actualización se ha descargado y verificado. Reinicia la aplicación para instalarla."
+restart = "Reiniciar ahora"
+
+[update.error]
+# {url} is a web address that is not GitHub's.
+refused = "se rechazó la descarga desde {url}"
+network = "error de red: {error}"
+# {status} is an HTTP status such as 404.
+status = "el servidor respondió {status}"
+size = "la descarga no tiene el tamaño esperado"
+malformed = "no se pudo leer la respuesta de GitHub: {error}"
+signature = "la firma no es válida"
+cancelled = "se canceló"
+install = "no se pudo instalar: {error}"
+# {paths} lists the places the two versions of the app were left in.
+stranded = "la instalación no se pudo terminar ni deshacer; se conservan ambas versiones en {paths}: mueve la que quieras de vuelta al lugar de la aplicación"
 
 [ole.embed]
 load_failed = "No se pudo leer el objeto incrustado: {error}"
@@ -191,6 +245,8 @@ manage_fragments = "Gestionar fragmentos"
 [menu.help]
 title = "Ayuda"
 about = "Acerca de"
+# A checkbox: whether the app looks for a newer version each time it starts.
+check_updates = "Buscar actualizaciones al iniciar"
 
 [toolbar]
 new = "Nuevo"
@@ -631,7 +687,19 @@ busy_optimizing = "No se puede editar durante la optimización"
 hbond_hint = "Haz clic en un enlace de hidrógeno para seleccionar D, H y A (muestra el ángulo)"
 undo_tip = "Deshacer: {label} (Ctrl+Z)"
 redo_tip = "Rehacer: {label} (Ctrl+Y)"
-pick_hint = "Haz clic en átomos para seleccionarlos (hasta 4) · clic en un enlace para seleccionar sus dos extremos · clic derecho en un átomo para fijarlo"
+pick_hint = "Haz clic en átomos para seleccionarlos (hasta 4) · clic en un enlace para seleccionar sus dos extremos · clic derecho en un átomo para fijarlo · Ctrl+clic o Ctrl+arrastrar para seleccionar átomos que eliminar"
+# Shown when the 3D model has several molecules (not bonded to each other).
+move_hint = "Mayús+arrastrar una molécula para moverla · Alt+arrastrar para girarla"
+# Shown when a drag tries to move the molecule that holds the fixed atom.
+molecule_fixed = "La molécula que contiene el átomo fijo se queda donde está; haz clic derecho en el átomo para liberarlo"
+# Label of the row for deleting atoms: {n} atoms would be deleted.
+marked = { one = "{n} átomo para eliminar", other = "{n} átomos para eliminar" }
+# Small button: extend the atoms to delete to the whole molecules they belong to.
+select_molecule = "Molécula completa"
+select_molecule_tip = "Selecciona todos los átomos de las moléculas a las que pertenecen estos átomos"
+# Small button: delete the atoms selected in the 3D model.
+delete = "Eliminar"
+delete_tip = "Elimina estos átomos y los hidrógenos unidos a ellos; cada enlace que se corta recibe un hidrógeno (Supr)"
 selection = "Selección"
 clear = "Borrar"
 anchor_tip = "Las ediciones mueven el lado que no contiene este átomo"
@@ -681,6 +749,14 @@ torsion_term_status = "φ actual {now}° · E {energy} kcal/mol"
 no_clashes = "Sin choques entre átomos"
 clashes = { one = "{n} choque entre átomos (más cercano {a}···{b} {distance} Å): la optimización de la estructura puede resolverlo", other = "{n} choques entre átomos (más cercano {a}···{b} {distance} Å): la optimización de la estructura puede resolverlos" }
 force_field = "Campo de fuerza"
+# The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
+solvent = "Disolvente"
+solvent_tip = "Apantalla las cargas con la constante dieléctrica ε del disolvente (solo MMFF): el apantallamiento de un medio continuo, sin términos de cavidad ni de energía de solvatación"
+# Check box: the dielectric grows with the distance between the charges (ε·r).
+distance_dependent = "Dependiente de la distancia (ε·r)"
+distance_dependent_tip = "Usa una constante dieléctrica dependiente de la distancia ε·r en lugar de una ε constante, de modo que las cargas alejadas se apantallan más"
+# Shown on the greyed-out solvent controls while UFF is chosen.
+solvent_uff_hint = "UFF no tiene término electrostático, así que el disolvente no tiene efecto; elige MMFF94 o MMFF94s"
 regenerate = "Regenerar desde 2D"
 regenerate_tip = "Reconstruye el modelo 3D a partir de la estructura 2D"
 optimize = "Optimizar estructura"
@@ -731,6 +807,23 @@ sketch_stipple = "Puntillismo (estilógrafo)"
 sketch_crosshatch = "Tinta en trama cruzada"
 sketch_marker = "Rotulador"
 
+[three_d.solvent]
+vacuum = "Vacío"
+hexane = "Hexano"
+toluene = "Tolueno"
+diethyl_ether = "Éter dietílico"
+chloroform = "Cloroformo"
+ethyl_acetate = "Acetato de etilo"
+thf = "THF"
+dichloromethane = "Diclorometano"
+acetone = "Acetona"
+ethanol = "Etanol"
+methanol = "Metanol"
+acetonitrile = "Acetonitrilo"
+dmf = "DMF"
+dmso = "DMSO"
+water = "Agua"
+
 [three_d.edit]
 constraint_fix = "Fijo"
 constraint_distance = "Distancia"
@@ -741,12 +834,21 @@ undo_distance = "Cambiar distancia"
 undo_bond_angle = "Cambiar ángulo de enlace"
 undo_dihedral = "Cambiar ángulo diedro"
 undo_rotate = "Girar enlace"
+undo_delete = "Eliminar átomos"
+undo_move_molecule = "Mover molécula"
 value_set = "Valor aplicado"
 rotated = "Girado {degrees}°"
 distance_fixed = "Girar enlaces no cambia esta distancia"
 distance_already = "Ya es {distance} Å"
 distance_unreachable = "No se pudo alcanzar: {achieved} Å (alcanzable girando enlaces: {near}–{far} Å)"
 distance_set = "Fijada en {distance} Å"
+# Status after dragging one molecule of the 3D model to another place.
+molecule_moved = "Molécula movida"
+# Status after deleting atoms from the 3D model.
+deleted = { one = "{n} átomo eliminado", other = "{n} átomos eliminados" }
+# {text} is the previous status message; {n} hydrogens were added.
+capped = { one = "{text}; se añadió {n} hidrógeno donde se cortó un enlace", other = "{text}; se añadieron {n} hidrógenos donde se cortaron enlaces" }
+delete_all = "Un modelo no puede quedarse sin átomos"
 clash_note = { one = "{text} ({n} choque entre átomos: {a}···{b} {distance} Å)", other = "{text} ({n} choques entre átomos: {a}···{b} {distance} Å)" }
 
 [three_d.interactions]
@@ -1168,6 +1270,7 @@ slice_at_minimum = "Cortes en el mínimo"
 slice_at_minimum_tip = "Llevar todos los cortes a los valores del punto más bajo"
 projected = "Mínimo sobre {axes}"
 force_field = "Campo de fuerza"
+solvent = "Disolvente"
 summary = "Puntos: {total} · átomos: {atoms} · energía de punto único en cada punto, sin optimización ({unit})"
 crystal_note = "Los cristales se calculan sin condiciones periódicas de contorno (los campos de fuerza no admiten sistemas periódicos, así que es la energía de la supercelda finita construida)"
 same_axes = "Dos ejes son el mismo parámetro"
@@ -1326,6 +1429,18 @@ shadow_opacity = "Opacidad"
 shadow_offset_x = "Desplazamiento X"
 shadow_offset_y = "Desplazamiento Y"
 shadow_blur = "Desenfoque"
+# Submenu: ready-made looks (line style, width, colours, label font) for slides and graphical abstracts.
+design = "Diseño"
+# What a design applies to, shown at the top of the design submenu.
+design_scope_all = "Para todas las estructuras (no hay nada seleccionado)"
+design_scope_selection = "Para las estructuras de la selección"
+design_hint = "Ajusta a la vez las líneas, los colores y la fuente de las etiquetas; los átomos que se dibujen después conservan el aspecto predeterminado"
+# Submenu of Design: how the lines are drawn, alone.
+line_style = "Estilo de línea"
+line_style_hint = "Cómo se dibujan las líneas; sus colores y grosores se mantienen"
+# Submenu of Design: the colours, alone.
+color_style = "Colores"
+color_style_hint = "Los colores de las líneas y las etiquetas; la forma de dibujar las líneas se mantiene"
 shadow_length_tip = "En unidades de dibujo: un enlace mide 1,5"
 eyedropper = "Cuentagotas"
 eyedropper_tip = "Tomar un color del dibujo"
@@ -1366,6 +1481,11 @@ no_texts = "Seleccione etiquetas de átomos o textos para cambiar su color"
 shadow_set = "Sombra aplicada"
 shadow_removed = "Sombra quitada"
 shadow_unchanged = "La sombra no ha cambiado"
+design_applied = "Diseño aplicado"
+design_unchanged = "Las estructuras ya tienen este diseño"
+line_style_applied = "Estilo de línea aplicado"
+color_style_applied = "Colores aplicados"
+style_unchanged = "Las estructuras ya tienen este estilo"
 
 [conformer.method]
 etkdg = "Incrustación ETKDG"
@@ -1385,6 +1505,7 @@ rmsd_tip = "Los confórmeros cuyos átomos pesados se superponen dentro de este 
 energy_window = "Ventana de energía"
 energy_window_tip = "Conserva solo los confórmeros como mucho a esta distancia del más bajo (0: todos)"
 force_field = "Campo de fuerza"
+solvent = "Disolvente"
 seed = "Semilla aleatoria"
 seed_tip = "La misma semilla da la misma búsqueda"
 no_model = "Genera primero un modelo 3D"
@@ -1448,3 +1569,50 @@ running = "Espere a que termine el modelo 3D"
 not_from_drawing = "El modelo 3D no se generó a partir de este dibujo (o se le eliminaron átomos): genérelo primero a partir del dibujo"
 stale = "El dibujo ha cambiado desde que se generó el modelo 3D: vuelva a generarlo primero"
 done = "La conformación 3D ({atoms} átomos) se añadió junto a la original como una estructura nueva; siga girándola con la herramienta Rotación 3D"
+
+# The Design tab of the right panel: every setting of a design, for the structures the
+# selection touches.
+[design_panel]
+title = "Diseño"
+presets = "Preajustes"
+presets_hint = "Empieza con un preajuste y luego ajústalo abajo"
+# Shown when there is no structure to set (an empty drawing, or only texts or arrows selected).
+nothing = "Dibuja una estructura o selecciona átomos o enlaces de una"
+line = "Líneas"
+colors = "Colores"
+shadow = "Sombra y resplandor"
+labels = "Etiquetas"
+# Above the values the line style {style} is tuned by.
+tuning = "Ajuste de {style}"
+# The random variation shown, counted from 1.
+variation = "Variante {n}"
+reroll = "Otra"
+reroll_tip = "Vuelve a dibujar el mismo estilo con otros valores aleatorios"
+reset = "Restablecer valores"
+ink = "Color de línea"
+# The color of the labels of the element {element} (N, O, …).
+label_color = "Etiquetas de {element}"
+gradient = "Degradado"
+gradient_hint = "Colorea las líneas y las etiquetas de izquierda a derecha"
+gradient_from = "Izquierda"
+gradient_to = "Derecha"
+gradient_apply = "Aplicar degradado"
+underlay = "Banda de rotulador"
+underlay_on = "Dibujar una banda bajo las líneas"
+bold = "Negrita"
+font = "Fuente"
+font_default = "Fuente del documento"
+
+[design_panel.param]
+wobble = "Temblor"
+roughness = "Rugosidad"
+grain = "Tamaño del grano"
+density = "Densidad"
+dryness = "Sequedad"
+taper = "Afinado"
+nib_angle = "Ángulo de la plumilla"
+contrast = "Contraste de grosor"
+
+[design_panel.status]
+changed = "Diseño cambiado"
+unchanged = "El diseño no ha cambiado"

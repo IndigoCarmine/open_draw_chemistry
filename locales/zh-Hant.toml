@@ -12,6 +12,14 @@
 cancel = "取消"
 coming_soon = "即將推出"
 
+[fatal]
+# The message box shown when the app cannot open its window. {app} is the app's name.
+startup = "{app} 無法啟動。"
+# Added when no graphics device could be used. Keep the API names as they are.
+graphics = "找不到可用的圖形裝置。本應用程式使用 Direct3D 12、Vulkan 或 OpenGL 繪圖：請更新顯示卡驅動程式，然後重新啟動應用程式。"
+# {error} is the technical reason (in English).
+details = "詳細資訊：{error}"
+
 [language]
 # Keep the English word so the menu can be found by anyone.
 menu = "語言 (Language)"
@@ -104,6 +112,52 @@ title = "關於"
 version = "版本 {version}"
 license = "授權條款：{license}"
 third_party = "第三方授權條款"
+
+[update]
+# In the status bar, as the browser opens. {error} says what went wrong.
+failed = "無法自動安裝更新（{error}）。正在開啟發行頁面。"
+# Title of the message box when an update stopped half way and could not be undone.
+stranded_title = "更新未完成"
+
+[update.prompt]
+# The dialog at startup when there is a newer version.
+title = "有可用的更新"
+# {version} is the new version, {current} the one running.
+message = "Open DrawChemistry {version} 已發布。目前版本為 {current}。"
+# A link to the release's page on GitHub.
+release_notes = "發行說明"
+# The question when Yes installs the update.
+install = "要立即下載並安裝嗎？完成後應用程式會重新啟動。"
+# The question when this copy cannot update itself.
+open_page = "此安裝形式的應用程式無法自行更新。要在瀏覽器中開啟發行頁面嗎？"
+yes = "是"
+no = "否"
+
+[update.download]
+# The small window showing the download's progress.
+title = "正在下載更新"
+message = "正在下載 Open DrawChemistry {version}"
+
+[update.ready]
+# Shown when the download finished during a parameter scan or 3D job, which quitting would end,
+# or when the user cancelled the quit that would have installed the update.
+title = "更新已就緒"
+message = "更新已下載並通過驗證。重新啟動應用程式即可安裝。"
+restart = "立即重新啟動"
+
+[update.error]
+# {url} is a web address that is not GitHub's.
+refused = "已拒絕從 {url} 下載"
+network = "網路錯誤：{error}"
+# {status} is an HTTP status such as 404.
+status = "伺服器回應 {status}"
+size = "下載的檔案大小與預期不符"
+malformed = "無法讀取 GitHub 的回應：{error}"
+signature = "簽章無效"
+cancelled = "已取消"
+install = "無法安裝：{error}"
+# {paths} lists the places the two versions of the app were left in.
+stranded = "安裝既無法完成也無法還原；兩個版本都保留在 {paths}：請將要使用的版本移回應用程式原本的位置"
 
 [ole.embed]
 load_failed = "無法讀取內嵌物件：{error}"
@@ -199,6 +253,8 @@ manage_fragments = "管理片段"
 [menu.help]
 title = "說明"
 about = "關於"
+# A checkbox: whether the app looks for a newer version each time it starts.
+check_updates = "啟動時檢查更新"
 
 [toolbar]
 new = "新增"
@@ -648,7 +704,19 @@ busy_optimizing = "最佳化期間無法編輯"
 hbond_hint = "按一下氫鍵可選取 D、H、A（顯示角度）"
 undo_tip = "復原：{label}（Ctrl+Z）"
 redo_tip = "取消復原：{label}（Ctrl+Y）"
-pick_hint = "按一下原子以選取（最多 4 個）· 按一下鍵選取兩端 · 在原子上按右鍵可固定"
+pick_hint = "按一下原子以選取（最多 4 個）· 按一下鍵選取兩端 · 在原子上按右鍵可固定 · Ctrl+按一下或 Ctrl+拖曳以選取要刪除的原子"
+# Shown when the 3D model has several molecules (not bonded to each other).
+move_hint = "Shift+拖曳分子可移動 · Alt+拖曳可旋轉"
+# Shown when a drag tries to move the molecule that holds the fixed atom.
+molecule_fixed = "含有固定原子的分子會保持不動；在該原子上按右鍵可解除固定"
+# Label of the row for deleting atoms: {n} atoms would be deleted.
+marked = "待刪除：{n} 個原子"
+# Small button: extend the atoms to delete to the whole molecules they belong to.
+select_molecule = "整個分子"
+select_molecule_tip = "選取這些原子所屬分子的所有原子"
+# Small button: delete the atoms selected in the 3D model.
+delete = "刪除"
+delete_tip = "刪除這些原子及其上的氫；被切斷的鍵會補上氫（Delete）"
 selection = "選取"
 clear = "清除"
 anchor_tip = "編輯時移動不含此原子的一側"
@@ -698,6 +766,14 @@ torsion_term_status = "目前 φ {now}° · E {energy} kcal/mol"
 no_clashes = "沒有原子碰撞"
 clashes = "{n} 處原子碰撞（最近 {a}···{b} {distance} Å）— 結構最佳化可以消除"
 force_field = "力場"
+# The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
+solvent = "溶劑"
+solvent_tip = "以溶劑的介電常數 ε 屏蔽電荷（僅限 MMFF）：僅為連續介質的屏蔽，不含空穴項與溶劑化能項"
+# Check box: the dielectric grows with the distance between the charges (ε·r).
+distance_dependent = "距離相依（ε·r）"
+distance_dependent_tip = "以距離相依的介電常數 ε·r 取代固定的 ε，使相距越遠的電荷屏蔽越強"
+# Shown on the greyed-out solvent controls while UFF is chosen.
+solvent_uff_hint = "UFF 沒有靜電項，因此溶劑沒有作用；請選擇 MMFF94 或 MMFF94s"
 regenerate = "從 2D 重新產生"
 regenerate_tip = "從 2D 結構重新建立 3D 模型"
 optimize = "結構最佳化"
@@ -748,6 +824,23 @@ sketch_stipple = "點描（針筆）"
 sketch_crosshatch = "交叉排線（墨水）"
 sketch_marker = "麥克筆"
 
+[three_d.solvent]
+vacuum = "真空"
+hexane = "己烷"
+toluene = "甲苯"
+diethyl_ether = "乙醚"
+chloroform = "氯仿"
+ethyl_acetate = "乙酸乙酯"
+thf = "THF"
+dichloromethane = "二氯甲烷"
+acetone = "丙酮"
+ethanol = "乙醇"
+methanol = "甲醇"
+acetonitrile = "乙腈"
+dmf = "DMF"
+dmso = "DMSO"
+water = "水"
+
 [three_d.edit]
 constraint_fix = "固定"
 constraint_distance = "距離"
@@ -758,12 +851,21 @@ undo_distance = "變更距離"
 undo_bond_angle = "變更鍵角"
 undo_dihedral = "變更雙面角"
 undo_rotate = "旋轉鍵"
+undo_delete = "刪除原子"
+undo_move_molecule = "移動分子"
 value_set = "已設定"
 rotated = "已旋轉 {degrees}°"
 distance_fixed = "旋轉鍵不會改變此距離"
 distance_already = "已是 {distance} Å"
 distance_unreachable = "無法達到：{achieved} Å（旋轉鍵可達範圍：{near}–{far} Å）"
 distance_set = "已設為 {distance} Å"
+# Status after dragging one molecule of the 3D model to another place.
+molecule_moved = "已移動分子"
+# Status after deleting atoms from the 3D model.
+deleted = "已刪除 {n} 個原子"
+# {text} is the previous status message; {n} hydrogens were added.
+capped = "{text}（在切斷的鍵上補了 {n} 個氫）"
+delete_all = "無法刪除模型中的所有原子"
 clash_note = "{text}（{n} 處原子碰撞：{a}···{b} {distance} Å）"
 
 [three_d.interactions]
@@ -1189,6 +1291,7 @@ slice_at_minimum = "切片移至最低點"
 slice_at_minimum_tip = "將所有切片移到最低點的取值"
 projected = "對 {axes} 取最小"
 force_field = "力場"
+solvent = "溶劑"
 summary = "計算點：{total} · 原子：{atoms} · 各點計算單點能量，不最佳化（{unit}）"
 crystal_note = "晶體在無週期性邊界條件下計算（力場不支援週期系統，因此是所建構的有限超晶胞的能量）"
 same_axes = "有兩個軸是同一參數"
@@ -1348,6 +1451,18 @@ shadow_opacity = "不透明度"
 shadow_offset_x = "偏移 X"
 shadow_offset_y = "偏移 Y"
 shadow_blur = "模糊"
+# Submenu: ready-made looks (line style, width, colours, label font) for slides and graphical abstracts.
+design = "設計"
+# What a design applies to, shown at the top of the design submenu.
+design_scope_all = "所有結構（未選取任何內容）"
+design_scope_selection = "所選內容中的結構"
+design_hint = "一次設定線條、顏色與標籤字型（之後繪製的原子仍為預設樣式）"
+# Submenu of Design: how the lines are drawn, alone.
+line_style = "線條樣式"
+line_style_hint = "僅變更線條的畫法（顏色和粗細保持不變）"
+# Submenu of Design: the colours, alone.
+color_style = "配色"
+color_style_hint = "僅變更線條與標籤的顏色（線條畫法保持不變）"
 shadow_length_tip = "繪圖單位：一根鍵為 1.5"
 eyedropper = "滴管"
 eyedropper_tip = "從圖中擷取顏色"
@@ -1388,6 +1503,11 @@ no_texts = "請選取要變更顏色的原子標籤或文字"
 shadow_set = "已設定陰影"
 shadow_removed = "已移除陰影"
 shadow_unchanged = "陰影未變更"
+design_applied = "已套用設計"
+design_unchanged = "這些結構已是此設計"
+line_style_applied = "已套用線條樣式"
+color_style_applied = "已套用配色"
+style_unchanged = "這些結構已是此樣式"
 
 [conformer.method]
 etkdg = "ETKDG 嵌入"
@@ -1407,6 +1527,7 @@ rmsd_tip = "重原子疊合 RMSD 在此值以內的構形視為同一個"
 energy_window = "能量視窗"
 energy_window_tip = "只保留比最低能量高不超過此值的構形（0：全部保留）"
 force_field = "力場"
+solvent = "溶劑"
 seed = "隨機種子"
 seed_tip = "相同的種子會得到相同的搜尋結果"
 no_model = "請先產生 3D 模型"
@@ -1470,3 +1591,50 @@ running = "請等待 3D 模型計算完成"
 not_from_drawing = "此 3D 模型不是由此結構圖產生的（或已刪除原子）：請先由結構圖產生"
 stale = "產生 3D 模型後結構圖已變更：請先重新產生"
 done = "已將 3D 構象（{atoms} 個原子）作為新結構加入原結構旁邊；可用 3D 旋轉工具繼續旋轉"
+
+# The Design tab of the right panel: every setting of a design, for the structures the
+# selection touches.
+[design_panel]
+title = "設計"
+presets = "預設集"
+presets_hint = "先選擇預設集，再於下方微調"
+# Shown when there is no structure to set (an empty drawing, or only texts or arrows selected).
+nothing = "請繪製結構，或選取某個結構的原子或鍵"
+line = "線條"
+colors = "顏色"
+shadow = "陰影與光暈"
+labels = "標籤"
+# Above the values the line style {style} is tuned by.
+tuning = "{style} 調整"
+# The random variation shown, counted from 1.
+variation = "變體 {n}"
+reroll = "換一個變體"
+reroll_tip = "以其他亂數重新繪製相同樣式"
+reset = "重設數值"
+ink = "線條顏色"
+# The color of the labels of the element {element} (N, O, …).
+label_color = "{element} 標籤顏色"
+gradient = "漸層"
+gradient_hint = "讓線條與標籤從左到右漸層上色"
+gradient_from = "左"
+gradient_to = "右"
+gradient_apply = "套用漸層"
+underlay = "麥克筆色帶"
+underlay_on = "在線條下方繪製色帶"
+bold = "粗體"
+font = "字型"
+font_default = "文件字型"
+
+[design_panel.param]
+wobble = "抖動"
+roughness = "邊緣粗糙度"
+grain = "顆粒大小"
+density = "密度"
+dryness = "飛白"
+taper = "筆鋒"
+nib_angle = "筆尖角度"
+contrast = "粗細對比"
+
+[design_panel.status]
+changed = "已變更設計"
+unchanged = "設計未變更"
