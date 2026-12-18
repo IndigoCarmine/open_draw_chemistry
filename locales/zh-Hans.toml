@@ -7,7 +7,6 @@
 
 [common]
 cancel = "取消"
-coming_soon = "即将推出"
 
 [fatal]
 # The message box shown when the app cannot open its window. {app} is the app's name.
@@ -464,6 +463,16 @@ verb_edit = "编辑(&E)"
 verb_open = "打开(&O)"
 user_type_3d = "Open DrawChemistry 3D 模型"
 user_type_3d_short = "3D 模型"
+
+[ole.register]
+registered = "已注册 OLE 服务器：{keys}"
+treat_as = "Office 文档中的 ChemDraw 对象现在会在本应用中打开"
+chemdraw_kept = "已安装 ChemDraw，因此未更改其设置"
+removed_stale_treat_as = "已撤销之前让本应用打开 ChemDraw 对象的设置"
+register_failed = "无法注册 OLE 服务器：{error}"
+unregistered = "已取消注册 OLE 服务器"
+unregistered_others = "也已为其他 {n} 位用户取消注册"
+unregister_failed = "无法取消注册 OLE 服务器：{error}"
 
 [periodic_table]
 # Keep the line breaks.

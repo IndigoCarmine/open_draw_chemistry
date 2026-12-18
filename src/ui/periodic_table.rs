@@ -468,6 +468,10 @@ pub fn table(ui: &mut egui::Ui, current: &str) -> Option<&'static str> {
             .interact(rect, id, Sense::click())
             .on_hover_text(tooltip(&e));
         let selected = e.symbol == current;
+        // Named by its symbol for screen readers (and the tests, which click it by name).
+        response.widget_info(|| {
+            egui::WidgetInfo::selected(egui::Role::Button, ui.is_enabled(), selected, e.symbol)
+        });
 
         let mut fill = category(z).fill(dark);
         if response.hovered() {

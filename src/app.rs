@@ -923,6 +923,10 @@ impl OpenDrawApp {
                     crate::ui::palette::select_text_tool(&mut doc.editor);
                 }
             }
+            // The palette shows it, beside its 周期表… button, from the next frame on.
+            Command::PeriodicTable => {
+                egui::Popup::open_id(ctx, crate::ui::palette::periodic_table_popup());
+            }
             Command::CurlyTool(kind) => {
                 if let Some(doc) = self.active_doc_mut() {
                     crate::ui::palette::select_curly_tool(&mut doc.editor, kind);
@@ -2957,6 +2961,28 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
+    /// The installer's file association starts the app with `"%1"`, and `main` hands each
+    /// argument on as a `PathBuf`, unchanged: a package at a path with spaces and characters
+    /// outside ASCII opens as given.
+    #[test]
+    fn a_package_opens_from_a_path_with_spaces_and_non_ascii_characters() {
+        let dir = std::env::temp_dir().join(format!("odc app test {} 化学 ü", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("ベンゼン 1.odchem");
+        let mut app = app_with_one_untitled();
+        let mol = &mut app.docs[0].editor.molecule;
+        mol.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        app.docs[0].save_as(&path, Format::Package).unwrap();
+
+        let mut reopened = app_with_one_untitled();
+        reopened.open_path(&path);
+        assert_eq!(reopened.docs.len(), 1, "{}", reopened.status);
+        assert_eq!(reopened.docs[0].title(), "ベンゼン 1.odchem");
+        assert_eq!(reopened.docs[0].editor.molecule.atoms.len(), 1);
+        assert_eq!(reopened.recent, vec![path]);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
     #[test]
     fn opening_an_open_file_switches_to_its_tab() {
         let (dir, path) = one_atom_file("b.cdxml");
@@ -3786,6 +3812,67 @@ mod tests {
         h.frame(vec![escape], &mut show);
         h.frame(Vec::new(), &mut show);
         out
+    }
+
+    /// Tools ▸ Periodic table opens the palette's own periodic table, and an element picked
+    /// there is what the bond tool places next, as when the table is opened from the palette.
+    #[test]
+    fn the_tools_menu_opens_the_palettes_periodic_table() {
+        use Step::Click;
+
+        let mut app = app_with_one_untitled();
+        app.docs[0].editor.set_tool(chembuider_rs::Tool::Select);
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut appearance = ui::appearance::Appearance::default();
+        // An item is named with its shortcut, here none.
+        let item = format!("{} ", t!("menu.tools.periodic_table"));
+        let steps = [Click(t!("menu.tools.title")), Click(&item)];
+        let out = through_menu(&mut h, &app, &mut appearance, &steps);
+        assert_eq!(out, [Command::PeriodicTable]);
+        let ctx = h.ctx.clone();
+        for command in out {
+            app.run(&ctx, command);
+        }
+
+        let mut custom = String::new();
+        let mut commands = Vec::new();
+        let doc = &mut app.docs[0];
+        let mut show = |ui: &mut egui::Ui| {
+            egui::Panel::left("palette")
+                .exact_size(ui::palette::PALETTE_WIDTH)
+                .show(ui, |ui| {
+                    ui::palette::palette(
+                        ui,
+                        &mut doc.editor,
+                        &mut doc.canvas_tools,
+                        &mut custom,
+                        &mut commands,
+                    )
+                });
+        };
+        h.frame(Vec::new(), &mut show);
+        h.frame(Vec::new(), &mut show);
+        assert!(
+            h.labels()
+                .iter()
+                .any(|l| l == t!("palette.periodic_table.enter_symbol")),
+            "the table is not open: {:?}",
+            h.labels()
+        );
+        h.click("Xe", &mut show);
+        assert_eq!(doc.editor.current_element, "Xe");
+        assert_eq!(doc.editor.tool, chembuider_rs::Tool::Bond);
+        assert!(commands.is_empty());
+
+        // Outside the drawing there is no palette to show it: the item is greyed out.
+        app.view = ViewMode::ThreeD;
+        let state = app.menu_state();
+        let mut out = Vec::new();
+        let mut menu =
+            |ui: &mut egui::Ui| ui::menu::menu_bar(ui, &state, &mut appearance, &mut out);
+        h.frame(Vec::new(), &mut menu);
+        h.click(t!("menu.tools.title"), &mut menu);
+        assert!(!h.enabled(&item));
     }
 
     /// A right-click on the canvas offers the 書式 items too.

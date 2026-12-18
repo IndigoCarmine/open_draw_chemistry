@@ -121,6 +121,7 @@ impl ViewMode {
             | Command::BracketShape(_)
             | Command::ArrowTool(_)
             | Command::TextTool
+            | Command::PeriodicTable
             | Command::CurlyTool(_)
             | Command::FlipCurlyArrows
             | Command::ResetCurlyArrows
@@ -224,6 +225,10 @@ pub enum Command {
     ArrowTool(chembuider_rs::molecule::ArrowKind),
     /// Switch the active document's editor to the text tool (reaction conditions).
     TextTool,
+    /// 周期表: open the palette's periodic table, from which the element picked becomes the one
+    /// the bond tool places, as when it is opened from the palette (see
+    /// [`palette::periodic_table_popup`]).
+    PeriodicTable,
     /// Switch the active document's editor to the curly arrow tool of this kind.
     CurlyTool(chembuider_rs::molecule::CurlyKind),
     /// 巻き矢印を反転: make the selected curly arrows bend the other way.

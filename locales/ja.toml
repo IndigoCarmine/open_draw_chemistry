@@ -2,7 +2,6 @@
 
 [common]
 cancel = "キャンセル"
-coming_soon = "準備中"
 
 [fatal]
 startup = "{app} を起動できませんでした。"
@@ -435,6 +434,16 @@ verb_edit = "編集(&E)"
 verb_open = "開く(&O)"
 user_type_3d = "Open DrawChemistry 3D モデル"
 user_type_3d_short = "3D モデル"
+
+[ole.register]
+registered = "OLE サーバーを登録しました: {keys}"
+treat_as = "ChemDraw のオブジェクトをこのアプリで開くよう設定しました"
+chemdraw_kept = "ChemDraw がインストールされているため、ChemDraw の設定は変更していません"
+removed_stale_treat_as = "以前の ChemDraw の代理設定を取り消しました"
+register_failed = "OLE サーバーを登録できませんでした: {error}"
+unregistered = "OLE サーバーの登録を解除しました"
+unregistered_others = "ほかの {n} ユーザーの登録も解除しました"
+unregister_failed = "OLE サーバーの登録を解除できませんでした: {error}"
 
 [periodic_table]
 # Hover text of a periodic-table cell. {symbol}: element symbol, {name}: element name,

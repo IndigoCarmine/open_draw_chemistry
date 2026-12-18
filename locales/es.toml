@@ -6,7 +6,6 @@
 
 [common]
 cancel = "Cancelar"
-coming_soon = "Próximamente"
 
 [fatal]
 # The message box shown when the app cannot open its window. {app} is the app's name.
@@ -456,6 +455,16 @@ verb_edit = "&Editar"
 verb_open = "&Abrir"
 user_type_3d = "Modelo 3D de Open DrawChemistry"
 user_type_3d_short = "Modelo 3D"
+
+[ole.register]
+registered = "Servidor OLE registrado: {keys}"
+treat_as = "Los objetos de ChemDraw en documentos de Office ahora se abren en esta aplicación"
+chemdraw_kept = "ChemDraw está instalado, así que su configuración no se ha modificado"
+removed_stale_treat_as = "Se ha deshecho un ajuste anterior que abría los objetos de ChemDraw en esta aplicación"
+register_failed = "No se pudo registrar el servidor OLE: {error}"
+unregistered = "Se ha anulado el registro del servidor OLE"
+unregistered_others = { one = "También se ha anulado para {n} usuario más", other = "También se ha anulado para {n} usuarios más" }
+unregister_failed = "No se pudo anular el registro del servidor OLE: {error}"
 
 [periodic_table]
 tooltip = "{symbol}  {name}\nNúmero atómico {z}\nMasa atómica {weight}\n{category}"
