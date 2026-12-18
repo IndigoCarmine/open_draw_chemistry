@@ -38,8 +38,10 @@ toml = { version = "1.2.1", default-features = false, features = ["std", "parse"
 sys-locale = "0.3.2"
 egui_system_font_provider = "0.37.0"
 
-# The 3D viewer (wgpu; the egui 0.37 port). MIT. Pinned to a rev for the same reason as above.
-moleucle_3dview_rs = { git = "https://github.com/IndigoCarmine/moleucle_3dview_rs", rev = "f9f6dc97bc331c840de561057261cc152b0927c3" }
+# The 3D viewer (wgpu; the egui 0.37 port). MIT. Pinned to a rev for the same reason as above:
+# the per-atom-style branch (atoms drawn each in its own style and opacity) until
+# IndigoCarmine/moleucle_3dview_rs#18 is merged.
+moleucle_3dview_rs = { git = "https://github.com/IndigoCarmine/moleucle_3dview_rs", rev = "b64a320e820220e5d436f35d298642cbbb93d331" }
 # The viewer's vector types, needed to drive its camera and renderer directly.
 lin_alg = { version = "1.4.3", features = ["computer_graphics"] }
 
