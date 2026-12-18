@@ -3409,8 +3409,10 @@ mod tests {
         // the drawing.
         let mut doc = cdxml_document(&std::fs::read_to_string(&path).unwrap()).unwrap();
         let tag = document_tag(&doc, TAG).unwrap();
-        let stale = tag.replacen(r#""fingerprint":""#, r#""fingerprint":"0"#, 1);
-        set_document_tag(&mut doc, TAG, &stale);
+        let mut stale: serde_json::Value = serde_json::from_str(&tag).unwrap();
+        stale["fingerprint"] = "0".into();
+        stale["outline"]["atoms"] = serde_json::json!([]);
+        set_document_tag(&mut doc, TAG, &stale.to_string());
         let edited = dir.join("edited.cdxml");
         std::fs::write(&edited, cdxml_of_document(&doc)).unwrap();
         app.open_path(&edited);
