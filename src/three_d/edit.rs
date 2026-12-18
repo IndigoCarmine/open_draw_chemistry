@@ -16,6 +16,7 @@ use std::fmt;
 use super::Model3d;
 use super::geom::{self, Graph, Vec3};
 use super::job::Origin;
+use super::segments::Segments;
 
 /// The most atoms any edit needs: four, for a dihedral.
 pub const MAX_PICKED: usize = 4;
@@ -225,13 +226,17 @@ impl PeriodicTorsion {
     }
 }
 
-/// One history entry: the geometry (and energy) before or after an edit.
+/// One history entry: the geometry (and energy) before or after an edit, and the model's
+/// segments then.
 #[derive(Debug, Clone, PartialEq)]
 struct Snapshot {
     label: String,
     coords: Vec<Vec3>,
     energy: f64,
     energy_stale: bool,
+    /// Kept by every step, so undoing one that changed only the segments brings them back as
+    /// one that moved atoms brings back the geometry. Empty (no allocation) without segments.
+    segments: Segments,
     /// For a step that changed the atoms themselves: everything it replaced.
     structure: Option<Box<Structure>>,
 }
@@ -274,10 +279,19 @@ pub struct Edit3d {
     /// [`Edit3d::torsion_terms`]. Apart from [`Edit3d::use_constraints`]: those only restrain
     /// an optimisation, these are interactions of the model.
     pub use_torsion_terms: bool,
+    /// The model's segments (see [`super::segments`]). Change them through
+    /// [`Edit3d::set_segments`] or [`Edit3d::edit_segment`], so the change is a step of the
+    /// history.
+    pub segments: Segments,
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
     /// Bumped on every change of geometry, for caches keyed on it (clashes, the viewer).
     revision: u64,
+    /// Bumped on every step taken, undone or redone: a run of settings of one segment joins
+    /// the step it began while this has not moved since.
+    history_mark: u64,
+    /// The segment whose settings the last step changed, with the mark it left.
+    segment_step: Option<(u64, u32)>,
     /// The model's energy is that of an earlier geometry.
     pub energy_stale: bool,
     /// The outcome of the last edit for the panel: the message, and whether it is a problem.
@@ -298,9 +312,12 @@ impl Default for Edit3d {
             lock_on_set: true,
             torsion_terms: Vec::new(),
             use_torsion_terms: true,
+            segments: Segments::default(),
             undo: Vec::new(),
             redo: Vec::new(),
             revision: 0,
+            history_mark: 0,
+            segment_step: None,
             energy_stale: false,
             report: None,
             origin: Origin::default(),
@@ -410,7 +427,7 @@ impl Edit3d {
         if coords.len() != model.atoms.len() {
             return;
         }
-        self.push_undo(snapshot(model, label, self.energy_stale));
+        self.push_undo(self.snapshot(model, label));
         self.redo.clear();
         set_coords(model, &coords);
         self.energy_stale = true;
@@ -442,6 +459,7 @@ impl Edit3d {
         let step = self.structural_snapshot(model, label, false);
         self.push_undo(step);
         self.redo.clear();
+        self.segments = self.segments.remapped(map, &graph(&next));
         *model = next;
         let at = |i: usize| map.get(i).copied().flatten();
         self.picked = self.picked.iter().filter_map(|&i| at(i)).collect();
@@ -463,9 +481,10 @@ impl Edit3d {
 
     /// Replace `model` by `next`, a model generated again from the drawing (its atoms need
     /// not be the old ones), as one undoable step called `label`: undoing it brings back the
-    /// old model as it was, with its picks, fixed atom, restraints, dihedral interactions and
-    /// [`Origin`]. Those name the old model's atoms by index, so the new model starts without
-    /// them; `origin` is where it came from.
+    /// old model as it was, with its picks, fixed atom, restraints, dihedral interactions,
+    /// segments and [`Origin`]. Those name the old model's atoms by index, so the new model
+    /// starts without them (the job then gives it those it can carry over, see
+    /// [`super::carry`]); `origin` is where it came from.
     pub(super) fn replace(
         &mut self,
         model: &mut Model3d,
@@ -482,6 +501,7 @@ impl Edit3d {
         self.anchor = None;
         self.constraints.clear();
         self.torsion_terms.clear();
+        self.segments = Segments::default();
         self.origin = origin;
         self.energy_stale = false;
         self.report = None;
@@ -495,7 +515,15 @@ impl Edit3d {
             Some(structure) => {
                 self.structural_snapshot(model, &step.label, structure.origin.is_some())
             }
-            None => snapshot(model, &step.label, self.energy_stale),
+            None => self.snapshot(model, &step.label),
+        }
+    }
+
+    /// The state now as a history entry called `label`: the geometry and the segments.
+    fn snapshot(&self, model: &Model3d, label: &str) -> Snapshot {
+        Snapshot {
+            segments: self.segments.clone(),
+            ..snapshot(model, label, self.energy_stale)
         }
     }
 
@@ -511,7 +539,7 @@ impl Edit3d {
                 torsion_terms: self.torsion_terms.clone(),
                 origin: with_origin.then(|| self.origin.clone()),
             })),
-            ..snapshot(model, label, self.energy_stale)
+            ..self.snapshot(model, label)
         }
     }
 
@@ -526,7 +554,7 @@ impl Edit3d {
                 .zip(&next.atoms)
                 .all(|(x, y)| x.element == y.element);
         if same_atoms {
-            self.push_undo(snapshot(before, label, self.energy_stale));
+            self.push_undo(self.snapshot(before, label));
             self.redo.clear();
             self.energy_stale = false;
             self.revision += 1;
@@ -570,6 +598,8 @@ impl Edit3d {
             }
             None => set_coords(model, &step.coords),
         }
+        self.segments = step.segments;
+        self.history_mark += 1;
         model.energy = step.energy;
         self.energy_stale = step.energy_stale;
         self.revision += 1;
@@ -580,6 +610,44 @@ impl Edit3d {
             self.undo.remove(0);
         }
         self.undo.push(step);
+        self.history_mark += 1;
+    }
+
+    /// Replace the model's segments by `next` as one undoable step called `label` (nothing
+    /// when they are the same). Returns whether they changed.
+    pub fn set_segments(&mut self, model: &Model3d, next: Segments, label: &str) -> bool {
+        let next = next.normalized(model.atoms.len());
+        if next == self.segments {
+            return false;
+        }
+        self.push_undo(self.snapshot(model, label));
+        self.redo.clear();
+        self.segments = next;
+        self.segment_step = None;
+        true
+    }
+
+    /// Change the settings of segment `id` to those of `edited` (its atoms stay), as an
+    /// undoable step called `label`. Changes of one segment's settings made one after another
+    /// (a name typed, a slider dragged) are one step, until anything else is done or undone.
+    pub fn edit_segment(&mut self, model: &Model3d, edited: super::segments::Segment, label: &str) {
+        let id = edited.id;
+        let Some(current) = self.segments.segment(id) else {
+            return;
+        };
+        if *current == edited {
+            return;
+        }
+        if self.segment_step != Some((self.history_mark, id)) {
+            self.push_undo(self.snapshot(model, label));
+            self.redo.clear();
+            self.segment_step = Some((self.history_mark, id));
+        }
+        if let Some(segment) = self.segments.segment_mut(id) {
+            *segment = edited;
+        }
+        let atoms = model.atoms.len();
+        self.segments = std::mem::take(&mut self.segments).normalized(atoms);
     }
 
     /// The energy computed for revision `revision` arrived.
@@ -1097,6 +1165,7 @@ fn snapshot(model: &Model3d, label: &str, energy_stale: bool) -> Snapshot {
         coords: coords(model),
         energy: model.energy,
         energy_stale,
+        segments: Segments::default(),
         structure: None,
     }
 }
@@ -1684,6 +1753,116 @@ mod tests {
             assert!(geom::distance(atom.pos, *pos) < 1e-3);
         }
         assert_eq!(m.formula, crate::three_d::engine::formula(&m.atoms));
+    }
+
+    /// Making, changing and letting go of segments are steps of the history, between the
+    /// moves: undo and redo bring them back as they were. Settings of one segment changed one
+    /// after another are one step; another segment's, or anything done in between, a new one.
+    #[test]
+    fn segment_changes_are_steps_of_the_history() {
+        let mut m = ethanol_and_water();
+        let n = m.atoms.len();
+        let mut edit = Edit3d::default();
+        let (one, ethanol) = Segments::default().with_new(&[0, 1, 2], n).unwrap();
+        assert!(edit.set_segments(&m, one.clone(), "new"));
+        assert!(
+            !edit.set_segments(&m, one.clone(), "again"),
+            "no change, no step"
+        );
+        let (two, water) = one.with_new(&[9, 10, 11], n).unwrap();
+        assert!(edit.set_segments(&m, two.clone(), "new"));
+
+        let mut settings = two.segment(ethanol).unwrap().clone();
+        settings.scale = 2.0;
+        edit.edit_segment(&m, settings.clone(), "settings");
+        settings.name = "ETH".into();
+        edit.edit_segment(&m, settings.clone(), "settings");
+        let mut other = two.segment(water).unwrap().clone();
+        other.visible = false;
+        edit.edit_segment(&m, other, "settings");
+        let edited = edit.segments.clone();
+        assert_eq!(edited.segment(ethanol).unwrap().name, "ETH");
+
+        let mut coords = coords(&m);
+        coords[9][0] += 1.0;
+        edit.apply(&mut m, coords, "move");
+        settings.scale = 3.0;
+        edit.edit_segment(&m, settings, "settings");
+
+        // Back step by step: the size after the move, the move, the water's eye, both changes
+        // of the ethanol's settings at once, the water's segment, the ethanol's.
+        edit.undo(&mut m);
+        assert_eq!(edit.segments, edited);
+        assert_eq!(edit.undo(&mut m).as_deref(), Some("move"));
+        assert_eq!(edit.segments, edited, "a move keeps the segments");
+        edit.undo(&mut m);
+        assert!(edit.segments.segment(water).unwrap().visible);
+        edit.undo(&mut m);
+        assert_eq!(edit.segments, two);
+        edit.undo(&mut m);
+        assert_eq!(edit.segments, one);
+        edit.undo(&mut m);
+        assert!(edit.segments.is_empty());
+        assert!(!edit.can_undo());
+        for _ in 0..6 {
+            edit.redo(&mut m);
+        }
+        assert_eq!(edit.segments.segment(ethanol).unwrap().scale, 3.0);
+        assert_eq!(edit.segments.segment(ethanol).unwrap().name, "ETH");
+    }
+
+    /// Deleting atoms takes them out of their segments, puts the hydrogen closing a cut bond
+    /// in the segment of the atom it is on, and lets go of a segment left without atoms; undo
+    /// brings the segments back with the atoms.
+    #[test]
+    fn segments_follow_a_deletion_and_its_undo() {
+        let mut m = ethanol_and_water();
+        let n = m.atoms.len();
+        let mut edit = Edit3d::default();
+        // The CH2–OH end of ethanol, and the water.
+        let (one, end) = Segments::default().with_new(&[1, 2, 6, 7, 8], n).unwrap();
+        let (two, water) = one.with_new(&[9, 10, 11], n).unwrap();
+        edit.set_segments(&m, two.clone(), "segments");
+
+        // The OH goes: C1 is capped by a hydrogen, the last atom.
+        assert!(delete_atoms(&mut m, &mut edit, &[2]));
+        assert_eq!(m.atoms.len(), n - 1);
+        let cap = m.atoms.len() - 1;
+        assert_eq!(m.atoms[cap].element, "H");
+        assert_eq!(edit.segments.atoms_of(end), [1, 5, 6, cap]);
+        assert_eq!(edit.segments.atoms_of(water), [7, 8, 9]);
+        assert!(edit.segments.fits(m.atoms.len()));
+
+        // The water goes, and its segment with it.
+        assert!(delete_atoms(&mut m, &mut edit, &[7]));
+        assert!(edit.segments.segment(water).is_none());
+        assert_eq!(edit.segments.list.len(), 1);
+
+        edit.undo(&mut m);
+        edit.undo(&mut m);
+        assert_eq!(m.atoms.len(), n);
+        assert_eq!(edit.segments, two);
+    }
+
+    /// Generating the model again lets go of its segments (they named the old atoms); undoing
+    /// it brings them back with the old model.
+    #[test]
+    fn a_regeneration_lets_the_segments_go_and_its_undo_brings_them_back() {
+        let mut m = ethanol_and_water();
+        let mut edit = Edit3d::default();
+        let segments = Segments::by_molecule(&graph(&m));
+        edit.set_segments(&m, segments.clone(), "segments");
+        let next = model();
+        edit.replace(&mut m, next, Origin::default(), "generate");
+        assert!(edit.segments.is_empty());
+        edit.undo(&mut m);
+        assert_eq!(edit.segments, segments);
+        edit.redo(&mut m);
+        assert!(edit.segments.is_empty());
+        // Starting afresh (a model of other atoms) forgets them too.
+        edit.undo(&mut m);
+        edit.reset();
+        assert!(edit.segments.is_empty());
     }
 
     #[test]

@@ -633,6 +633,7 @@ mod tests {
                 order: 1,
             }],
             orient: None,
+            ..Default::default()
         }
     }
 

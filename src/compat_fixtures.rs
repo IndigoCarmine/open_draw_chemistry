@@ -102,6 +102,7 @@ fn design() -> Design {
             ],
             bonds: vec![bond(1), bond(2)],
             orient: Some([0, 1, 2]),
+            ..Default::default()
         }],
         steps: vec![ring, stack, transform, Step::new_bend()],
         manual: vec![placed(0.0), placed(3.0)],
@@ -110,7 +111,7 @@ fn design() -> Design {
 }
 
 /// Write every fixture: a package of butane with all a document can hold (its 3D model with a
-/// restraint and a dihedral interaction, a finished conformer search and scan of it, an
+/// restraint, a dihedral interaction and a segment, a finished conformer search and scan of it, an
 /// assembly and the view), the assembly as an `.odasm` file, and a drawing with what only the
 /// extended data holds as CDXML and CDX.
 #[test]
@@ -129,6 +130,20 @@ fn write_v1_compat_fixtures() {
         periodicity: 3,
         phase: 0.0,
     }]);
+    // Two carbons of butane (C1 and C2) as a segment, set apart from the view.
+    let (mut segments, id) = crate::three_d::Segments::default()
+        .with_new(&[0, 1], model.atoms.len())
+        .expect("a segment");
+    if let Some(segment) = segments.segment_mut(id) {
+        segment.name = "END".to_owned();
+        segment.chain = 'B';
+        segment.color = crate::three_d::segments::SegmentColor::Carbon;
+        segment.rgb = [200, 40, 40];
+        segment.style = crate::three_d::segments::SegmentStyle::Spheres;
+        segment.scale = 1.5;
+        segment.opacity = 0.75;
+    }
+    job.edit.segments = segments;
     let model3d = job.to_saved().0.expect("the model");
     let settings = crate::conformer::Settings {
         starts: 3,

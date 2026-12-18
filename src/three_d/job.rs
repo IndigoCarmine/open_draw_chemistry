@@ -3,20 +3,25 @@
 //! Generating or minimising takes from a fraction of a second to many seconds, so it runs on
 //! its own thread and the UI polls for the result each frame ([`Job::poll`]). Work only starts
 //! when asked for: the model is not rebuilt as the drawing changes, it is marked stale
-//! ([`Job::is_stale`]) until the user regenerates it.
+//! ([`Job::is_stale`]) until it is regenerated — by the user, or when the 3D view is shown
+//! ([`Job::regenerate_if_stale`]).
 //!
 //! The model can also be edited by hand ([`Job::edit`], see [`super::edit`]); after an edit the
 //! energy of the new geometry is recomputed in the background too.
 //!
 //! Generating again over a model replaces it as one step of that edit history, so it can be
-//! undone; a generation that fails leaves the model there as it was.
+//! undone; a generation that fails leaves the model there as it was. What named the old
+//! model's atoms (its segments, fixed atom, restraints and dihedral interactions) is carried
+//! over to the new one by the drawing atom each atom is (see [`super::carry`]).
 
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use chembuider_rs::{Config, Molecule};
 
+use super::carry::{self, Identity};
 use super::part::{self, Scope};
-use super::{Edit3d, Error, ForceField, Model3d, Saved3d, Solvation};
+use super::segments::{self, Action, Segments};
+use super::{Edit3d, Error, ForceField, Model3d, Saved3d, Solvation, edit};
 
 /// What a [`Job`] is busy with.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -76,6 +81,14 @@ pub struct Job {
     notice: Option<String>,
     /// The energy being computed for an edited geometry, with the edit revision it is for.
     energy: Option<(u64, Receiver<Result<f64, Error>>)>,
+    /// For a running regeneration over a model with something naming its atoms: what it needs
+    /// to carry that over to the new model.
+    carry: Option<carry::Pending>,
+    /// The part of the drawing (as [`part::structure`] gives it) an automatic regeneration was
+    /// last started for ([`Job::regenerate_if_stale`]): while the drawing is still that, it is
+    /// not regenerated automatically again, so a regeneration undone (or one that failed)
+    /// is not started over and over.
+    tried_automatically: Option<Molecule>,
 }
 
 /// Where a model came from: the part of the drawing it was generated from and which drawing
@@ -101,6 +114,11 @@ pub(super) struct Origin {
 /// A model's elements and bonds (each atom pair, lower index first, sorted): what stays the
 /// same while only its geometry changes.
 type Topology = (Vec<String>, Vec<(usize, usize)>);
+
+/// The number of segment `id` of `segments`, for a message.
+fn id_number(segments: &Segments, id: u32) -> i32 {
+    segments.segment(id).map_or(0, |s| s.number)
+}
 
 fn topology(model: &Model3d) -> Topology {
     let mut bonds: Vec<(usize, usize)> = model
@@ -158,6 +176,7 @@ impl Job {
             lock_on_set: self.edit.lock_on_set,
             torsion_terms: self.edit.torsion_terms.clone(),
             use_torsion_terms: self.edit.use_torsion_terms,
+            segments: self.edit.segments.clone(),
             energy_stale: self.edit.energy_stale,
         };
         (Some(saved), running)
@@ -180,6 +199,7 @@ impl Job {
             lock_on_set,
             torsion_terms,
             use_torsion_terms,
+            segments,
             energy_stale,
         } = saved;
         let mut edit = Edit3d::default();
@@ -189,6 +209,7 @@ impl Job {
         edit.lock_on_set = lock_on_set;
         edit.torsion_terms = torsion_terms;
         edit.use_torsion_terms = use_torsion_terms;
+        edit.segments = segments.normalized(model.atoms.len());
         edit.energy_stale = energy_stale;
         edit.origin = Origin {
             generated: atom_sources.as_ref().map(|_| topology(&model)),
@@ -206,8 +227,8 @@ impl Job {
     }
 
     /// Whether what [`Job::to_saved`] would save differs from `saved` in what the user made:
-    /// the model's atoms, bonds and geometry, the force field and solvent it was made in, and
-    /// the restraints, dihedral interactions, fixed atom and switches. Not the energy, which
+    /// the model's atoms, bonds and geometry, the force field and solvent it was made in, the
+    /// restraints, dihedral interactions, fixed atom and switches, and the segments. Not the energy, which
     /// follows the geometry (and is recomputed in the background after an edit, or after
     /// opening).
     pub fn differs_from(&self, saved: Option<&Saved3d>) -> bool {
@@ -226,6 +247,7 @@ impl Job {
                     || self.edit.lock_on_set != saved.lock_on_set
                     || self.edit.torsion_terms != saved.torsion_terms
                     || self.edit.use_torsion_terms != saved.use_torsion_terms
+                    || self.edit.segments != saved.segments
             }
             _ => true,
         }
@@ -318,6 +340,144 @@ impl Job {
         self.edit.origin.scope.as_deref()
     }
 
+    /// The model's atoms grouped by the label of `drawing` they were written out from (Ph,
+    /// OMe, OC₁₂H₂₅), each group named from its label, in the order of their first atoms: the
+    /// label's atoms and the hydrogens on them. Only for a model generated from the drawing as
+    /// it is now (with the atoms and bonds it was generated with); the error says why not.
+    ///
+    /// The drawing atom each model atom is ([`Job::drawing_atoms`]) names only a label's own
+    /// atom, so the label each of the others came from is read off the expansion again
+    /// ([`super::molfile::label_sources`]): the same drawing, written out the same way, gives
+    /// the model's atoms in the same order.
+    pub fn label_groups(
+        &self,
+        drawing: &Molecule,
+        config: &Config,
+    ) -> Result<Vec<(String, Vec<usize>)>, String> {
+        let not_generated = || t!("three_d.segments.by_label_not_generated").to_owned();
+        let model = self.model().ok_or_else(not_generated)?;
+        let sources = self.drawing_atoms().ok_or_else(not_generated)?;
+        if self.is_stale(drawing) {
+            return Err(t!("three_d.segments.by_label_stale").to_owned());
+        }
+        let part = part::scoped(drawing, self.scope());
+        let owners = super::molfile::label_sources(&part, config).map_err(|e| e.to_string())?;
+        if owners.len() != sources.len() || owners.len() > model.atoms.len() {
+            return Err(not_generated());
+        }
+        let graph = edit::graph(model);
+        let owner_of = |atom: usize| -> Option<u32> {
+            match owners.get(atom) {
+                Some(owner) => *owner,
+                // A hydrogen the model added is of its neighbour's label.
+                None => graph
+                    .neighbors(atom)
+                    .iter()
+                    .find_map(|&n| owners.get(n).copied().flatten()),
+            }
+        };
+        let mut groups: Vec<(u32, Vec<usize>)> = Vec::new();
+        for atom in 0..model.atoms.len() {
+            let Some(owner) = owner_of(atom) else {
+                continue;
+            };
+            match groups.iter_mut().find(|(o, _)| *o == owner) {
+                Some((_, atoms)) => atoms.push(atom),
+                None => groups.push((owner, vec![atom])),
+            }
+        }
+        Ok(groups
+            .into_iter()
+            .map(|(owner, atoms)| {
+                let label = drawing.atom_by_id(owner).map_or("", |a| a.element.as_str());
+                (segments::name_from_label(label), atoms)
+            })
+            .collect())
+    }
+
+    /// Do `action` to the model's segments as one undoable step (`drawing` and `config` are
+    /// for [`Action::ByLabel`]). The message for the status bar, also the panel's report;
+    /// `None` without a model to act on.
+    pub fn act_on_segments(
+        &mut self,
+        action: Action,
+        drawing: &Molecule,
+        config: &Config,
+    ) -> Option<String> {
+        let groups = match action {
+            Action::ByLabel => Some(self.label_groups(drawing, config)),
+            _ => None,
+        };
+        let (model, edit) = self.model_and_edit()?;
+        let count = model.atoms.len();
+        let current = &edit.segments;
+        let outcome: Result<(Segments, &str, String), String> = match action {
+            Action::FromSelection => {
+                let atoms: Vec<usize> = edit.selected.iter().copied().collect();
+                match current.with_new(&atoms, count) {
+                    Some((next, id)) => {
+                        let n = next.atoms_of(id).len();
+                        let message =
+                            tn!("three_d.segments.made", n, number = id_number(&next, id));
+                        Ok((next, t!("three_d.segments.undo_new"), message))
+                    }
+                    None => Err(t!("three_d.segments.select_first").to_owned()),
+                }
+            }
+            Action::Split(a, b) => match current.split_at(&edit::graph(model), a, b) {
+                Ok((next, id)) => {
+                    let n = next.atoms_of(id).len();
+                    let message = tn!("three_d.segments.split", n, number = id_number(&next, id));
+                    Ok((next, t!("three_d.segments.undo_split"), message))
+                }
+                Err(e) => Err(e.to_string()),
+            },
+            Action::ByMolecule => {
+                let next = Segments::by_molecule(&edit::graph(model));
+                let message = tn!("three_d.segments.by_molecule_done", next.list.len());
+                Ok((next, t!("three_d.segments.undo_by_molecule"), message))
+            }
+            Action::ByLabel => match groups.unwrap_or_else(|| Ok(Vec::new())) {
+                Ok(groups) if groups.is_empty() => {
+                    Err(t!("three_d.segments.by_label_none").to_owned())
+                }
+                Ok(groups) => {
+                    let next = Segments::by_groups(&groups, count);
+                    let message = tn!("three_d.segments.by_label_done", next.list.len());
+                    Ok((next, t!("three_d.segments.undo_by_label"), message))
+                }
+                Err(why) => Err(why),
+            },
+            Action::Release(id) => {
+                let segment = current.segment(id)?;
+                let message = t!(
+                    "three_d.segments.released",
+                    name = segment.name,
+                    number = segment.number
+                );
+                Ok((
+                    current.released(id),
+                    t!("three_d.segments.undo_release"),
+                    message,
+                ))
+            }
+            Action::ReleaseAll => Ok((
+                Segments::default(),
+                t!("three_d.segments.undo_release_all"),
+                t!("three_d.segments.released_all").to_owned(),
+            )),
+        };
+        let (message, problem) = match outcome {
+            Ok((next, label, message)) => {
+                edit.set_segments(model, next, label);
+                (message, false)
+            }
+            Err(why) => (why, true),
+        };
+        edit.report = Some((message.clone(), problem));
+        Some(message)
+    }
+
     /// Start generating a model of `drawing` in the background, replacing the current one:
     /// of the same part of the drawing as the current model while any of that part is left,
     /// else of the whole drawing. Conversion problems (unknown labels, an empty drawing) fail
@@ -333,6 +493,33 @@ impl Job {
         self.generate_part(drawing, scope, config);
     }
 
+    /// Regenerate the model as [`Job::generate`] does when its part of `drawing` has changed
+    /// since it was made: what the 3D view does while it is shown. Only a model generated from
+    /// the drawing is (not one read from a file), only while some of its part is left in the
+    /// drawing, and not again for the drawing an automatic regeneration was already made of —
+    /// undoing that one keeps the old model until the drawing changes further. Returns whether
+    /// a regeneration was started (or failed at once, saying why).
+    pub fn regenerate_if_stale(&mut self, drawing: &Molecule, config: &Config) -> bool {
+        if self.is_running() || self.model().is_none() {
+            return false;
+        }
+        let origin = &self.edit.origin;
+        let (Some(source), Some(_)) = (&origin.source, &origin.atom_sources) else {
+            return false;
+        };
+        let scope = origin.scope.as_deref();
+        if scope.is_some_and(|scope| !scope.iter().any(|&id| drawing.atom_by_id(id).is_some())) {
+            return false;
+        }
+        let now = part::structure(drawing, scope);
+        if *source == now || self.tried_automatically.as_ref() == Some(&now) {
+            return false;
+        }
+        self.tried_automatically = Some(now);
+        self.generate(drawing, config);
+        true
+    }
+
     /// Start generating a model of the molecules of `drawing` holding the atoms of `scope`
     /// (all of `drawing` for `None`), as [`Job::generate`] does.
     ///
@@ -346,6 +533,19 @@ impl Job {
             return;
         }
         let source = part::scoped(drawing, scope.as_deref());
+        // What names the current model's atoms goes over to the new one by drawing atom.
+        self.carry = (self.model().is_some() && carry::has_any(&self.edit)).then(|| {
+            let old = self.model().and_then(|model| {
+                let sources = self.drawing_atoms()?;
+                let drawn = self.edit.origin.source.as_ref()?;
+                let labels = super::molfile::label_sources(drawn, config).ok();
+                Some(Identity::of(model, sources, labels.as_deref(), drawn))
+            });
+            carry::Pending {
+                old,
+                labels: super::molfile::label_sources(&source, config).ok(),
+            }
+        });
         self.next_origin = Some(Origin {
             source: Some(part::structure(&source, None)),
             scope,
@@ -377,6 +577,7 @@ impl Job {
     /// the drawing it tried, so trying again makes that part.
     fn generation_failed(&mut self, error: String) -> JobState {
         let origin = self.next_origin.take();
+        self.carry = None;
         match self.replaced.take() {
             Some(model) => {
                 let message = t!("three_d.job.regenerate_failed", error = error);
@@ -393,25 +594,49 @@ impl Job {
         }
     }
 
-    /// The generated `model` arrived: the state to leave. It replaces the model the generation
-    /// was to replace as one undoable step ([`Edit3d::replace`]), or with none there it starts
-    /// the history afresh.
-    fn generated(&mut self, model: Model3d) -> JobState {
+    /// The generated `model` arrived: the state to leave, and what was carried over from the
+    /// model it replaced, for the status bar. It replaces that model as one undoable step
+    /// ([`Edit3d::replace`]), keeping what named the old model's atoms that names atoms of the
+    /// new one too (see [`super::carry`]; the panel's report says what was kept and what let
+    /// go); with none there it starts the history afresh.
+    fn generated(&mut self, model: Model3d) -> (JobState, Option<String>) {
         let mut origin = self
             .next_origin
             .take()
             .unwrap_or_else(|| self.edit.origin.clone());
         origin.generated = Some(topology(&model));
+        let carry = self.carry.take();
         match self.replaced.take() {
             Some(mut current) => {
+                let carried = carry.and_then(|carry::Pending { old, labels }| {
+                    let new = match (&origin.atom_sources, &origin.source) {
+                        (Some(sources), Some(drawn)) if sources.len() <= model.atoms.len() => {
+                            Some(Identity::of(&model, sources, labels.as_deref(), drawn))
+                        }
+                        _ => None,
+                    };
+                    carry::carry(&self.edit, old.as_ref(), new.as_ref(), model.atoms.len())
+                });
                 self.edit
                     .replace(&mut current, model, origin, t!("three_d.job.undo_generate"));
-                JobState::Done(current)
+                let note = carried.map(|carried| {
+                    let edit = &mut self.edit;
+                    edit.segments = carried.segments;
+                    edit.anchor = carried.anchor;
+                    edit.constraints = carried.constraints;
+                    edit.torsion_terms = carried.torsion_terms;
+                    // The generated energy has no dihedral interactions in it.
+                    edit.energy_stale = edit.use_torsion_terms && !edit.torsion_terms.is_empty();
+                    let note = carried.report.0.clone();
+                    edit.report = Some(carried.report);
+                    note
+                });
+                (JobState::Done(current), note)
             }
             None => {
                 self.edit.reset();
                 self.edit.origin = origin;
-                JobState::Done(model)
+                (JobState::Done(model), None)
             }
         }
     }
@@ -516,7 +741,7 @@ impl Job {
             ),
             (Err(e), _) => e.to_string(),
         };
-        let message = match fell_back {
+        let mut message = match fell_back {
             Some(note) => format!("{message} — {note}"),
             None => message,
         };
@@ -526,7 +751,13 @@ impl Job {
                     .record_replacement(&before, &model, t!("three_d.job.undo_optimize"));
                 JobState::Done(model)
             }
-            (Ok(model), _, _) => self.generated(model),
+            (Ok(model), _, _) => {
+                let (state, carried) = self.generated(model);
+                if let Some(carried) = carried {
+                    message = format!("{message} — {carried}");
+                }
+                state
+            }
             // A failed optimisation leaves the model as it was.
             (Err(_), Task::Optimize, Some(before)) => JobState::Done(before),
             (Err(e), _, _) => self.generation_failed(e.to_string()),
@@ -577,6 +808,7 @@ impl Job {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::three_d::{Constraint, PeriodicTorsion};
 
     #[test]
     fn an_unconvertible_drawing_fails_without_a_thread() {
@@ -778,6 +1010,185 @@ mod tests {
         job
     }
 
+    /// "By 2D label" makes a segment of each label written out into atoms (with the
+    /// hydrogens on them), named from the label, and leaves the drawing's own atoms in none;
+    /// it is refused once the drawing has changed, or for a model not generated from it.
+    #[test]
+    fn segments_by_label_group_each_written_out_label() {
+        let mut drawing = Molecule::default();
+        let c1 = drawing.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        let c2 = drawing.add_atom("C".to_owned(), [1.3, 0.75], 0);
+        let ome = drawing.add_atom("OMe".to_owned(), [2.6, 0.0], 0);
+        let ph = drawing.add_atom("Ph".to_owned(), [-1.3, 0.75], 0);
+        drawing.add_bond(c1, c2, chembuider_rs::BondOrder::Single);
+        drawing.add_bond(c2, ome, chembuider_rs::BondOrder::Single);
+        drawing.add_bond(c1, ph, chembuider_rs::BondOrder::Single);
+        let mut job = Job {
+            force_field: ForceField::Uff,
+            ..Job::default()
+        };
+        job.generate(&drawing, &Config::default());
+        let message = finish(&mut job);
+        let atoms = job
+            .model()
+            .unwrap_or_else(|| panic!("{message}"))
+            .atoms
+            .len();
+
+        let config = Config::default();
+        let message = job
+            .act_on_segments(Action::ByLabel, &drawing, &config)
+            .unwrap();
+        let segments = job.edit.segments.clone();
+        assert_eq!(message, tn!("three_d.segments.by_label_done", 2));
+        assert_eq!(job.edit.report, Some((message, false)));
+        let names: Vec<&str> = segments.list.iter().map(|s| s.name.as_str()).collect();
+        let model = job.model().unwrap();
+        let formula = |id: u32| {
+            let mut elements: Vec<&str> = segments
+                .atoms_of(id)
+                .into_iter()
+                .map(|a| model.atoms[a].element.as_str())
+                .collect();
+            elements.sort_unstable();
+            elements.concat()
+        };
+        let by_name = |name: &str| segments.list.iter().find(|s| s.name == name).unwrap().id;
+        assert!(names.contains(&"OMe") && names.contains(&"Ph"), "{names:?}");
+        assert_eq!(
+            formula(by_name("OMe")),
+            "CHHHO",
+            "O, the methyl and its hydrogens"
+        );
+        assert_eq!(
+            formula(by_name("Ph")),
+            "CCCCCCHHHHH",
+            "the ring and its hydrogens"
+        );
+        // The two drawn carbons and their four hydrogens are in none.
+        assert_eq!(segments.of_atom.iter().filter(|s| s.is_none()).count(), 6);
+        assert_eq!(segments.of_atom.len(), atoms);
+        assert!(segments.list.iter().all(|s| s.follows_view()));
+
+        // Undone in one step; and refused once the drawing has changed.
+        let (model, edit3d) = job.model_and_edit().unwrap();
+        assert_eq!(
+            edit3d.undo(model).as_deref(),
+            Some(t!("three_d.segments.undo_by_label"))
+        );
+        assert!(job.edit.segments.is_empty());
+        let mut changed = drawing.clone();
+        changed.add_atom("N".to_owned(), [9.0, 0.0], 0);
+        let message = job
+            .act_on_segments(Action::ByLabel, &changed, &config)
+            .unwrap();
+        assert_eq!(message, t!("three_d.segments.by_label_stale"));
+        assert_eq!(job.edit.report, Some((message, true)));
+        assert!(job.edit.segments.is_empty());
+
+        // A model read from a file was not generated from the drawing.
+        let mut read = Job::with_model(job.model().unwrap().clone(), &drawing);
+        let message = read
+            .act_on_segments(Action::ByLabel, &drawing, &config)
+            .unwrap();
+        assert_eq!(message, t!("three_d.segments.by_label_not_generated"));
+    }
+
+    /// The other ways of making segments, each one undoable step with its message: from the
+    /// selection (refused without one), cut at a bond (refused in a ring), by molecule, and
+    /// letting one or all go. Regenerating the model carries them over by drawing atom (an
+    /// atom drawn since is in none); undoing that brings back the old model's.
+    #[test]
+    fn segments_are_made_and_let_go_one_step_each() {
+        let drawing = ethanol();
+        let mut job = generated_and_edited(&drawing);
+        let config = Config::default();
+        let steps = |job: &Job| job.edit.undo_label().map(str::to_owned);
+        let act = |job: &mut Job, action| job.act_on_segments(action, &drawing, &config).unwrap();
+
+        assert_eq!(
+            act(&mut job, Action::FromSelection),
+            t!("three_d.segments.select_first")
+        );
+        assert!(job.edit.segments.is_empty());
+        assert_eq!(steps(&job).as_deref(), Some("move"), "no step");
+
+        // C1–C2 cut: the methyl side (C1 and its hydrogens) is the smaller one.
+        let message = act(&mut job, Action::Split(0, 1));
+        let id = job.edit.segments.list[0].id;
+        let methyl = job.edit.segments.atoms_of(id);
+        assert_eq!(methyl.len(), 4);
+        assert_eq!(message, tn!("three_d.segments.split", 4, number = 1));
+        assert_eq!(
+            steps(&job).as_deref(),
+            Some(t!("three_d.segments.undo_split"))
+        );
+
+        job.edit.selected = [2].into();
+        let message = act(&mut job, Action::FromSelection);
+        assert_eq!(message, tn!("three_d.segments.made", 1, number = 2));
+        assert_eq!(job.edit.segments.list.len(), 2);
+
+        let message = act(&mut job, Action::ByMolecule);
+        assert_eq!(message, tn!("three_d.segments.by_molecule_done", 1));
+        assert!(!job.edit.segments.has_unsegmented());
+        let all = job.edit.segments.clone();
+
+        let id = all.list[0].id;
+        act(&mut job, Action::Release(id));
+        assert!(job.edit.segments.is_empty());
+        act(&mut job, Action::ByMolecule);
+        act(&mut job, Action::ReleaseAll);
+        assert!(job.edit.segments.is_empty());
+        assert_eq!(
+            steps(&job).as_deref(),
+            Some(t!("three_d.segments.undo_release_all"))
+        );
+        let (model, edit3d) = job.model_and_edit().unwrap();
+        edit3d.undo(model);
+        assert_eq!(job.edit.segments, all);
+
+        // Regenerated: the segment goes over to the new model's atoms of the same drawing atoms.
+        let mut drawing = drawing.clone();
+        let o = drawing.atoms[2].id;
+        let n = drawing.add_atom("N".to_owned(), [3.9, 0.0], 0);
+        drawing.add_bond(o, n, chembuider_rs::BondOrder::Single);
+        job.generate(&drawing, &config);
+        finish(&mut job);
+        let carried = job.edit.segments.clone();
+        assert_eq!(carried.list, all.list, "the same segment, settings and all");
+        let model = job.model().unwrap();
+        let unsegmented: Vec<&str> = (0..model.atoms.len())
+            .filter(|&a| carried.of(a).is_none())
+            .map(|a| model.atoms[a].element.as_str())
+            .collect();
+        assert_eq!(
+            unsegmented,
+            ["N", "H", "H"],
+            "the N drawn since and its hydrogens"
+        );
+        let (model, edit3d) = job.model_and_edit().unwrap();
+        edit3d.undo(model);
+        assert_eq!(job.edit.segments, all);
+    }
+
+    /// A model with segments differs from the one saved without them, and its saved state
+    /// keeps them.
+    #[test]
+    fn segments_are_saved_with_the_model() {
+        let drawing = ethanol();
+        let mut job = generated_and_edited(&drawing);
+        let saved = job.to_saved().0;
+        assert!(!job.differs_from(saved.as_ref()));
+        job.act_on_segments(Action::ByMolecule, &drawing, &Config::default());
+        assert!(job.differs_from(saved.as_ref()));
+        let saved = job.to_saved().0.unwrap();
+        assert_eq!(saved.segments, job.edit.segments);
+        let back = Job::from_saved(saved.clone());
+        assert_eq!(back.edit.segments, job.edit.segments);
+        assert!(!back.differs_from(Some(&saved)));
+    }
+
     /// Regenerating over an edited model is one step of its history: undo brings back the old
     /// model with its restraints and where it came from (so it is stale against the drawing
     /// edited since), the hand edit before it still undoable; redo brings the new one back.
@@ -800,7 +1211,11 @@ mod tests {
         let new = job.model().unwrap_or_else(|| panic!("{message}")).clone();
         assert_ne!(new.atoms.len(), old.atoms.len());
         assert!(!job.is_stale(&drawing));
-        assert!(job.edit.constraints.is_empty(), "they named the old atoms");
+        assert_eq!(
+            job.edit.constraints, old_constraints,
+            "the first carbon is still the first atom"
+        );
+        let carried = job.edit.constraints.clone();
         let new_atoms = job.drawing_atoms().map(<[_]>::to_vec);
         assert_eq!(job.edit.undo_label(), Some(t!("three_d.job.undo_generate")));
 
@@ -821,7 +1236,7 @@ mod tests {
         let (model, edit3d) = job.model_and_edit().unwrap();
         assert!(edit3d.redo(model).is_some());
         assert_eq!(job.model(), Some(&new));
-        assert!(job.edit.constraints.is_empty());
+        assert_eq!(job.edit.constraints, carried);
         assert_eq!(job.drawing_atoms().map(<[_]>::to_vec), new_atoms);
         assert!(!job.is_stale(&drawing));
     }
@@ -880,6 +1295,312 @@ mod tests {
             "of the drawing before the N was added"
         );
         assert_eq!(job.poll(), None);
+    }
+
+    /// The hydrogens of `model` bonded to `atom`, in order.
+    fn hydrogens_on(model: &Model3d, atom: usize) -> Vec<usize> {
+        let graph = edit::graph(model);
+        graph
+            .neighbors(atom)
+            .iter()
+            .copied()
+            .filter(|&n| model.atoms[n].element == "H")
+            .collect()
+    }
+
+    /// Regenerating over a model with segments, a fixed atom, restraints and dihedral
+    /// interactions keeps those whose atoms are all still drawn, on the same atoms of the new
+    /// model (a hydrogen by its heavy atom), lets go of the rest, and says which in the panel
+    /// and the status bar; undo brings back the old model with all of its own.
+    #[test]
+    fn regenerating_carries_over_what_names_atoms_still_drawn() {
+        let mut drawing = ethanol();
+        let mut job = generated_and_edited(&drawing);
+        let config = Config::default();
+        // The methyl (C1 and its hydrogens) a segment of its own, its settings changed.
+        job.act_on_segments(Action::Split(0, 1), &drawing, &config);
+        let mut methyl = job.edit.segments.list[0].clone();
+        methyl.name = "MET".to_owned();
+        methyl.visible = false;
+        let (model, edit3d) = job.model_and_edit().unwrap();
+        edit3d.edit_segment(model, methyl.clone(), "name");
+        let h1 = hydrogens_on(model, 0);
+        let h2 = hydrogens_on(model, 1);
+        assert_eq!((h1.len(), h2.len()), (3, 2));
+        // On the O (atom 2), which is about to go: the fixed atom, a distance and an
+        // interaction. On the carbons and their hydrogens: an angle and an interaction.
+        edit3d.anchor = Some(2);
+        edit3d.constrain(&[0, 2], 2.4);
+        edit3d.constrain(&[h1[1], 0, 1], 109.0);
+        let gone = PeriodicTorsion::with_minimum_at([h1[0], 0, 1, 2], 1.0, 3, 60.0);
+        let kept = PeriodicTorsion::with_minimum_at([h1[2], 0, 1, h2[1]], 2.0, 3, 180.0);
+        edit3d.set_torsion_terms(vec![gone, kept]);
+        let before = job.model().unwrap().clone();
+        let old_edit = job.edit.clone();
+
+        // The O becomes a Cl: chloroethane.
+        let o = drawing.atoms[2].id;
+        let c2 = drawing.atoms[1].id;
+        drawing.remove_atom(o);
+        let cl = drawing.add_atom("Cl".to_owned(), [2.6, 0.0], 0);
+        drawing.add_bond(c2, cl, chembuider_rs::BondOrder::Single);
+        job.generate(&drawing, &config);
+        let message = finish(&mut job);
+        let model = job.model().unwrap_or_else(|| panic!("{message}")).clone();
+        assert_eq!(model.formula, "C2H5Cl");
+        let (n1, n2) = (hydrogens_on(&model, 0), hydrogens_on(&model, 1));
+
+        let segments = &job.edit.segments;
+        assert_eq!(
+            segments.list,
+            vec![methyl],
+            "the same segment, settings and all"
+        );
+        let mut expected = vec![0];
+        expected.extend(&n1);
+        expected.sort_unstable();
+        assert_eq!(segments.atoms_of(segments.list[0].id), expected);
+        assert_eq!(job.edit.anchor, None, "it was the O");
+        assert_eq!(
+            job.edit.constraints,
+            vec![Constraint::Fix(0), Constraint::Angle([n1[1], 0, 1], 109.0)],
+            "the first carbon fixed (by `generated_and_edited`) and the angle"
+        );
+        assert_eq!(
+            job.edit.torsion_terms,
+            vec![PeriodicTorsion {
+                atoms: [n1[2], 0, 1, n2[1]],
+                ..kept
+            }]
+        );
+        assert!(
+            job.energy_pending(),
+            "the interaction is not in the generated energy"
+        );
+        let report = t!(
+            "three_d.job.carried_and_dropped",
+            kept = [
+                tn!("three_d.job.carry_segments", 1),
+                tn!("three_d.job.carry_restraints", 2),
+                tn!("three_d.job.carry_interactions", 1),
+            ]
+            .join(t!("three_d.job.carry_list_separator")),
+            dropped = [
+                t!("three_d.job.carry_anchor").to_owned(),
+                tn!("three_d.job.carry_restraints", 1),
+                tn!("three_d.job.carry_interactions", 1),
+            ]
+            .join(t!("three_d.job.carry_list_separator"))
+        );
+        assert_eq!(job.edit.report, Some((report.clone(), true)));
+        assert!(message.ends_with(&report), "{message}");
+        while job.energy_pending() {
+            job.poll();
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+
+        // Undone: the old model with everything of its own.
+        let (current, edit3d) = job.model_and_edit().unwrap();
+        edit3d.undo(current);
+        assert_eq!(job.model().map(|m| &m.atoms), Some(&before.atoms));
+        assert_eq!(job.edit.segments, old_edit.segments);
+        assert_eq!(job.edit.anchor, Some(2));
+        assert_eq!(job.edit.constraints, old_edit.constraints);
+        assert_eq!(job.edit.torsion_terms, old_edit.torsion_terms);
+    }
+
+    /// Without anything naming atoms, regenerating says nothing of carrying; a model whose
+    /// atoms were deleted by hand (so which drawing atom each is is no longer known) lets go
+    /// of everything, and says so.
+    #[test]
+    fn what_cannot_be_matched_to_the_drawing_is_let_go() {
+        let mut drawing = ethanol();
+        let mut job = Job {
+            force_field: ForceField::Uff,
+            ..Job::default()
+        };
+        let config = Config::default();
+        job.generate(&drawing, &config);
+        finish(&mut job);
+        drawing.add_atom("N".to_owned(), [9.0, 0.0], 0);
+        job.generate(&drawing, &config);
+        finish(&mut job);
+        assert_eq!(job.edit.report, None);
+
+        job.act_on_segments(Action::ByMolecule, &drawing, &config);
+        let (model, edit3d) = job.model_and_edit().unwrap();
+        edit3d.anchor = Some(0);
+        let last = model.atoms.len() - 1;
+        let mut next = model.clone();
+        next.atoms.pop();
+        next.bonds.retain(|b| b.begin != last && b.end != last);
+        let map: Vec<Option<usize>> = (0..model.atoms.len())
+            .map(|i| (i < last).then_some(i))
+            .collect();
+        edit3d.restructure(model, next, &map, "delete");
+        assert!(job.drawing_atoms().is_none());
+
+        drawing.add_atom("O".to_owned(), [12.0, 0.0], 0);
+        job.generate(&drawing, &config);
+        finish(&mut job);
+        assert!(job.edit.segments.is_empty());
+        assert_eq!(job.edit.anchor, None);
+        let dropped = t!(
+            "three_d.job.dropped",
+            dropped = [
+                tn!("three_d.job.carry_segments", 2),
+                t!("three_d.job.carry_anchor").to_owned(),
+            ]
+            .join(t!("three_d.job.carry_list_separator"))
+        );
+        assert_eq!(job.edit.report, Some((dropped, true)));
+    }
+
+    /// A segment of a label's atoms follows the label: the new model's atoms written out from
+    /// it are in it, also when the label now reads otherwise.
+    #[test]
+    fn a_label_s_segment_follows_the_label() {
+        let mut drawing = Molecule::default();
+        let c1 = drawing.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        let c2 = drawing.add_atom("C".to_owned(), [1.3, 0.75], 0);
+        let ome = drawing.add_atom("OMe".to_owned(), [2.6, 0.0], 0);
+        drawing.add_bond(c1, c2, chembuider_rs::BondOrder::Single);
+        drawing.add_bond(c2, ome, chembuider_rs::BondOrder::Single);
+        let mut job = Job {
+            force_field: ForceField::Uff,
+            ..Job::default()
+        };
+        let config = Config::default();
+        job.generate(&drawing, &config);
+        finish(&mut job);
+        job.act_on_segments(Action::ByLabel, &drawing, &config);
+        let formula = |job: &Job| {
+            let segments = &job.edit.segments;
+            assert_eq!(segments.list.len(), 1);
+            let model = job.model().unwrap();
+            let mut elements: Vec<&str> = segments
+                .atoms_of(segments.list[0].id)
+                .into_iter()
+                .map(|a| model.atoms[a].element.as_str())
+                .collect();
+            elements.sort_unstable();
+            elements.concat()
+        };
+        assert_eq!(formula(&job), "CHHHO");
+
+        let n = drawing.add_atom("N".to_owned(), [-1.3, 0.75], 0);
+        drawing.add_bond(c1, n, chembuider_rs::BondOrder::Single);
+        job.generate(&drawing, &config);
+        finish(&mut job);
+        assert_eq!(formula(&job), "CHHHO", "another atom drawn");
+
+        drawing.atom_by_id_mut(ome).unwrap().element = "OEt".to_owned();
+        job.generate(&drawing, &config);
+        finish(&mut job);
+        assert_eq!(formula(&job), "CCHHHHHO", "the label now an ethoxy");
+        assert_eq!(
+            job.edit.report,
+            Some((
+                t!(
+                    "three_d.job.carried",
+                    kept = tn!("three_d.job.carry_segments", 1)
+                ),
+                false
+            ))
+        );
+    }
+
+    /// Showing the 3D view regenerates a model of the drawing once the drawing has changed —
+    /// not without a model, not one read from a file, not once its part of the drawing is gone,
+    /// and not again for a drawing whose regeneration was undone or failed, until the drawing
+    /// changes further.
+    #[test]
+    fn a_stale_model_is_regenerated_once_for_each_drawing() {
+        let config = Config::default();
+        let mut drawing = ethanol();
+        let mut none = Job::default();
+        assert!(!none.regenerate_if_stale(&drawing, &config), "no model");
+        assert!(matches!(none.state, JobState::Idle));
+
+        let mut job = generated_and_edited(&drawing);
+        assert!(!job.regenerate_if_stale(&drawing, &config), "current");
+        assert!(!job.is_running());
+
+        let o = drawing.atoms[2].id;
+        let n = drawing.add_atom("N".to_owned(), [3.9, 0.0], 0);
+        drawing.add_bond(o, n, chembuider_rs::BondOrder::Single);
+        assert!(job.regenerate_if_stale(&drawing, &config));
+        assert!(job.is_running());
+        assert!(
+            !job.regenerate_if_stale(&drawing, &config),
+            "already running"
+        );
+        finish(&mut job);
+        assert!(!job.is_stale(&drawing));
+        assert_eq!(job.edit.undo_label(), Some(t!("three_d.job.undo_generate")));
+
+        // Undone: the old model stays, stale, until the drawing changes again.
+        let (model, edit3d) = job.model_and_edit().unwrap();
+        edit3d.undo(model);
+        assert!(job.is_stale(&drawing));
+        assert!(!job.regenerate_if_stale(&drawing, &config), "declined");
+        assert!(!job.is_running());
+        let cl = drawing.add_atom("Cl".to_owned(), [5.2, 0.0], 0);
+        drawing.add_bond(n, cl, chembuider_rs::BondOrder::Single);
+        assert!(job.regenerate_if_stale(&drawing, &config), "edited further");
+        finish(&mut job);
+        assert!(!job.is_stale(&drawing));
+
+        // A failure keeps the model, says why, and is not tried again for that drawing.
+        let before = job.model().unwrap().clone();
+        drawing.atom_by_id_mut(cl).unwrap().element = "Qq".to_owned();
+        assert!(job.regenerate_if_stale(&drawing, &config));
+        assert!(!job.is_running(), "fails at once");
+        assert_eq!(job.model(), Some(&before));
+        let message = job.poll().expect("why");
+        assert!(
+            message.ends_with(&t!("three_d.job.regenerate_failed", error = "")),
+            "{message}"
+        );
+        assert!(!job.regenerate_if_stale(&drawing, &config), "not again");
+        assert_eq!(job.poll(), None);
+
+        // The manual button regenerates on demand all the same.
+        drawing.atom_by_id_mut(cl).unwrap().element = "Cl".to_owned();
+        job.generate(&drawing, &config);
+        finish(&mut job);
+        assert!(!job.is_stale(&drawing));
+
+        // A model read from a file.
+        let mut read = Job::with_model(job.model().unwrap().clone(), &drawing);
+        drawing.add_atom("Br".to_owned(), [9.0, 9.0], 0);
+        assert!(read.is_stale(&drawing));
+        assert!(!read.regenerate_if_stale(&drawing, &config), "from a file");
+        assert!(!read.is_running());
+    }
+
+    /// A model of one molecule of the drawing is not regenerated once that molecule is gone
+    /// from the drawing (the model stays, stale).
+    #[test]
+    fn a_model_of_a_part_no_longer_drawn_is_not_regenerated() {
+        let config = Config::default();
+        let mut drawing = ethanol();
+        let scope: Vec<u32> = drawing.atoms.iter().map(|a| a.id).collect();
+        let far = drawing.add_atom("N".to_owned(), [9.0, 0.0], 0);
+        let mut job = Job {
+            force_field: ForceField::Uff,
+            ..Job::default()
+        };
+        job.generate_part(&drawing, Some(scope.clone()), &config);
+        finish(&mut job);
+        for id in scope {
+            drawing.remove_atom(id);
+        }
+        assert!(drawing.atom_by_id(far).is_some());
+        assert!(job.is_stale(&drawing));
+        assert!(!job.regenerate_if_stale(&drawing, &config));
+        assert!(!job.is_running());
+        assert!(job.model().is_some());
     }
 
     /// Edit → the energy follows; optimise under a restraint → it holds, the model stays on

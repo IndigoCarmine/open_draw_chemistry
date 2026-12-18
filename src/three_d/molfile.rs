@@ -74,6 +74,16 @@ pub fn polymer_note(mol: &Molecule) -> Option<&'static str> {
 /// out ([`built_structure`]) and its abbreviations expanded ([`expand_labels`]). The atoms of
 /// `mol` keep their ids; those the expansion adds get ids none of them has.
 fn expanded(mol: &Molecule, config: &Config) -> Result<Molecule, Error> {
+    expanded_traced(mol, config, false).map(|(m, _)| m)
+}
+
+/// [`expanded`], and with `trace` which label each atom the label expansion added came from
+/// (see [`expand_labels_traced`]).
+fn expanded_traced(
+    mol: &Molecule,
+    config: &Config,
+    trace: bool,
+) -> Result<(Molecule, HashMap<u32, u32>), Error> {
     // A part cut from a drawing (`part::extract`) starts its id allocator afresh: through serde
     // it is set past the part's own ids (as a file read is), so the atoms the expansion adds
     // cannot take the id of one of the part's own, which would join the wrong atoms in the
@@ -81,7 +91,29 @@ fn expanded(mol: &Molecule, config: &Config) -> Result<Molecule, Error> {
     let fresh = serde_json::to_value(mol)
         .and_then(serde_json::from_value::<Molecule>)
         .unwrap_or_else(|_| mol.clone());
-    expand_labels(&built_structure(&fresh)?, config)
+    expand_labels_traced(&built_structure(&fresh)?, config, trace)
+}
+
+/// The labelled atom of `mol` (an abbreviation, "Ph", "OMe", "OC_{12}H_{25}") each atom of
+/// [`to_molfile`]`(mol)` was expanded from, in file order: the label's own atom (which stands
+/// for the atom it is attached by) and every atom its expansion added, those of abbreviations
+/// inside it too; `None` for the other atoms (drawn as elements, or added by writing out a
+/// bracket).
+///
+/// [`atom_sources`] cannot tell this: it gives `None` for every atom an expansion added, as it
+/// does for a repeat unit's copies. The expansion itself records it.
+pub fn label_sources(mol: &Molecule, config: &Config) -> Result<Vec<Option<u32>>, Error> {
+    let labelled: std::collections::HashSet<u32> =
+        labelled_atoms(mol).into_iter().map(|(id, _)| id).collect();
+    let (expanded, owners) = expanded_traced(mol, config, true)?;
+    Ok(expanded
+        .atoms
+        .iter()
+        .map(|a| {
+            let owner = owners.get(&a.id).copied().unwrap_or(a.id);
+            labelled.contains(&owner).then_some(owner)
+        })
+        .collect())
 }
 
 /// The atom of `mol` each atom of [`to_molfile`]`(mol)` stands for, in file order: its id, or
@@ -380,8 +412,20 @@ fn labelled_atoms(mol: &Molecule) -> Vec<(u32, String)> {
 /// abbreviations; [`Error::NestedFragments`] those still unexpanded after [`MAX_NESTING`]
 /// levels, fragments that hold themselves.
 pub fn expand_labels(mol: &Molecule, config: &Config) -> Result<Molecule, Error> {
+    expand_labels_traced(mol, config, false).map(|(m, _)| m)
+}
+
+/// [`expand_labels`], and with `trace` the label each added atom came from: its id to the id
+/// of the labelled atom of `mol` whose expansion (or the expansion of a label that one brought
+/// in) added it. Empty without `trace`.
+fn expand_labels_traced(
+    mol: &Molecule,
+    config: &Config,
+    trace: bool,
+) -> Result<(Molecule, HashMap<u32, u32>), Error> {
+    let mut owners: HashMap<u32, u32> = HashMap::new();
     if labelled_atoms(mol).is_empty() {
-        return Ok(mol.clone());
+        return Ok((mol.clone(), owners));
     }
 
     // The placement logic lives on the editor widget, so a scratch editor holds the copy.
@@ -419,7 +463,21 @@ pub fn expand_labels(mol: &Molecule, config: &Config) -> Result<Molecule, Error>
                 atom.charge = root.charge;
             }
             let (angle, flip) = editor.best_fragment_placement(id, &frag);
+            let before: std::collections::HashSet<u32> = if trace {
+                editor.molecule.atoms.iter().map(|a| a.id).collect()
+            } else {
+                Default::default()
+            };
             editor.molecule.insert_fragment(&frag, id, angle, flip);
+            if trace {
+                // A label brought in by another label's expansion belongs to that one.
+                let owner = owners.get(&id).copied().unwrap_or(id);
+                for atom in &editor.molecule.atoms {
+                    if !before.contains(&atom.id) {
+                        owners.insert(atom.id, owner);
+                    }
+                }
+            }
         }
     }
     let mut deep: Vec<String> = left(&editor.molecule, &unread)
@@ -445,11 +503,11 @@ pub fn expand_labels(mol: &Molecule, config: &Config) -> Result<Molecule, Error>
         unknown.dedup();
         return Err(Error::UnknownLabels(unknown));
     }
-    Ok(editor.molecule)
+    Ok((editor.molecule, owners))
 }
 
 /// A label's text without its rich-text markup (sub/superscripts, bold, escapes).
-fn plain_text(label: &str) -> String {
+pub fn plain_text(label: &str) -> String {
     RichText::parse(label)
         .spans
         .into_iter()
@@ -703,6 +761,36 @@ mod tests {
         let mut elements: Vec<&str> = expanded.atoms.iter().map(|a| a.element.as_str()).collect();
         elements.sort_unstable();
         assert_eq!(elements, ["C", "C", "C", "O", "O"]);
+    }
+
+    /// Each atom written out of a label is of that label — those of labels a fragment brings
+    /// in too — while the drawing's own atoms are of none: what [`atom_sources`] cannot tell
+    /// (it names only a label's own atom, and gives `None` for the rest as for any atom added).
+    #[test]
+    fn the_atoms_written_out_of_a_label_are_traced_to_it() {
+        let mut config = Config::default();
+        config.fragments.push(fragment("Yy", &["C", "OMe"]));
+        let mut mol = Molecule::default();
+        let c = mol.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        let ome = mol.add_atom("OMe".to_owned(), [1.5, 0.0], 0);
+        let y = mol.add_atom("Yy".to_owned(), [-1.5, 0.0], 0);
+        mol.add_bond(c, ome, BondOrder::Single);
+        mol.add_bond(c, y, BondOrder::Single);
+        let sources = atom_sources(&mol, &config).unwrap();
+        let labels = label_sources(&mol, &config).unwrap();
+        assert_eq!(labels.len(), sources.len());
+        // C; OMe's O and C; Yy's C and its OMe's O and C.
+        assert_eq!(labels.len(), 6);
+        assert_eq!(labels[0], None, "the drawing's own carbon");
+        assert_eq!(labels.iter().filter(|l| **l == Some(ome)).count(), 2);
+        assert_eq!(labels.iter().filter(|l| **l == Some(y)).count(), 3);
+        // The label's own atom is the one atom_sources names; the others it does not.
+        for (label, source) in labels.iter().zip(&sources) {
+            if source.is_none() {
+                assert!(label.is_some(), "every atom added here came from a label");
+            }
+        }
+        assert_eq!(plain_text("OC_{12}H_{25}"), "OC12H25");
     }
 
     /// A fragment of the user's own (no atom of it known to the library).

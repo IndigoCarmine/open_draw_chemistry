@@ -370,6 +370,7 @@ pub(crate) mod tests {
                 ],
                 bonds: vec![bond(1), bond(2)],
                 orient: None,
+                ..Default::default()
             }],
             manual: vec![placed(0.0), placed(3.0)],
             ..Default::default()

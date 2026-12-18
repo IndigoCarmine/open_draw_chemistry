@@ -402,6 +402,7 @@ mod tests {
             ],
             bonds: vec![bond(0, 1), bond(1, 2), bond(0, 3)],
             orient: None,
+            ..Default::default()
         }
     }
 
@@ -548,6 +549,7 @@ mod tests {
             ],
             bonds: vec![bond(0, 1), bond(1, 2)],
             orient: None,
+            ..Default::default()
         };
         let mut co = co2.clone();
         co.atoms.pop();

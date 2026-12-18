@@ -486,12 +486,35 @@ impl ViewLook {
     }
 }
 
-/// What an atom is coloured by: its element, or the unit (a molecule or a monomer of an
-/// assembly) it belongs to.
+/// What an atom is coloured by: its element, the unit (a molecule or a monomer of an
+/// assembly) it belongs to, or a colour of its own (a segment's, see
+/// [`crate::three_d::segments`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Paint {
     Element,
     Unit(usize),
+    /// The atom in this colour (sRGB), whatever its element.
+    Color([u8; 3]),
+    /// A carbon in this colour (sRGB); any other atom by its element.
+    Carbon([u8; 3]),
+}
+
+impl Paint {
+    /// Whether the atom takes a colour of its own rather than its element's: the schematic and
+    /// the sketch then take hues from the colours given ([`ActiveRenderer::atom_colors`]).
+    pub fn is_own_color(self) -> bool {
+        !matches!(self, Paint::Element)
+    }
+}
+
+/// `rgb` (sRGB bytes) as an opaque colour of the renderers (sRGB floats).
+fn rgb_color([r, g, b]: [u8; 3]) -> [f32; 4] {
+    [
+        f32::from(r) / 255.0,
+        f32::from(g) / 255.0,
+        f32::from(b) / 255.0,
+        1.0,
+    ]
 }
 
 /// The colour theme for the standard renderer's atoms on `background` (straight RGB): the
@@ -676,13 +699,16 @@ impl ActiveRenderer {
     /// renderer's `theme`:
     ///
     /// - standard: the theme's element colours, or its unit colours with heteroatoms keeping
-    ///   their element's (moleucle_3dview_rs's `unit_atom_color`);
+    ///   their element's (moleucle_3dview_rs's `unit_atom_color`); an atom's own colour as it
+    ///   is, a carbon's for a carbon (the other atoms by element);
     /// - presentation: the same from the look's own palette;
-    /// - schematic and sketch: their own palettes by element (`None`); by unit, the plain unit
-    ///   colour of every atom, which they apply as units themselves.
+    /// - schematic and sketch: their own palettes by element (`None`); with any atom by unit or
+    ///   in a colour of its own, the plain unit colour or that colour of every atom (unit 0's
+    ///   for one by element), which they apply as units themselves (the sketch keeps the
+    ///   heteroatoms' element colours).
     pub fn atom_colors(&self, theme: Theme, elements: &[&str], paints: &[Paint]) -> AtomColors {
         let paint = |i: usize| paints.get(i).copied().unwrap_or(Paint::Element);
-        let units = paints.iter().any(|p| matches!(p, Paint::Unit(_)));
+        let units = paints.iter().any(|p| p.is_own_color());
         let each = |f: &dyn Fn(&str, Paint) -> [f32; 4]| {
             Some(
                 elements
@@ -696,12 +722,18 @@ impl ActiveRenderer {
             ActiveRenderer::Standard(_) => each(&|element, paint| match paint {
                 Paint::Element => look::element_color(theme, element),
                 Paint::Unit(u) => look::unit_atom_color(theme, u, element),
+                Paint::Color(rgb) => rgb_color(rgb),
+                Paint::Carbon(rgb) if element == "C" => rgb_color(rgb),
+                Paint::Carbon(_) => look::element_color(theme, element),
             }),
             ActiveRenderer::Presentation(r) => {
                 let look = r.look();
                 each(&|element, paint| match paint {
                     Paint::Element => look.element_color(element),
                     Paint::Unit(u) => look.unit_atom_color(u, element),
+                    Paint::Color(rgb) => rgb_color(rgb),
+                    Paint::Carbon(rgb) if element == "C" => rgb_color(rgb),
+                    Paint::Carbon(_) => look.element_color(element),
                 })
             }
             ActiveRenderer::Schematic(r) if units => {
@@ -712,11 +744,13 @@ impl ActiveRenderer {
                 each(&|_, paint| match paint {
                     Paint::Unit(u) => look::unit_color(theme, u),
                     Paint::Element => look::unit_color(theme, 0),
+                    Paint::Color(rgb) | Paint::Carbon(rgb) => rgb_color(rgb),
                 })
             }
             ActiveRenderer::Sketch(_) if units => each(&|_, paint| match paint {
                 Paint::Unit(u) => look::unit_color(Theme::Paper, u),
                 Paint::Element => look::unit_color(Theme::Paper, 0),
+                Paint::Color(rgb) | Paint::Carbon(rgb) => rgb_color(rgb),
             }),
             ActiveRenderer::Schematic(_) | ActiveRenderer::Sketch(_) => None,
         }
@@ -981,6 +1015,53 @@ mod tests {
             assert!(colors.iter().all(|c| *c == colors[0]), "{kind:?}");
             assert_eq!(colors[0], look::unit_color(Theme::Paper, 2), "{kind:?}");
         }
+    }
+
+    /// A segment's colours: in every look an atom of its own colour takes it whatever its
+    /// element, and a carbon of a carbon colour takes it while the other atoms keep their
+    /// element's; the atoms by element beside them are as they were. The schematic and the
+    /// sketch take the colours as hues, every atom's (unit 0's for one by element).
+    #[test]
+    fn a_segment_s_colours_paint_its_atoms_in_every_look() {
+        let elements = ["C", "H", "O", "C"];
+        let red = [200, 30, 40];
+        let paints = [
+            Paint::Carbon(red),
+            Paint::Carbon(red),
+            Paint::Color(red),
+            Paint::Element,
+        ];
+        let own = rgb_color(red);
+        for kind in LookKind::ALL {
+            let look = ViewLook {
+                kind,
+                ..ViewLook::STANDARD
+            };
+            let renderer = ActiveRenderer::new(look);
+            let by_element = renderer.atom_colors(Theme::Stage, &elements, &[Paint::Element; 4]);
+            let colors = renderer
+                .atom_colors(Theme::Stage, &elements, &paints)
+                .unwrap();
+            match renderer {
+                ActiveRenderer::Standard(_) | ActiveRenderer::Presentation(_) => {
+                    let by_element = by_element.unwrap();
+                    assert_eq!(colors[0], own, "{kind:?}: the carbon");
+                    assert_eq!(
+                        colors[1], by_element[1],
+                        "{kind:?}: the hydrogen by element"
+                    );
+                    assert_eq!(colors[2], own, "{kind:?}: the oxygen in the colour");
+                    assert_eq!(colors[3], by_element[3], "{kind:?}: the atom by element");
+                }
+                ActiveRenderer::Schematic(_) | ActiveRenderer::Sketch(_) => {
+                    assert!(by_element.is_none(), "{kind:?}");
+                    assert_eq!(colors[..3], [own; 3], "{kind:?}");
+                    assert_ne!(colors[3], own, "{kind:?}");
+                }
+            }
+        }
+        assert!(!Paint::Element.is_own_color());
+        assert!(Paint::Unit(0).is_own_color() && Paint::Carbon(red).is_own_color());
     }
 
     /// On screen a look shows its own background, or the colour picked, in any look.

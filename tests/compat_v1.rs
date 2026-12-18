@@ -17,6 +17,7 @@ use chembuider_rs::Config;
 use open_draw_chemistry::assembly::Step;
 use open_draw_chemistry::document::Document;
 use open_draw_chemistry::io::{self, Extended, Format, package};
+use open_draw_chemistry::three_d::segments::{SegmentColor, SegmentStyle};
 use open_draw_chemistry::three_d::{Constraint, ForceField};
 use open_draw_chemistry::ui::ViewMode;
 
@@ -45,7 +46,7 @@ fn assert_is_the_design(design: &open_draw_chemistry::assembly::Design) {
 }
 
 /// The package holds butane's drawing (its extended CDXML used), its 3D model under UFF with a
-/// restraint and a dihedral interaction, a finished conformer search and relaxed scan of it,
+/// restraint, a dihedral interaction and a segment, a finished conformer search and relaxed scan of it,
 /// the assembly and the view; opened as a document, all of it is there, unchanged.
 #[test]
 fn a_package_of_1_0_opens_with_all_it_holds() {
@@ -72,6 +73,19 @@ fn a_package_of_1_0_opens_with_all_it_holds() {
     assert_eq!(model3d.torsion_terms.len(), 1);
     assert_eq!(model3d.torsion_terms[0].atoms, [0, 1, 2, 3]);
     assert_eq!(model3d.torsion_terms[0].periodicity, 3);
+    let segments = &model3d.segments.clone();
+    assert_eq!(segments.list.len(), 1);
+    let segment = &segments.list[0];
+    assert_eq!(
+        (segment.name.as_str(), segment.number, segment.chain),
+        ("END", 1, 'B')
+    );
+    assert_eq!(segment.color, SegmentColor::Carbon);
+    assert_eq!(segment.rgb, [200, 40, 40]);
+    assert_eq!(segment.style, SegmentStyle::Spheres);
+    assert_eq!((segment.scale, segment.opacity), (1.5, 0.75));
+    assert!(segment.visible);
+    assert_eq!(segments.atoms_of(segment.id)[..2], [0, 1]);
 
     let conformers = package.conformers.as_ref().expect("the conformer search");
     assert!(!conformers.conformers.is_empty());
@@ -93,6 +107,7 @@ fn a_package_of_1_0_opens_with_all_it_holds() {
     assert!(!doc.is_dirty());
     assert_eq!(doc.view, ViewMode::ThreeD);
     assert_eq!(doc.three_d.model().map(|m| m.atoms.len()), Some(14));
+    assert_eq!(&doc.three_d.edit.segments, segments);
     assert!(
         doc.conformers.is_some(),
         "the search, as its window shows it"

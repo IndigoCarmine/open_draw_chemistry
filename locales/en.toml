@@ -903,7 +903,7 @@ show_clashes_tip = "Mark atoms that are too close together in red, joined by a d
 # Label of the color chip that picks the 3D and assembly viewers' background.
 background = "Background"
 # Tooltip of that color chip.
-background_tip = "Background color of this view, in any look (on screen only: saved and copied pictures keep a transparent background)"
+background_tip = "Background color of the 3D and assembly views, in any look (on screen only: saved and copied pictures keep a transparent background)"
 # Small button: back to the default (dark) background.
 background_look = "Look's default"
 background_look_tip = "Back to the look's own background"
@@ -1131,6 +1131,81 @@ delete_all = "A model can't be left without atoms"
 # {text} is the previous status message; {a} and {b} are atom names, {distance} a number in Å.
 clash_note = { one = "{text} ({n} atom clash: {a}···{b} {distance} Å)", other = "{text} ({n} atom clashes: {a}···{b} {distance} Å)" }
 
+[three_d.segments]
+# Collapsible heading of the Segments section at the end of the 3D panel's Display tab. A segment is a part of the 3D model (written as a residue in a PDB file).
+header = "Segments"
+# The same heading; {count} is the number of segments.
+header_count = "Segments ({count})"
+# One line shown in the section while the model has no segments.
+hint = "Parts of the model with their own colors and style, saved as PDB residues"
+# Button (and right-click menu item in the 3D viewer) that makes a segment of the selected atoms.
+from_selection = "New segment from the selection"
+from_selection_tip = "Put the selected atoms (Ctrl+click or Ctrl+drag) into a new segment"
+# Why that button is greyed out (and the message when nothing is selected).
+select_first = "Select atoms first: Ctrl+click or Ctrl+drag"
+# Button: one segment for each molecule.
+by_molecule = "By molecule"
+by_molecule_tip = "Replace the segments with one for each molecule"
+# Button: one segment for each abbreviation label of the 2D drawing (Ph, OMe…).
+by_label = "By 2D label"
+by_label_tip = "Replace the segments with one for each label of the drawing written out into atoms (Ph, OMe, OC₁₂H₂₅…); the other atoms are in none"
+# Button: remove every segment (the atoms stay).
+release_all = "Release all"
+release_all_tip = "Remove every segment; the atoms stay as they are"
+# Right-click menu item on a bond in the 3D viewer.
+split_here = "Split segment here"
+split_here_tip = "Cut the segment holding this bond in two here: the smaller side becomes a new segment"
+# In a segment's row: its number of atoms {n}.
+atoms = { one = "{n} atom", other = "{n} atoms" }
+row_tip = "Click to select its atoms"
+# Tooltips of the buttons of a segment's row.
+open_row = "Edit this segment"
+close_row = "Close"
+hide = "Hide this segment"
+show = "Show this segment"
+# Labels of an opened segment's settings: the PDB residue name, number and chain.
+name = "Name"
+number = "No."
+chain = "Chain"
+# The color rule and its choices.
+color = "Color"
+color_follow_view = "As the view"
+color_element = "By element"
+color_uniform = "One color"
+color_carbon = "Carbons in color"
+# The display style; its first choice keeps the view's style (the others are the view's style names).
+style = "Style"
+style_follow_view = "As the view"
+# The atoms' size, as a factor.
+scale = "Size"
+opacity = "Opacity"
+# Button that removes the segment (its atoms stay).
+release = "Release"
+release_tip = "Remove this segment; its atoms stay as they are"
+# Status messages. {n} is a number of atoms, {number} the segment's number.
+made = { one = "Segment {number} made of {n} atom", other = "Segment {number} made of {n} atoms" }
+split = { one = "Split off {n} atom as segment {number}", other = "Split off {n} atoms as segment {number}" }
+split_no_bond = "There is no bond there"
+split_boundary = "This bond already separates two segments"
+split_in_ring = "A bond in a ring does not split a segment: its two sides stay joined"
+# {n} is the number of segments made.
+by_molecule_done = { one = "{n} segment, one for each molecule", other = "{n} segments, one for each molecule" }
+by_label_done = { one = "{n} segment from the drawing's labels", other = "{n} segments from the drawing's labels" }
+by_label_none = "The drawing has no labels written out into atoms (such as Ph or OMe)"
+by_label_not_generated = "Only a model generated from the drawing, with the atoms it was generated with, can be split by the drawing's labels"
+by_label_stale = "The drawing has changed since the model was made: generate it again first"
+# {number} and {name} are the segment's number and name.
+released = "Released segment {number} {name}"
+released_all = "Released all segments"
+# Undo labels.
+undo_new = "New segment"
+undo_split = "Split segment"
+undo_by_molecule = "Segments by molecule"
+undo_by_label = "Segments by label"
+undo_release = "Release segment"
+undo_release_all = "Release all segments"
+undo_settings = "Segment settings"
+
 [three_d.interactions]
 # Kinds of π-stacking between two rings.
 stack_parallel = "Parallel"
@@ -1192,6 +1267,20 @@ undo_generate = "Regenerate from 2D"
 regenerate_failed = "{error} (the 3D model is kept as it was)"
 # {requested} and {used} are force field names (MMFF94, UFF).
 fell_back = "{requested} has no parameters for an atom of this structure (a metal, say), so {used} was used"
+# Status bar, when the 3D view is shown and the 2D drawing has changed since the 3D model was made: the model is regenerated by itself.
+auto_regenerating = "The 2D drawing has changed: regenerating the 3D model…"
+# Items of the lists in carried, dropped and carried_and_dropped: what named atoms of the 3D model regenerated from 2D.
+carry_segments = { one = "{n} segment", other = "{n} segments" }
+carry_anchor = "the fixed atom"
+carry_restraints = { one = "{n} restraint", other = "{n} restraints" }
+carry_interactions = { one = "{n} dihedral interaction", other = "{n} dihedral interactions" }
+# Separator between the items of those lists.
+carry_list_separator = ", "
+# 3D panel and status bar after regenerating from 2D. {kept}: a list of what the new model kept of the old one.
+carried = "Kept from the previous model: {kept}"
+# {dropped}: a list of what the new model let go, because the atoms it named are no longer in the drawing.
+dropped = "Let go, as their atoms are no longer in the model: {dropped}"
+carried_and_dropped = "Kept from the previous model: {kept}. Let go, as their atoms are no longer in the model: {dropped}"
 
 [three_d.molfile]
 # Status bar notes when making a drawing with brackets 3D.
@@ -1300,6 +1389,14 @@ atoms_rename_tip = { one = "{n} atom (double-click to rename)", other = "{n} ato
 # Small badge on the monomer that the steps copy (short)
 base = "Base"
 base_tip = "The monomer the steps copy"
+# Small badge on the monomer that follows the document's 3D model (short)
+follows_model = "Follows 3D"
+follows_model_tip = "Taken from this document's 3D model: when the model or its segments change, the monomer is taken again as one undo step, and the steps stay as they are"
+# Status bar after the 3D model's changes were taken into the monomer; {name}: monomer name
+followed = "Monomer \"{name}\" updated from the 3D model (undo in the assembly takes it back)"
+followed_orient_reset = "Monomer \"{name}\" updated from the 3D model. Its atoms changed and its orientation atoms are no longer in it, so its orientation was reset"
+# Added after followed / followed_orient_reset when picked atoms (to measure or orient) were dropped
+followed_picks_reset = "Picked atoms no longer in it were let go."
 monomer_actions = "Monomer actions"
 orient = "Orient by 3 atoms"
 orient_tip = "Click three atoms in turn in the viewer. The first goes to the origin, the second onto the +x axis, the third into the xy plane (y < 0 side).\nIn a ring step the first atom sits on the circle and the molecule extends along +x (outward)"

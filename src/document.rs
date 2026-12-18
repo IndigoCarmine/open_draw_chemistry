@@ -369,6 +369,7 @@ impl Document {
         doc.editor.molecule = opened.drawing.clone();
         if let Some(model) = opened.model {
             doc.three_d = Job::with_model(model, &opened.drawing);
+            doc.three_d.edit.segments = opened.segments;
         }
         doc.saved_3d = doc.three_d.to_saved().0;
         doc.saved = opened.drawing;
@@ -388,7 +389,11 @@ impl Document {
         let mut editor = editor(config);
         editor.molecule = opened.drawing.clone();
         let three_d = match opened.model {
-            Some(model) => Job::with_model(model, &opened.drawing),
+            Some(model) => {
+                let mut job = Job::with_model(model, &opened.drawing);
+                job.edit.segments = opened.segments;
+                job
+            }
             None => Job::default(),
         };
         // Unchanged until edited: saving goes to a new package, which then holds the model.
@@ -457,7 +462,16 @@ impl Document {
                 Ok(opened) => {
                     doc.editor.molecule = opened.drawing.clone();
                     if let Some(model) = opened.model {
+                        // How the segments were shown, when the look has them for this model;
+                        // else those of the MOL2's substructures.
+                        let shown = &object.look.segments;
+                        let segments = if !shown.is_empty() && shown.fits(model.atoms.len()) {
+                            shown.clone().normalized(model.atoms.len())
+                        } else {
+                            opened.segments
+                        };
                         doc.three_d = Job::with_model(model, &opened.drawing);
+                        doc.three_d.edit.segments = segments;
                     }
                     doc.saved = opened.drawing;
                     doc.auto_fit = Some(AutoFit::default());
@@ -465,7 +479,8 @@ impl Document {
                 Err(e) => error = Some(e.to_string()),
             }
         }
-        let look = object.map(|o| o.look.clone()).unwrap_or_default();
+        let mut look = object.map(|o| o.look.clone()).unwrap_or_default();
+        look.segments = doc.three_d.edit.segments.clone();
         embedded.model3d = Some(Embedded3d::new(look, doc.three_d.model()));
         doc.embedded = Some(embedded);
         (doc, error)
@@ -576,6 +591,20 @@ impl Document {
     /// The Ctrl+C or Ctrl+X pressed on the canvas this frame, if any (see [`Document::show`]).
     pub fn take_clipboard_request(&mut self) -> Option<crate::ole::Clip> {
         self.clipboard_request.take()
+    }
+
+    /// Bring the assembly's monomer that follows the 3D model up to date with it, as one
+    /// assembly undo step ([`crate::assembly::AssemblyState::follow_model`]): cheap while the
+    /// model is as last seen, and nothing while it is being made or optimised (there is no
+    /// finished model then). What it did, if anything.
+    pub fn follow_3d_model(&mut self) -> Option<crate::assembly::Followed> {
+        let job = &self.three_d;
+        self.assembly.follow_model(crate::assembly::ModelSource {
+            model: job.model()?,
+            segments: &job.edit.segments,
+            drawing_atoms: job.drawing_atoms(),
+            revision: job.edit.revision(),
+        })
     }
 
     /// Whether the structure differs from what was last opened or saved (and, for a package,
@@ -865,6 +894,7 @@ pub(crate) mod tests {
                     },
                 ],
                 orient: None,
+                ..Default::default()
             }],
             manual: vec![placed(0.0), placed(3.0)],
             ..Default::default()
@@ -1607,6 +1637,62 @@ pub(crate) mod tests {
             .look;
         assert_eq!(*look, object.look);
         assert_eq!(doc.title(), "Embedded in Word");
+    }
+
+    /// An embedded model's segments go into its MOL2 as substructures and into its look with
+    /// how each is shown; opened, the object brings them back from the look, or from the MOL2
+    /// when the look has none (an object a program other than this one wrote). A look without
+    /// segments writes nothing of them.
+    #[test]
+    fn an_embedded_model_keeps_its_segments() {
+        use crate::three_d::segments::{SegmentColor, Segments};
+        let model = crate::ole_server::model3d::tests::ethanol();
+        let plain = serde_json::to_string(&Look3d::default()).unwrap();
+        assert!(!plain.contains("segments"));
+        let (mut segments, id) = Segments::default()
+            .with_new(&[0, 1], model.atoms.len())
+            .unwrap();
+        let segment = segments.segment_mut(id).unwrap();
+        segment.color = SegmentColor::Uniform;
+        segment.name = "EtX".into();
+        let look = Look3d {
+            segments: segments.clone(),
+            ..Look3d::default()
+        };
+        let object = Object3d::new(&model, look, None).unwrap();
+        assert!(object.mol2.contains("@<TRIPOS>SUBSTRUCTURE"));
+        let embedded = || Embedded {
+            id: 9,
+            container: "Word".into(),
+            document: String::new(),
+            model3d: None,
+        };
+        let (doc, _) = Document::embedded_3d(&Config::default(), Some(&object), embedded());
+        assert_eq!(doc.three_d.edit.segments, segments);
+        assert!(!doc.is_dirty());
+        assert_eq!(
+            doc.embedded
+                .as_ref()
+                .unwrap()
+                .model3d
+                .as_ref()
+                .unwrap()
+                .look
+                .segments,
+            segments
+        );
+
+        // Only the MOL2's substructures: the segments, following the view.
+        let bare = Object3d {
+            look: Look3d::default(),
+            ..object.clone()
+        };
+        let (doc, _) = Document::embedded_3d(&Config::default(), Some(&bare), embedded());
+        let read = &doc.three_d.edit.segments;
+        assert_eq!(read.list.len(), 2, "the segment and the other atoms");
+        let ext = read.list.iter().find(|s| s.name == "EtX").expect("EtX");
+        assert_eq!(read.atoms_of(ext.id), [0, 1]);
+        assert_eq!(ext.color, SegmentColor::FollowView);
     }
 
     #[test]

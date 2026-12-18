@@ -64,6 +64,10 @@ pub enum Icon {
     Globe,
     /// A pipette: pick a colour from the drawing.
     Eyedropper,
+    /// An open eye: shown.
+    Eye,
+    /// An eye struck through: hidden.
+    EyeClosed,
 }
 
 /// Maps the 20 × 20 design space into `rect`.
@@ -366,6 +370,23 @@ pub fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             c.closed(&[(3.6, 14.6), (10.6, 7.6), (12.4, 9.4), (5.4, 16.4)]);
             c.line(&[(4.5, 15.5), (2.5, 17.5)]);
         }
+        Icon::Eye | Icon::EyeClosed => {
+            // The lids, two arcs meeting at the corners, and the pupil.
+            let lid = |sign: f32| -> Vec<(f32, f32)> {
+                (0..=12)
+                    .map(|i| {
+                        let t = i as f32 / 12.0;
+                        (2.0 + 16.0 * t, 10.0 - sign * 11.0 * t * (1.0 - t))
+                    })
+                    .collect()
+            };
+            c.line(&lid(1.0));
+            c.line(&lid(-1.0));
+            c.ring(10.0, 10.0, 2.6);
+            if icon == Icon::EyeClosed {
+                c.line(&[(3.5, 16.5), (16.5, 3.5)]);
+            }
+        }
         Icon::Globe => {
             c.ring(10.0, 10.0, 7.5);
             // The central meridian, and an ellipse for the meridians either side of it.
@@ -588,6 +609,8 @@ mod tests {
                 Icon::ToggleOff,
                 Icon::Globe,
                 Icon::Eyedropper,
+                Icon::Eye,
+                Icon::EyeClosed,
             ] {
                 let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(14.0));
                 paint(ui.painter(), rect, icon, Color32::WHITE);

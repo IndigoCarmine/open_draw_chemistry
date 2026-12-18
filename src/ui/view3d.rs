@@ -14,7 +14,9 @@
 //! the picked atoms when none are selected. In a model of several molecules, Shift+drag one to
 //! move it against the others and Alt+drag it to turn it, as in the assembly view; started
 //! anywhere else, the drag moves or turns the molecules holding the selected (else the picked)
-//! atoms, and with none it does nothing.
+//! atoms, and with none it does nothing. Right-click a bond to cut its segment in two there,
+//! or the background (with atoms selected) to make them a segment: see the 表示 tab's Segments
+//! section ([`segments`]).
 //!
 //! The panel's 外力 tab pushes the model out of shape while it relaxes ([`crate::push`]):
 //! a Dryer blows the selected atoms along a direction on the screen, Spin throws them out from
@@ -30,7 +32,7 @@ use super::Command;
 use super::interactions::{self as contacts, ShowInteractions};
 use super::panel;
 use super::viewport3d::{
-    CameraState, Frame3d, Hit, OutlineMode, Outlines, Style3d, ViewLook, Viewport3d,
+    CameraState, Display3d, Frame3d, Hit, OutlineMode, Outlines, Style3d, ViewLook, Viewport3d,
     exclusive_groups, moves_or_turns,
 };
 use crate::assembly::place::{self, ScreenBasis};
@@ -44,6 +46,8 @@ use crate::three_d::{
     self, Constraint, ForceField, JobState, Model3d, PeriodicTorsion, Solvation, Solvent,
 };
 use eframe::egui_wgpu::RenderState;
+
+mod segments;
 
 /// Degrees one wheel notch (or step button) turns a bond; Shift for fine, Ctrl for coarse.
 const STEP: f64 = 5.0;
@@ -76,6 +80,11 @@ const LABEL_BACK: Color32 = Color32::from_rgba_premultiplied(0x14, 0x12, 0x10, 0
 /// The 3D panel's state shared by every document: the viewer (one GPU target, reloaded when
 /// the active model changes) and the display options, which are remembered. Settings saved by
 /// earlier versions load as they were shown (see [`Outlines::saved`]).
+///
+/// Its style, look, outlines and background are those of the assembly view too
+/// ([`View3d::display`]): one set for both views. They are saved here, under the names they
+/// always had, so the 3D view's settings of an earlier version (which kept the assembly view's
+/// apart) become both views'.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default, remote = "Self")]
 pub struct View3d {
@@ -155,6 +164,36 @@ pub struct View3d {
     /// Floor's plate is being dragged.
     #[serde(skip)]
     plate_grab: bool,
+    /// The bond a right click opened the context menu on (its two atoms), for Split here.
+    #[serde(skip)]
+    context_bond: Option<(usize, usize)>,
+    /// The Segments section's rows opened and fields being typed.
+    #[serde(skip)]
+    segments_ui: segments::SegmentsUi,
+}
+
+impl View3d {
+    /// The display settings the 3D view and the assembly view share.
+    pub fn display(&self) -> Display3d {
+        Display3d {
+            style: self.style,
+            look: self.look,
+            outlines: self.outlines,
+            background: self.background,
+        }
+    }
+
+    /// Change the display settings both views share.
+    pub fn set_display(&mut self, display: Display3d) {
+        let Display3d {
+            style,
+            look,
+            outlines,
+            background,
+        } = display;
+        (self.style, self.look, self.outlines, self.background) =
+            (style, look, outlines, background);
+    }
 }
 
 impl Serialize for View3d {
@@ -504,7 +543,7 @@ pub fn edit_panel(
         view.tab = tab;
     }
     panel::scroll(ui, shown, |ui| match (shown, doc) {
-        (Tab3d::Display, _) => {
+        (Tab3d::Display, doc) => {
             ui.horizontal_wrapped(|ui| {
                 ui.toggle_value(&mut view.numbers, t!("three_d.view.atom_numbers"))
                     .on_hover_text(t!("three_d.view.atom_numbers_tip"));
@@ -519,6 +558,9 @@ pub fn edit_panel(
             });
             contacts::toggles(ui, &mut view.interactions);
             super::background::row(ui, view.background, view.look, ink.muted, out);
+            if let Some(doc) = doc {
+                segments::section(ui, doc, &mut view.segments_ui, &ink, out);
+            }
         }
         (Tab3d::Model, doc) => model_section(ui, doc.as_deref(), &ink, out),
         (Tab3d::Edit, Some(doc)) => {
@@ -661,12 +703,11 @@ fn viewer(
     let Some(model) = job.shown_model() else {
         return;
     };
+    let display = view.display();
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
-    viewport.set_style(view.style);
-    viewport.set_look(view.look);
-    viewport.set_outline(view.outlines.get(view.look.kind));
-    viewport.set_background(ground, view.background.is_some());
+    viewport.set_display(&display, ground);
     viewport.sync(Some(model));
+    viewport.set_segments(&job.edit.segments);
     // With Ctrl held a drag draws the selection rectangle instead of turning the view; with
     // Shift or Alt it moves or turns the molecule it starts on, or else the selected ones.
     if !editable {
@@ -888,7 +929,7 @@ fn viewer(
         carry(doc, view.grab.as_mut(), motion, released);
         react(ui, doc, &frame, rotor, banded);
     }
-    context_menu(ui, doc, view, &frame, out);
+    context_menu(ui, doc, view, &frame, editable, out);
 }
 
 /// Put Floor's plate at `plate`, and a running push onto it.
@@ -992,21 +1033,31 @@ fn draw_plate(
 }
 
 /// The menu a right click on the background opens (a right click on an atom fixes it, see
-/// [`react`]): 配座を保ったまま2Dへ.
+/// [`react`]): 配座を保ったまま2Dへ, and New segment from the selection while atoms are selected.
+/// A right click on a bond opens it too, with Split here, which cuts the bond's segment there
+/// (see [`three_d::segments`]); `editable` is whether the model can be changed now.
 fn context_menu(
     ui: &egui::Ui,
     doc: &Document,
     view: &mut View3d,
     frame: &Frame3d,
+    editable: bool,
     out: &mut Vec<Command>,
 ) {
-    let opened = frame.secondary == Some(Hit::Nothing);
+    let bond = match frame.secondary {
+        Some(Hit::Bond(b)) => doc.three_d.shown_model().and_then(|m| m.bonds.get(b)),
+        _ => None,
+    };
+    let opened = frame.secondary == Some(Hit::Nothing) || bond.is_some();
     if opened {
         view.context_at = ui.input(|i| i.pointer.interact_pos());
+        view.context_bond = bond.map(|b| (b.begin, b.end));
     }
     let Some(at) = view.context_at else {
         return;
     };
+    let on_bond = view.context_bond;
+    let has_selection = !doc.three_d.edit.selected.is_empty();
     let refusal = three_d::to_2d::availability(&doc.three_d, &doc.editor.molecule).err();
     let shown = egui::Popup::new(
         ui.scope_id().with("view3d_context"),
@@ -1017,10 +1068,36 @@ fn context_menu(
     .kind(egui::PopupKind::Menu)
     .open_memory(opened.then_some(egui::SetOpenCommand::Bool(true)))
     .show(|ui| {
-        conformation_to_2d_button(ui, refusal, out);
+        if let Some((a, b)) = on_bond {
+            let split = ui
+                .add_enabled(
+                    editable,
+                    egui::Button::new(t!("three_d.segments.split_here")),
+                )
+                .on_hover_text(t!("three_d.segments.split_here_tip"));
+            if split.clicked() {
+                out.push(Command::Segments(three_d::segments::Action::Split(a, b)));
+                ui.close();
+            }
+        } else {
+            conformation_to_2d_button(ui, refusal, out);
+        }
+        if has_selection
+            && ui
+                .add_enabled(
+                    editable,
+                    egui::Button::new(t!("three_d.segments.from_selection")),
+                )
+                .on_hover_text(t!("three_d.segments.from_selection_tip"))
+                .clicked()
+        {
+            out.push(Command::Segments(three_d::segments::Action::FromSelection));
+            ui.close();
+        }
     });
     if shown.is_none() {
         view.context_at = None;
+        view.context_bond = None;
     }
 }
 
@@ -2554,6 +2631,8 @@ mod tests {
         time: f64,
         /// What the viewer asked the app to do.
         commands: Vec<Command>,
+        /// The last frame's output, for finding a widget by its label.
+        last: Option<egui::FullOutput>,
     }
 
     impl Rig {
@@ -2587,7 +2666,9 @@ mod tests {
                 doc,
                 time: 0.0,
                 commands: Vec::new(),
+                last: None,
             };
+            rig.ctx.enable_accesskit();
             rig.frame(Vec::new(), egui::Modifiers::NONE);
             Some(rig)
         }
@@ -2609,6 +2690,7 @@ mod tests {
                 viewer_area(ui, "test", Some(doc), view, Some(render_state), commands);
             });
             output.textures_delta.clear();
+            self.last = Some(output);
             self.doc.three_d.poll();
         }
 
@@ -2866,6 +2948,56 @@ mod tests {
         assert_eq!(rig.doc.three_d.edit.anchor, None);
         assert!(rig.view.context_at.is_some(), "the menu is open");
         assert!(rig.commands.is_empty());
+    }
+
+    /// A right click on a bond opens the menu with Split segment here, which cuts the bond's
+    /// part in two (one undoable step); with atoms selected, the menu on the background makes
+    /// them a segment.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn the_context_menu_splits_at_a_bond_and_makes_a_segment_of_the_selection() {
+        use crate::three_d::segments::Action;
+        let Some(mut rig) = Rig::showing(pentane()) else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let bond = rig.model().bonds.iter().position(|b| {
+            let element = |i: usize| rig.model().atoms[i].element.as_str();
+            element(b.begin) == "C" && element(b.end) == "C"
+        });
+        let b = rig.model().bonds[bond.expect("a C–C bond")];
+        let middle = rig.at(b.begin).lerp(rig.at(b.end), 0.5);
+        rig.right_click(middle);
+        assert_eq!(rig.view.context_bond, Some((b.begin, b.end)));
+        assert!(rig.view.context_at.is_some(), "the menu is open");
+        assert_eq!(rig.doc.three_d.edit.anchor, None, "nothing fixed");
+        let split = t!("three_d.segments.split_here");
+        let made = t!("three_d.segments.from_selection");
+        assert!(
+            crate::ui::appearance::tests::find(rig.last.as_ref().unwrap(), made).is_none(),
+            "nothing selected"
+        );
+        let at = crate::ui::appearance::tests::find(rig.last.as_ref().unwrap(), split)
+            .expect("Split segment here in the menu");
+        rig.point(at, egui::Modifiers::NONE);
+        rig.button(at, true, egui::Modifiers::NONE);
+        rig.button(at, false, egui::Modifiers::NONE);
+        assert_eq!(
+            rig.commands,
+            [Command::Segments(Action::Split(b.begin, b.end))]
+        );
+
+        // With atoms selected the background's menu makes them a segment.
+        rig.commands.clear();
+        rig.doc.three_d.edit.selected = [0, 1].into();
+        rig.right_click(Pos2::new(15.0, 15.0));
+        let made = t!("three_d.segments.from_selection");
+        let at = crate::ui::appearance::tests::find(rig.last.as_ref().unwrap(), made)
+            .expect("New segment from the selection in the menu");
+        rig.point(at, egui::Modifiers::NONE);
+        rig.button(at, true, egui::Modifiers::NONE);
+        rig.button(at, false, egui::Modifiers::NONE);
+        assert_eq!(rig.commands, [Command::Segments(Action::FromSelection)]);
     }
 
     #[test]

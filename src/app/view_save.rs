@@ -142,11 +142,13 @@ impl OpenDrawApp {
 
     /// Write the active document's 3D model to `path` as `export`: the status message.
     pub(super) fn write_3d(&self, export: Export3d, path: &Path) -> Result<String, String> {
-        let model = self
-            .active_doc()
-            .and_then(|doc| doc.three_d.model())
+        let job = self.active_doc().map(|doc| &doc.three_d);
+        let model = job
+            .and_then(three_d::Job::model)
             .ok_or_else(|| t!("app.status.no_3d_model_to_export").to_owned())?;
-        let text = three_d::export(model, export)
+        let segments = job.map(|j| &j.edit.segments).cloned().unwrap_or_default();
+        // A PDB file has the segments as residues, a MOL2 file as substructures.
+        let text = three_d::export_with(model, export, &segments)
             .map_err(|e| t!("app.status.export_failed", error = e))?;
         std::fs::write(path, text)
             .map(|()| t!("app.status.exported", path = path.display()))

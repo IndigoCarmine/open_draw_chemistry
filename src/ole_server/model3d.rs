@@ -8,8 +8,9 @@
 //! - [`CONTENTS`]: the model as Tripos MOL2 (UTF-8): coordinates, atom types, bonds. The
 //!   native data, written and read by molecule_optimizer_rs as the 3D export and open do.
 //! - [`VIEW_STREAM`]: how the model was shown, as JSON ([`Look3d`]): the style, the outline,
-//!   the camera, the view's size and the picture's size on the page. Kept apart from the MOL2 so the
-//!   MOL2 stays a plain file any program reads.
+//!   the camera, the view's size and the picture's size on the page, and the model's segments
+//!   with how each is shown. Kept apart from the MOL2 so the MOL2 stays a plain file any
+//!   program reads (it has the segments as substructures).
 //! - [`PICTURE_STREAM`]: the picture as a PNG with a transparent background. The server hands
 //!   out the container's presentation from it (an EMF with an alpha-blended bitmap, see
 //!   `super::picture`) without having to draw the model, which only the app's window can.
@@ -17,7 +18,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::three_d::read::{self, Format3d, Opened3d};
-use crate::three_d::{self, Export3d, Model3d};
+use crate::three_d::{self, Export3d, Model3d, Segments};
 use crate::ui::viewport3d::{CameraState, OutlineMode, Picture, Style3d, ViewLook, encode_png};
 
 /// The stream holding the MOL2.
@@ -76,6 +77,11 @@ pub struct Look3d {
     pub light_background: bool,
     /// The picture's size on the page, in HIMETRIC.
     pub extent: [i32; 2],
+    /// The model's segments and how each is shown (see [`crate::three_d::segments`]): the MOL2
+    /// has them as substructures, but not their colours, styles and sizes. Left out when there
+    /// are none, so an object without segments is written as before there were any.
+    #[serde(skip_serializing_if = "Segments::is_empty")]
+    pub segments: Segments,
 }
 
 impl Default for Look3d {
@@ -89,6 +95,7 @@ impl Default for Look3d {
             look: ViewLook::STANDARD,
             light_background: false,
             extent: [5080, 3810],
+            segments: Segments::default(),
         }
     }
 }
@@ -148,8 +155,8 @@ impl Look3d {
         look
     }
 
-    /// Whether `other` shows the model differently: another style or outline, or the camera
-    /// elsewhere by more than rounding. The view's size and the picture's do not count (they
+    /// Whether `other` shows the model differently: another style, outline or segments, or the
+    /// camera elsewhere by more than rounding. The view's size and the picture's do not count (they
     /// follow the window).
     pub fn differs_visibly(&self, other: &Look3d) -> bool {
         let near = |a: f32, b: f32| (a - b).abs() <= 1e-4 * (1.0 + a.abs().max(b.abs()));
@@ -169,6 +176,7 @@ impl Look3d {
             _ => false,
         };
         self.style != other.style
+            || self.segments != other.segments
             || self.outline != other.outline
             || self.look != other.look
             || self.light_background != other.light_background
@@ -195,14 +203,15 @@ pub struct Object3d {
 }
 
 impl Object3d {
-    /// `model` shown as `look`, with `picture` (drawn from that look) cropped to the model.
+    /// `model` shown as `look`, with `picture` (drawn from that look) cropped to the model. The
+    /// MOL2 has the look's segments as substructures.
     pub fn new(
         model: &Model3d,
         look: Look3d,
         picture: Option<&Picture>,
     ) -> Result<Self, three_d::Error> {
         let mut object = Self {
-            mol2: three_d::export(model, Export3d::Mol2)?,
+            mol2: three_d::export_with(model, Export3d::Mol2, &look.segments)?,
             look,
             png: Vec::new(),
         };

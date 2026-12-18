@@ -273,20 +273,16 @@ impl<'de> Deserialize<'de> for OpenDrawApp {
 }
 
 impl OpenDrawApp {
-    /// Settings saved by an earlier version: its one background for both viewers becomes each
-    /// view's own, as it was shown. It was shown in the standard look only, so a view in the
-    /// standard look keeps it (unless it is the default, which is that look's own); a view in
-    /// another look showed the look's background, which it keeps showing.
+    /// Settings saved by an earlier version: its one background for both viewers becomes the
+    /// one the 3D and the assembly views share, as the 3D view showed it. It was shown in the
+    /// standard look only, so in the standard look it is kept (unless it is the default, which
+    /// is that look's own); another look showed the look's background, which it keeps showing.
     fn adopt_saved_background(&mut self) {
         let Some(saved) = self.saved_background.take() else {
             return;
         };
-        let picked = |look: ui::viewport3d::ViewLook| {
-            (look.kind == ui::viewport3d::LookKind::Standard && saved != theme::VIEWER_BACKGROUND)
-                .then_some(saved)
-        };
-        self.view3d.background = picked(self.view3d.look);
-        self.assembly_view.background = picked(self.assembly_view.look);
+        let standard = self.view3d.look.kind == ui::viewport3d::LookKind::Standard;
+        self.view3d.background = (standard && saved != theme::VIEWER_BACKGROUND).then_some(saved);
     }
 
     /// Builds the app, restoring persisted state, and opens `files` (or an empty document).
@@ -714,6 +710,10 @@ impl OpenDrawApp {
         crate::ole_server::model3d::Look3d {
             look: self.view3d.look,
             light_background: self.light_3d_background(),
+            segments: self
+                .active_doc()
+                .map(|d| d.three_d.edit.segments.clone())
+                .unwrap_or_default(),
             ..crate::ole_server::model3d::Look3d::of_view(
                 self.view3d.style,
                 self.view3d.outlines.get(self.view3d.look.kind),
@@ -730,15 +730,9 @@ impl OpenDrawApp {
         theme::is_light_ground(ui::background::color(shown))
     }
 
-    /// The background the 3D or the assembly viewer shows (straight RGB), whichever `view` is.
-    fn viewer_background(&self, view: ViewMode) -> [u8; 3] {
-        match view {
-            ViewMode::Assembly => self
-                .assembly_view
-                .look
-                .screen_background(self.assembly_view.background),
-            _ => self.view3d.look.screen_background(self.view3d.background),
-        }
+    /// The background the 3D and the assembly viewers show (straight RGB): they share it.
+    fn viewer_background(&self) -> [u8; 3] {
+        self.view3d.display().screen_background()
     }
 
     /// Ask where to save `view` (the 3D view or the assembly) as a transparent PNG. The
@@ -945,6 +939,15 @@ impl OpenDrawApp {
                 }
             }
             Command::Make3d(scope) => self.make_3d(scope),
+            Command::Segments(action) => {
+                if let Some(doc) = self.docs.get_mut(self.active)
+                    && let Some(message) =
+                        doc.three_d
+                            .act_on_segments(action, &doc.editor.molecule, &self.config)
+                {
+                    self.status = message;
+                }
+            }
             Command::ConformationTo2d => self.conformation_to_2d(),
             Command::Optimize3d => {
                 if let Some(doc) = self.active_doc_mut() {
@@ -1079,25 +1082,11 @@ impl OpenDrawApp {
                 ViewMode::Assembly => self.assembly_view.reset_view(),
                 _ => self.view3d.reset_view(),
             },
-            Command::SetStyle3d(style) => match self.view {
-                ViewMode::Assembly => self.assembly_view.style = style,
-                _ => self.view3d.style = style,
-            },
-            Command::SetLook3d(look) => match self.view {
-                ViewMode::Assembly => self.assembly_view.look = look,
-                _ => self.view3d.look = look,
-            },
-            Command::SetOutline(on) => match self.view {
-                ViewMode::Assembly => {
-                    let kind = self.assembly_view.look.kind;
-                    self.assembly_view.outlines.set(kind, on);
-                }
-                _ => self.view3d.outlines.set(self.view3d.look.kind, on),
-            },
-            Command::SetBackground3d(rgb) => match self.view {
-                ViewMode::Assembly => self.assembly_view.background = rgb,
-                _ => self.view3d.background = rgb,
-            },
+            // The 3D and the assembly views share these, from either view.
+            Command::SetStyle3d(style) => self.view3d.style = style,
+            Command::SetLook3d(look) => self.view3d.look = look,
+            Command::SetOutline(on) => self.view3d.outlines.set(self.view3d.look.kind, on),
+            Command::SetBackground3d(rgb) => self.view3d.background = rgb,
             Command::OpenScan => self.scan_window.open = true,
             Command::OpenConformers => self.conformer_window.open = true,
             Command::InsertReactionTable => {
@@ -1260,13 +1249,40 @@ impl OpenDrawApp {
             self.status = t!("app.status.no_model_for_monomer").to_owned();
             return;
         };
-        let component = Component::from_model(ui::assembly::model_name(doc), model);
+        let component = Component::with_segments(
+            ui::assembly::model_name(doc),
+            model,
+            &doc.three_d.edit.segments,
+        );
         self.status = tn!(
             "app.status.assembly_created",
             component.atoms.len(),
             name = component.name
         );
-        doc.assembly.edit(|d| d.components.push(component));
+        // It follows the model from now on ([`ui::assembly::follow_model`]).
+        doc.assembly.edit(|d| d.add_model_component(component));
+        doc.follow_3d_model();
+    }
+
+    /// While the assembly is shown: bring its monomer that follows the active document's 3D
+    /// model up to date ([`OpenDrawApp::follow_3d_model_now`]). Not while a pointer button is
+    /// down, so never in the middle of a drag.
+    fn follow_3d_model(&mut self, ctx: &egui::Context) {
+        if !ctx.input(|i| i.pointer.any_down()) {
+            self.follow_3d_model_now();
+        }
+    }
+
+    /// Bring the active document's assembly monomer that follows its 3D model up to date, as
+    /// one assembly undo step, saying so in the status bar (see [`ui::assembly::follow_model`]):
+    /// before the assembly is shown, written out or saved.
+    fn follow_3d_model_now(&mut self) {
+        let Some(doc) = self.docs.get_mut(self.active) else {
+            return;
+        };
+        if let Some(message) = ui::assembly::follow_model(doc, &mut self.assembly_view) {
+            self.status = message;
+        }
     }
 
     /// The file name (without extension) suggested when saving the active document's
@@ -1305,6 +1321,7 @@ impl OpenDrawApp {
     }
 
     fn export_assembly(&mut self, export: AssemblyExport) {
+        self.follow_3d_model_now();
         let Some(doc) = self.docs.get_mut(self.active) else {
             return;
         };
@@ -1332,6 +1349,7 @@ impl OpenDrawApp {
 
     /// 集合体を保存: ask where to save the active document's assembly, then save it there.
     fn save_assembly(&mut self) {
+        self.follow_3d_model_now();
         let Some(doc) = self.active_doc() else { return };
         if doc.assembly.is_empty() {
             self.status = t!("app.status.no_assembly_to_save").to_owned();
@@ -1394,7 +1412,11 @@ impl OpenDrawApp {
             return;
         };
         match assembly::file::open(path) {
-            Ok(design) => {
+            Ok(mut design) => {
+                // Its monomers are this file's: none follows this document's 3D model.
+                for c in &mut design.components {
+                    c.from_document_model = false;
+                }
                 doc.assembly.replace(design);
                 self.view = ViewMode::Assembly;
                 self.status = t!("app.status.assembly_opened", path = path.display());
@@ -1538,21 +1560,9 @@ impl OpenDrawApp {
             },
             can_fit: self.view_has_content(),
             can_save_image: !self.view.is_drawing() && self.view_has_content(),
-            style_3d: match self.view {
-                ViewMode::Assembly => self.assembly_view.style,
-                _ => self.view3d.style,
-            },
-            look_3d: match self.view {
-                ViewMode::Assembly => self.assembly_view.look,
-                _ => self.view3d.look,
-            },
-            outline_3d: match self.view {
-                ViewMode::Assembly => self
-                    .assembly_view
-                    .outlines
-                    .get(self.assembly_view.look.kind),
-                _ => self.view3d.outlines.get(self.view3d.look.kind),
-            },
+            style_3d: self.view3d.style,
+            look_3d: self.view3d.look,
+            outline_3d: self.view3d.display().outline(),
             can_save: self.active_doc().is_some(),
             can_create_assembly: editor.is_some(),
             language: crate::i18n::language(),
@@ -1576,6 +1586,35 @@ impl OpenDrawApp {
         if running {
             ctx.request_repaint_after(std::time::Duration::from_millis(100));
         }
+    }
+
+    /// 2D の変更を 3D に: while the 3D view is shown, regenerate the active document's model
+    /// when its drawing has changed since it was made, as "Regenerate from 2D" does (see
+    /// [`three_d::Job::regenerate_if_stale`]: not for a model read from a file, not once its
+    /// part of the drawing is gone, not again for a drawing whose regeneration was undone).
+    /// Nothing runs while another view is shown, nor while a push or a soft-core build works
+    /// on the model.
+    fn regenerate_shown_3d(&mut self, ctx: &egui::Context) {
+        if !self.view.is_3d() {
+            return;
+        }
+        let Some(doc) = self.docs.get_mut(self.active) else {
+            return;
+        };
+        if doc.is_pushing() || doc.softcore.as_ref().is_some_and(softcore::Run::is_running) {
+            return;
+        }
+        if !doc
+            .three_d
+            .regenerate_if_stale(&doc.editor.molecule, &self.config)
+        {
+            return;
+        }
+        if doc.three_d.is_running() {
+            self.status = t!("three_d.job.auto_regenerating").to_owned();
+        }
+        // The next frame shows the progress, or why it could not start (see `poll_3d`).
+        ctx.request_repaint();
     }
 
     /// Start a soft-core build of the active document's 3D model or assembly.
@@ -1997,7 +2036,8 @@ fn read_component(path: &Path) -> Result<Component, String> {
         || "monomer".to_owned(),
         |s| s.to_string_lossy().into_owned(),
     );
-    Ok(Component::from_model(name, &model))
+    // A PDB file's residues, a MOL2 file's substructures: the monomer's segments.
+    Ok(Component::with_segments(name, &model, &opened.segments))
 }
 
 /// The status bar after `doc` was saved as `format`: that it was, and what the file leaves out
@@ -2189,7 +2229,15 @@ impl OpenDrawApp {
         };
         ui::panel::expanded(ui, ui::panel::title(view), |ui| match view {
             ViewMode::Assembly => {
-                ui::assembly::panel(ui, Some(doc), &mut self.assembly_view, commands);
+                let mut display = self.view3d.display();
+                ui::assembly::panel(
+                    ui,
+                    Some(doc),
+                    &mut self.assembly_view,
+                    &mut display,
+                    commands,
+                );
+                self.view3d.set_display(display);
             }
             ViewMode::ThreeD => ui::view3d::edit_panel(ui, Some(doc), &mut self.view3d, commands),
             ViewMode::TwoD => {
@@ -2294,6 +2342,10 @@ impl eframe::App for OpenDrawApp {
             && let Some(doc) = self.docs.get_mut(self.active)
         {
             doc.assembly.settle();
+        }
+        // The assembly takes in the changes of the 3D model it was made from when it is shown.
+        if self.view.is_assembly() {
+            self.follow_3d_model(&ctx);
         }
         // Escape gives up picking a colour from the canvas before a popover or the drawing
         // sees it.
@@ -2415,7 +2467,7 @@ impl eframe::App for OpenDrawApp {
         // The central area shows one view: the drawing, or the 3D model or the assembly (on
         // its look's background or the one the user picked for it, in both themes).
         let central = if !view.is_drawing() && !self.docs.is_empty() {
-            egui::Frame::new().fill(ui::background::color(self.viewer_background(view)))
+            egui::Frame::new().fill(ui::background::color(self.viewer_background()))
         } else {
             egui::Frame::new()
                 .fill(theme::canvas_back(dark))
@@ -2436,6 +2488,7 @@ impl eframe::App for OpenDrawApp {
                     &title,
                     Some(doc),
                     &mut self.assembly_view,
+                    &self.view3d.display(),
                     render_state,
                 ),
                 Some(doc) => editor_canvas(
@@ -2477,6 +2530,9 @@ impl eframe::App for OpenDrawApp {
         for command in commands {
             self.run(&ctx, command);
         }
+        // After the commands: one may have just switched to the 3D view, or opened a document
+        // in it.
+        self.regenerate_shown_3d(&ctx);
         // The active document remembers the view it is shown in, for when it is saved later
         // as a package (from another tab, or on quitting).
         self.note_view(self.active);
@@ -2731,6 +2787,86 @@ mod tests {
         assert!(commands.is_empty());
     }
 
+    /// The 表示 tab's Segments section stays out of the way: collapsed at the end of the tab,
+    /// and opened without segments only a line and the buttons that make them. A button makes
+    /// segments in one undoable step with a message in the status bar; a segment's row shows it
+    /// and selects its atoms when clicked, opens to its settings, and its eye hides it.
+    #[test]
+    fn the_display_tabs_segments_stay_out_of_the_way_until_used() {
+        use crate::three_d::segments::Action;
+        use ui::view3d::Tab3d;
+        let mut app = app_with_one_untitled();
+        app.view = ViewMode::ThreeD;
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.view3d.tab = Tab3d::Display;
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut commands = Vec::new();
+        let header = t!("three_d.segments.header");
+        let hint = t!("three_d.segments.hint");
+        let by_molecule = t!("three_d.segments.by_molecule");
+        let from_selection = t!("three_d.segments.from_selection");
+
+        let mut show = |ui: &mut egui::Ui| {
+            app.right_panel(ui, &mut commands);
+        };
+        h.frame(Vec::new(), &mut show);
+        let labels = h.labels();
+        assert!(labels.iter().any(|l| l == header), "{labels:?}");
+        assert!(!labels.iter().any(|l| l == hint), "collapsed");
+        h.click(header, &mut show);
+        // Past the section's opening animation.
+        for _ in 0..30 {
+            h.frame(Vec::new(), &mut show);
+        }
+        assert!(h.labels().iter().any(|l| l == hint));
+        assert!(!h.enabled(from_selection), "nothing selected");
+        assert!(
+            h.labels()
+                .iter()
+                .all(|l| l != t!("three_d.segments.release_all"))
+        );
+        h.click(by_molecule, &mut show);
+        drop(show);
+        assert_eq!(commands, [Command::Segments(Action::ByMolecule)]);
+        let ctx = egui::Context::default();
+        for command in std::mem::take(&mut commands) {
+            app.run(&ctx, command);
+        }
+        assert_eq!(app.status, tn!("three_d.segments.by_molecule_done", 1));
+        assert_eq!(app.docs[0].three_d.edit.segments.list.len(), 1);
+
+        // Its row: clicking it selects its atoms; the eye hides it (an undoable step).
+        let row = format!("1 UNL A · {}", tn!("three_d.segments.atoms", 3));
+        let mut show = |ui: &mut egui::Ui| {
+            app.right_panel(ui, &mut commands);
+        };
+        h.frame(Vec::new(), &mut show);
+        assert!(
+            h.labels()
+                .iter()
+                .any(|l| l == &t!("three_d.segments.header_count", count = 1))
+        );
+        h.click(&row, &mut show);
+        h.click(t!("three_d.segments.hide"), &mut show);
+        h.click(t!("three_d.segments.open_row"), &mut show);
+        assert!(h.labels().iter().any(|l| l == t!("three_d.segments.chain")));
+        drop(show);
+        let edit = &app.docs[0].three_d.edit;
+        assert_eq!(edit.selected, [0, 1, 2].into());
+        assert!(!edit.segments.list[0].visible);
+        assert_eq!(
+            edit.undo_label(),
+            Some(t!("three_d.segments.undo_settings"))
+        );
+        assert!(commands.is_empty());
+
+        app.run(&ctx, Command::Segments(Action::ReleaseAll));
+        assert!(app.docs[0].three_d.edit.segments.is_empty());
+        app.run(&ctx, Command::Undo);
+        assert_eq!(app.docs[0].three_d.edit.segments.list.len(), 1);
+    }
+
     /// Every 3D style name saved by an earlier version loads as the style that draws it now:
     /// the old light style (ball-and-stick with small atoms) and ball-and-stick as
     /// ball-and-stick, the sphere styles as spheres, an unknown name as the default. The state
@@ -2757,26 +2893,20 @@ mod tests {
             // Saved before the outline existed: each look's checkbox as it is designed (off in
             // the standard look), as it was.
             assert_eq!(app.view3d.outlines, Outlines::designed(), "{saved}");
-            assert_eq!(app.assembly_view.outlines, Outlines::designed());
             assert!(!app.show_properties, "{saved}");
             // Saved before the background could be picked: the look's own, dark, as it was.
             assert_eq!(app.view3d.background, None, "{saved}");
-            assert_eq!(app.assembly_view.background, None, "{saved}");
-            assert_eq!(
-                app.viewer_background(ViewMode::ThreeD),
-                theme::VIEWER_BACKGROUND
-            );
+            assert_eq!(app.viewer_background(), theme::VIEWER_BACKGROUND);
             // Saved before looks existed: the standard renderer in both views.
             assert_eq!(app.view3d.look, ViewLook::STANDARD, "{saved}");
-            assert_eq!(app.assembly_view.look, ViewLook::STANDARD, "{saved}");
         }
         // The default looks as it did before: ball-and-stick.
         assert_eq!(Style3d::default(), Style3d::BallAndStick);
     }
 
     /// Each look, with the schematic's and the sketch's options, is saved and restored as
-    /// chosen in the 3D view and the assembly view, the two apart; the toolbar's command sets
-    /// the one the view shows.
+    /// chosen; the toolbar's command sets the one the 3D and the assembly views share, from
+    /// either of them.
     #[test]
     fn the_3d_look_round_trips() {
         use crate::ui::viewport3d::{LookKind, RingStyle, SchematicColors, SketchMedium};
@@ -2793,7 +2923,6 @@ mod tests {
             eframe::set_value(&mut storage, eframe::APP_KEY, &app);
             let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
             assert_eq!(back.view3d.look, look);
-            assert_eq!(back.assembly_view.look, ViewLook::STANDARD);
         }
         let ctx = egui::Context::default();
         let mut app = app_with_one_untitled();
@@ -2803,15 +2932,14 @@ mod tests {
         };
         app.view = ViewMode::Assembly;
         app.run(&ctx, Command::SetLook3d(schematic));
-        assert_eq!(app.assembly_view.look, schematic);
-        assert_eq!(app.view3d.look, ViewLook::STANDARD);
-        app.view = ViewMode::TwoD;
+        assert_eq!(app.view3d.look, schematic, "the 3D view's too");
+        app.view = ViewMode::ThreeD;
         app.run(&ctx, Command::SetLook3d(ViewLook::STANDARD));
-        assert_eq!(app.assembly_view.look, schematic, "not from the drawing");
+        assert_eq!(app.view3d.display().look, ViewLook::STANDARD);
     }
 
-    /// Each 3D style and each look's 輪郭線 checkbox, in the 3D view and the assembly view, is
-    /// saved and restored as chosen, the two views apart.
+    /// Each 3D style and each look's 輪郭線 checkbox, which the 3D view and the assembly view
+    /// share, is saved and restored as chosen.
     #[test]
     fn the_3d_style_round_trips() {
         use crate::ui::viewport3d::Style3d;
@@ -2822,82 +2950,62 @@ mod tests {
             Outlines::from_fn(|_| false),
         ];
         for style in Style3d::ALL {
-            for (i, outlines) in patterns.into_iter().enumerate() {
-                let other = patterns[(i + 1) % patterns.len()];
+            for outlines in patterns {
                 let mut storage = SavedState(String::new());
                 let mut app = OpenDrawApp::default();
                 app.view3d.style = style;
                 app.view3d.outlines = outlines;
-                app.assembly_view.style = style;
-                app.assembly_view.outlines = other;
                 eframe::set_value(&mut storage, eframe::APP_KEY, &app);
                 assert!(!storage.0.contains("outline_mode"), "{}", storage.0);
                 let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
                 assert_eq!(back.view3d.style, style);
                 assert_eq!(back.view3d.outlines, outlines);
-                assert_eq!(back.assembly_view.style, style);
-                assert_eq!(back.assembly_view.outlines, other);
             }
         }
     }
 
-    /// Each viewer's background is its own: picked in the 3D view or the assembly view for
-    /// that view, put back to the look's own with `None`, ignored in the drawing, and
-    /// remembered. A colour picked is shown in any look.
+    /// The viewers' background is one for both: picked in the 3D view or the assembly view for
+    /// both, put back to the look's own with `None`, ignored in the drawing, and remembered. A
+    /// colour picked is shown in any look.
     #[test]
-    fn the_viewer_background_is_set_per_view_and_remembered() {
+    fn the_viewer_background_is_shared_by_both_views_and_remembered() {
         use crate::ui::viewport3d::LookKind;
         let ctx = egui::Context::default();
         let mut app = OpenDrawApp::default();
-        assert_eq!(
-            (app.view3d.background, app.assembly_view.background),
-            (None, None)
-        );
+        assert_eq!(app.view3d.background, None);
         app.view = ViewMode::ThreeD;
         app.run(&ctx, Command::SetBackground3d(Some([255, 255, 255])));
-        assert_eq!(app.view3d.background, Some([255, 255, 255]));
-        assert_eq!(app.assembly_view.background, None, "the other view's stays");
+        assert_eq!(app.view3d.display().background, Some([255, 255, 255]));
         app.view = ViewMode::Assembly;
         app.run(&ctx, Command::SetBackground3d(Some([10, 20, 30])));
-        assert_eq!(app.assembly_view.background, Some([10, 20, 30]));
-        assert_eq!(app.view3d.background, Some([255, 255, 255]));
+        assert_eq!(app.view3d.display().background, Some([10, 20, 30]));
         app.view = ViewMode::TwoD;
         app.run(&ctx, Command::SetBackground3d(None));
         assert_eq!(
-            app.assembly_view.background,
-            Some([10, 20, 30]),
-            "not from the drawing"
-        );
-        assert_eq!(
             app.view3d.background,
-            Some([255, 255, 255]),
+            Some([10, 20, 30]),
             "not from the drawing"
         );
 
         // In any look.
-        app.assembly_view.look.kind = LookKind::Sketch;
-        assert_eq!(app.viewer_background(ViewMode::Assembly), [10, 20, 30]);
+        app.view3d.look.kind = LookKind::Sketch;
+        assert_eq!(app.viewer_background(), [10, 20, 30]);
 
         let mut storage = SavedState(String::new());
         eframe::set_value(&mut storage, eframe::APP_KEY, &app);
         let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
-        assert_eq!(back.view3d.background, Some([255, 255, 255]));
-        assert_eq!(back.assembly_view.background, Some([10, 20, 30]));
+        assert_eq!(back.view3d.background, Some([10, 20, 30]));
 
-        app.view = ViewMode::ThreeD;
+        app.view = ViewMode::Assembly;
         app.run(&ctx, Command::SetBackground3d(None));
         assert_eq!(app.view3d.background, None);
+        assert_eq!(app.viewer_background(), app.view3d.look.own_background());
+        app.view3d.look.kind = LookKind::Standard;
         assert_eq!(
-            app.viewer_background(ViewMode::ThreeD),
+            app.viewer_background(),
             theme::VIEWER_BACKGROUND,
             "the standard look's own"
         );
-        app.view = ViewMode::Assembly;
-        app.run(&ctx, Command::SetBackground3d(None));
-        assert_eq!(app.viewer_background(ViewMode::Assembly), {
-            let sketch = app.assembly_view.look;
-            sketch.own_background()
-        });
     }
 
     /// Settings saved by the versions with one background for both viewers and a 輪郭線
@@ -2920,42 +3028,25 @@ mod tests {
                      assembly_view: (look: (kind: {kind:?}), outline: {on}))"
                 ));
                 let standard = kind == LookKind::Standard;
-                for (view, look, outlines, background) in [
-                    (
-                        "3D",
-                        app.view3d.look,
-                        app.view3d.outlines,
-                        app.view3d.background,
-                    ),
-                    (
-                        "assembly",
-                        app.assembly_view.look,
-                        app.assembly_view.outlines,
-                        app.assembly_view.background,
-                    ),
-                ] {
-                    assert_eq!(look.kind, kind, "{view}");
-                    assert_eq!(
-                        background,
-                        standard.then_some([10, 20, 30]),
-                        "{view} {kind:?}"
-                    );
-                    assert_eq!(
-                        outlines,
-                        OutlineMode::from_checkbox(on, kind).outlines(),
-                        "{view} {kind:?} {on}"
-                    );
-                }
+                let display = app.view3d.display();
+                assert_eq!(display.look.kind, kind);
+                assert_eq!(
+                    display.background,
+                    standard.then_some([10, 20, 30]),
+                    "{kind:?}"
+                );
+                assert_eq!(
+                    display.outlines,
+                    OutlineMode::from_checkbox(on, kind).outlines(),
+                    "{kind:?} {on}"
+                );
                 // Saved again, the earlier keys are gone and the checkboxes stay.
                 let mut storage = SavedState(String::new());
                 eframe::set_value(&mut storage, eframe::APP_KEY, &app);
                 assert!(!storage.0.contains("background_3d"), "{}", storage.0);
                 assert!(!storage.0.contains("outline:"), "{}", storage.0);
                 let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
-                assert_eq!(back.view3d.outlines, app.view3d.outlines);
-                assert_eq!(back.assembly_view.outlines, app.assembly_view.outlines);
-                assert_eq!(back.view3d.background, app.view3d.background);
-                assert_eq!(back.assembly_view.background, app.assembly_view.background);
+                assert_eq!(back.view3d.display(), app.view3d.display());
             }
         }
         // The default dark background is the standard look's own.
@@ -2970,8 +3061,11 @@ mod tests {
         .unwrap();
         assert_eq!(app.view3d.background, Some([1, 2, 3]));
         assert_eq!(app.view3d.outlines, Outlines::from_fn(|_| true));
-        assert_eq!(app.assembly_view.background, None);
-        assert_eq!(app.assembly_view.outlines, Outlines::designed());
+        assert_eq!(
+            app.view3d.look.kind,
+            LookKind::Standard,
+            "the 3D view's look"
+        );
     }
 
     /// Settings saved by the version with the 輪郭線 list (one setting for every look: the
@@ -2995,8 +3089,12 @@ mod tests {
                      assembly_view: (look: (kind: {kind:?}), outline_mode: {other:?}, \
                      outline: true))"
                 ));
-                assert_eq!(app.view3d.outlines, mode.outlines(), "{kind:?} {mode:?}");
-                assert_eq!(app.assembly_view.outlines, other.outlines());
+                // The 3D view's, which both views now share.
+                assert_eq!(
+                    app.view3d.outlines,
+                    mode.outlines(),
+                    "{kind:?} {mode:?} {other:?}"
+                );
                 // The look shown draws what it drew.
                 assert_eq!(app.view3d.outlines.get(kind), mode.draws(kind));
                 let mut storage = SavedState(String::new());
@@ -3004,7 +3102,6 @@ mod tests {
                 assert!(!storage.0.contains("outline_mode"), "{}", storage.0);
                 let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
                 assert_eq!(back.view3d.outlines, app.view3d.outlines);
-                assert_eq!(back.assembly_view.outlines, app.assembly_view.outlines);
             }
         }
         // The same in JSON.
@@ -3014,7 +3111,6 @@ mod tests {
         )
         .unwrap();
         assert_eq!(app.view3d.outlines, Outlines::from_fn(|_| false));
-        assert_eq!(app.assembly_view.outlines, Outlines::designed());
     }
 
     #[test]
@@ -3460,7 +3556,8 @@ mod tests {
         app.remember(Path::new("x.cdxml"));
         app.show_properties = false;
         app.view3d.background = Some([0xFA, 0xF0, 0xE6]);
-        app.assembly_view.outlines.set(LookKind::Paper, false);
+        app.view3d.outlines.set(LookKind::Paper, true);
+        app.assembly_view.color = ui::assembly::ColorMode::Component;
         app.new_document();
 
         let json = serde_json::to_string(&app).expect("serialize");
@@ -3469,8 +3566,11 @@ mod tests {
         assert_eq!(restored.recent, vec![PathBuf::from("x.cdxml")]);
         assert!(!restored.show_properties);
         assert_eq!(restored.view3d.background, Some([0xFA, 0xF0, 0xE6]));
-        assert!(!restored.assembly_view.outlines.get(LookKind::Paper));
-        assert_eq!(restored.view3d.outlines, Outlines::designed());
+        assert!(restored.view3d.outlines.get(LookKind::Paper));
+        assert_eq!(
+            restored.assembly_view.color,
+            ui::assembly::ColorMode::Component
+        );
         assert!(restored.docs.is_empty(), "documents are not persisted");
     }
 
@@ -3979,6 +4079,7 @@ mod tests {
                 ui,
                 app.docs.first_mut(),
                 &mut app.assembly_view,
+                &mut ui::viewport3d::Display3d::default(),
                 &mut commands,
             );
             ui::assembly::viewer_area(
@@ -3986,6 +4087,7 @@ mod tests {
                 "test",
                 app.docs.first_mut(),
                 &mut app.assembly_view,
+                &ui::viewport3d::Display3d::default(),
                 None,
             );
         });
@@ -4021,19 +4123,164 @@ mod tests {
         std::fs::remove_dir_all(&dir).ok();
     }
 
-    /// A saved assembly view (and its display options) loads as saved.
+    /// Later changes of the 3D model an assembly was made from — a hand edit, an optimisation,
+    /// segments made, a model with other atoms — flow into its monomer when the assembly is
+    /// shown, each one assembly undo step that keeps the steps; what no longer fits is reset
+    /// and the status bar says so. A monomer read from a file is never touched, nor is one of
+    /// an opened `.odasm`.
+    #[test]
+    fn the_assembly_follows_the_3d_models_changes() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&ctx, Command::CreateAssembly);
+        assert!(app.docs[0].assembly.design.components[0].from_document_model);
+        app.docs[0].assembly.edit(|d| {
+            d.steps.push(assembly::Step::new_ring());
+            d.components[0].orient = Some([1, 0, 2]);
+            d.components
+                .push(Component::from_model("file", &water_model()));
+        });
+        let file = app.docs[0].assembly.design.components[1].clone();
+        let follow = |app: &mut OpenDrawApp| {
+            app.status.clear();
+            app.follow_3d_model(&ctx);
+            app.status.clone()
+        };
+        assert_eq!(follow(&mut app), "", "nothing changed");
+
+        // A hand edit in the 3D view.
+        {
+            let (model, edit) = app.docs[0].three_d.model_and_edit().unwrap();
+            let mut coords: Vec<_> = model.atoms.iter().map(|a| a.pos).collect();
+            coords[1][0] = 1.2;
+            edit.apply(model, coords, "move");
+        }
+        assert!(follow(&mut app).contains("updated from the 3D model"));
+        let design = &app.docs[0].assembly.design;
+        assert_eq!(design.components[0].atoms[1].pos[0], 1.2);
+        assert_eq!(design.components[0].orient, Some([1, 0, 2]));
+        assert_eq!(design.steps.len(), 1);
+        assert_eq!(design.components[1], file);
+
+        // An optimisation: the model replaced by one of the same atoms.
+        {
+            let (model, edit) = app.docs[0].three_d.model_and_edit().unwrap();
+            let before = model.clone();
+            let mut next = model.clone();
+            next.atoms[2].pos[1] = 1.1;
+            edit.record_replacement(&before, &next, "optimise");
+            *model = next;
+        }
+        assert!(!follow(&mut app).is_empty());
+        assert_eq!(
+            app.docs[0].assembly.design.components[0].atoms[2].pos[1],
+            1.1
+        );
+
+        // Segments made in the 3D view.
+        {
+            let (model, edit) = app.docs[0].three_d.model_and_edit().unwrap();
+            let (segments, _) = edit.segments.with_new(&[0], 3).unwrap();
+            edit.set_segments(model, segments, "segment");
+        }
+        assert!(!follow(&mut app).is_empty());
+        assert_eq!(
+            app.docs[0].assembly.design.components[0].segments,
+            app.docs[0].three_d.edit.segments
+        );
+
+        // Undo in the assembly takes it back, and it is not taken again.
+        app.view = ViewMode::Assembly;
+        app.run(&ctx, Command::Undo);
+        assert!(
+            app.docs[0].assembly.design.components[0]
+                .segments
+                .is_empty()
+        );
+        assert_eq!(follow(&mut app), "");
+        assert!(
+            app.docs[0].assembly.design.components[0]
+                .segments
+                .is_empty()
+        );
+
+        // Other atoms (a hydrogen taken out): the orientation named it, so it is reset.
+        {
+            let (model, edit) = app.docs[0].three_d.model_and_edit().unwrap();
+            let mut next = model.clone();
+            next.atoms.pop();
+            next.bonds.pop();
+            edit.restructure(model, next, &[Some(0), Some(1), None], "delete");
+        }
+        let status = follow(&mut app);
+        assert!(status.contains("orientation was reset"), "{status}");
+        let design = &app.docs[0].assembly.design;
+        assert_eq!(design.components[0].atoms.len(), 2);
+        assert_eq!(design.components[0].orient, None);
+        assert_eq!(design.components[1], file, "the file's monomer stays");
+        assert!(app.docs[0].assembly.built().is_ok());
+
+        // An .odasm opened over it: its monomers follow nothing.
+        let dir = std::env::temp_dir().join(format!("odc-follow-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.odasm");
+        assembly::file::save(&path, &app.docs[0].assembly.design).unwrap();
+        app.open_assembly_path(&path);
+        assert!(
+            app.docs[0]
+                .assembly
+                .design
+                .components
+                .iter()
+                .all(|c| !c.from_document_model)
+        );
+        {
+            let (model, edit) = app.docs[0].three_d.model_and_edit().unwrap();
+            let coords: Vec<_> = model
+                .atoms
+                .iter()
+                .map(|a| [a.pos[0] + 1.0, 0.0, 0.0])
+                .collect();
+            edit.apply(model, coords, "move");
+        }
+        let before = app.docs[0].assembly.design.clone();
+        assert_eq!(follow(&mut app), "");
+        assert_eq!(app.docs[0].assembly.design, before);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// A saved assembly view (and its display options) loads as saved; the style, look,
+    /// outlines and background an earlier version saved for it apart from the 3D view's give
+    /// way to the 3D view's, which both views now share.
     #[test]
     fn the_assembly_view_and_its_options_are_remembered() {
+        use crate::ui::viewport3d::Style3d;
         let storage = SavedState(
-            "(view: Assembly, assembly_view: (style: Wireframe, color: Molecule))".to_owned(),
+            "(view: Assembly, view3d: (style: Spheres, background: Some((1, 2, 3))), \
+             assembly_view: (style: Wireframe, look: (kind: Sketch), background: Some((9, 9, 9)), \
+             outlines: (standard: true), color: Molecule))"
+                .to_owned(),
         );
         let app: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
         assert_eq!(app.view, ViewMode::Assembly);
         assert_eq!(app.assembly_view.color, ui::assembly::ColorMode::Molecule);
-        assert_eq!(
-            app.assembly_view.style,
-            crate::ui::viewport3d::Style3d::Wireframe
-        );
+        let display = app.view3d.display();
+        assert_eq!(display.style, Style3d::Spheres, "the 3D view's");
+        assert_eq!(display.look, ViewLook::STANDARD);
+        assert_eq!(display.background, Some([1, 2, 3]));
+        assert_eq!(display.outlines, Outlines::designed());
+        // Saved again, the assembly view's own are gone.
+        let mut storage = SavedState(String::new());
+        eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+        let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+        assert_eq!(back.view3d.display(), display);
+        assert_eq!(back.assembly_view.color, ui::assembly::ColorMode::Molecule);
+        // Without the 3D view's saved, the defaults: still not the assembly view's.
+        let storage = SavedState("(assembly_view: (style: Wireframe))".to_owned());
+        let app: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+        assert_eq!(app.view3d.style, Style3d::default());
     }
 
     /// The canvas's 3D化 is disabled with nothing drawn.
@@ -4966,8 +5213,8 @@ mod tests {
             assert!(!h.enabled(fit) && !h.enabled(image), "{view:?}");
         }
 
-        // With a model, the 3D view's controls are on, and its style list sets the 3D style
-        // (the assembly's stays as it was).
+        // With a model, the 3D view's controls are on, and its style list sets the style the
+        // 3D and the assembly views share.
         let drawing = app.docs[0].editor.molecule.clone();
         app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
         app.view = ViewMode::ThreeD;
@@ -4978,25 +5225,23 @@ mod tests {
             h.click(Style3d::Wireframe.label(), show);
         });
         assert_eq!(app.view3d.style, Style3d::Wireframe);
-        assert_eq!(app.assembly_view.style, Style3d::BallAndStick);
 
-        // The assembly view's list sets the assembly's.
+        // The assembly view's list shows and sets the same.
         app.run(&egui::Context::default(), Command::CreateAssembly);
         assert_eq!(app.view, ViewMode::Assembly);
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
             assert!(h.enabled(fit) && h.enabled(image));
-            let style = h.value_pos(Style3d::BallAndStick.label());
+            let style = h.value_pos(Style3d::Wireframe.label());
             h.click_at(style, egui::PointerButton::Primary, &mut *show);
             h.click(Style3d::Spheres.label(), show);
         });
-        assert_eq!(app.assembly_view.style, Style3d::Spheres);
-        assert_eq!(app.view3d.style, Style3d::Wireframe);
+        assert_eq!(app.view3d.style, Style3d::Spheres);
     }
 
-    /// The 3D and assembly toolbars' 輪郭線 checkbox sets the lines of the look the view shows
-    /// (the other looks' and the other view's stay as they were), as the assembly panel's
-    /// does, in every look; each look comes back with its own, at first as designed. It is
-    /// greyed out only in the standard look's wireframe, which draws no atoms to outline.
+    /// The 3D and assembly toolbars' 輪郭線 checkbox sets the lines of the look shown (the other
+    /// looks' stay as they were) for both views, as the assembly panel's does, in every look;
+    /// each look comes back with its own, at first as designed. It is greyed out only in the
+    /// standard look's wireframe, which draws no atoms to outline.
     #[test]
     fn the_toolbar_s_outline_follows_the_view_the_look_and_the_style() {
         use crate::ui::viewport3d::Style3d;
@@ -5023,23 +5268,18 @@ mod tests {
             h.click(outline, show);
         });
         assert!(app.view3d.outlines.get(LookKind::Standard));
-        assert_eq!(app.assembly_view.outlines, Outlines::designed());
 
         app.view = ViewMode::Assembly;
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            assert_eq!(h.toggled(outline), toggled(true), "the 3D view's");
+            h.click(outline, show);
+        });
+        assert!(!app.view3d.outlines.get(LookKind::Standard), "for both");
         on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
             assert_eq!(h.toggled(outline), toggled(false));
             h.click(outline, show);
         });
-        assert!(app.assembly_view.outlines.get(LookKind::Standard));
-        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
-            assert_eq!(h.toggled(outline), toggled(true));
-            h.click(outline, show);
-        });
-        assert!(!app.assembly_view.outlines.get(LookKind::Standard));
-        assert!(
-            app.view3d.outlines.get(LookKind::Standard),
-            "the 3D view's stays"
-        );
+        assert!(app.view3d.outlines.get(LookKind::Standard));
 
         // Each look shows its own checkbox, as designed until changed, and keeps it.
         app.view = ViewMode::ThreeD;
@@ -5061,7 +5301,6 @@ mod tests {
             app.view3d.outlines,
             Outlines::from_fn(|kind| kind != LookKind::Standard && !kind.designed_outline())
         );
-        assert_eq!(app.assembly_view.outlines, Outlines::designed());
         for kind in LookKind::ALL {
             app.run(&ctx, Command::SetLook3d(with(kind)));
             let kept = app.view3d.outlines.get(kind);
@@ -5077,7 +5316,7 @@ mod tests {
                 for style in Style3d::ALL {
                     app.run(&ctx, Command::SetLook3d(with(kind)));
                     app.run(&ctx, Command::SetStyle3d(style));
-                    let before = (app.view3d.outlines, app.assembly_view.outlines);
+                    let before = app.view3d.outlines;
                     let offered = !(kind == LookKind::Standard && style == Style3d::Wireframe);
                     on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
                         assert_eq!(h.enabled(outline), offered, "{view:?} {kind:?} {style:?}");
@@ -5085,20 +5324,20 @@ mod tests {
                             h.click(outline, show);
                         }
                     });
-                    assert_eq!((app.view3d.outlines, app.assembly_view.outlines), before);
+                    assert_eq!(app.view3d.outlines, before);
                 }
             }
         }
         // The command does nothing to the drawing's view.
         app.view = ViewMode::TwoD;
-        let before = (app.view3d.outlines, app.assembly_view.outlines);
+        let before = app.view3d.outlines;
         app.run(&ctx, Command::SetOutline(true));
         app.run(&ctx, Command::SetOutline(false));
-        assert_eq!((app.view3d.outlines, app.assembly_view.outlines), before);
+        assert_eq!(app.view3d.outlines, before);
     }
 
     /// The 3D view's copy is drawn and embedded with the look on screen: its style and its
-    /// outline (the assembly view's own setting does not count).
+    /// outline.
     #[test]
     fn the_3d_copy_takes_the_views_style_and_outline() {
         use crate::ui::viewport3d::Style3d;
@@ -5112,9 +5351,8 @@ mod tests {
         ] {
             app.view3d.style = style;
             app.view3d.look.kind = kind;
-            // The checkbox of the look shown, not another look's nor the assembly view's.
+            // The checkbox of the look shown, not another look's.
             app.view3d.outlines = Outlines::from_fn(|k| (k == kind) == outline);
-            app.assembly_view.outlines = Outlines::from_fn(|_| !outline);
             let look = app.shown_look_3d();
             assert_eq!((look.style, look.outline), (style, outline));
         }
@@ -5135,8 +5373,6 @@ mod tests {
         assert!(!app.shown_look_3d().light_background, "the dark default");
         app.view3d.background = Some([255, 255, 255]);
         assert!(app.shown_look_3d().light_background);
-        app.assembly_view.background = Some([0, 0, 0]);
-        assert!(app.shown_look_3d().light_background, "the 3D view's own");
     }
 
     /// Every view's 全体表示 button says what it fits and that Ctrl+0 does it too.
@@ -6188,6 +6424,195 @@ mod tests {
         }
     }
 
+    /// Run frames of `w` until its document's 3D work is done.
+    fn finish_3d(w: &mut Window) {
+        while w.app.docs[0].three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            w.frame(Vec::new());
+        }
+        // The frame that collects the result.
+        w.frame(Vec::new());
+    }
+
+    /// 2D の変更を 3D に: switching to the 3D view regenerates a model the drawing has changed
+    /// since, as "Regenerate from 2D" does — not while the drawing is shown, and not again
+    /// after that regeneration is undone, until the drawing changes further. The button still
+    /// regenerates on demand.
+    #[test]
+    fn showing_the_3d_view_regenerates_a_model_the_drawing_changed_since() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let [c1, c2, o, ..] = draw_two_molecules(&mut app);
+        app.docs[0].three_d.force_field = three_d::ForceField::Uff;
+        app.run(&ctx, Command::Generate3d);
+        let mut w = Window::new(app);
+        finish_3d(&mut w);
+        let first = w.app.docs[0].three_d.model().expect("generated").clone();
+        let stale = |w: &Window| {
+            let doc = &w.app.docs[0];
+            doc.three_d.is_stale(&doc.editor.molecule)
+        };
+        assert!(!stale(&w));
+        // A segment of the ethanol, to see carried over.
+        w.app.docs[0].three_d.edit.selected = [0, 1, 2].into();
+        w.app.run(
+            &ctx,
+            Command::Segments(three_d::segments::Action::FromSelection),
+        );
+
+        // The view switch's commands, as the toolbar and the View menu give them.
+        w.app.run(&ctx, Command::SetView(ViewMode::TwoD));
+        w.frame(Vec::new());
+        let mol = &mut w.app.docs[0].editor.molecule;
+        let cl = mol.add_atom("Cl".to_owned(), [3.0, 2.0], 0);
+        mol.add_bond(o, cl, chembuider_rs::BondOrder::Single);
+        for _ in 0..3 {
+            w.frame(Vec::new());
+        }
+        assert!(stale(&w), "not regenerated while the drawing is shown");
+        assert!(!w.app.docs[0].three_d.is_running());
+
+        w.app.run(&ctx, Command::SetView(ViewMode::ThreeD));
+        w.frame(Vec::new());
+        assert!(w.app.docs[0].three_d.is_running() || !stale(&w));
+        finish_3d(&mut w);
+        assert!(!stale(&w), "{}", w.app.status);
+        let doc = &w.app.docs[0];
+        let model = doc.three_d.model().unwrap();
+        assert_ne!(model.formula, first.formula);
+        assert_eq!(
+            doc.three_d.edit.undo_label(),
+            Some(t!("three_d.job.undo_generate"))
+        );
+        let segments = &doc.three_d.edit.segments;
+        assert_eq!(segments.list.len(), 1, "carried over");
+        let report = t!(
+            "three_d.job.carried",
+            kept = tn!("three_d.job.carry_segments", 1)
+        );
+        assert!(w.app.status.ends_with(&report), "{}", w.app.status);
+        assert_eq!(doc.three_d.edit.report, Some((report, false)));
+        let drawn = doc.three_d.drawing_atoms().unwrap();
+        for id in [c1, c2, o] {
+            let atom = drawn.iter().position(|&d| d == Some(id)).unwrap();
+            assert!(segments.of(atom).is_some(), "drawing atom {id}");
+        }
+
+        // Undone in 3D: the old model stays, stale, frame after frame.
+        let (model, edit3d) = w.app.docs[0].three_d.model_and_edit().unwrap();
+        edit3d.undo(model);
+        assert_eq!(w.app.docs[0].three_d.model(), Some(&first));
+        for _ in 0..3 {
+            w.frame(Vec::new());
+        }
+        assert!(stale(&w));
+        assert!(!w.app.docs[0].three_d.is_running());
+        assert_eq!(w.app.docs[0].three_d.model(), Some(&first));
+
+        // The button regenerates on demand.
+        w.app.view3d.tab = ui::view3d::Tab3d::Model;
+        w.frame(Vec::new());
+        w.click(t!("three_d.view.regenerate"));
+        finish_3d(&mut w);
+        assert!(!stale(&w));
+        let (model, edit3d) = w.app.docs[0].three_d.model_and_edit().unwrap();
+        edit3d.undo(model);
+        w.frame(Vec::new());
+        assert!(stale(&w), "undone again");
+
+        // Edited further: regenerated again.
+        let mol = &mut w.app.docs[0].editor.molecule;
+        mol.atom_by_id_mut(cl).unwrap().element = "Br".to_owned();
+        w.frame(Vec::new());
+        finish_3d(&mut w);
+        assert!(!stale(&w));
+        assert!(
+            w.app.docs[0]
+                .three_d
+                .model()
+                .unwrap()
+                .formula
+                .contains("Br")
+        );
+    }
+
+    /// A package saved in the 3D view with a model the drawing has changed since is opened in
+    /// that view, and the model is regenerated there.
+    #[test]
+    fn opening_a_package_in_the_3d_view_regenerates_its_stale_model() {
+        let ctx = egui::Context::default();
+        let dir = std::env::temp_dir().join(format!("odc-package-regen-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut app = app_with_one_untitled();
+        let [_, _, o, ..] = draw_two_molecules(&mut app);
+        app.docs[0].three_d.force_field = three_d::ForceField::Uff;
+        app.run(&ctx, Command::Generate3d);
+        while app.docs[0].three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.poll_3d(&ctx);
+        }
+        let mol = &mut app.docs[0].editor.molecule;
+        let cl = mol.add_atom("Cl".to_owned(), [3.0, 2.0], 0);
+        mol.add_bond(o, cl, chembuider_rs::BondOrder::Single);
+        let path = dir.join("stale.odchem");
+        app.docs[0].path = Some(path.clone());
+        assert_eq!(app.view, ViewMode::ThreeD);
+        app.run(&ctx, Command::Save);
+
+        let mut w = Window::new(app_with_one_untitled());
+        w.app.run(&ctx, Command::OpenPath(path));
+        assert_eq!(w.app.view, ViewMode::ThreeD);
+        let doc = &w.app.docs[0];
+        assert!(doc.three_d.is_stale(&doc.editor.molecule), "saved stale");
+        w.frame(Vec::new());
+        finish_3d(&mut w);
+        let doc = &w.app.docs[0];
+        assert!(
+            !doc.three_d.is_stale(&doc.editor.molecule),
+            "{}",
+            w.app.status
+        );
+        assert_eq!(
+            doc.three_d.edit.undo_label(),
+            Some(t!("three_d.job.undo_generate"))
+        );
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// Nothing is generated by showing the 3D view without a model, nor for a model read from
+    /// a 3D file.
+    #[test]
+    fn showing_the_3d_view_makes_no_first_model_and_leaves_one_read_from_a_file() {
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let mut w = Window::new(app);
+        w.app.run(
+            &egui::Context::default(),
+            Command::SetView(ViewMode::ThreeD),
+        );
+        for _ in 0..3 {
+            w.frame(Vec::new());
+        }
+        assert!(matches!(
+            w.app.docs[0].three_d.state,
+            three_d::JobState::Idle
+        ));
+
+        let drawing = w.app.docs[0].editor.molecule.clone();
+        w.app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        w.app.docs[0]
+            .editor
+            .molecule
+            .add_atom("N".to_owned(), [20.0, 0.0], 0);
+        for _ in 0..3 {
+            w.frame(Vec::new());
+        }
+        let doc = &w.app.docs[0];
+        assert!(doc.three_d.is_stale(&doc.editor.molecule));
+        assert!(!doc.three_d.is_running());
+        assert_eq!(doc.three_d.model(), Some(&water_model()));
+    }
+
     /// Escape clears the drawing's selection, as it does in the 3D and assembly views, however
     /// it was selected and wherever the pointer is; the Escape that closes the canvas's menu
     /// only closes the menu.
@@ -6463,6 +6888,7 @@ mod tests {
                     "test",
                     doc,
                     &mut app.assembly_view,
+                    &app.view3d.display(),
                     Some(&render_state),
                 );
                 if copy {

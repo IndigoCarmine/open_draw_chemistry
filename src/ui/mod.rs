@@ -232,6 +232,8 @@ pub enum Command {
     /// Generate the active document's 3D model from its drawing (again: the same molecule
     /// as the current model when that is part of the drawing).
     Generate3d,
+    /// Make or let go of segments of the active document's 3D model (one undoable step).
+    Segments(crate::three_d::segments::Action),
     /// 3D化: generate the 3D model of the molecules holding these atoms (the whole drawing
     /// for `None`) and show it in the 3D view.
     Make3d(Option<Vec<u32>>),

@@ -265,8 +265,8 @@ impl OpenDrawApp {
     }
 
     /// After the 3D view is drawn: the active document notes the camera (a package saves it),
-    /// and an embedded 3D model's look follows the view (its style, outline, camera and size),
-    /// so writing it back draws what was on screen.
+    /// and an embedded 3D model's look follows the view (its style, outline, camera and size)
+    /// and the model's segments, so writing it back draws what was on screen.
     pub(super) fn track_3d_look(&mut self) {
         if !self.view.is_3d() {
             return;
@@ -285,13 +285,17 @@ impl OpenDrawApp {
         }
         doc.camera3d = Some(camera);
         doc.open_with_camera = false;
-        if let Some(embedded) = doc.embedded_3d_mut() {
+        let segments = &doc.three_d.edit.segments;
+        if let Some(embedded) = doc.embedded.as_mut().and_then(|e| e.model3d.as_mut()) {
             embedded.look.style = style;
             embedded.look.outline = outline;
             embedded.look.look = look;
             embedded.look.light_background = light_background;
             embedded.look.camera = Some(camera);
             embedded.look.view_points = [points.x, points.y];
+            if embedded.look.segments != *segments {
+                embedded.look.segments = segments.clone();
+            }
         }
     }
 

@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::math::{self, Cell, Rigid, Vec3};
 use super::symop::{self, SymOp};
-use crate::three_d::{Atom3d, Bond3d, Model3d};
+use crate::three_d::{Atom3d, Bond3d, Model3d, Segments};
 
 /// How many undo steps are kept.
 pub const HISTORY_LIMIT: usize = 100;
@@ -39,8 +39,14 @@ pub const MAX_ATOMS: usize = 1_000_000;
 /// with far more bonds than atoms is caught here.
 pub const MAX_BONDS: usize = 2 * MAX_ATOMS;
 
-/// A monomer: atoms and bonds in its own frame, with an optional orientation by three atoms.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+/// A monomer: atoms and bonds in its own frame, with an optional orientation by three atoms,
+/// and the segments of the 3D model it was taken from.
+///
+/// The segments and the link to the document's model are newer than the `.odasm` format's
+/// version 4 and need none of their own: they are written only when there are any (so a file
+/// without them is as it was), an older app reading a file with them leaves them out (its
+/// reader ignores fields it does not know), and a file without them reads as none.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
 pub struct Component {
     pub name: String,
     pub atoms: Vec<Atom3d>,
@@ -48,6 +54,16 @@ pub struct Component {
     /// Orient the monomer by these atoms before placing it (see [`orientation`]).
     #[serde(default)]
     pub orient: Option<[usize; 3]>,
+    /// The segments of the 3D model it was taken from (see [`crate::three_d::segments`]),
+    /// drawn and written in every copy as the 3D view draws and writes them; none for a monomer
+    /// without (or one read from a file of a single residue).
+    #[serde(default, skip_serializing_if = "Segments::is_empty")]
+    pub segments: Segments,
+    /// It is the document's 3D model, and follows it: when the model or its segments change
+    /// it is taken again ([`AssemblyState::follow_model`]). At most one monomer of a design is,
+    /// the one taken last; a monomer read from a file never is.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub from_document_model: bool,
 }
 
 impl Component {
@@ -58,8 +74,30 @@ impl Component {
             name: name.into(),
             atoms: model.atoms.clone(),
             bonds: model.bonds.clone(),
-            orient: None,
+            ..Self::default()
         }
+    }
+
+    /// A monomer from a 3D model with its `segments` (those that fit it).
+    pub fn with_segments(name: impl Into<String>, model: &Model3d, segments: &Segments) -> Self {
+        Self {
+            segments: segments.clone().normalized(model.atoms.len()),
+            ..Self::from_model(name, model)
+        }
+    }
+
+    /// Whether it holds what `model` with `segments` would make of it: the same atoms, bonds
+    /// and segments.
+    fn is_of(&self, model: &Model3d, segments: &Segments) -> bool {
+        self.atoms == model.atoms
+            && self.bonds == model.bonds
+            && self.segments == segments.clone().normalized(model.atoms.len())
+    }
+
+    /// The segments of its atoms, when they fit them (none otherwise).
+    pub fn atom_segments(&self) -> Option<&Segments> {
+        (!self.segments.is_empty() && self.segments.fits(self.atoms.len()))
+            .then_some(&self.segments)
     }
 
     /// The transform that orients the monomer ([`Rigid::IDENTITY`] without an orientation).
@@ -1111,6 +1149,25 @@ impl Design {
 
     /// Remove component `i` and the hand-placed molecules of it. When it is the base, the
     /// steps copy the one before it (or the next, for the first).
+    /// Add `component`, taken from the document's model, as the monomer that follows it
+    /// ([`Component::from_document_model`]): any monomer that followed it before keeps what
+    /// it is and follows it no more. Returns its index.
+    pub fn add_model_component(&mut self, component: Component) -> usize {
+        for c in &mut self.components {
+            c.from_document_model = false;
+        }
+        self.components.push(Component {
+            from_document_model: true,
+            ..component
+        });
+        self.components.len() - 1
+    }
+
+    /// The monomer that follows the document's model, if any.
+    pub fn model_component(&self) -> Option<usize> {
+        self.components.iter().position(|c| c.from_document_model)
+    }
+
     pub fn remove_component(&mut self, i: usize) {
         if i >= self.components.len() {
             return;
@@ -1186,6 +1243,114 @@ pub struct AssemblyState {
     revision: u64,
     /// The last build and the revision it was made at (see [`super::build`]).
     pub(super) cache: Option<super::build::Cached>,
+    /// The document's model as [`AssemblyState::follow_model`] last saw it: not part of the
+    /// design, so undoing what following it did is not undone again.
+    model_seen: Option<ModelKey>,
+    /// The drawing atom each atom of the monomer that follows the model was made from, as
+    /// the model said when they last were the same, with the atoms and bonds they are of:
+    /// what finds its orientation atoms again in a model generated anew. They hold while the
+    /// monomer still has those atoms and bonds (an undo may have brought back others).
+    monomer_sources: Option<(Topology, Vec<Option<u32>>)>,
+}
+
+/// A structure's elements in order and its bonds (each pair lower index first, with its
+/// order, sorted): what stays while only the geometry changes.
+type Topology = (Vec<String>, Vec<(usize, usize, u8)>);
+
+fn topology(atoms: &[Atom3d], bonds: &[Bond3d]) -> Topology {
+    let mut pairs: Vec<(usize, usize, u8)> = bonds
+        .iter()
+        .map(|b| (b.begin.min(b.end), b.begin.max(b.end), b.order))
+        .collect();
+    pairs.sort_unstable();
+    (atoms.iter().map(|a| a.element.clone()).collect(), pairs)
+}
+
+/// What tells one state of the document's model from another cheaply: its edit revision (see
+/// [`crate::three_d::Edit3d::revision`]), its size and its segments (whose changes do not move
+/// the revision).
+#[derive(Debug, Clone)]
+struct ModelKey {
+    revision: u64,
+    atoms: usize,
+    bonds: usize,
+    segments: Segments,
+}
+
+/// The document's 3D model as the monomer that follows it is taken from (see
+/// [`AssemblyState::follow_model`]).
+#[derive(Debug, Clone, Copy)]
+pub struct ModelSource<'a> {
+    pub model: &'a Model3d,
+    pub segments: &'a Segments,
+    /// The drawing atom each of the model's atoms is ([`crate::three_d::Job::drawing_atoms`]).
+    pub drawing_atoms: Option<&'a [Option<u32>]>,
+    /// Moves on whenever the model may have changed ([`crate::three_d::Edit3d::revision`]).
+    pub revision: u64,
+}
+
+/// Where each atom of a monomer went when it was taken again from the document's model.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum AtomMap {
+    /// Every atom is where it was (the same atoms and bonds; only the geometry or the
+    /// segments changed).
+    Same,
+    /// The atoms changed: each old atom's index now, found by the drawing atom it was made
+    /// from (`None`: it cannot be found).
+    Moved(Vec<Option<usize>>),
+}
+
+impl AtomMap {
+    /// Where atom `i` is now.
+    pub fn get(&self, i: usize) -> Option<usize> {
+        match self {
+            AtomMap::Same => Some(i),
+            AtomMap::Moved(map) => map.get(i).copied().flatten(),
+        }
+    }
+}
+
+/// What [`AssemblyState::follow_model`] did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Followed {
+    /// The monomer taken again, by index, and by id ([`Design::component_id`]).
+    pub component: usize,
+    pub component_id: u64,
+    pub atoms: AtomMap,
+    /// Its orientation atoms no longer fit and were let go.
+    pub orient_reset: bool,
+}
+
+/// A structure's atoms and bonds, and the drawing atom each atom was made from when known.
+type Made<'a> = (&'a [Atom3d], &'a [Bond3d], Option<&'a [Option<u32>]>);
+
+/// Where each atom of `old` is in `new`: [`AtomMap::Same`] when they have the same atoms and
+/// bonds, else by the drawing atom each was made from, when both say (an atom whose drawing atom is not in `new`
+/// once, or is another element there, is lost); without that every atom is lost.
+fn atom_map(old: Made<'_>, new: Made<'_>) -> AtomMap {
+    if topology(old.0, old.1) == topology(new.0, new.1) {
+        return AtomMap::Same;
+    }
+    let (Some(from), Some(to)) = (old.2, new.2) else {
+        return AtomMap::Moved(vec![None; old.0.len()]);
+    };
+    let mut at: std::collections::HashMap<u32, Option<usize>> = std::collections::HashMap::new();
+    for (j, id) in to.iter().enumerate().take(new.0.len()) {
+        if let Some(id) = id {
+            // A drawing atom two atoms came from names neither.
+            at.entry(*id).and_modify(|e| *e = None).or_insert(Some(j));
+        }
+    }
+    AtomMap::Moved(
+        (0..old.0.len())
+            .map(|i| {
+                let id = from.get(i).copied().flatten()?;
+                let j = at.get(&id).copied().flatten()?;
+                // The same element, or it is not the same atom.
+                (old.0[i].element == new.0[j].element).then_some(j)
+            })
+            .collect(),
+    )
 }
 
 /// A lineage no state has had (see [`AssemblyState::lineage`]).
@@ -1215,6 +1380,8 @@ impl AssemblyState {
             redo: Vec::new(),
             revision: 1,
             cache: None,
+            model_seen: None,
+            monomer_sources: None,
         }
     }
 
@@ -1354,6 +1521,75 @@ impl AssemblyState {
 
     pub fn is_empty(&self) -> bool {
         self.design.components.is_empty()
+    }
+
+    /// Bring the monomer that follows the document's model ([`Component::from_document_model`])
+    /// to `source`, as one undo step: its atoms, bonds and segments are taken again, and the
+    /// steps, the hand-placed molecules and the rest of the design stay. Its orientation atoms
+    /// are kept where the atoms are the same, found again by the drawing atoms they were made
+    /// from when the model was generated anew, and let go when they cannot be found.
+    ///
+    /// Cheap while the model is as it was last seen ([`ModelSource::revision`], its size and
+    /// segments): call it whenever the assembly is shown or built. A model the monomer already
+    /// holds (a document just opened) changes nothing; nor does undoing a change this made, as
+    /// the model has not moved since. `None` when nothing was taken.
+    pub fn follow_model(&mut self, source: ModelSource<'_>) -> Option<Followed> {
+        let c = self.design.model_component()?;
+        // Compared before anything is copied: this runs every frame the assembly is shown.
+        let seen = self.model_seen.as_ref().is_some_and(|k| {
+            k.revision == source.revision
+                && k.atoms == source.model.atoms.len()
+                && k.bonds == source.model.bonds.len()
+                && k.segments == *source.segments
+        });
+        if seen {
+            return None;
+        }
+        self.model_seen = Some(ModelKey {
+            revision: source.revision,
+            atoms: source.model.atoms.len(),
+            bonds: source.model.bonds.len(),
+            segments: source.segments.clone(),
+        });
+        let model = source.model;
+        let sources = source
+            .drawing_atoms
+            .map(|d| (topology(&model.atoms, &model.bonds), d.to_vec()));
+        let old = &self.design.components[c];
+        if old.is_of(model, source.segments) {
+            self.monomer_sources = sources;
+            return None;
+        }
+        // The drawing atoms of the monomer's atoms, when known for the atoms it has.
+        let old_sources = self
+            .monomer_sources
+            .as_ref()
+            .filter(|(t, _)| *t == topology(&old.atoms, &old.bonds))
+            .map(|(_, d)| d.as_slice());
+        let atoms = atom_map(
+            (&old.atoms, &old.bonds, old_sources),
+            (&model.atoms, &model.bonds, source.drawing_atoms),
+        );
+        let orient = old.orient.and_then(|picked| {
+            let [a, b, c] = picked.map(|i| atoms.get(i));
+            Some([a?, b?, c?]).filter(|o| o[0] != o[1] && o[1] != o[2] && o[0] != o[2])
+        });
+        let orient_reset = old.orient.is_some() && orient.is_none();
+        let segments = source.segments.clone().normalized(model.atoms.len());
+        self.edit(|d| {
+            let component = &mut d.components[c];
+            component.atoms = model.atoms.clone();
+            component.bonds = model.bonds.clone();
+            component.segments = segments;
+            component.orient = orient;
+        });
+        self.monomer_sources = sources;
+        Some(Followed {
+            component: c,
+            component_id: self.design.component_id(c),
+            atoms,
+            orient_reset,
+        })
     }
 }
 
@@ -1514,6 +1750,7 @@ mod tests {
                     order: 1,
                 }],
                 orient: None,
+                ..Default::default()
             }],
             base: 0,
             steps: vec![Step::new_ring(), Step::new_stack()],
@@ -1639,6 +1876,7 @@ mod tests {
                 atoms: vec![atom("O", [0.0; 3]), atom("H", [2.0, 0.0, 0.0])],
                 bonds: Vec::new(),
                 orient: None,
+                ..Default::default()
             }],
             steps,
             ..Default::default()
@@ -1945,5 +2183,205 @@ mod tests {
             undone += 1;
         }
         assert_eq!(undone, HISTORY_LIMIT);
+    }
+    /// Water as the document's 3D model, its oxygen moved along x by `shift`.
+    fn water_model(shift: f64) -> Model3d {
+        let bond = |end| Bond3d {
+            begin: 0,
+            end,
+            order: 1,
+        };
+        Model3d {
+            atoms: vec![
+                atom("O", [shift, 0.0, 0.0]),
+                atom("H", [0.96, 0.0, 0.0]),
+                atom("H", [-0.24, 0.93, 0.0]),
+            ],
+            bonds: vec![bond(1), bond(2)],
+            force_field: crate::three_d::ForceField::Uff,
+            energy: 0.0,
+            energy_unit: String::new(),
+            solvation: Default::default(),
+            formula: "H2O".into(),
+            molfile: String::new(),
+        }
+    }
+
+    fn source<'a>(
+        model: &'a Model3d,
+        segments: &'a Segments,
+        drawing_atoms: Option<&'a [Option<u32>]>,
+        revision: u64,
+    ) -> ModelSource<'a> {
+        ModelSource {
+            model,
+            segments,
+            drawing_atoms,
+            revision,
+        }
+    }
+
+    /// An assembly of a ring of the model's monomer (oriented by its atoms 1, 0, 2) and of a
+    /// monomer read from a file.
+    fn followed_assembly(model: &Model3d) -> AssemblyState {
+        let mut state = AssemblyState::default();
+        state.edit(|d| {
+            d.add_model_component(Component {
+                orient: Some([1, 0, 2]),
+                ..Component::from_model("water", model)
+            });
+            d.components.push(Component::from_model("file", model));
+            d.steps.push(Step::new_ring());
+        });
+        state
+    }
+
+    /// Edits, optimisations and segments of the model flow into the monomer that follows it,
+    /// each as one undo step that keeps the steps, the orientation and the file's monomer; the
+    /// same model again does nothing, and an undo of what it did is not done again.
+    #[test]
+    fn the_monomer_follows_the_models_changes() {
+        let none = Segments::default();
+        let model = water_model(0.0);
+        let mut state = followed_assembly(&model);
+        let file = state.design.components[1].clone();
+        assert_eq!(state.design.model_component(), Some(0));
+        // As it was taken: nothing to do, no step.
+        let steps = state.undo.len();
+        assert_eq!(state.follow_model(source(&model, &none, None, 0)), None);
+        assert_eq!(state.undo.len(), steps);
+
+        // A hand edit (or an optimisation): the same atoms moved.
+        let moved = water_model(0.25);
+        let followed = state.follow_model(source(&moved, &none, None, 1)).unwrap();
+        assert_eq!(followed.component, 0);
+        assert_eq!(followed.atoms, AtomMap::Same);
+        assert!(!followed.orient_reset);
+        let c = &state.design.components[0];
+        assert_eq!(c.atoms, moved.atoms);
+        assert_eq!(c.orient, Some([1, 0, 2]));
+        assert_eq!(state.design.steps.len(), 1);
+        assert_eq!(
+            state.design.components[1], file,
+            "a file's monomer is not touched"
+        );
+        assert_eq!(state.undo.len(), steps + 1, "one step");
+        // Seen: asked again, nothing.
+        assert_eq!(state.follow_model(source(&moved, &none, None, 1)), None);
+
+        // Segments made in the 3D view (the revision does not move for them).
+        let (segments, _) = none.with_new(&[1, 2], 3).unwrap();
+        assert!(
+            state
+                .follow_model(source(&moved, &segments, None, 1))
+                .is_some()
+        );
+        assert_eq!(state.design.components[0].segments, segments);
+        assert_eq!(state.built().unwrap().segments.list.len(), 1);
+
+        // Undone in the assembly: back, and not taken again while the model stays.
+        assert!(state.undo());
+        assert!(state.design.components[0].segments.is_empty());
+        assert_eq!(state.follow_model(source(&moved, &segments, None, 1)), None);
+        assert!(state.design.components[0].segments.is_empty());
+        // The next change of the model is.
+        let again = water_model(0.5);
+        assert!(
+            state
+                .follow_model(source(&again, &segments, None, 2))
+                .is_some()
+        );
+        assert_eq!(state.design.components[0].atoms, again.atoms);
+        assert_eq!(state.design.components[0].segments, segments);
+
+        // A design with no monomer following the model (one opened from a file).
+        let mut opened = AssemblyState::with_design(Design {
+            components: vec![file.clone()],
+            ..Default::default()
+        });
+        assert_eq!(opened.follow_model(source(&again, &none, None, 9)), None);
+        assert_eq!(opened.design.components, [file]);
+    }
+
+    /// Generated anew with other atoms: the orientation atoms are found again by the drawing
+    /// atoms they were made from and kept, or let go when they cannot be found (or nothing
+    /// says where they went), which is reported.
+    #[test]
+    fn a_model_generated_anew_keeps_the_orientation_that_still_fits() {
+        let none = Segments::default();
+        let model = water_model(0.0);
+        // The oxygen and the first hydrogen from drawing atoms 7 and 8; the other hydrogen
+        // added.
+        let sources = [Some(7), Some(8), None];
+        let mut state = followed_assembly(&model);
+        assert_eq!(
+            state.follow_model(source(&model, &none, Some(&sources), 0)),
+            None
+        );
+
+        // Generated again from a drawing with one more atom: a methyl on the oxygen, the atoms
+        // in another order (C, O, H …).
+        let mut next = water_model(0.0);
+        next.atoms.insert(0, atom("C", [0.0, -1.4, 0.0]));
+        next.bonds = [(1, 0), (1, 2), (1, 3)]
+            .map(|(begin, end)| Bond3d {
+                begin,
+                end,
+                order: 1,
+            })
+            .to_vec();
+        let next_sources = [Some(9), Some(7), Some(8), None];
+        let followed = state
+            .follow_model(source(&next, &none, Some(&next_sources), 1))
+            .unwrap();
+        assert_eq!(
+            followed.atoms,
+            AtomMap::Moved(vec![Some(1), Some(2), None]),
+            "the added hydrogen is not found"
+        );
+        // Atoms 1, 0, 2 → 2, 1, — : the third is lost, so the orientation is let go.
+        assert!(followed.orient_reset);
+        assert_eq!(state.design.components[0].orient, None);
+        assert_eq!(state.design.components[0].atoms, next.atoms);
+
+        // With atoms all found, the orientation follows them.
+        let mut state = followed_assembly(&model);
+        state.edit(|d| d.components[0].orient = Some([1, 0, 2]));
+        let sources = [Some(7), Some(8), Some(6)];
+        state.follow_model(source(&model, &none, Some(&sources), 0));
+        let next_sources = [Some(9), Some(7), Some(8), Some(6)];
+        let followed = state
+            .follow_model(source(&next, &none, Some(&next_sources), 1))
+            .unwrap();
+        assert!(!followed.orient_reset);
+        assert_eq!(state.design.components[0].orient, Some([2, 1, 3]));
+        // Undone: the old atoms and orientation together.
+        assert!(state.undo());
+        assert_eq!(state.design.components[0].orient, Some([1, 0, 2]));
+        assert_eq!(state.design.components[0].atoms, model.atoms);
+
+        // Without the drawing atoms (a model read from a file): let go.
+        let mut state = followed_assembly(&model);
+        let followed = state.follow_model(source(&next, &none, None, 1)).unwrap();
+        assert_eq!(followed.atoms, AtomMap::Moved(vec![None; 3]));
+        assert!(followed.orient_reset);
+        assert_eq!(state.design.components[0].orient, None);
+    }
+
+    /// Taking another monomer from the model makes it the one that follows it; the one before
+    /// keeps what it is.
+    #[test]
+    fn only_the_monomer_taken_last_follows_the_model() {
+        let model = water_model(0.0);
+        let mut state = followed_assembly(&model);
+        state.edit(|d| d.add_model_component(Component::from_model("again", &model)));
+        assert_eq!(state.design.model_component(), Some(2));
+        let moved = water_model(0.3);
+        let followed = state
+            .follow_model(source(&moved, &Segments::default(), None, 1))
+            .unwrap();
+        assert_eq!(followed.component, 2);
+        assert_eq!(state.design.components[0].atoms, model.atoms);
+        assert_eq!(state.design.components[2].atoms, moved.atoms);
     }
 }
