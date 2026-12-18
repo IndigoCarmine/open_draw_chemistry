@@ -593,6 +593,20 @@ impl Document {
         self.clipboard_request.take()
     }
 
+    /// Bring the assembly's monomer that follows the 3D model up to date with it, as one
+    /// assembly undo step ([`crate::assembly::AssemblyState::follow_model`]): cheap while the
+    /// model is as last seen, and nothing while it is being made or optimised (there is no
+    /// finished model then). What it did, if anything.
+    pub fn follow_3d_model(&mut self) -> Option<crate::assembly::Followed> {
+        let job = &self.three_d;
+        self.assembly.follow_model(crate::assembly::ModelSource {
+            model: job.model()?,
+            segments: &job.edit.segments,
+            drawing_atoms: job.drawing_atoms(),
+            revision: job.edit.revision(),
+        })
+    }
+
     /// Whether the structure differs from what was last opened or saved (and, for a package,
     /// the assembly, the 3D model, and the conformer search and scan: one that has ended since
     /// is a change; for an embedded 3D model, the model or how it is shown, as [`Embedded3d`]

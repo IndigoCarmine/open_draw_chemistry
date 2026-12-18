@@ -1056,6 +1056,11 @@ name_tip = "Nome do monômero. Suas 3 primeiras letras ou dígitos viram o nome 
 atoms_rename_tip = { one = "{n} átomo (clique duas vezes para renomear)", other = "{n} átomos (clique duas vezes para renomear)" }
 base = "Base"
 base_tip = "O monômero que as etapas copiam"
+follows_model = "Segue o 3D"
+follows_model_tip = "Obtido do modelo 3D deste documento: quando o modelo ou seus segmentos mudam, o monômero é obtido de novo como um único passo de desfazer, e as etapas ficam como estão"
+followed = "Monômero \"{name}\" atualizado a partir do modelo 3D (desfazer na montagem o reverte)"
+followed_orient_reset = "Monômero \"{name}\" atualizado a partir do modelo 3D. Seus átomos mudaram e os átomos de orientação não estão mais nele, então a orientação foi redefinida"
+followed_picks_reset = "Os átomos escolhidos que não estão mais nele foram liberados."
 monomer_actions = "Ações do monômero"
 orient = "Orientar por 3 átomos"
 orient_tip = "Clique em três átomos, um de cada vez, no visualizador. O primeiro vai para a origem, o segundo para o eixo +x e o terceiro para o plano xy (lado y < 0).\nEm uma etapa de anel, o primeiro átomo fica na circunferência e a molécula se estende ao longo de +x (para fora)"

@@ -1056,6 +1056,11 @@ name_tip = "Nome del monomero. Le prime 3 lettere o cifre diventano il nome del 
 atoms_rename_tip = { one = "{n} atomo (doppio clic per rinominare)", other = "{n} atomi (doppio clic per rinominare)" }
 base = "Base"
 base_tip = "Il monomero copiato dai passaggi"
+follows_model = "Segue il 3D"
+follows_model_tip = "Preso dal modello 3D di questo documento: quando il modello o i suoi segmenti cambiano, il monomero viene ripreso come un solo passo di annullamento e i passaggi restano come sono"
+followed = "Monomero «{name}» aggiornato dal modello 3D (annulla nell’assemblaggio per tornare indietro)"
+followed_orient_reset = "Monomero «{name}» aggiornato dal modello 3D. I suoi atomi sono cambiati e gli atomi di orientamento non ci sono più, quindi l’orientamento è stato reimpostato"
+followed_picks_reset = "Gli atomi scelti che non ne fanno più parte sono stati rilasciati."
 monomer_actions = "Azioni sul monomero"
 orient = "Orienta con 3 atomi"
 orient_tip = "Fai clic su tre atomi in sequenza nel visualizzatore. Il primo va nell’origine, il secondo sull’asse +x, il terzo nel piano xy (lato y < 0).\nIn un passaggio ad anello il primo atomo si trova sulla circonferenza e la molecola si estende lungo +x (verso l’esterno)"

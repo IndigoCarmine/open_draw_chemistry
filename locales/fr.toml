@@ -1053,6 +1053,11 @@ name_tip = "Nom du monomère. Ses 3 premières lettres ou chiffres deviennent le
 atoms_rename_tip = { one = "{n} atome (double-cliquez pour renommer)", many = "{n} d'atomes (double-cliquez pour renommer)", other = "{n} atomes (double-cliquez pour renommer)" }
 base = "Base"
 base_tip = "Le monomère que les étapes copient"
+follows_model = "Suit la 3D"
+follows_model_tip = "Pris du modèle 3D de ce document : quand le modèle ou ses segments changent, le monomère est repris en une seule étape d’annulation, et les étapes restent telles quelles"
+followed = "Monomère « {name} » mis à jour depuis le modèle 3D (annuler dans l’assemblage le rétablit)"
+followed_orient_reset = "Monomère « {name} » mis à jour depuis le modèle 3D. Ses atomes ont changé et ses atomes d’orientation n’y sont plus : son orientation a été réinitialisée"
+followed_picks_reset = "Les atomes choisis qui n’y sont plus ont été libérés."
 monomer_actions = "Actions sur le monomère"
 orient = "Orienter par 3 atomes"
 orient_tip = "Cliquez successivement sur trois atomes dans la vue. Le premier va à l'origine, le deuxième sur l'axe +x, le troisième dans le plan xy (côté y < 0).\nDans une étape Anneau, le premier atome est sur le cercle et la molécule s'étend selon +x (vers l'extérieur)"

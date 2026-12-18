@@ -239,6 +239,44 @@ impl AssemblyView {
     }
 }
 
+/// Bring the monomer that follows the document's 3D model up to date with it, as one undo step
+/// ([`Document::follow_3d_model`]), and the atoms picked in `view` (to measure, or to orient
+/// it) with its atoms: those found again follow them, the others are let go. The status bar's
+/// message when the monomer was taken again, saying what no longer fits.
+pub fn follow_model(doc: &mut Document, view: &mut AssemblyView) -> Option<String> {
+    let followed = doc.follow_3d_model()?;
+    let state = &doc.assembly;
+    let name = state.design.components[followed.component].name.clone();
+    let map = &followed.atoms;
+    let mut picks_lost = false;
+    if let Some(measuring) = &mut view.measure
+        && (measuring.state, measuring.lineage) == (state.id(), state.lineage())
+    {
+        picks_lost |= measuring
+            .pick
+            .renumber(followed.component_id, |i| map.get(i));
+    }
+    if let Some(pick) = view
+        .orient
+        .as_mut()
+        .filter(|o| o.component == followed.component)
+    {
+        let before = pick.atoms.len();
+        pick.atoms = pick.atoms.iter().filter_map(|&i| map.get(i)).collect();
+        picks_lost |= pick.atoms.len() < before;
+    }
+    let mut message = if followed.orient_reset {
+        t!("assembly.view.followed_orient_reset", name = name)
+    } else {
+        t!("assembly.view.followed", name = name)
+    };
+    if picks_lost {
+        message.push(' ');
+        message.push_str(t!("assembly.view.followed_picks_reset"));
+    }
+    Some(message)
+}
+
 /// What each atom is coloured by in `mode`: its element, or its molecule's or its monomer's
 /// unit. The viewer takes the colours from the look's palette (moleucle_3dview_rs's unit
 /// colouring: a unit's carbons in its colour, hydrogens lighter, heteroatoms by element).
@@ -1413,7 +1451,9 @@ fn apply(change: Change, doc: &mut Document, model_name: &str, view: &mut Assemb
                     ),
                     false,
                 ));
-                state.edit(|d| d.components.push(component));
+                // It follows the model from now on (and the one before it no more).
+                state.edit(|d| d.add_model_component(component));
+                doc.follow_3d_model();
             }
         }
         Change::RemoveComponent(i) => {
@@ -1543,6 +1583,14 @@ fn components_section(
                                 .color(look.accent),
                         )
                         .on_hover_text(t!("assembly.view.base_tip"));
+                    }
+                    if c.from_document_model {
+                        ui.label(
+                            RichText::new(t!("assembly.view.follows_model"))
+                                .size(10.5)
+                                .color(look.muted),
+                        )
+                        .on_hover_text(t!("assembly.view.follows_model_tip"));
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                         let more = style::tool(
@@ -2369,6 +2417,65 @@ mod tests {
         }
         // And back to an assembly without: as before.
         assert_eq!(draw(&mut view, &plain, ColorMode::Molecule, 1), before);
+    }
+
+    /// When the monomer follows a change of the document's model, the atoms picked to measure
+    /// stay on its atoms when only the geometry changed; when its atoms changed, those that
+    /// cannot be found again are let go, and the status bar says so.
+    #[test]
+    fn following_the_model_keeps_the_picks_or_lets_them_go() {
+        let component = water();
+        let model = crate::three_d::Model3d {
+            atoms: component.atoms.clone(),
+            bonds: component.bonds.clone(),
+            force_field: crate::three_d::ForceField::Uff,
+            energy: 0.0,
+            energy_unit: String::new(),
+            solvation: Default::default(),
+            formula: "H2O".into(),
+            molfile: String::new(),
+        };
+        let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
+        doc.three_d = crate::three_d::Job::with_model(model.clone(), &doc.editor.molecule.clone());
+        doc.assembly.edit(|d| {
+            d.add_model_component(component);
+            d.steps.push(Step::new_ring());
+        });
+        let mut view = AssemblyView::default();
+        assert_eq!(follow_model(&mut doc, &mut view), None);
+        view.set_measuring(true);
+        let built = doc.assembly.built().unwrap();
+        // A hydrogen of the first molecule, the other hydrogen of the second.
+        for a in [1, 5] {
+            click(&mut doc.assembly, &mut view, &built, Hit::Atom(a), false);
+        }
+
+        // Moved atoms: the picks stay.
+        {
+            let (model, edit) = doc.three_d.model_and_edit().unwrap();
+            let mut coords: Vec<_> = model.atoms.iter().map(|a| a.pos).collect();
+            coords[0][2] = 0.1;
+            edit.apply(model, coords, "move");
+        }
+        let message = follow_model(&mut doc, &mut view).unwrap();
+        assert!(!message.contains("let go"), "{message}");
+        let built = doc.assembly.built().unwrap();
+        assert_eq!(measured_atoms(&doc.assembly, &mut view, &built), [1, 5]);
+
+        // The second hydrogen deleted: its pick goes, and the status bar says so.
+        {
+            let (model, edit) = doc.three_d.model_and_edit().unwrap();
+            let mut next = model.clone();
+            next.atoms.pop();
+            next.bonds.pop();
+            edit.restructure(model, next, &[Some(0), Some(1), None], "delete");
+        }
+        let message = follow_model(&mut doc, &mut view).unwrap();
+        assert!(message.contains("let go"), "{message}");
+        let built = doc.assembly.built().unwrap();
+        assert_eq!(built.molecule_atoms(0).len(), 2);
+        // Without the drawing atoms nothing says where atoms went: every pick of it is let go.
+        assert!(measured_atoms(&doc.assembly, &mut view, &built).is_empty());
     }
 
     #[test]

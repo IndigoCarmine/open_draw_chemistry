@@ -1259,7 +1259,30 @@ impl OpenDrawApp {
             component.atoms.len(),
             name = component.name
         );
-        doc.assembly.edit(|d| d.components.push(component));
+        // It follows the model from now on ([`ui::assembly::follow_model`]).
+        doc.assembly.edit(|d| d.add_model_component(component));
+        doc.follow_3d_model();
+    }
+
+    /// While the assembly is shown: bring its monomer that follows the active document's 3D
+    /// model up to date ([`OpenDrawApp::follow_3d_model_now`]). Not while a pointer button is
+    /// down, so never in the middle of a drag.
+    fn follow_3d_model(&mut self, ctx: &egui::Context) {
+        if !ctx.input(|i| i.pointer.any_down()) {
+            self.follow_3d_model_now();
+        }
+    }
+
+    /// Bring the active document's assembly monomer that follows its 3D model up to date, as
+    /// one assembly undo step, saying so in the status bar (see [`ui::assembly::follow_model`]):
+    /// before the assembly is shown, written out or saved.
+    fn follow_3d_model_now(&mut self) {
+        let Some(doc) = self.docs.get_mut(self.active) else {
+            return;
+        };
+        if let Some(message) = ui::assembly::follow_model(doc, &mut self.assembly_view) {
+            self.status = message;
+        }
     }
 
     /// The file name (without extension) suggested when saving the active document's
@@ -1298,6 +1321,7 @@ impl OpenDrawApp {
     }
 
     fn export_assembly(&mut self, export: AssemblyExport) {
+        self.follow_3d_model_now();
         let Some(doc) = self.docs.get_mut(self.active) else {
             return;
         };
@@ -1325,6 +1349,7 @@ impl OpenDrawApp {
 
     /// 集合体を保存: ask where to save the active document's assembly, then save it there.
     fn save_assembly(&mut self) {
+        self.follow_3d_model_now();
         let Some(doc) = self.active_doc() else { return };
         if doc.assembly.is_empty() {
             self.status = t!("app.status.no_assembly_to_save").to_owned();
@@ -1387,7 +1412,11 @@ impl OpenDrawApp {
             return;
         };
         match assembly::file::open(path) {
-            Ok(design) => {
+            Ok(mut design) => {
+                // Its monomers are this file's: none follows this document's 3D model.
+                for c in &mut design.components {
+                    c.from_document_model = false;
+                }
                 doc.assembly.replace(design);
                 self.view = ViewMode::Assembly;
                 self.status = t!("app.status.assembly_opened", path = path.display());
@@ -2284,6 +2313,10 @@ impl eframe::App for OpenDrawApp {
             && let Some(doc) = self.docs.get_mut(self.active)
         {
             doc.assembly.settle();
+        }
+        // The assembly takes in the changes of the 3D model it was made from when it is shown.
+        if self.view.is_assembly() {
+            self.follow_3d_model(&ctx);
         }
         // Escape gives up picking a colour from the canvas before a popover or the drawing
         // sees it.
@@ -4055,6 +4088,134 @@ mod tests {
 
         app.open_assembly_path(&dir.join("missing.odasm"));
         assert!(app.status.contains("Could not open"), "{}", app.status);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// Later changes of the 3D model an assembly was made from — a hand edit, an optimisation,
+    /// segments made, a model with other atoms — flow into its monomer when the assembly is
+    /// shown, each one assembly undo step that keeps the steps; what no longer fits is reset
+    /// and the status bar says so. A monomer read from a file is never touched, nor is one of
+    /// an opened `.odasm`.
+    #[test]
+    fn the_assembly_follows_the_3d_models_changes() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&ctx, Command::CreateAssembly);
+        assert!(app.docs[0].assembly.design.components[0].from_document_model);
+        app.docs[0].assembly.edit(|d| {
+            d.steps.push(assembly::Step::new_ring());
+            d.components[0].orient = Some([1, 0, 2]);
+            d.components
+                .push(Component::from_model("file", &water_model()));
+        });
+        let file = app.docs[0].assembly.design.components[1].clone();
+        let follow = |app: &mut OpenDrawApp| {
+            app.status.clear();
+            app.follow_3d_model(&ctx);
+            app.status.clone()
+        };
+        assert_eq!(follow(&mut app), "", "nothing changed");
+
+        // A hand edit in the 3D view.
+        {
+            let (model, edit) = app.docs[0].three_d.model_and_edit().unwrap();
+            let mut coords: Vec<_> = model.atoms.iter().map(|a| a.pos).collect();
+            coords[1][0] = 1.2;
+            edit.apply(model, coords, "move");
+        }
+        assert!(follow(&mut app).contains("updated from the 3D model"));
+        let design = &app.docs[0].assembly.design;
+        assert_eq!(design.components[0].atoms[1].pos[0], 1.2);
+        assert_eq!(design.components[0].orient, Some([1, 0, 2]));
+        assert_eq!(design.steps.len(), 1);
+        assert_eq!(design.components[1], file);
+
+        // An optimisation: the model replaced by one of the same atoms.
+        {
+            let (model, edit) = app.docs[0].three_d.model_and_edit().unwrap();
+            let before = model.clone();
+            let mut next = model.clone();
+            next.atoms[2].pos[1] = 1.1;
+            edit.record_replacement(&before, &next, "optimise");
+            *model = next;
+        }
+        assert!(!follow(&mut app).is_empty());
+        assert_eq!(
+            app.docs[0].assembly.design.components[0].atoms[2].pos[1],
+            1.1
+        );
+
+        // Segments made in the 3D view.
+        {
+            let (model, edit) = app.docs[0].three_d.model_and_edit().unwrap();
+            let (segments, _) = edit.segments.with_new(&[0], 3).unwrap();
+            edit.set_segments(model, segments, "segment");
+        }
+        assert!(!follow(&mut app).is_empty());
+        assert_eq!(
+            app.docs[0].assembly.design.components[0].segments,
+            app.docs[0].three_d.edit.segments
+        );
+
+        // Undo in the assembly takes it back, and it is not taken again.
+        app.view = ViewMode::Assembly;
+        app.run(&ctx, Command::Undo);
+        assert!(
+            app.docs[0].assembly.design.components[0]
+                .segments
+                .is_empty()
+        );
+        assert_eq!(follow(&mut app), "");
+        assert!(
+            app.docs[0].assembly.design.components[0]
+                .segments
+                .is_empty()
+        );
+
+        // Other atoms (a hydrogen taken out): the orientation named it, so it is reset.
+        {
+            let (model, edit) = app.docs[0].three_d.model_and_edit().unwrap();
+            let mut next = model.clone();
+            next.atoms.pop();
+            next.bonds.pop();
+            edit.restructure(model, next, &[Some(0), Some(1), None], "delete");
+        }
+        let status = follow(&mut app);
+        assert!(status.contains("orientation was reset"), "{status}");
+        let design = &app.docs[0].assembly.design;
+        assert_eq!(design.components[0].atoms.len(), 2);
+        assert_eq!(design.components[0].orient, None);
+        assert_eq!(design.components[1], file, "the file's monomer stays");
+        assert!(app.docs[0].assembly.built().is_ok());
+
+        // An .odasm opened over it: its monomers follow nothing.
+        let dir = std::env::temp_dir().join(format!("odc-follow-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("a.odasm");
+        assembly::file::save(&path, &app.docs[0].assembly.design).unwrap();
+        app.open_assembly_path(&path);
+        assert!(
+            app.docs[0]
+                .assembly
+                .design
+                .components
+                .iter()
+                .all(|c| !c.from_document_model)
+        );
+        {
+            let (model, edit) = app.docs[0].three_d.model_and_edit().unwrap();
+            let coords: Vec<_> = model
+                .atoms
+                .iter()
+                .map(|a| [a.pos[0] + 1.0, 0.0, 0.0])
+                .collect();
+            edit.apply(model, coords, "move");
+        }
+        let before = app.docs[0].assembly.design.clone();
+        assert_eq!(follow(&mut app), "");
+        assert_eq!(app.docs[0].assembly.design, before);
         std::fs::remove_dir_all(&dir).ok();
     }
 
