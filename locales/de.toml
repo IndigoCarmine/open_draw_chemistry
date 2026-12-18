@@ -972,6 +972,7 @@ undo_optimize = "Strukturoptimierung"
 undo_generate = "Neu aus 2D erzeugen"
 regenerate_failed = "{error} (das 3D-Modell bleibt unverändert)"
 fell_back = "{requested} hat keine Parameter für ein Atom dieser Struktur (etwa ein Metall), daher wurde {used} verwendet"
+auto_regenerating = "Die 2D-Zeichnung wurde geändert: 3D-Modell wird neu erzeugt…"
 carry_segments = { one = "{n} Segment", other = "{n} Segmente" }
 carry_anchor = "das fixierte Atom"
 carry_restraints = { one = "{n} Einschränkung", other = "{n} Einschränkungen" }

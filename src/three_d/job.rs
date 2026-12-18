@@ -3,7 +3,8 @@
 //! Generating or minimising takes from a fraction of a second to many seconds, so it runs on
 //! its own thread and the UI polls for the result each frame ([`Job::poll`]). Work only starts
 //! when asked for: the model is not rebuilt as the drawing changes, it is marked stale
-//! ([`Job::is_stale`]) until the user regenerates it.
+//! ([`Job::is_stale`]) until it is regenerated — by the user, or when the 3D view is shown
+//! ([`Job::regenerate_if_stale`]).
 //!
 //! The model can also be edited by hand ([`Job::edit`], see [`super::edit`]); after an edit the
 //! energy of the new geometry is recomputed in the background too.
@@ -83,6 +84,11 @@ pub struct Job {
     /// For a running regeneration over a model with something naming its atoms: what it needs
     /// to carry that over to the new model.
     carry: Option<carry::Pending>,
+    /// The part of the drawing (as [`part::structure`] gives it) an automatic regeneration was
+    /// last started for ([`Job::regenerate_if_stale`]): while the drawing is still that, it is
+    /// not regenerated automatically again, so a regeneration undone (or one that failed)
+    /// is not started over and over.
+    tried_automatically: Option<Molecule>,
 }
 
 /// Where a model came from: the part of the drawing it was generated from and which drawing
@@ -485,6 +491,33 @@ impl Job {
             .clone()
             .filter(|scope| scope.iter().any(|&id| drawing.atom_by_id(id).is_some()));
         self.generate_part(drawing, scope, config);
+    }
+
+    /// Regenerate the model as [`Job::generate`] does when its part of `drawing` has changed
+    /// since it was made: what the 3D view does while it is shown. Only a model generated from
+    /// the drawing is (not one read from a file), only while some of its part is left in the
+    /// drawing, and not again for the drawing an automatic regeneration was already made of —
+    /// undoing that one keeps the old model until the drawing changes further. Returns whether
+    /// a regeneration was started (or failed at once, saying why).
+    pub fn regenerate_if_stale(&mut self, drawing: &Molecule, config: &Config) -> bool {
+        if self.is_running() || self.model().is_none() {
+            return false;
+        }
+        let origin = &self.edit.origin;
+        let (Some(source), Some(_)) = (&origin.source, &origin.atom_sources) else {
+            return false;
+        };
+        let scope = origin.scope.as_deref();
+        if scope.is_some_and(|scope| !scope.iter().any(|&id| drawing.atom_by_id(id).is_some())) {
+            return false;
+        }
+        let now = part::structure(drawing, scope);
+        if *source == now || self.tried_automatically.as_ref() == Some(&now) {
+            return false;
+        }
+        self.tried_automatically = Some(now);
+        self.generate(drawing, config);
+        true
     }
 
     /// Start generating a model of the molecules of `drawing` holding the atoms of `scope`
@@ -1475,6 +1508,99 @@ mod tests {
                 false
             ))
         );
+    }
+
+    /// Showing the 3D view regenerates a model of the drawing once the drawing has changed —
+    /// not without a model, not one read from a file, not once its part of the drawing is gone,
+    /// and not again for a drawing whose regeneration was undone or failed, until the drawing
+    /// changes further.
+    #[test]
+    fn a_stale_model_is_regenerated_once_for_each_drawing() {
+        let config = Config::default();
+        let mut drawing = ethanol();
+        let mut none = Job::default();
+        assert!(!none.regenerate_if_stale(&drawing, &config), "no model");
+        assert!(matches!(none.state, JobState::Idle));
+
+        let mut job = generated_and_edited(&drawing);
+        assert!(!job.regenerate_if_stale(&drawing, &config), "current");
+        assert!(!job.is_running());
+
+        let o = drawing.atoms[2].id;
+        let n = drawing.add_atom("N".to_owned(), [3.9, 0.0], 0);
+        drawing.add_bond(o, n, chembuider_rs::BondOrder::Single);
+        assert!(job.regenerate_if_stale(&drawing, &config));
+        assert!(job.is_running());
+        assert!(
+            !job.regenerate_if_stale(&drawing, &config),
+            "already running"
+        );
+        finish(&mut job);
+        assert!(!job.is_stale(&drawing));
+        assert_eq!(job.edit.undo_label(), Some(t!("three_d.job.undo_generate")));
+
+        // Undone: the old model stays, stale, until the drawing changes again.
+        let (model, edit3d) = job.model_and_edit().unwrap();
+        edit3d.undo(model);
+        assert!(job.is_stale(&drawing));
+        assert!(!job.regenerate_if_stale(&drawing, &config), "declined");
+        assert!(!job.is_running());
+        let cl = drawing.add_atom("Cl".to_owned(), [5.2, 0.0], 0);
+        drawing.add_bond(n, cl, chembuider_rs::BondOrder::Single);
+        assert!(job.regenerate_if_stale(&drawing, &config), "edited further");
+        finish(&mut job);
+        assert!(!job.is_stale(&drawing));
+
+        // A failure keeps the model, says why, and is not tried again for that drawing.
+        let before = job.model().unwrap().clone();
+        drawing.atom_by_id_mut(cl).unwrap().element = "Qq".to_owned();
+        assert!(job.regenerate_if_stale(&drawing, &config));
+        assert!(!job.is_running(), "fails at once");
+        assert_eq!(job.model(), Some(&before));
+        let message = job.poll().expect("why");
+        assert!(
+            message.ends_with(&t!("three_d.job.regenerate_failed", error = "")),
+            "{message}"
+        );
+        assert!(!job.regenerate_if_stale(&drawing, &config), "not again");
+        assert_eq!(job.poll(), None);
+
+        // The manual button regenerates on demand all the same.
+        drawing.atom_by_id_mut(cl).unwrap().element = "Cl".to_owned();
+        job.generate(&drawing, &config);
+        finish(&mut job);
+        assert!(!job.is_stale(&drawing));
+
+        // A model read from a file.
+        let mut read = Job::with_model(job.model().unwrap().clone(), &drawing);
+        drawing.add_atom("Br".to_owned(), [9.0, 9.0], 0);
+        assert!(read.is_stale(&drawing));
+        assert!(!read.regenerate_if_stale(&drawing, &config), "from a file");
+        assert!(!read.is_running());
+    }
+
+    /// A model of one molecule of the drawing is not regenerated once that molecule is gone
+    /// from the drawing (the model stays, stale).
+    #[test]
+    fn a_model_of_a_part_no_longer_drawn_is_not_regenerated() {
+        let config = Config::default();
+        let mut drawing = ethanol();
+        let scope: Vec<u32> = drawing.atoms.iter().map(|a| a.id).collect();
+        let far = drawing.add_atom("N".to_owned(), [9.0, 0.0], 0);
+        let mut job = Job {
+            force_field: ForceField::Uff,
+            ..Job::default()
+        };
+        job.generate_part(&drawing, Some(scope.clone()), &config);
+        finish(&mut job);
+        for id in scope {
+            drawing.remove_atom(id);
+        }
+        assert!(drawing.atom_by_id(far).is_some());
+        assert!(job.is_stale(&drawing));
+        assert!(!job.regenerate_if_stale(&drawing, &config));
+        assert!(!job.is_running());
+        assert!(job.model().is_some());
     }
 
     /// Edit → the energy follows; optimise under a restraint → it holds, the model stays on

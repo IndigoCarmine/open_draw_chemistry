@@ -975,6 +975,7 @@ undo_optimize = "Ottimizzazione della struttura"
 undo_generate = "Rigenera da 2D"
 regenerate_failed = "{error} (il modello 3D resta com'era)"
 fell_back = "{requested} non ha parametri per un atomo di questa struttura (un metallo, ad esempio), quindi è stato usato {used}"
+auto_regenerating = "Il disegno 2D è cambiato: rigenerazione del modello 3D…"
 carry_segments = { one = "{n} segmento", other = "{n} segmenti" }
 carry_anchor = "l’atomo fisso"
 carry_restraints = { one = "{n} vincolo", other = "{n} vincoli" }

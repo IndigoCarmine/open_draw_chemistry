@@ -1591,6 +1591,35 @@ impl OpenDrawApp {
         }
     }
 
+    /// 2D の変更を 3D に: while the 3D view is shown, regenerate the active document's model
+    /// when its drawing has changed since it was made, as "Regenerate from 2D" does (see
+    /// [`three_d::Job::regenerate_if_stale`]: not for a model read from a file, not once its
+    /// part of the drawing is gone, not again for a drawing whose regeneration was undone).
+    /// Nothing runs while another view is shown, nor while a push or a soft-core build works
+    /// on the model.
+    fn regenerate_shown_3d(&mut self, ctx: &egui::Context) {
+        if !self.view.is_3d() {
+            return;
+        }
+        let Some(doc) = self.docs.get_mut(self.active) else {
+            return;
+        };
+        if doc.is_pushing() || doc.softcore.as_ref().is_some_and(softcore::Run::is_running) {
+            return;
+        }
+        if !doc
+            .three_d
+            .regenerate_if_stale(&doc.editor.molecule, &self.config)
+        {
+            return;
+        }
+        if doc.three_d.is_running() {
+            self.status = t!("three_d.job.auto_regenerating").to_owned();
+        }
+        // The next frame shows the progress, or why it could not start (see `poll_3d`).
+        ctx.request_repaint();
+    }
+
     /// Start a soft-core build of the active document's 3D model or assembly.
     fn start_softcore(&mut self, target: softcore::Target) {
         let Some(doc) = self.docs.get_mut(self.active) else {
@@ -2490,6 +2519,9 @@ impl eframe::App for OpenDrawApp {
         for command in commands {
             self.run(&ctx, command);
         }
+        // After the commands: one may have just switched to the 3D view, or opened a document
+        // in it.
+        self.regenerate_shown_3d(&ctx);
         // The active document remembers the view it is shown in, for when it is saved later
         // as a package (from another tab, or on quitting).
         self.note_view(self.active);
@@ -6279,6 +6311,195 @@ mod tests {
             self.frame(vec![button(false)]);
             self.frame(Vec::new());
         }
+    }
+
+    /// Run frames of `w` until its document's 3D work is done.
+    fn finish_3d(w: &mut Window) {
+        while w.app.docs[0].three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            w.frame(Vec::new());
+        }
+        // The frame that collects the result.
+        w.frame(Vec::new());
+    }
+
+    /// 2D の変更を 3D に: switching to the 3D view regenerates a model the drawing has changed
+    /// since, as "Regenerate from 2D" does — not while the drawing is shown, and not again
+    /// after that regeneration is undone, until the drawing changes further. The button still
+    /// regenerates on demand.
+    #[test]
+    fn showing_the_3d_view_regenerates_a_model_the_drawing_changed_since() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let [c1, c2, o, ..] = draw_two_molecules(&mut app);
+        app.docs[0].three_d.force_field = three_d::ForceField::Uff;
+        app.run(&ctx, Command::Generate3d);
+        let mut w = Window::new(app);
+        finish_3d(&mut w);
+        let first = w.app.docs[0].three_d.model().expect("generated").clone();
+        let stale = |w: &Window| {
+            let doc = &w.app.docs[0];
+            doc.three_d.is_stale(&doc.editor.molecule)
+        };
+        assert!(!stale(&w));
+        // A segment of the ethanol, to see carried over.
+        w.app.docs[0].three_d.edit.selected = [0, 1, 2].into();
+        w.app.run(
+            &ctx,
+            Command::Segments(three_d::segments::Action::FromSelection),
+        );
+
+        // The view switch's commands, as the toolbar and the View menu give them.
+        w.app.run(&ctx, Command::SetView(ViewMode::TwoD));
+        w.frame(Vec::new());
+        let mol = &mut w.app.docs[0].editor.molecule;
+        let cl = mol.add_atom("Cl".to_owned(), [3.0, 2.0], 0);
+        mol.add_bond(o, cl, chembuider_rs::BondOrder::Single);
+        for _ in 0..3 {
+            w.frame(Vec::new());
+        }
+        assert!(stale(&w), "not regenerated while the drawing is shown");
+        assert!(!w.app.docs[0].three_d.is_running());
+
+        w.app.run(&ctx, Command::SetView(ViewMode::ThreeD));
+        w.frame(Vec::new());
+        assert!(w.app.docs[0].three_d.is_running() || !stale(&w));
+        finish_3d(&mut w);
+        assert!(!stale(&w), "{}", w.app.status);
+        let doc = &w.app.docs[0];
+        let model = doc.three_d.model().unwrap();
+        assert_ne!(model.formula, first.formula);
+        assert_eq!(
+            doc.three_d.edit.undo_label(),
+            Some(t!("three_d.job.undo_generate"))
+        );
+        let segments = &doc.three_d.edit.segments;
+        assert_eq!(segments.list.len(), 1, "carried over");
+        let report = t!(
+            "three_d.job.carried",
+            kept = tn!("three_d.job.carry_segments", 1)
+        );
+        assert!(w.app.status.ends_with(&report), "{}", w.app.status);
+        assert_eq!(doc.three_d.edit.report, Some((report, false)));
+        let drawn = doc.three_d.drawing_atoms().unwrap();
+        for id in [c1, c2, o] {
+            let atom = drawn.iter().position(|&d| d == Some(id)).unwrap();
+            assert!(segments.of(atom).is_some(), "drawing atom {id}");
+        }
+
+        // Undone in 3D: the old model stays, stale, frame after frame.
+        let (model, edit3d) = w.app.docs[0].three_d.model_and_edit().unwrap();
+        edit3d.undo(model);
+        assert_eq!(w.app.docs[0].three_d.model(), Some(&first));
+        for _ in 0..3 {
+            w.frame(Vec::new());
+        }
+        assert!(stale(&w));
+        assert!(!w.app.docs[0].three_d.is_running());
+        assert_eq!(w.app.docs[0].three_d.model(), Some(&first));
+
+        // The button regenerates on demand.
+        w.app.view3d.tab = ui::view3d::Tab3d::Model;
+        w.frame(Vec::new());
+        w.click(t!("three_d.view.regenerate"));
+        finish_3d(&mut w);
+        assert!(!stale(&w));
+        let (model, edit3d) = w.app.docs[0].three_d.model_and_edit().unwrap();
+        edit3d.undo(model);
+        w.frame(Vec::new());
+        assert!(stale(&w), "undone again");
+
+        // Edited further: regenerated again.
+        let mol = &mut w.app.docs[0].editor.molecule;
+        mol.atom_by_id_mut(cl).unwrap().element = "Br".to_owned();
+        w.frame(Vec::new());
+        finish_3d(&mut w);
+        assert!(!stale(&w));
+        assert!(
+            w.app.docs[0]
+                .three_d
+                .model()
+                .unwrap()
+                .formula
+                .contains("Br")
+        );
+    }
+
+    /// A package saved in the 3D view with a model the drawing has changed since is opened in
+    /// that view, and the model is regenerated there.
+    #[test]
+    fn opening_a_package_in_the_3d_view_regenerates_its_stale_model() {
+        let ctx = egui::Context::default();
+        let dir = std::env::temp_dir().join(format!("odc-package-regen-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut app = app_with_one_untitled();
+        let [_, _, o, ..] = draw_two_molecules(&mut app);
+        app.docs[0].three_d.force_field = three_d::ForceField::Uff;
+        app.run(&ctx, Command::Generate3d);
+        while app.docs[0].three_d.is_running() {
+            std::thread::sleep(std::time::Duration::from_millis(20));
+            app.poll_3d(&ctx);
+        }
+        let mol = &mut app.docs[0].editor.molecule;
+        let cl = mol.add_atom("Cl".to_owned(), [3.0, 2.0], 0);
+        mol.add_bond(o, cl, chembuider_rs::BondOrder::Single);
+        let path = dir.join("stale.odchem");
+        app.docs[0].path = Some(path.clone());
+        assert_eq!(app.view, ViewMode::ThreeD);
+        app.run(&ctx, Command::Save);
+
+        let mut w = Window::new(app_with_one_untitled());
+        w.app.run(&ctx, Command::OpenPath(path));
+        assert_eq!(w.app.view, ViewMode::ThreeD);
+        let doc = &w.app.docs[0];
+        assert!(doc.three_d.is_stale(&doc.editor.molecule), "saved stale");
+        w.frame(Vec::new());
+        finish_3d(&mut w);
+        let doc = &w.app.docs[0];
+        assert!(
+            !doc.three_d.is_stale(&doc.editor.molecule),
+            "{}",
+            w.app.status
+        );
+        assert_eq!(
+            doc.three_d.edit.undo_label(),
+            Some(t!("three_d.job.undo_generate"))
+        );
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// Nothing is generated by showing the 3D view without a model, nor for a model read from
+    /// a 3D file.
+    #[test]
+    fn showing_the_3d_view_makes_no_first_model_and_leaves_one_read_from_a_file() {
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let mut w = Window::new(app);
+        w.app.run(
+            &egui::Context::default(),
+            Command::SetView(ViewMode::ThreeD),
+        );
+        for _ in 0..3 {
+            w.frame(Vec::new());
+        }
+        assert!(matches!(
+            w.app.docs[0].three_d.state,
+            three_d::JobState::Idle
+        ));
+
+        let drawing = w.app.docs[0].editor.molecule.clone();
+        w.app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        w.app.docs[0]
+            .editor
+            .molecule
+            .add_atom("N".to_owned(), [20.0, 0.0], 0);
+        for _ in 0..3 {
+            w.frame(Vec::new());
+        }
+        let doc = &w.app.docs[0];
+        assert!(doc.three_d.is_stale(&doc.editor.molecule));
+        assert!(!doc.three_d.is_running());
+        assert_eq!(doc.three_d.model(), Some(&water_model()));
     }
 
     /// Escape clears the drawing's selection, as it does in the 3D and assembly views, however

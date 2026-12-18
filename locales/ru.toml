@@ -971,6 +971,7 @@ undo_optimize = "Оптимизация структуры"
 undo_generate = "Пересоздать из 2D"
 regenerate_failed = "{error} (3D-модель осталась прежней)"
 fell_back = "В {requested} нет параметров для атома этой структуры (например, металла), поэтому использовано поле {used}"
+auto_regenerating = "2D-рисунок изменился: 3D-модель пересоздаётся…"
 carry_segments = { one = "{n} сегмент", few = "{n} сегмента", many = "{n} сегментов", other = "{n} сегмента" }
 carry_anchor = "закреплённый атом"
 carry_restraints = { one = "{n} ограничение", few = "{n} ограничения", many = "{n} ограничений", other = "{n} ограничения" }
