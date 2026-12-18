@@ -190,11 +190,21 @@ pub fn paste(editor: &mut ChemStructEditor) -> Result<bool, String> {
 /// it. Instead [`take`](Self::take) sees the same key press first and, for that one frame,
 /// tells the widget the window is not focused — the one condition under which it ignores the
 /// key — and [`release`](Self::release) restores it after the widget has been shown.
+///
+/// The keyboard alone misses presses: egui reads the clipboard when Ctrl+V goes down (as text,
+/// else as a picture — and what this app copies has a large picture and no text), and by the
+/// frame after that read the key can be up again. So a press is also taken from what egui
+/// makes of it (its Paste or PasteImage event) and, failing both, from the key's release,
+/// which egui always passes on. One paste per press, however many of these it shows.
 #[derive(Debug, Default)]
 pub struct PasteShortcut {
     /// The V key was down last frame (the press is taken once, on its way down).
     #[cfg(windows)]
     v_down: bool,
+    /// This press of Ctrl+V has been taken: its later signs (egui's events, its release) are not
+    /// taken again. Cleared by the release.
+    #[cfg(windows)]
+    taken: bool,
     /// The focus was hidden this frame and must be restored.
     hidden: bool,
 }
@@ -209,14 +219,44 @@ impl PasteShortcut {
             use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL};
             let down = |key: i32| (unsafe { GetAsyncKeyState(key) } as u16) & 0x8000 != 0;
             let v = down(i32::from(b'V'));
-            let pressed = v && !self.v_down && down(i32::from(VK_CONTROL.0));
+            let os_press = v && !self.v_down && down(i32::from(VK_CONTROL.0));
             self.v_down = v;
+            let pressed = self.take_signs(ctx, os_press);
             self.take_press(ctx, pressed)
         }
         #[cfg(not(windows))]
         {
             self.take_press(ctx, false)
         }
+    }
+
+    /// Whether this frame shows a new press of Ctrl+V: `os_press`, the keyboard's own, or egui's
+    /// Paste / PasteImage event, or the key's release when neither was seen for the press (see
+    /// the type's documentation). The events are taken, so nothing else pastes them. Not while a
+    /// text field has the keyboard: its paste is its own.
+    #[cfg(windows)]
+    fn take_signs(&mut self, ctx: &egui::Context, os_press: bool) -> bool {
+        if ctx.text_edit_focused() || !ctx.input(|i| i.focused) {
+            return false;
+        }
+        let (event, release) = ctx.input_mut(|i| {
+            let before = i.events.len();
+            i.events
+                .retain(|e| !matches!(e, egui::Event::Paste(_) | egui::Event::PasteImage(_)));
+            let release = i.events.iter().any(|e| {
+                matches!(e, egui::Event::Key { key: egui::Key::V, pressed: false, modifiers, .. }
+                    if modifiers.command)
+            });
+            (i.events.len() != before, release)
+        });
+        let pressed = os_press || ((event || release) && !self.taken);
+        if os_press || event {
+            self.taken = true;
+        }
+        if release {
+            self.taken = false;
+        }
+        pressed
     }
 
     /// The part of [`take`](Self::take) after the keyboard is read (testable without one).
@@ -293,6 +333,60 @@ mod tests {
         };
         let mut output = ctx.run_ui(input, |ui| run(ui.ctx()));
         output.textures_delta.clear();
+    }
+
+    /// Ctrl+V is taken once per press from whichever sign of it the frame shows: the keyboard,
+    /// egui's paste events (taken away from the widget), or the release alone when the press
+    /// went unseen; not while a text field has the keyboard.
+    #[test]
+    fn a_paste_is_taken_once_per_press_from_any_sign_of_it() {
+        let ctrl = egui::Modifiers::CTRL | egui::Modifiers::COMMAND;
+        let release = egui::Event::Key {
+            key: egui::Key::V,
+            physical_key: None,
+            pressed: false,
+            repeat: false,
+            modifiers: ctrl,
+        };
+        let image = egui::Event::PasteImage(std::sync::Arc::new(egui::ColorImage::filled(
+            [1, 1],
+            egui::Color32::WHITE,
+        )));
+        let mut shortcut = PasteShortcut::default();
+        let mut frame = |events: Vec<egui::Event>, os_press: bool| {
+            let ctx = egui::Context::default();
+            let input = egui::RawInput {
+                events,
+                focused: true,
+                ..Default::default()
+            };
+            let mut taken = None;
+            let mut output = ctx.run_ui(input, |ui| {
+                let pressed = shortcut.take_signs(ui.ctx(), os_press);
+                let left = ui.ctx().input(|i| {
+                    i.events
+                        .iter()
+                        .any(|e| matches!(e, egui::Event::Paste(_) | egui::Event::PasteImage(_)))
+                });
+                taken = Some((pressed, left));
+            });
+            output.textures_delta.clear();
+            taken.unwrap()
+        };
+        // The picture egui read on the press: taken, and its release adds nothing.
+        assert_eq!(frame(vec![image.clone()], false), (true, false));
+        assert_eq!(frame(vec![release.clone()], false), (false, false));
+        // Only the release seen: that is the press.
+        assert_eq!(frame(vec![release.clone()], false), (true, false));
+        // The keyboard's press, with egui's text event in the same frame: one paste.
+        let text = egui::Event::Paste("CCO".into());
+        assert_eq!(frame(vec![text], true), (true, false));
+        assert_eq!(frame(Vec::new(), false), (false, false));
+        assert_eq!(frame(vec![release.clone()], false), (false, false));
+        // A held key repeats egui's events: still the one paste.
+        assert_eq!(frame(vec![image.clone()], false), (true, false));
+        assert_eq!(frame(vec![image], false), (false, false));
+        assert_eq!(frame(vec![release], false), (false, false));
     }
 
     #[test]
