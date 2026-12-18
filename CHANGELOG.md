@@ -75,6 +75,8 @@ reference](docs/KEYS.md)):
 
 ### Fixed
 
+- **Ctrl+V in the drawing** pastes every time on Windows. It missed the key when what was
+  copied had a large picture and no text (as this app's own copies do).
 - **Ctrl+C and Ctrl+X in the drawing**: Ctrl+C now says in the status bar that it copied, as Edit →
   Copy does, and Ctrl+X cuts (copies the selection, then deletes it; Edit → Cut is new) instead
   of only copying.
