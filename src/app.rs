@@ -2481,8 +2481,31 @@ mod tests {
         assert_eq!(back.view3d.push.kind, PushKind::Spin);
     }
 
-    /// The right panel reads alike in the views with tabs: its title, then the tabs, drawn by
-    /// the same strip, then the contents. The title is the collapsed strip's too.
+    /// The 3D panel's tab is remembered with the settings; one a later version added, or none
+    /// saved (an earlier version's settings), reads as the default, 編集, the rest as saved.
+    #[test]
+    fn the_3d_panels_tab_is_remembered() {
+        use ui::view3d::Tab3d;
+        assert_eq!(Tab3d::default(), Tab3d::Edit);
+        for tab in Tab3d::ALL {
+            let mut storage = SavedState(String::new());
+            let mut app = OpenDrawApp::default();
+            app.view3d.tab = tab;
+            eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+            let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+            assert_eq!(back.view3d.tab, tab);
+        }
+        for saved in ["(tab: Lighting, numbers: true)", "(numbers: true)"] {
+            let storage = SavedState(format!("(show_properties: false, view3d: {saved})"));
+            let app: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY)
+                .unwrap_or_else(|| panic!("{saved}: the saved state did not load"));
+            assert_eq!(app.view3d.tab, Tab3d::default(), "{saved}");
+            assert!(app.view3d.numbers && !app.show_properties, "{saved}");
+        }
+    }
+
+    /// The right panel reads alike in every view: its title, then the tabs, drawn by the same
+    /// strip, then the contents. The title is the collapsed strip's too.
     #[test]
     fn every_views_panel_has_its_title_over_the_shared_tabs() {
         let mut app = app_with_one_untitled();
@@ -2494,6 +2517,16 @@ mod tests {
                 vec![
                     tab(t!("properties.title.analysis"), true, true),
                     tab(t!("design_panel.title"), false, true),
+                ],
+            ),
+            (
+                ViewMode::ThreeD,
+                vec![
+                    tab(t!("three_d.view.section_display"), false, true),
+                    // No model yet: its tab, and those that need one greyed out.
+                    tab(t!("three_d.view.section_model"), true, true),
+                    tab(t!("three_d.view.section_edit"), false, false),
+                    tab(t!("three_d.push.tab"), false, false),
                 ],
             ),
             (
@@ -2518,6 +2551,94 @@ mod tests {
             );
             assert!(commands.is_empty(), "{view:?}");
         }
+    }
+
+    /// The 3D panel's tabs: 編集 and 外力 act on the model, so without one they are greyed out
+    /// (the strip keeps its tabs) and モデル is shown instead of the tab chosen, which comes back
+    /// once there is a model. With one the default is 編集. What the picked atoms measure stays
+    /// in sight above the tabs, whichever is open.
+    #[test]
+    fn the_3d_panels_tabs_need_a_model_to_edit_or_push_it() {
+        use ui::view3d::Tab3d;
+        let mut app = app_with_one_untitled();
+        app.view = ViewMode::ThreeD;
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut commands = Vec::new();
+        let (display, model, edit, push) = (
+            t!("three_d.view.section_display"),
+            t!("three_d.view.section_model"),
+            t!("three_d.view.section_edit"),
+            t!("three_d.push.tab"),
+        );
+        let current = |h: &ui::appearance::tests::Harness| {
+            h.tabs()
+                .into_iter()
+                .find(|(_, current, _)| *current)
+                .map(|(label, _, _)| label)
+        };
+        let enabled = |h: &ui::appearance::tests::Harness| {
+            h.tabs()
+                .into_iter()
+                .filter(|(_, _, enabled)| *enabled)
+                .map(|(label, _, _)| label)
+                .collect::<Vec<_>>()
+        };
+
+        // No model: a click on 編集 does nothing.
+        let mut show = |ui: &mut egui::Ui| {
+            app.right_panel(ui, &mut commands);
+        };
+        h.frame(Vec::new(), &mut show);
+        assert_eq!(current(&h).as_deref(), Some(model));
+        assert_eq!(enabled(&h), [display, model]);
+        h.click(edit, &mut show);
+        h.click(display, &mut show);
+        assert_eq!(current(&h).as_deref(), Some(display));
+        drop(show);
+        assert_eq!(app.view3d.tab, Tab3d::Display);
+
+        // A model: every tab can be opened, and the default is 編集.
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.view3d.tab = Tab3d::default();
+        let mut show = |ui: &mut egui::Ui| {
+            app.right_panel(ui, &mut commands);
+        };
+        h.frame(Vec::new(), &mut show);
+        assert_eq!(enabled(&h), [display, model, edit, push]);
+        assert_eq!(current(&h).as_deref(), Some(edit));
+        h.click(push, &mut show);
+        assert_eq!(current(&h).as_deref(), Some(push));
+        drop(show);
+        assert_eq!(app.view3d.tab, Tab3d::Push);
+
+        // The O–H bond picked: its length shows above the tabs on any tab.
+        app.docs[0].three_d.edit.picked = vec![0, 1];
+        for tab in Tab3d::ALL {
+            app.view3d.tab = tab;
+            h.frame(Vec::new(), |ui| {
+                app.right_panel(ui, &mut commands);
+            });
+            let bond = t!("three_d.view.bond_length");
+            assert!(h.labels().iter().any(|l| l == bond), "{tab:?}");
+            assert!(
+                h.text_pos(bond).y < h.pos(display).y,
+                "{tab:?}: the measurement is not above the tabs"
+            );
+        }
+
+        // The model gone: モデル is shown, and the tab chosen kept for the next one.
+        app.view3d.tab = Tab3d::Push;
+        app.docs[0].three_d = three_d::Job::default();
+        h.frame(Vec::new(), |ui| {
+            app.right_panel(ui, &mut commands);
+        });
+        assert_eq!(current(&h).as_deref(), Some(model));
+        assert_eq!(app.view3d.tab, Tab3d::Push);
+        assert_eq!(Tab3d::Push.shown(false), Tab3d::Model);
+        assert_eq!(Tab3d::Display.shown(false), Tab3d::Display);
+        assert_eq!(Tab3d::Push.shown(true), Tab3d::Push);
+        assert!(commands.is_empty());
     }
 
     /// Every 3D style name saved by an earlier version loads as the style that draws it now:
