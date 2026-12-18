@@ -134,16 +134,59 @@ where the report is (Windows release builds also show a message box at once).
 
 ## Cutting a release
 
+A release is a pushed `v*` tag (`.github/workflows/release.yml`). Before tagging, on the commit
+to be released:
+
+1. **Set the version in `Cargo.toml` and `Cargo.lock` together.** Change `version` in
+   `Cargo.toml`, run `cargo check` (it rewrites this package's entry in `Cargo.lock`) and commit
+   both: every build in CI and in the release is `--locked`, so a `Cargo.lock` that does not
+   match stops it. The tag decides the released version (below); `Cargo.toml`'s is what every
+   other build calls itself, with `-dev` after it.
+2. **Write the release's section of [`CHANGELOG.md`](../CHANGELOG.md).** The release's own text
+   is generated from the merged pull requests (`generate_release_notes`), so once the release is
+   published, edit it and paste the CHANGELOG section in.
+3. **Pin every git dependency by `rev`** to a commit reachable from that repository's default
+   branch: never a `branch`, nor a commit only on an unmerged branch, since a branch can be
+   force-pushed or deleted and a released tag must still build from source.
+   (`molecule_optimizer_rs` is pinned by a tag, which must not move.) That includes the forks in
+   `[patch.crates-io]` and the git dependencies of the dependencies (`cdx_file_rs`, through
+   chembuider-rs): `Cargo.lock` lists every `git+` source with its commit.
+4. **Make sure the `UPDATE_SIGNING_KEY` secret is set.** `resources/update-signing.pub` holds a
+   real key, so `scripts/sign-update-assets.sh` stops the release, after everything is built, if
+   the secret is missing or does not match it (see [Signing updates](#signing-updates)).
+5. **For a release that freezes file formats** (1.0.0, or a 1.x whose files hold something new),
+   write its compatibility fixtures from this commit, the version already set, as the last thing
+   before tagging. `APP_VERSION` as the release build has it makes the package record the
+   released version rather than a `-dev` one:
+
+   ```bash
+   APP_VERSION=1.0.0 cargo test --lib -- --ignored write_v1_compat_fixtures
+   ```
+
+   The files in `tests/data/compat/v1.0/` are then a record of what 1.0 wrote, which
+   `tests/compat_v1.rs` opens in every later version. **Never write an older version's fixtures
+   again**, even when the writer (`src/compat_fixtures.rs`) changes: a later version that fails
+   on them is breaking the promise, so fix the code, not the files. A 1.x release whose files
+   hold something new (a new format version or part) gets a directory of its own,
+   `tests/data/compat/v1.<minor>/`, written by that release the same way, and tests that open it,
+   beside `v1.0/`.
+
+Then tag and push:
+
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
-The workflow derives the version from the tag (`v0.1.0` → `0.1.0`) and feeds it to the installer, the `.deb` and the `.dmg`, so `Cargo.toml`'s `version` is not the source of truth for releases. Bump it anyway to keep the About dialog honest.
+The workflow checks the tag is `vX.Y.Z`, with an optional suffix (anything else stops it), and
+takes the version from it (`v1.1.0` → `1.1.0`). It goes into the build as `APP_VERSION`, which
+`build.rs` compiles in (the About window, the version a saved `.odchem` records, crash reports,
+the update check, and on Windows the executable's version resource), and into the installer,
+the `.deb` and the `.dmg`. So the tag, not `Cargo.toml`, is the source of truth for releases.
 
-Running the workflow manually (**Actions → Release → Run workflow**) builds everything as `0.0.0-dev` and uploads the artifacts *without* publishing a release — useful for testing changes to the workflow.
+Running the workflow manually (**Actions → Release → Run workflow**) builds the packages as `0.0.0-dev` (the app in them calls itself `Cargo.toml`'s version with `-dev`) and uploads the artifacts *without* publishing a release — useful for testing changes to the workflow.
 
-The release is published only if the CI checks (`ci.yml`: format, clippy, the license notices and the tests on all three platforms) pass on the tagged commit; they run beside the builds. A tag with a suffix (`v1.1.0-rc.1`) is published as a pre-release, which neither becomes "Latest" nor is offered by the app's update check. Every build is `--locked`: `Cargo.lock` must be committed up to date.
+The release is published only if the CI checks (`ci.yml`: format, clippy, the license notices and the tests on all three platforms) pass on the tagged commit; they run beside the builds. A tag with a suffix (`v1.1.0-rc.1`) is published as a pre-release, which neither becomes "Latest" nor is offered by the app's update check.
 
 ## Third-party licenses
 
