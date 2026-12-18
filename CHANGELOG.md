@@ -75,6 +75,9 @@ reference](docs/KEYS.md)):
 
 ### Fixed
 
+- A ring double bond whose ends both carry something outside the ring (a substituent, a fused
+  ring) is drawn with its inner line inside the ring, as a Kekulé structure, rather than
+  centred; a bond shared by two rings goes into the one with more double bonds.
 - **Ctrl+V in the drawing** pastes every time on Windows. It missed the key when what was
   copied had a large picture and no text (as this app's own copies do).
 - **Ctrl+C and Ctrl+X in the drawing**: Ctrl+C now says in the status bar that it copied, as Edit →
