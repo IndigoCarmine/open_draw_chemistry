@@ -4,8 +4,8 @@ One TOML file per language, embedded into the app at build time:
 
 | File | Language | Plural categories |
 |---|---|---|
-| `en.toml` | English (reference, complete) | one, other |
-| `ja.toml` | 日本語 (complete) | other |
+| `en.toml` | English (reference) | one, other |
+| `ja.toml` | 日本語 | other |
 | `zh-Hans.toml` | 简体中文 | other |
 | `zh-Hant.toml` | 繁體中文 | other |
 | `ko.toml` | 한국어 | other |
@@ -21,7 +21,8 @@ One TOML file per language, embedded into the app at build time:
 ## Translating
 
 - Work from `en.toml`: copy a section, keep every key (the left of `=`), translate the text.
-  A key that is missing or empty (`""`) shows the English text, so a partial file is fine.
+  A key that is missing or empty (`""`) would show the English text, so the tests require every
+  catalog to have every key: a new key goes into all of them, translated.
 - Comments (`# …`) above a key say what the text labels or what a placeholder holds.
 - **Placeholders**: `{name}` is filled in by the app (a file name, a number, …). Keep each one
   (you may move it); do not translate the word inside the braces. `{{` and `}}` print `{` `}`.
@@ -39,8 +40,8 @@ One TOML file per language, embedded into the app at build time:
 - Keep `language.menu` recognisable to people who cannot read your language, e.g.
   `"Sprache (Language)"`.
 
-`cargo test i18n` checks that every file parses, that its keys exist in `en.toml` and that its
-placeholders match.
+`cargo test i18n` checks that every file parses, that it has every key of `en.toml` and no other,
+and that its placeholders match.
 
 ## Adding a language
 
