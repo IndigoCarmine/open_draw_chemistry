@@ -9,6 +9,10 @@
 //!
 //! A file whose coordinates are flat (a 2D molfile) has no 3D model to show: its own layout is
 //! used for the drawing and the model is left to be generated on demand.
+//!
+//! A PDB or MOL2 file whose atoms are in two residues or more (substructures, in MOL2) gives
+//! the model a segment for each ([`super::segments`]), with the residue's name, number and
+//! chain; a file of one residue gives none, as before there were segments.
 
 use std::fmt;
 use std::path::Path;
@@ -16,6 +20,7 @@ use std::path::Path;
 use chembuider_rs::Molecule;
 
 use super::Model3d;
+use super::segments::Segments;
 
 /// The largest file read at all, before it is parsed.
 pub const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
@@ -82,6 +87,9 @@ pub struct Opened3d {
     /// The depiction is a projection of the 3D coordinates rather than a proper 2D layout
     /// (the depictor failed), so it wants a cleanup.
     pub projected: bool,
+    /// The model's segments: a PDB file's residues, a MOL2 file's substructures, when there
+    /// are two or more (none otherwise, and none without a model).
+    pub segments: Segments,
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -237,7 +245,7 @@ mod engine {
     use molecule_optimizer_rs::{Atom, BondOrder as Order, Molecule as Structure};
 
     use super::{Error, Format3d, Opened3d};
-    use crate::three_d::{self, ForceField, Model3d};
+    use crate::three_d::{self, ForceField, Model3d, Segments};
 
     pub fn read(format: Format3d, text: &str, records: usize) -> Result<Opened3d, Error> {
         let unreadable = || Error::Unreadable(format);
@@ -274,13 +282,40 @@ mod engine {
             perception::perceive_from_coordinates(&mut mol).map_err(|_| unreadable())?;
         }
         let model = (!flat).then(|| model(&mol));
+        let segments = match (&model, format) {
+            (Some(_), Format3d::Pdb | Format3d::Mol2) => residues(&mol, format, text),
+            _ => Segments::default(),
+        };
         let (drawing, projected) = depict(&mol, flat);
         Ok(Opened3d {
             model,
             drawing,
             records,
             projected,
+            segments,
         })
+    }
+
+    /// The segments of `mol`, read from `text` as `format` (PDB or MOL2): one for each residue
+    /// (substructure) its atoms are in, when there are two or more.
+    fn residues(mol: &Structure, format: Format3d, text: &str) -> Segments {
+        let read = mol.atoms().iter().map(|a| a.residue.as_ref());
+        let residues: Vec<Option<(String, i32, char)>> = match format {
+            Format3d::Mol2 => {
+                let subst: Vec<(i32, String)> = read
+                    .map(|r| {
+                        r.map_or((1, String::new()), |r| {
+                            (r.residue_number, r.residue_name.clone())
+                        })
+                    })
+                    .collect();
+                crate::three_d::segments::mol2_residues(text, &subst)
+            }
+            _ => read
+                .map(|r| r.map(|r| (r.residue_name.clone(), r.residue_number, r.chain_id)))
+                .collect(),
+        };
+        Segments::from_residues(&residues)
     }
 
     /// The file's structure as a model, at its own coordinates. The energy is a single point

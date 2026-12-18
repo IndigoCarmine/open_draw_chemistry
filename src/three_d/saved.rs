@@ -9,8 +9,9 @@
 //!   solvent and formula; what the model was generated from (the drawing's part, as
 //!   [`part::structure`] gives it, and the atoms it started from), so
 //!   [`super::Job::is_stale`] answers after opening as it did before saving; the force field
-//!   and solvent chosen for the next run; and the hand edit's restraints, dihedral
-//!   interactions, fixed atom and switches.
+//!   and solvent chosen for the next run; the hand edit's restraints, dihedral
+//!   interactions, fixed atom and switches; and the model's segments, left out when it has
+//!   none (so a file without segments is written as before they existed).
 //!
 //! The undo/redo history, the selection and picked atoms, and the last edit's report are not
 //! kept. Every field of the JSON may be left out (`#[serde(default)]`), so later versions can
@@ -23,6 +24,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 
 use super::edit::{Constraint, PeriodicTorsion};
 use super::part::{self, Scope};
+use super::segments::Segments;
 use super::{Atom3d, Bond3d, ForceField, Model3d, Solvation};
 
 /// A document's 3D model and what goes with it, as a package saves it.
@@ -51,6 +53,8 @@ pub struct Saved3d {
     /// ([`super::Edit3d::torsion_terms`]).
     pub torsion_terms: Vec<PeriodicTorsion>,
     pub use_torsion_terms: bool,
+    /// The model's segments ([`super::Edit3d::segments`]).
+    pub segments: Segments,
     /// The model's energy is that of an earlier geometry: it is computed again once opened.
     pub energy_stale: bool,
 }
@@ -87,7 +91,20 @@ struct Meta {
     #[serde(deserialize_with = "crate::serde_compat::known_elements")]
     torsion_terms: Vec<PeriodicTorsion>,
     use_torsion_terms: bool,
+    /// Left out when there are none, and by a file saved before there were segments. Segments
+    /// that cannot be read (or do not fit the model) are left out, not the model with them.
+    #[serde(
+        skip_serializing_if = "Segments::is_empty",
+        deserialize_with = "segments_or_none"
+    )]
+    segments: Segments,
     energy_stale: bool,
+}
+
+/// The segments `d` holds, or none when they cannot be read.
+fn segments_or_none<'de, D: Deserializer<'de>>(d: D) -> Result<Segments, D::Error> {
+    let value = serde_json::Value::deserialize(d)?;
+    Ok(serde_json::from_value(value).unwrap_or_default())
 }
 
 impl Default for Meta {
@@ -112,6 +129,7 @@ impl Default for Meta {
             lock_on_set: edit.lock_on_set,
             torsion_terms: Vec::new(),
             use_torsion_terms: edit.use_torsion_terms,
+            segments: Segments::default(),
             energy_stale: false,
         }
     }
@@ -147,6 +165,7 @@ impl Saved3d {
             lock_on_set,
             torsion_terms,
             use_torsion_terms,
+            segments,
             energy_stale,
         } = self.clone();
         let meta = Meta {
@@ -168,6 +187,7 @@ impl Saved3d {
             lock_on_set,
             torsion_terms,
             use_torsion_terms,
+            segments,
             energy_stale,
         };
         serde_json::to_vec_pretty(&meta).expect("a 3D model's meta always serialises")
@@ -197,6 +217,7 @@ impl Saved3d {
             lock_on_set,
             torsion_terms,
             use_torsion_terms,
+            segments,
             energy_stale,
         } = serde_json::from_slice(meta).map_err(|e| e.to_string())?;
         if atoms.is_empty()
@@ -213,6 +234,7 @@ impl Saved3d {
         {
             return Err(t!("io.package.model3d_bad_atom").to_owned());
         }
+        let segments = segments.normalized(atoms.len());
         Ok(Self {
             model: Model3d {
                 atoms,
@@ -237,6 +259,7 @@ impl Saved3d {
             lock_on_set,
             torsion_terms,
             use_torsion_terms,
+            segments,
             energy_stale,
         })
     }

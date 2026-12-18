@@ -24,11 +24,13 @@ pub mod part;
 pub mod push;
 pub mod read;
 pub mod saved;
+pub mod segments;
 pub mod to_2d;
 
 pub use edit::{Constraint, Edit3d, PeriodicTorsion};
 pub use job::{Job, JobState, Task};
 pub use saved::Saved3d;
+pub use segments::{Segment, Segments};
 
 /// Minimiser iterations (BFGS) spent relaxing a freshly generated model, times the engine's
 /// generate budget.
@@ -468,4 +470,27 @@ pub fn energy_with(
 /// `model` as the text of a file in `format`.
 pub fn export(model: &Model3d, format: Export3d) -> Result<String, Error> {
     engine::export(&model.molfile, format)
+}
+
+/// `model` with its `segments` as the text of a file in `format`: a PDB file writes each
+/// segment's atoms in its residue (name, number, chain), a MOL2 file makes each segment a
+/// substructure; the other formats have no residues and are written as [`export`] writes them.
+/// Without segments (or with segments of another model) it is [`export`]'s text.
+pub fn export_with(
+    model: &Model3d,
+    format: Export3d,
+    segments: &Segments,
+) -> Result<String, Error> {
+    let text = export(model, format)?;
+    if segments.is_empty() || !segments.fits(model.atoms.len()) {
+        return Ok(text);
+    }
+    Ok(match format {
+        Export3d::Pdb => segments::pdb_with_residues(&text, segments),
+        Export3d::Mol2 => {
+            let bonds: Vec<(usize, usize)> = model.bonds.iter().map(|b| (b.begin, b.end)).collect();
+            segments::mol2_with_residues(&text, segments, &bonds)
+        }
+        Export3d::Mol | Export3d::Sdf | Export3d::Xyz => text,
+    })
 }

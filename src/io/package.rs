@@ -1127,6 +1127,62 @@ mod tests {
         assert_eq!(back.model.atoms, saved.model.atoms);
     }
 
+    /// The model's segments go into the meta and read back; without any the meta has no
+    /// trace of them (as before there were segments). A colour rule or style a later version
+    /// added reads as following the view; segments that cannot be read, or name atoms the model
+    /// does not have, are left out rather than the model with them.
+    #[test]
+    fn the_3d_meta_keeps_the_segments() {
+        use crate::three_d::segments::{SegmentColor, SegmentStyle, Segments};
+        let (_, saved) = with_model();
+        assert!(saved.segments.is_empty());
+        let plain = saved.meta_json();
+        assert!(!String::from_utf8_lossy(&plain).contains("segments"));
+
+        let atoms = saved.model.atoms.len();
+        let (mut segments, id) = Segments::default().with_new(&[0, 1, 2], atoms).unwrap();
+        let segment = segments.segment_mut(id).unwrap();
+        segment.name = "ETH".into();
+        segment.color = SegmentColor::Carbon;
+        segment.rgb = [10, 20, 30];
+        segment.style = SegmentStyle::Spheres;
+        segment.visible = false;
+        segment.scale = 1.5;
+        segment.opacity = 0.5;
+        let with = Saved3d {
+            segments: segments.clone(),
+            ..saved.clone()
+        };
+        let meta = with.meta_json();
+        let back = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        assert_eq!(back.segments, segments);
+        assert_eq!(back, with);
+
+        let mut json: serde_json::Value = serde_json::from_slice(&meta).unwrap();
+        json["segments"]["list"][0]["color"] = serde_json::json!("Rainbow");
+        json["segments"]["list"][0]["style"] = serde_json::json!("Ribbon");
+        let later = serde_json::to_vec(&json).unwrap();
+        let back = Saved3d::from_parts(saved.model.molfile.clone(), &later).unwrap();
+        let read = &back.segments.list[0];
+        assert_eq!(read.color, SegmentColor::FollowView);
+        assert_eq!(read.style, SegmentStyle::FollowView);
+        assert_eq!(
+            (read.name.as_str(), read.rgb, read.scale),
+            ("ETH", [10, 20, 30], 1.5)
+        );
+
+        for bad in [
+            serde_json::json!("not segments"),
+            serde_json::json!({"of_atom": [1], "list": [{"id": 1}]}),
+        ] {
+            json["segments"] = bad;
+            let meta = serde_json::to_vec(&json).unwrap();
+            let back = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+            assert!(back.segments.is_empty());
+            assert_eq!(back.model, saved.model);
+        }
+    }
+
     /// A finished conformer search and a finished relaxed scan of butane.
     fn results() -> (SavedConformers, SavedScan, String) {
         use crate::three_d::ForceField;
