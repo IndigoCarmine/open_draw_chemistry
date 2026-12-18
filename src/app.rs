@@ -25,6 +25,7 @@ use crate::update::{self, http, install, signature::PublicKey};
 
 mod ole;
 mod recovery;
+mod view_save;
 #[cfg(windows)]
 mod window_size;
 
@@ -569,10 +570,17 @@ impl OpenDrawApp {
             path.set_extension(doc.format.extension());
             doc.format
         });
-        match self.docs[index].save_as(&path, format) {
+        self.save_doc_to(index, &path, format)
+    }
+
+    /// Save the document at `index` to `path` as `format`, and say so. Returns whether it was
+    /// saved.
+    fn save_doc_to(&mut self, index: usize, path: &Path, format: Format) -> bool {
+        self.note_view(index);
+        match self.docs[index].save_as(path, format) {
             Ok(saved) => {
                 self.status = saved_status(&self.docs[index], format) + &saved.note();
-                self.remember(&path);
+                self.remember(path);
                 self.forget_recovery(index);
                 true
             }
@@ -591,16 +599,6 @@ impl OpenDrawApp {
         {
             doc.view = self.view;
         }
-    }
-
-    /// Whether Save saves only the active document's assembly, to an `.odasm` file of its own:
-    /// in the assembly view of a CDX/CDXML document, whose file cannot hold it. A package
-    /// holds it, so there Save saves the document.
-    fn save_saves_assembly(&self) -> bool {
-        self.view.is_assembly()
-            && self
-                .active_doc()
-                .is_some_and(|doc| doc.format != Format::Package)
     }
 
     fn export(&mut self, export: Export) {
@@ -633,17 +631,10 @@ impl OpenDrawApp {
     /// Write the active document's 3D model to a file the user picks.
     fn export_3d(&mut self, export: Export3d) {
         let Some(doc) = self.active_doc() else { return };
-        let Some(model) = doc.three_d.model() else {
+        if doc.three_d.model().is_none() {
             self.status = t!("app.status.no_3d_model_to_export").to_owned();
             return;
-        };
-        let text = match three_d::export(model, export) {
-            Ok(text) => text,
-            Err(e) => {
-                self.status = t!("app.status.export_failed", error = e);
-                return;
-            }
-        };
+        }
         let stem = doc
             .path
             .as_deref()
@@ -656,10 +647,7 @@ impl OpenDrawApp {
         else {
             return;
         };
-        self.status = match std::fs::write(&path, text) {
-            Ok(()) => t!("app.status.exported", path = path.display()),
-            Err(e) => t!("app.status.export_failed", error = e),
-        };
+        self.status = self.write_3d(export, &path).unwrap_or_else(|e| e);
     }
 
     /// Copy the 3D view as it is shown: the model, its style and camera, and its picture with a
@@ -911,9 +899,11 @@ impl OpenDrawApp {
             Command::New => self.new_document(),
             Command::Open => self.open_dialog(),
             Command::OpenPath(path) => self.open_path(&path),
-            // In the assembly view, Save (the toolbar's, the menu's and Ctrl+S) saves what the
-            // view shows, the assembly, not the hidden drawing; a package holds both.
-            Command::Save if self.save_saves_assembly() => self.save_assembly(),
+            // In the 3D and assembly views, Save also offers what the view shows as a 3D
+            // structure file (see `view_save`).
+            Command::Save | Command::SaveAs if !self.view.is_drawing() => {
+                self.save_in_view(command == Command::SaveAs);
+            }
             Command::Save => {
                 if !self.docs.is_empty() {
                     self.save_doc(self.active);
@@ -1303,8 +1293,8 @@ impl OpenDrawApp {
             return;
         };
         let stem = Self::assembly_stem(doc);
-        let built = match doc.assembly.built() {
-            Ok(built) if !built.is_empty() => built,
+        match doc.assembly.built() {
+            Ok(built) if !built.is_empty() => {}
             Ok(_) => {
                 self.status = t!("app.status.no_assembly_to_export").to_owned();
                 return;
@@ -1313,7 +1303,7 @@ impl OpenDrawApp {
                 self.status = t!("app.status.write_failed", error = e);
                 return;
             }
-        };
+        }
         let Some(path) = rfd::FileDialog::new()
             .add_filter(export.description(), &[export.extension()])
             .set_file_name(format!("{stem}.{}", export.extension()))
@@ -1321,16 +1311,7 @@ impl OpenDrawApp {
         else {
             return;
         };
-        let text = assembly::export::export(export, &built, &doc.assembly.design, &stem);
-        self.status = match std::fs::write(&path, text) {
-            Ok(()) => t!(
-                "app.status.assembly_exported",
-                path = path.display(),
-                molecules = built.molecule_count(),
-                atoms = built.atoms.len()
-            ),
-            Err(e) => t!("app.status.write_failed", error = e),
-        };
+        self.status = self.write_assembly(export, &path).unwrap_or_else(|e| e);
     }
 
     /// 集合体を保存: ask where to save the active document's assembly, then save it there.
@@ -1550,11 +1531,7 @@ impl OpenDrawApp {
                     .get(self.assembly_view.look.kind),
                 _ => self.view3d.outlines.get(self.view3d.look.kind),
             },
-            can_save: match self.active_doc() {
-                Some(doc) if self.save_saves_assembly() => !doc.assembly.is_empty(),
-                doc => doc.is_some(),
-            },
-            save_saves_assembly: self.save_saves_assembly(),
+            can_save: self.active_doc().is_some(),
             can_create_assembly: editor.is_some(),
             language: crate::i18n::language(),
             selection: editor.map(ui::appearance::Selection::of),
@@ -5255,70 +5232,61 @@ mod tests {
         h.enabled(full)
     }
 
-    /// In the assembly view, Save (the toolbar's, the File menu's and Ctrl+S's) saves what the
-    /// view shows, the assembly, as 集合体を保存 does, and says so; it is greyed out with no
-    /// assembly, and never writes the hidden drawing. The other views' save the document.
+    /// In the 3D and assembly views, Save writes what it is given by the file's extension: what
+    /// the view shows (the 3D model, the built assembly) as MOL2, XYZ or PDB, which leaves the
+    /// document's own file alone; or the document as a package, which becomes its file. Save is
+    /// Save in every view, offered with a document.
     #[test]
-    fn save_in_the_assembly_view_saves_the_assembly() {
+    fn save_in_the_3d_and_assembly_views_writes_a_structure_file_or_the_package() {
         let ctx = egui::Context::default();
         let mut app = app_with_one_untitled();
         draw_two_molecules(&mut app);
-        let dir = std::env::temp_dir().join(format!("odc-assembly-save-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("odc-view-save-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let drawing_file = dir.join("drawing.cdxml");
         app.docs[0].path = Some(drawing_file.clone());
         app.docs[0].format = Format::Cdxml;
-        let mut h = ui::appearance::tests::Harness::new();
-        let mut bars = Bars::default();
-        let save_assembly = t!("assembly.export.save");
-        let bar_save = format!("{save_assembly} (Ctrl+S)");
-
-        // No assembly yet: greyed out, and Ctrl+S (Save) says there is nothing to save.
-        app.view = ViewMode::Assembly;
-        assert!(!app.menu_state().can_save);
-        on_toolbar(&mut h, &mut app, &mut bars, |h, _| {
-            // A greyed-out icon button is not in the accessibility tree.
-            assert!(!h.labels().contains(&bar_save));
-        });
-        with_menu_open(&app, t!("menu.file.title"), |h| {
-            assert!(!item_enabled(h, save_assembly));
-            let document_save = format!("{} Ctrl+S", t!("menu.file.save"));
-            assert!(!h.labels().contains(&document_save));
-        });
-        app.run(&ctx, Command::Save);
-        assert_eq!(app.status, t!("app.status.no_assembly_to_save"));
-        assert!(!drawing_file.exists(), "the drawing is not saved");
-
-        // With an assembly: offered, and what it writes is the assembly.
         let drawing = app.docs[0].editor.molecule.clone();
         app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
-        app.run(&ctx, Command::CreateAssembly);
-        assert_eq!(app.view, ViewMode::Assembly);
-        on_toolbar(&mut h, &mut app, &mut bars, |h, _| {
-            assert!(h.enabled(&bar_save));
-        });
-        with_menu_open(&app, t!("menu.file.title"), |h| {
-            assert!(item_enabled(h, save_assembly));
-        });
-        let odasm = dir.join("drawing_assembly.odasm");
-        app.save_assembly_to(&odasm);
-        let saved = assembly::file::open(&odasm).unwrap();
-        assert_eq!(saved, app.docs[0].assembly.design);
+
+        // 3D: the model in each structure format; the document keeps its file, unsaved.
+        app.view = ViewMode::ThreeD;
+        for (name, head) in [
+            ("w.mol2", "@<TRIPOS>MOLECULE"),
+            ("w.xyz", "3"),
+            ("w.pdb", ""),
+        ] {
+            let path = dir.join(name);
+            assert!(app.save_in_view_to(path.clone()), "{name}: {}", app.status);
+            let text = std::fs::read_to_string(&path).unwrap();
+            assert!(text.trim_start().starts_with(head), "{name}: {text}");
+            assert!(text.contains('O'), "{name}: the water's oxygen");
+            assert_eq!(app.status, t!("app.status.exported", path = path.display()));
+        }
+        assert_eq!(app.docs[0].path.as_deref(), Some(drawing_file.as_path()));
         assert!(!drawing_file.exists(), "the drawing is not saved");
 
-        // The 3D view's and the drawing's Save saves the document, under its own label.
-        for view in [ViewMode::ThreeD, ViewMode::TwoD] {
-            app.view = view;
-            let bar_save = format!("{} (Ctrl+S)", t!("toolbar.save"));
-            on_toolbar(&mut h, &mut app, &mut bars, |h, _| {
-                assert!(h.enabled(&bar_save));
-            });
-            with_menu_open(&app, t!("menu.file.title"), |h| {
-                assert!(item_enabled(h, t!("menu.file.save")));
-            });
-        }
-        app.run(&ctx, Command::Save);
-        assert!(drawing_file.exists());
+        // The assembly view: the built assembly.
+        app.run(&ctx, Command::CreateAssembly);
+        assert_eq!(app.view, ViewMode::Assembly);
+        let pdb = dir.join("a.pdb");
+        assert!(app.save_in_view_to(pdb.clone()), "{}", app.status);
+        assert!(std::fs::read_to_string(&pdb).unwrap().contains("HETATM"));
+        assert!(
+            app.status.contains(&pdb.display().to_string()),
+            "{}",
+            app.status
+        );
+
+        // Any other name: the document as a package, which is now its file.
+        let state = app.menu_state();
+        assert!(state.can_save);
+        assert!(app.save_in_view_to(dir.join("saved")));
+        let package = dir.join("saved.odchem");
+        assert!(package.exists());
+        assert_eq!(app.docs[0].path.as_deref(), Some(package.as_path()));
+        assert_eq!(app.docs[0].format, Format::Package);
+        assert!(!drawing_file.exists(), "the drawing is not saved");
         std::fs::remove_dir_all(&dir).ok();
     }
 
@@ -5340,7 +5308,7 @@ mod tests {
         app.run(&ctx, Command::CreateAssembly);
         assert_eq!(app.view, ViewMode::Assembly);
         let state = app.menu_state();
-        assert!(state.can_save && !state.save_saves_assembly);
+        assert!(state.can_save);
         let mut h = ui::appearance::tests::Harness::new();
         let mut bars = Bars::default();
         let bar_save = format!("{} (Ctrl+S)", t!("toolbar.save"));

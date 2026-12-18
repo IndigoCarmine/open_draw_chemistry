@@ -58,6 +58,10 @@ reference](docs/KEYS.md)):
   before it installs an update (on 0.x the app only pointed to the Release page).
 - **Double-click an `.odchem` file** to open it, on Windows (the installer's "associate" option,
   on by default) and on Linux (.deb). Not yet on macOS.
+- **Save in the 3D and assembly views** offers MOL2, XYZ and PDB besides `.odchem`, writing the 3D
+  model or the built assembly (a document already saved as `.odchem` is simply saved). The
+  assembly alone is saved as `.odasm` from the assembly panel.
+- **Format → Design stays open** after a pick, to try one design after another on the drawing.
 - **Tools → Periodic table** opens the periodic table, as the palette's button does.
 - **Every language is complete**: the texts that showed in English in German, French, Italian,
   Spanish, Brazilian Portuguese, Russian, Korean and Chinese are translated. These are machine

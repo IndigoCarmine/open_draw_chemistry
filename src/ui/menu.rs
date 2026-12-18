@@ -59,12 +59,9 @@ pub struct MenuState<'a> {
     /// The 輪郭線 checkbox of the look the 3D view (or, in the assembly view, the assembly) is
     /// drawn in.
     pub outline_3d: bool,
-    /// 保存 has something to save: the document, or its assembly (see
-    /// [`MenuState::save_saves_assembly`]).
+    /// 保存 has a document to save. (In the 3D and assembly views it also offers what the view
+    /// shows as a 3D structure file.)
     pub can_save: bool,
-    /// 保存 saves only the assembly: the assembly view of a document whose file cannot hold
-    /// one (CDX/CDXML). A package's Save saves the whole document.
-    pub save_saves_assembly: bool,
     /// There is a document whose assembly can be started or shown.
     pub can_create_assembly: bool,
     /// The UI language, ticked in the language menu.
@@ -79,15 +76,6 @@ impl MenuState<'_> {
     /// The 3D model can be written into the drawing now (see [`MenuState::to_2d_refusal`]).
     pub fn can_conformation_to_2d(&self) -> bool {
         self.to_2d_refusal.is_none()
-    }
-
-    /// 保存's label: when it saves the assembly, it says so.
-    fn save_label(&self) -> &'static str {
-        if self.save_saves_assembly {
-            t!("assembly.export.save")
-        } else {
-            t!("menu.file.save")
-        }
     }
 }
 
@@ -169,7 +157,7 @@ pub fn menu_bar(
             item(
                 ui,
                 state.view,
-                state.save_label(),
+                t!("menu.file.save"),
                 "Ctrl+S",
                 state.can_save,
                 Command::Save,
@@ -708,13 +696,8 @@ fn left_tools(
                 &format!("{} (Ctrl+O)", t!("toolbar.open")),
             )
             .then_some(Command::Open),
-            // When it saves the assembly, it says so.
             ToolItem::Save => {
-                let label = if state.save_saves_assembly {
-                    state.save_label()
-                } else {
-                    t!("toolbar.save")
-                };
+                let label = t!("toolbar.save");
                 tool(ui, Icon::Save, state.can_save, &format!("{label} (Ctrl+S)"))
                     .then_some(Command::Save)
             }

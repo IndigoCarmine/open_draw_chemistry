@@ -477,8 +477,8 @@ Every view's right panel is laid out the same way, from the top: the title, what
 | --- | --- | --- |
 | `Ctrl`+`N` | New | Every screen, even with the cursor in a text field |
 | `Ctrl`+`O` | Open | Same |
-| `Ctrl`+`S` | Save | Same |
-| `Ctrl`+`Shift`+`S` | Save As | Same |
+| `Ctrl`+`S` | Save. A document saved as `.odchem` is saved to its file. Otherwise, in the 3D and assembly views, the dialog offers `.odchem` (the document) and MOL2, XYZ and PDB (the 3D model, or the built assembly; this exports it and the document stays unsaved) | Same |
+| `Ctrl`+`Shift`+`S` | Save As. In the 3D and assembly views, the same choice of `.odchem`, MOL2, XYZ and PDB | Same |
 | `Ctrl`+`W` | Close tab | Same |
 | `Ctrl`+`Z` / `Ctrl`+`Y` / `Ctrl`+`Shift`+`Z` | Undo / Redo | Each view has its own history ([2.2](#22-operations-that-work-in-every-tool), [3.4](#34-keys), [4.2](#42-keys)) |
 | `Ctrl`+`C` | Copy | Every view: the view shown ([2.2](#22-operations-that-work-in-every-tool), [3.4](#34-keys), [4.2](#42-keys)). In a text field it acts on its text |
