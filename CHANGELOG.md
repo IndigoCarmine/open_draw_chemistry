@@ -1,14 +1,17 @@
 # Changelog
 
-What changed in each release of Open DrawChemistry. Versions before 1.0.0 are described in
+What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
-## 1.0.0
+## 0.15.0
 
-The first stable release. From here on, the files the app saves and where it keeps its settings
-are a promise kept through 1.x.
+The candidate for 1.0.0: what follows is what 1.0.0 is to be, to be tried before it is
+promised.
 
-### What 1.0 promises
+### What 1.0.0 will promise
+
+From 1.0.0 on, the files the app saves and where it keeps its settings are a promise kept
+through 1.x. 0.15.0 already works this way.
 
 - **Files saved by 1.0 open in every later 1.x**: `.odchem`, `.odasm`, and the CDX and CDXML
   files the app writes, with the data the app keeps beside ChemDraw's. Files saved by 1.0 are
