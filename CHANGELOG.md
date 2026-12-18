@@ -3,6 +3,26 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
+## 0.16.0
+
+### Segments of a 3D model
+
+A 3D model can be divided into segments, like the residues of a PDB file, each drawn its own
+way. Nothing changes until a segment is made, and a new segment follows the view in
+everything, so it looks the same until one of its settings is changed.
+
+- **Make segments** from the selected atoms (Display tab → Segments, or right-click empty space),
+  by splitting at a bond (right-click it → Split segment here; not in a ring), one per molecule,
+  or one per label of the drawing that was written out into atoms (Ph, OMe, OC₁₂H₂₅…).
+- **Each segment has** its own colour (follow the view, by element, one colour, or its carbons
+  coloured), style (ball and stick, spheres or wireframe), size (not in the presentation looks,
+  which size their atoms themselves), opacity and visibility, in every look, on screen, in
+  pictures and in copies to Word and PowerPoint.
+- **PDB and MOL2** carry the segments as residues (name, number, chain) and substructures, when
+  they are saved or exported and when they are opened.
+- Making, splitting, releasing and changing segments are undone like any edit; regenerating the
+  model from the drawing clears them.
+
 ## 0.15.0
 
 The candidate for 1.0.0: what follows is what 1.0.0 is to be, to be tried before it is

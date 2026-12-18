@@ -351,7 +351,8 @@ The 3D view has two kinds of selection: the one used for measuring and setting v
 | `Ctrl`+click | Empty space | Nothing |
 | `Ctrl`+drag | Anywhere | Add the atoms inside the rectangle to the delete selection (the view does not move) |
 | Right-click | On an atom | Fix that atom / release it |
-| Right-click | Empty space | Release the fixed atom, and open a menu with To 2D (keep conformation) |
+| Right-click | On a bond | Open a menu with Split segment here (the smaller side of the bond becomes a new segment; not in a ring) |
+| Right-click | Empty space | Release the fixed atom, and open a menu with To 2D (keep conformation), and New segment from the selection when atoms are selected |
 
 ### 3.3 Moving a molecule, turning a bond
 
@@ -541,7 +542,7 @@ Facts only. Operations that are now the same in the 2D, 3D and assembly views (t
 | Click | 2D: depends on the tool — Select: add to or remove from the selection; Bond: draw; Eraser: delete; Arrow: place an arrow; Text: open a text box. 3D: pick (for measuring and setting values). Assembly: select one molecule; in measuring mode, pick an atom |
 | `Ctrl`+click | 2D: the same as a click. 3D: add an atom to the delete selection (not the pick), or remove it. Assembly: add a molecule to the selection, or take it out |
 | Double-click | 2D: on an atom or bond select the whole molecule, on a text or a cell edit it, on the rotation handle open the angle box, on empty space fit the drawing — but in the Bond, Arrow and Text tools it is two clicks. 3D and assembly viewers: on empty space frame the model. Assembly panel: rename. Scan plot: reset the range |
-| Right-click | 2D: menu (on a bond its type; elsewhere Make 3D and format). 3D: on an atom fix it or release it; on empty space release the fixed atom and open a menu (To 2D). Assembly: nothing |
+| Right-click | 2D: menu (on a bond its type; elsewhere Make 3D and format). 3D: on an atom fix it or release it; on a bond a menu (Split segment here); on empty space release the fixed atom and open a menu (To 2D, New segment from the selection). Assembly: nothing |
 | Right drag | 2D, 3D, assembly: pan. Scan plot: zoom into the rectangle |
 | Wheel | 2D, 3D, assembly: zoom. 3D with a rotatable bond picked: turn the bond. Scan plot: scroll (zoom is `Ctrl`+wheel) |
 | `Shift`+drag, `Alt`+drag | 2D: move / rotate the selection (in the plane); `Shift` keeps its own meaning on the rotation handle, the selected arrow's end, a curly arrow's handle, and in the Arrow and Curly arrow tools; `Alt`+drag needs atoms selected. 3D: from a molecule, that molecule, selected or not; from elsewhere the molecules of the delete selection, else of the pick. Assembly: only the hand-placed molecules among the selected |
