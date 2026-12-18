@@ -239,12 +239,18 @@ pub fn menu_bar(
                 out,
             );
             ui.separator();
+            // Copy copies the view shown: in the 3D and assembly views, their picture.
+            let can_copy = if state.view.is_drawing() {
+                state.has_document
+            } else {
+                state.can_save_image
+            };
             item(
                 ui,
                 state.view,
                 t!("menu.edit.copy"),
                 "Ctrl+C",
-                state.has_document,
+                can_copy,
                 Command::Copy,
                 out,
             );
@@ -1001,8 +1007,8 @@ pub(crate) mod tests {
     }
 
     /// The drawing's commands do not apply outside it; the 3D style, outline and background
-    /// only outside it. Copy copies the 3D view in the 3D view, but not the hidden drawing from the assembly
-    /// view. Files, undo, 全体表示 and the 3D menu's work in every view.
+    /// only outside it. Copy copies whatever view is shown. Files, undo, 全体表示 and the 3D
+    /// menu's work in every view.
     #[test]
     fn drawing_commands_apply_only_in_the_drawing() {
         for view in ViewMode::ALL {
@@ -1026,12 +1032,8 @@ pub(crate) mod tests {
                     "{command:?} in {view:?}"
                 );
             }
-            assert_eq!(
-                view.applies(&Command::Copy),
-                !view.is_assembly(),
-                "{view:?}"
-            );
             for shared in [
+                Command::Copy,
                 Command::FitView,
                 Command::Undo,
                 Command::Save,

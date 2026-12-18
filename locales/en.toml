@@ -607,6 +607,8 @@ copied = "Copied"
 copied_3d_for_office = "Copied the 3D view (pastes into Word, PowerPoint and Excel as an object with a transparent background; double-click it there to edit it here again)"
 # Status bar after copying the 3D view as a picture (other systems)
 copied_3d_image = "Copied the 3D view as a picture"
+# Status bar after copying the assembly view (Ctrl+C or Edit > Copy there), as a picture
+copied_assembly_image = "Copied the assembly view as a picture"
 
 [ole.paste]
 cdx_unreadable = "Could not read the ChemDraw data on the clipboard"

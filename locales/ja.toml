@@ -427,6 +427,7 @@ copied_for_office = "コピーしました（Word・PowerPoint には ChemDraw �
 copied = "コピーしました"
 copied_3d_for_office = "3D ビューをコピーしました (Word・PowerPoint・Excel に背景透過のオブジェクトとして貼り付けられ、ダブルクリックでここで再編集できます)"
 copied_3d_image = "3D ビューを画像としてコピーしました"
+copied_assembly_image = "集合体ビューを画像としてコピーしました"
 
 [ole.paste]
 cdx_unreadable = "クリップボードの ChemDraw データを読み込めませんでした"

@@ -686,6 +686,36 @@ impl OpenDrawApp {
         };
     }
 
+    /// Copy the assembly view as it was last drawn: its picture with a transparent background,
+    /// the one 画像を保存 writes. (An assembly has no embedded-object form, as the 3D model's
+    /// MOL2 object is: pasted, it is a picture.)
+    fn copy_assembly(&mut self, ctx: &egui::Context) {
+        let shown = self
+            .active_doc_mut()
+            .is_some_and(|doc| doc.assembly.built().is_ok_and(|b| !b.is_empty()));
+        if !shown {
+            self.status = t!("assembly.export.nothing").to_owned();
+            return;
+        }
+        let Some(render_state) = &self.render_state else {
+            self.status = t!("three_d.error.no_gpu").to_owned();
+            return;
+        };
+        let picture = self.assembly_view.render_png(render_state).and_then(|png| {
+            image::load_from_memory_with_format(&png, image::ImageFormat::Png)
+                .map(|image| image.to_rgba8())
+                .map_err(|e| e.to_string())
+        });
+        self.status = match picture {
+            Ok(rgba) => {
+                let size = [rgba.width() as usize, rgba.height() as usize];
+                ctx.copy_image(egui::ColorImage::from_rgba_unmultiplied(size, &rgba));
+                t!("ole.clipboard.copied_assembly_image").to_owned()
+            }
+            Err(e) => t!("app.status.copy_failed", error = e),
+        };
+    }
+
     /// The look of the 3D view as it is shown: its style, outline and camera, and its size.
     fn shown_look_3d(&self) -> crate::ole_server::model3d::Look3d {
         // The camera only when the viewer is showing this model (it frames it otherwise).
@@ -934,8 +964,9 @@ impl OpenDrawApp {
             Command::Export3d(export) => self.export_3d(export),
             Command::Export3dImage => self.export_view_image(ViewMode::ThreeD),
             Command::Copy3d => self.copy_3d(ctx),
-            // In the 3D view, Edit > Copy copies the view.
+            // In the 3D and assembly views, Copy (Edit > Copy, Ctrl+C) copies the view shown.
             Command::Copy if self.view.is_3d() => self.copy_3d(ctx),
+            Command::Copy if self.view.is_assembly() => self.copy_assembly(ctx),
             Command::AssemblyImage => self.export_view_image(ViewMode::Assembly),
             Command::SoftCore3d => self.start_softcore(softcore::Target::Model),
             Command::StartPush => self.start_push(),
@@ -2188,9 +2219,13 @@ impl eframe::App for OpenDrawApp {
         }
         Self::shortcuts(&ctx, self.view, &mut commands);
         self.format_shortcuts(&ctx, &mut commands);
-        // Ctrl+C in the 3D view copies the view (the drawing's canvas takes its own).
-        if self.view.is_3d() && !self.docs.is_empty() && crate::ole::take_view_copy_shortcut(&ctx) {
-            commands.push(Command::Copy3d);
+        // Ctrl+C (and Ctrl+X) in the 3D and assembly views copies the view, as Edit > Copy
+        // does (the drawing's canvas takes its own).
+        if !self.view.is_drawing()
+            && !self.docs.is_empty()
+            && crate::ole::take_view_copy_shortcut(&ctx)
+        {
+            commands.push(Command::Copy);
         }
         ctx.input(|i| {
             for file in &i.raw.dropped_files {
@@ -5338,9 +5373,11 @@ mod tests {
                     }
                 });
             }
+            // Copy copies the view shown, never the hidden drawing: the 3D and assembly views
+            // show nothing here.
             with_menu_open(&app, t!("menu.edit.title"), |h| {
                 let copy = t!("menu.edit.copy");
-                assert_eq!(item_enabled(h, copy), !view.is_assembly(), "{view:?}");
+                assert_eq!(item_enabled(h, copy), view.is_drawing(), "{view:?}");
             });
         }
 
@@ -6097,6 +6134,116 @@ mod tests {
             }
             w.key(key, egui::Modifiers::NONE);
             assert_eq!(assembly(&mut w), left, "{key:?}");
+        }
+    }
+
+    /// Copy acts on the view shown: in the 3D and assembly views Edit ▸ Copy, Ctrl+C and
+    /// Ctrl+X copy that view (here, without a GPU, they say so), never the hidden drawing, and
+    /// Copy is greyed out with nothing shown; Paste, which would change the hidden drawing, is
+    /// greyed out there.
+    #[test]
+    fn copy_acts_on_the_view_shown_and_paste_only_in_the_drawing() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let mut w = Window::new(app);
+        let (copy, paste) = (t!("menu.edit.copy"), t!("menu.edit.paste"));
+        // Whether Copy and Paste are enabled in the Edit menu (their labels end with the key).
+        let edit_menu = |w: &mut Window| {
+            w.click(t!("menu.edit.title"));
+            let found = (
+                w.h.enabled(&format!("{copy} Ctrl+C")),
+                w.h.enabled(&format!("{paste} Ctrl+V")),
+            );
+            w.key(egui::Key::Escape, egui::Modifiers::NONE);
+            found
+        };
+        assert_eq!(edit_menu(&mut w), (true, true), "the drawing");
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            w.app.view = view;
+            w.frame(Vec::new());
+            assert_eq!(
+                edit_menu(&mut w),
+                (false, false),
+                "{view:?} without anything shown"
+            );
+        }
+
+        let drawing = w.app.docs[0].editor.molecule.clone();
+        w.app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        w.app.run(&ctx, Command::CreateAssembly);
+        let no_gpu = t!("three_d.error.no_gpu");
+        for view in [ViewMode::ThreeD, ViewMode::Assembly] {
+            w.app.view = view;
+            w.frame(Vec::new());
+            assert_eq!(edit_menu(&mut w), (true, false), "{view:?}");
+            w.click(t!("menu.edit.title"));
+            w.click(&format!("{copy} Ctrl+C"));
+            assert_eq!(w.app.status, no_gpu, "{view:?}: Edit > Copy");
+            w.app.status.clear();
+            w.key(
+                egui::Key::C,
+                egui::Modifiers::CTRL | egui::Modifiers::COMMAND,
+            );
+            assert_eq!(w.app.status, no_gpu, "{view:?}: Ctrl+C");
+            // Ctrl+X reaches the app as the platform's cut.
+            w.app.status.clear();
+            w.frame(vec![egui::Event::Cut]);
+            assert_eq!(w.app.status, no_gpu, "{view:?}: Ctrl+X");
+        }
+    }
+
+    /// The assembly view's copy puts its picture on the clipboard.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn the_assembly_view_is_copied_as_a_picture() {
+        use crate::ui::viewport3d::tests::headless_render_state;
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&ctx, Command::CreateAssembly);
+        app.render_state = Some(render_state.clone());
+        let raw = || egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(400.0, 300.0),
+            )),
+            ..Default::default()
+        };
+        let mut copy = false;
+        for _ in 0..2 {
+            let mut output = ctx.run_ui(raw(), |ui| {
+                let doc = app.docs.get_mut(0);
+                ui::assembly::viewer_area(
+                    ui,
+                    "test",
+                    doc,
+                    &mut app.assembly_view,
+                    Some(&render_state),
+                );
+                if copy {
+                    app.run(ui.ctx(), Command::Copy);
+                }
+            });
+            output.textures_delta.clear();
+            if copy {
+                let image = output
+                    .platform_output
+                    .commands
+                    .iter()
+                    .find_map(|c| match c {
+                        egui::OutputCommand::CopyImage(image) => Some(image.size),
+                        _ => None,
+                    });
+                assert!(image.is_some_and(|[w, h]| w > 0 && h > 0), "{}", app.status);
+                assert_eq!(app.status, t!("ole.clipboard.copied_assembly_image"));
+            }
+            copy = true;
         }
     }
 }

@@ -458,6 +458,7 @@ copied_for_office = "복사했습니다(Word와 PowerPoint에는 ChemDraw 개체
 copied = "복사했습니다"
 copied_3d_for_office = "3D 뷰를 복사했습니다 (Word, PowerPoint, Excel에 투명 배경 개체로 붙여넣어지며, 더블클릭하면 여기서 다시 편집할 수 있습니다)"
 copied_3d_image = "3D 뷰를 이미지로 복사했습니다"
+copied_assembly_image = "집합체 뷰를 이미지로 복사했습니다"
 
 [ole.paste]
 cdx_unreadable = "클립보드의 ChemDraw 데이터를 읽을 수 없습니다"

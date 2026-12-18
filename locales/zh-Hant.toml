@@ -458,6 +458,7 @@ copied_for_office = "已複製（在 Word 和 PowerPoint 中貼上為 ChemDraw �
 copied = "已複製"
 copied_3d_for_office = "已複製 3D 檢視（可作為透明背景的物件貼到 Word、PowerPoint 和 Excel，按兩下即可在此重新編輯）"
 copied_3d_image = "已將 3D 檢視複製為圖片"
+copied_assembly_image = "已將組裝體檢視複製為圖片"
 
 [ole.paste]
 cdx_unreadable = "無法讀取剪貼簿上的 ChemDraw 資料"

@@ -99,8 +99,8 @@ impl ViewMode {
     /// Whether `command` acts on what this view shows. The drawing's own commands (paste, and
     /// the 構造, 書式 and 反応 menus' items, tools included) would change the hidden drawing
     /// from the 3D or assembly view, so they do not apply there: the menus grey them out and
-    /// [`crate::app`] ignores them. Copy copies the 3D view in the 3D view, but the hidden
-    /// drawing in the assembly view.
+    /// [`crate::app`] ignores them. Copy copies what the view shows: the drawing, the 3D view
+    /// or the assembly view.
     pub fn applies(self, command: &Command) -> bool {
         match command {
             Command::SetStyle3d(_)
@@ -109,7 +109,6 @@ impl ViewMode {
             | Command::SetBackground3d(_) => !self.is_drawing(),
             // A 書式 command made in the middle of a gesture applies where the command does.
             Command::Live(_, command) => self.applies(command),
-            Command::Copy => !self.is_assembly(),
             Command::Paste
             | Command::ToggleCleanup
             | Command::CopyIupacName

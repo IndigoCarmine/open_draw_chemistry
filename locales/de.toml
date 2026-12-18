@@ -445,6 +445,7 @@ copied_for_office = "Kopiert (wird in Word und PowerPoint als ChemDraw-Objekt un
 copied = "Kopiert"
 copied_3d_for_office = "3D-Ansicht kopiert (wird in Word, PowerPoint und Excel als Objekt mit transparentem Hintergrund eingefügt; dort doppelklicken, um es hier wieder zu bearbeiten)"
 copied_3d_image = "3D-Ansicht als Bild kopiert"
+copied_assembly_image = "Aggregat-Ansicht als Bild kopiert"
 
 [ole.paste]
 cdx_unreadable = "Die ChemDraw-Daten in der Zwischenablage konnten nicht gelesen werden"
