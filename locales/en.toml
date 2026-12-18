@@ -894,6 +894,9 @@ outline_wireframe_tip = "Wireframe draws no atoms to outline"
 # Toggle button: show a number label on each atom.
 atom_numbers = "Atom numbers"
 atom_numbers_tip = "Show a number on every atom"
+# Toggle in the 3D panel's Display tab: draw the clashes (too-close atoms) or not.
+show_clashes = "Clashes"
+show_clashes_tip = "Mark atoms that are too close together in red, joined by a dashed line with their distance"
 # Label of the color chip that picks the 3D and assembly viewers' background.
 background = "Background"
 # Tooltip of that color chip.

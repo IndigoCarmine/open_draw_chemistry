@@ -106,6 +106,10 @@ pub struct View3d {
     saved_checkbox: Option<bool>,
     /// Show atom numbers on every atom, not only the picked ones.
     pub numbers: bool,
+    /// Leave out the clashes (atoms closer than they should be: red, joined by a dashed line
+    /// with their distance), which are drawn unless turned off in the Display tab. The panel
+    /// still counts them.
+    pub hide_clashes: bool,
     /// Which hydrogen bonds and π-stacks are drawn.
     pub interactions: ShowInteractions,
     /// How the next push (外力) is set up, and the running one steered.
@@ -504,6 +508,14 @@ pub fn edit_panel(
             ui.horizontal_wrapped(|ui| {
                 ui.toggle_value(&mut view.numbers, t!("three_d.view.atom_numbers"))
                     .on_hover_text(t!("three_d.view.atom_numbers_tip"));
+                let mut clashes = !view.hide_clashes;
+                if ui
+                    .toggle_value(&mut clashes, t!("three_d.view.show_clashes"))
+                    .on_hover_text(t!("three_d.view.show_clashes_tip"))
+                    .changed()
+                {
+                    view.hide_clashes = !clashes;
+                }
             });
             contacts::toggles(ui, &mut view.interactions);
             super::background::row(ui, view.background, view.look, ink.muted, out);
@@ -723,7 +735,11 @@ fn viewer(
         .map(|(_, side)| side)
         .unwrap_or_default();
     let model = model.clone();
-    let clashes = view.clashes_for(&model).to_vec();
+    let clashes = if view.hide_clashes {
+        Vec::new()
+    } else {
+        view.clashes_for(&model).to_vec()
+    };
     let clash_atoms: Vec<usize> = clashes.iter().flat_map(|c| [c.a, c.b]).collect();
     let anchor_list: Vec<usize> = anchor.into_iter().collect();
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
@@ -2877,6 +2893,21 @@ mod tests {
         // A pointer that has not moved moves nothing.
         assert_eq!(drag_motion(&basis, vec2(0.0, 0.0), false), None);
         assert_eq!(drag_motion(&basis, vec2(0.0, 0.0), true), None);
+    }
+
+    /// Clashes are drawn unless the Display tab's toggle turns them off, which is remembered;
+    /// settings saved before there was a toggle show them.
+    #[test]
+    fn clashes_are_shown_until_hidden_and_the_choice_is_remembered() {
+        assert!(!View3d::default().hide_clashes);
+        let older: View3d = serde_json::from_str(r#"{"numbers": true}"#).unwrap();
+        assert!(!older.hide_clashes);
+        let hidden = View3d {
+            hide_clashes: true,
+            ..Default::default()
+        };
+        let back: View3d = serde_json::from_str(&serde_json::to_string(&hidden).unwrap()).unwrap();
+        assert!(back.hide_clashes);
     }
 
     #[test]

@@ -62,6 +62,8 @@ reference](docs/KEYS.md)):
   model or the built assembly (a document already saved as `.odchem` is simply saved). The
   assembly alone is saved as `.odasm` from the assembly panel.
 - **Format → Design stays open** after a pick, to try one design after another on the drawing.
+- **The 3D view's clashes can be hidden**: Display tab → Clashes turns off the red atoms and
+  dashed lines (the panel still counts them).
 - **Tools → Periodic table** opens the periodic table, as the palette's button does.
 - **Every language is complete**: the texts that showed in English in German, French, Italian,
   Spanish, Brazilian Portuguese, Russian, Korean and Chinese are translated. These are machine
