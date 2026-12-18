@@ -36,8 +36,10 @@ const GENERATE_STEPS: u32 = 500;
 /// Minimiser iterations spent by an explicit "optimise" on an existing model.
 pub const OPTIMIZE_STEPS: u32 = 2500;
 
-/// The force fields offered for relaxing a model.
+/// The force fields offered for relaxing a model. One a later version added reads as the
+/// default (see [`crate::serde_compat`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(remote = "Self")]
 pub enum ForceField {
     /// Also what a setting saved while GAFF was offered comes back as.
     #[default]
@@ -46,6 +48,7 @@ pub enum ForceField {
     Mmff94s,
     Uff,
 }
+crate::serde_compat::lenient_unit_enum!(ForceField);
 
 impl ForceField {
     pub const ALL: [ForceField; 3] = [ForceField::Mmff94, ForceField::Mmff94s, ForceField::Uff];
@@ -70,9 +73,11 @@ impl fmt::Display for ForceField {
 /// charge–charge term, as RDKit's `setMMFFDielectricConstant` does. Only MMFF94/94s has such
 /// terms; UFF has no electrostatics, so a solvent changes nothing under it. It is the
 /// continuum's screening of the charges and nothing more: no cavity, no solvation free energy.
+/// One a later version added reads as a vacuum (see [`crate::serde_compat`]).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
 )]
+#[serde(remote = "Self")]
 pub enum Solvent {
     #[default]
     Vacuum,
@@ -91,6 +96,7 @@ pub enum Solvent {
     Dmso,
     Water,
 }
+crate::serde_compat::lenient_unit_enum!(Solvent);
 
 impl Solvent {
     /// Every solvent offered, roughly from the least polar to the most.

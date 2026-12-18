@@ -410,6 +410,23 @@ pub(crate) mod tests {
         assert_eq!(reopened.to_saved(), Some(saved));
     }
 
+    /// JSON written by a later version with a force field or solvent this one does not have
+    /// still reads, as the default.
+    #[test]
+    fn a_scan_reads_a_later_versions_force_field_and_solvent() {
+        let saved = relaxed_butane_scan(&butane()).to_saved().unwrap();
+        let mut json: serde_json::Value = serde_json::from_slice(&saved.to_json()).unwrap();
+        json["force_field"] = serde_json::json!("Amoeba");
+        json["solvation"] =
+            serde_json::json!({"solvent": "Supercritical CO2", "distance_dependent": false});
+        json["source"]["Model"]["model"]["force_field"] = serde_json::json!("Amoeba");
+        let back = SavedScan::from_json(&serde_json::to_vec(&json).unwrap()).unwrap();
+        assert_eq!(back.scan.force_field, ForceField::default());
+        assert_eq!(back.scan.solvation, Solvation::default());
+        assert_eq!(back.scan.energies, saved.scan.energies);
+        assert_eq!(back.structures, saved.structures);
+    }
+
     /// A cancelled scan of the assembly keeps its points as they were: those not computed,
     /// a failed one, an unconverged one; the design it scanned is read back as its `.odasm`
     /// file is.

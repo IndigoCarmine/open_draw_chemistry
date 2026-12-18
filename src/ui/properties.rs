@@ -30,8 +30,10 @@ pub fn title(view: ViewMode) -> &'static str {
     }
 }
 
-/// What the right panel shows with the drawing.
+/// What the right panel shows with the drawing. Remembered with the settings: one a later
+/// version added reads as the default (see [`crate::serde_compat`]).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(remote = "Self")]
 pub enum Tab {
     /// 解析: the analysis of the selection.
     #[default]
@@ -39,6 +41,7 @@ pub enum Tab {
     /// デザイン: the design settings of the structures the selection touches.
     Design,
 }
+crate::serde_compat::lenient_unit_enum!(Tab);
 
 /// The tabs at the top of the panel with the drawing (they stand in for its heading).
 pub fn tabs(ui: &mut egui::Ui, tab: &mut Tab) {

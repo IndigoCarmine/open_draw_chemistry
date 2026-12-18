@@ -1084,6 +1084,49 @@ mod tests {
         assert!(back.torsion_terms.is_empty() && back.use_torsion_terms);
     }
 
+    /// Meta written by a later version with values this one does not have still reads: a
+    /// force field or solvent it does not know as the default (the GAFF of earlier versions
+    /// as MMFF94, as always), a restraint or dihedral interaction of a kind it does not know
+    /// left out, the others kept.
+    #[test]
+    fn the_3d_meta_reads_a_later_versions_values() {
+        use crate::three_d::{ForceField, Solvent};
+        let (_, saved) = with_model();
+        assert_eq!(saved.constraints.len(), 1);
+        assert_eq!(saved.torsion_terms.len(), 1);
+        let mut json: serde_json::Value = serde_json::from_slice(&saved.meta_json()).unwrap();
+        json["force_field"] = serde_json::json!("Amoeba");
+        json["next_force_field"] = serde_json::json!("Gaff");
+        json["solvation"] =
+            serde_json::json!({"solvent": "Supercritical CO2", "distance_dependent": true});
+        json["next_solvation"] =
+            serde_json::json!({"solvent": "Ionic liquid", "distance_dependent": false});
+        json["constraints"]
+            .as_array_mut()
+            .unwrap()
+            .insert(0, serde_json::json!({"Plane": [[0, 1, 2], 0.0]}));
+        let terms = json["torsion_terms"].as_array_mut().unwrap();
+        terms.push(serde_json::json!({"Fourier": {"atoms": [0, 1, 2, 3], "coefficients": [1.0]}}));
+        terms.push(serde_json::json!({"atoms": [0, 1, 2, 3], "kind": "cosine squared"}));
+        let meta = serde_json::to_vec(&json).unwrap();
+        let back = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        assert_eq!(back.model.force_field, ForceField::default());
+        assert_eq!(
+            back.force_field,
+            ForceField::Mmff94,
+            "GAFF, as earlier versions saved it"
+        );
+        assert_eq!(back.model.solvation.solvent, Solvent::Vacuum);
+        assert!(
+            back.model.solvation.distance_dependent,
+            "the rest of it is kept"
+        );
+        assert_eq!(back.solvation.solvent, Solvent::Vacuum);
+        assert_eq!(back.constraints, saved.constraints);
+        assert_eq!(back.torsion_terms, saved.torsion_terms);
+        assert_eq!(back.model.atoms, saved.model.atoms);
+    }
+
     /// A finished conformer search and a finished relaxed scan of butane.
     fn results() -> (SavedConformers, SavedScan, String) {
         use crate::three_d::ForceField;

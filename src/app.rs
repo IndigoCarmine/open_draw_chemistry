@@ -2440,6 +2440,37 @@ mod tests {
         fn flush(&mut self) {}
     }
 
+    /// Settings a later version saved with values this one does not have still load: the right
+    /// panel's tab and the push's kind as their defaults, the rest as saved, rather than every
+    /// setting going back to its default. Settings this version saves still load as saved.
+    #[test]
+    fn settings_of_a_later_version_load_with_their_unknown_values_as_defaults() {
+        use crate::three_d::push::PushKind;
+        let storage = SavedState(
+            "(show_properties: false, properties_tab: Reactions, \
+             view3d: (numbers: true, push: (kind: Magnet, angle: 30.0)), check_updates: false)"
+                .to_owned(),
+        );
+        let app: OpenDrawApp =
+            eframe::get_value(&storage, eframe::APP_KEY).expect("the saved state did not load");
+        assert_eq!(app.properties_tab, ui::properties::Tab::default());
+        assert_eq!(app.view3d.push.kind, PushKind::default());
+        assert_eq!(app.view3d.push.angle, 30.0);
+        assert!(app.view3d.numbers);
+        assert!(!app.show_properties && !app.check_updates);
+
+        let mut storage = SavedState(String::new());
+        let mut app = OpenDrawApp {
+            properties_tab: ui::properties::Tab::Design,
+            ..Default::default()
+        };
+        app.view3d.push.kind = PushKind::Spin;
+        eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+        let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+        assert_eq!(back.properties_tab, ui::properties::Tab::Design);
+        assert_eq!(back.view3d.push.kind, PushKind::Spin);
+    }
+
     /// Every 3D style name saved by an earlier version loads as the style that draws it now:
     /// the old light style (ball-and-stick with small atoms) and ball-and-stick as
     /// ball-and-stick, the sphere styles as spheres, an unknown name as the default. The state

@@ -75,11 +75,16 @@ struct Meta {
     source: Option<Molecule>,
     scope: Option<Scope>,
     atom_sources: Option<Vec<Option<u32>>>,
+    /// Of the kinds this version has: one a later version added is left out (see
+    /// [`crate::serde_compat::known_elements`]).
+    #[serde(deserialize_with = "crate::serde_compat::known_elements")]
     constraints: Vec<Constraint>,
     anchor: Option<usize>,
     use_constraints: bool,
     lock_on_set: bool,
     /// Left out by a file saved before there were dihedral interactions: none, switched on.
+    /// One this version cannot read (of a later version's kind) is left out, as a restraint is.
+    #[serde(deserialize_with = "crate::serde_compat::known_elements")]
     torsion_terms: Vec<PeriodicTorsion>,
     use_torsion_terms: bool,
     energy_stale: bool,

@@ -21,6 +21,7 @@ pub mod ole_server;
 pub mod push;
 pub mod recovery;
 pub mod scan;
+pub mod serde_compat;
 pub mod smiles;
 pub mod softcore;
 pub mod theme;
