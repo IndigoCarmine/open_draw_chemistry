@@ -411,6 +411,16 @@ verb_open = "開啟(&O)"
 user_type_3d = "Open DrawChemistry 3D 模型"
 user_type_3d_short = "3D 模型"
 
+[ole.register]
+registered = "已註冊 OLE 伺服器：{keys}"
+treat_as = "Office 文件中的 ChemDraw 物件現在會在本應用程式中開啟"
+chemdraw_kept = "已安裝 ChemDraw，因此未變更其設定"
+removed_stale_treat_as = "已撤銷先前讓本應用程式開啟 ChemDraw 物件的設定"
+register_failed = "無法註冊 OLE 伺服器：{error}"
+unregistered = "已取消註冊 OLE 伺服器"
+unregistered_others = "也已為其他 {n} 位使用者取消註冊"
+unregister_failed = "無法取消註冊 OLE 伺服器：{error}"
+
 [periodic_table]
 # Keep the line breaks.
 tooltip = "{symbol}  {name}\n原子序 {z}\n原子量 {weight}\n{category}"

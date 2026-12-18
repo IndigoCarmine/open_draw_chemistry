@@ -401,6 +401,16 @@ verb_open = "&Abrir"
 user_type_3d = "Modelo 3D do Open DrawChemistry"
 user_type_3d_short = "Modelo 3D"
 
+[ole.register]
+registered = "Servidor OLE registrado: {keys}"
+treat_as = "Os objetos do ChemDraw em documentos do Office agora abrem neste aplicativo"
+chemdraw_kept = "O ChemDraw está instalado, então as configurações dele não foram alteradas"
+removed_stale_treat_as = "Uma configuração anterior que abria os objetos do ChemDraw neste aplicativo foi desfeita"
+register_failed = "Não foi possível registrar o servidor OLE: {error}"
+unregistered = "O registro do servidor OLE foi removido"
+unregistered_others = { one = "Também removido para {n} outro usuário", other = "Também removido para {n} outros usuários" }
+unregister_failed = "Não foi possível remover o registro do servidor OLE: {error}"
+
 [periodic_table]
 tooltip = "{symbol}  {name}\nNúmero atômico {z}\nMassa atômica {weight}\n{category}"
 name_with_english = "{name} ({english})"

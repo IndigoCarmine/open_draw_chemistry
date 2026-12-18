@@ -612,6 +612,19 @@ user_type_3d = "Open DrawChemistry 3D Model"
 # Short object type of the embedded 3D view, in Office's object menu
 user_type_3d_short = "3D Model"
 
+[ole.register]
+# Console output of --register-ole and --unregister-ole (the installer runs them; they are also
+# typed by hand). {keys} lists the registry keys created; {error} is the system's message.
+registered = "Registered the OLE server: {keys}"
+treat_as = "ChemDraw objects in Office documents now open in this app"
+chemdraw_kept = "ChemDraw is installed, so its settings were left unchanged"
+removed_stale_treat_as = "Undid an earlier setting that opened ChemDraw objects in this app"
+register_failed = "Could not register the OLE server: {error}"
+unregistered = "Unregistered the OLE server"
+# The uninstaller also removes the registration of other logged-on users of the same program.
+unregistered_others = { one = "Also unregistered it for {n} other user", other = "Also unregistered it for {n} other users" }
+unregister_failed = "Could not unregister the OLE server: {error}"
+
 [periodic_table]
 # Hover text of a periodic-table cell. {symbol}: element symbol, {name}: element name,
 # {z}: atomic number, {weight}: atomic weight, {category}: element family. Keep the line breaks.

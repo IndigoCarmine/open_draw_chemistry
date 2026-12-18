@@ -411,6 +411,16 @@ verb_open = "열기(&O)"
 user_type_3d = "Open DrawChemistry 3D 모델"
 user_type_3d_short = "3D 모델"
 
+[ole.register]
+registered = "OLE 서버를 등록했습니다: {keys}"
+treat_as = "이제 Office 문서의 ChemDraw 개체가 이 앱에서 열립니다"
+chemdraw_kept = "ChemDraw가 설치되어 있으므로 ChemDraw 설정은 변경하지 않았습니다"
+removed_stale_treat_as = "ChemDraw 개체를 이 앱에서 열던 이전 설정을 취소했습니다"
+register_failed = "OLE 서버를 등록할 수 없습니다: {error}"
+unregistered = "OLE 서버 등록을 해제했습니다"
+unregistered_others = "다른 사용자 {n}명의 등록도 해제했습니다"
+unregister_failed = "OLE 서버 등록을 해제할 수 없습니다: {error}"
+
 [periodic_table]
 # Keep the line breaks.
 tooltip = "{symbol}  {name}\n원자 번호 {z}\n원자량 {weight}\n{category}"

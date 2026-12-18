@@ -397,6 +397,16 @@ verb_open = "&Открыть"
 user_type_3d = "3D-модель Open DrawChemistry"
 user_type_3d_short = "3D-модель"
 
+[ole.register]
+registered = "OLE-сервер зарегистрирован: {keys}"
+treat_as = "Объекты ChemDraw в документах Office теперь открываются в этом приложении"
+chemdraw_kept = "ChemDraw установлен, поэтому его настройки не изменены"
+removed_stale_treat_as = "Отменена прежняя настройка, открывавшая объекты ChemDraw в этом приложении"
+register_failed = "Не удалось зарегистрировать OLE-сервер: {error}"
+unregistered = "Регистрация OLE-сервера отменена"
+unregistered_others = { one = "Также отменена для {n} другого пользователя", few = "Также отменена для {n} других пользователей", many = "Также отменена для {n} других пользователей", other = "Также отменена для {n} другого пользователя" }
+unregister_failed = "Не удалось отменить регистрацию OLE-сервера: {error}"
+
 [periodic_table]
 tooltip = "{symbol}  {name}\nАтомный номер {z}\nАтомная масса {weight}\n{category}"
 name_with_english = "{name} ({english})"

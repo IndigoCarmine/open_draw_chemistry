@@ -201,7 +201,7 @@ mod ole {
     use std::ffi::OsString;
 
     use open_draw_chemistry::ole_server::{self, com, register};
-    use open_draw_chemistry::{APP_NAME, OpenDrawApp};
+    use open_draw_chemistry::{APP_NAME, OpenDrawApp, t, tn};
 
     use super::{test_script, value};
 
@@ -215,20 +215,19 @@ mod ole {
                     .collect();
                 match register::register_current_exe(&extra.join(" ")) {
                     Ok(r) => {
-                        println!("OLE サーバーを登録しました: {}", r.created.join(", ")); // i18n-allow: CLI output
+                        let keys = r.created.join(", ");
+                        println!("{}", t!("ole.register.registered", keys = keys));
                         if r.treat_as {
-                            println!("ChemDraw のオブジェクトをこのアプリで開くよう設定しました"); // i18n-allow: CLI output
+                            println!("{}", t!("ole.register.treat_as"));
                         } else {
-                            println!(
-                                "ChemDraw がインストールされているため、ChemDraw の設定は変更していません" // i18n-allow: CLI output
-                            );
+                            println!("{}", t!("ole.register.chemdraw_kept"));
                         }
                         if r.removed_stale_treat_as {
-                            println!("以前の ChemDraw の代理設定を取り消しました"); // i18n-allow: CLI output
+                            println!("{}", t!("ole.register.removed_stale_treat_as"));
                         }
                     }
                     Err(e) => {
-                        eprintln!("OLE サーバーを登録できませんでした: {e}"); // i18n-allow: CLI output
+                        eprintln!("{}", t!("ole.register.register_failed", error = e));
                         std::process::exit(1);
                     }
                 }
@@ -238,13 +237,13 @@ mod ole {
                 let others = match register::unregister_current_user() {
                     Ok(others) => others,
                     Err(e) => {
-                        eprintln!("OLE サーバーの登録を解除できませんでした: {e}"); // i18n-allow: CLI output
+                        eprintln!("{}", t!("ole.register.unregister_failed", error = e));
                         std::process::exit(1);
                     }
                 };
-                println!("OLE サーバーの登録を解除しました"); // i18n-allow: CLI output
+                println!("{}", t!("ole.register.unregistered"));
                 if others > 0 {
-                    println!("ほかの {others} ユーザーの登録も解除しました"); // i18n-allow: CLI output
+                    println!("{}", tn!("ole.register.unregistered_others", others));
                 }
                 Some(Ok(()))
             }
@@ -262,7 +261,7 @@ mod ole {
         let (server, mut bridge) = match com::Server::start(own_class) {
             Ok(started) => started,
             Err(e) => {
-                ole_server::log(&format!("OLE サーバーを開始できませんでした: {e}")); // i18n-allow: log output
+                ole_server::log(&format!("could not start the OLE server: {e}"));
                 return Ok(());
             }
         };
