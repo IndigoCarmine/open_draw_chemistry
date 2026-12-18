@@ -1173,6 +1173,7 @@ rotation_tip = "Rotation autour du centroïde, autour de l'axe x, puis y, puis z
 added = "« {name} » placé comme molécule {molecule}"
 duplicated = "Molécule {source} dupliquée en molécule {molecule}"
 removed = "Molécule {molecule} supprimée"
+removed_many = { one = "{n} molécule supprimée", many = "{n} de molécules supprimées", other = "{n} molécules supprimées" }
 detached = "La molécule {source} est maintenant placée à la main (molécule {molecule}). Déplacez-la avec Alt/Maj+glisser ou avec les champs"
 restored = "Molécules retirées des étapes remises en place"
 

@@ -6065,4 +6065,38 @@ mod tests {
         assert!(!In.changes(4.0) && !Out.changes(0.5) && !Reset.changes(1.0));
         assert!(In.changes(1.0) && Out.changes(1.0) && Reset.changes(1.1));
     }
+
+    /// In the assembly view, Escape clears the selection and Delete (or Backspace) removes the
+    /// selected molecules, from the keyboard as the window gets it.
+    #[test]
+    fn escape_and_delete_act_on_the_assembly_s_selection() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&ctx, Command::CreateAssembly);
+        app.docs[0]
+            .assembly
+            .edit(|d| d.steps.push(crate::assembly::Step::new_ring()));
+        let mut w = Window::new(app);
+        let assembly = |w: &mut Window| w.app.docs[0].assembly.built().unwrap().molecule_count();
+        let count = assembly(&mut w);
+        assert!(count > 2);
+
+        w.app.docs[0].assembly.select(Some(0));
+        w.key(egui::Key::Escape, egui::Modifiers::NONE);
+        assert!(w.app.docs[0].assembly.selection().is_empty());
+
+        for (key, left) in [
+            (egui::Key::Delete, count - 1),
+            (egui::Key::Backspace, count - 3),
+        ] {
+            w.app.docs[0].assembly.select(Some(0));
+            if key == egui::Key::Backspace {
+                w.app.docs[0].assembly.add_to_selection([1]);
+            }
+            w.key(key, egui::Modifiers::NONE);
+            assert_eq!(assembly(&mut w), left, "{key:?}");
+        }
+    }
 }

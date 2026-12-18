@@ -1166,6 +1166,7 @@ rotation_tip = "重心まわりの回転。x → y → z 軸の順に回しま�
 added = "「{name}」を分子 {molecule} として置きました"
 duplicated = "分子 {source} を複製し、分子 {molecule} として置きました"
 removed = "分子 {molecule} を削除しました"
+removed_many = "分子 {n} 個を削除しました"
 detached = "分子 {source} を手動配置にしました（分子 {molecule}）。Alt／Shift+ドラッグや数値で動かせます"
 restored = "手順から外した分子を戻しました"
 

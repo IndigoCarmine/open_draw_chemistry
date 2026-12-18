@@ -1173,6 +1173,7 @@ rotation_tip = "Drehung um den Schwerpunkt, um die x-, dann y-, dann z-Achse (ex
 added = "„{name}“ als Molekül {molecule} platziert"
 duplicated = "Molekül {source} als Molekül {molecule} dupliziert"
 removed = "Molekül {molecule} gelöscht"
+removed_many = { one = "{n} Molekül gelöscht", other = "{n} Moleküle gelöscht" }
 detached = "Molekül {source} ist jetzt manuell platziert (Molekül {molecule}). Mit Alt/Shift+Ziehen oder den Feldern bewegen"
 restored = "Aus den Schritten herausgenommene Moleküle zurückgesetzt"
 

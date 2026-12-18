@@ -1529,6 +1529,8 @@ added = "Placed \"{name}\" as molecule {molecule}"
 # {source}: the copied molecule's number, {molecule}: the copy's number.
 duplicated = "Duplicated molecule {source} as molecule {molecule}"
 removed = "Deleted molecule {molecule}"
+# Status after Delete removed several selected molecules at once.
+removed_many = { one = "Deleted {n} molecule", other = "Deleted {n} molecules" }
 # {source}: the molecule's number before, {molecule}: its number as a hand-placed molecule.
 detached = "Molecule {source} is now placed by hand (molecule {molecule}). Move it with Alt/Shift+drag or the fields"
 restored = "Returned the molecules taken out of the steps"

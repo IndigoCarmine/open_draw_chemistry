@@ -1176,6 +1176,7 @@ rotation_tip = "Rotazione attorno al baricentro, attorno all’asse x, poi y, po
 added = "“{name}” posizionato come molecola {molecule}"
 duplicated = "Molecola {source} duplicata come molecola {molecule}"
 removed = "Molecola {molecule} eliminata"
+removed_many = { one = "{n} molecola eliminata", other = "{n} molecole eliminate" }
 detached = "La molecola {source} ora è posizionata a mano (molecola {molecule}). Spostala con Alt/Maiusc+trascina o con i campi"
 restored = "Le molecole tolte dai passaggi sono state riportate"
 

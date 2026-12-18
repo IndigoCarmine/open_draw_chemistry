@@ -1195,6 +1195,7 @@ rotation_tip = "繞質心旋轉，依序繞 x、y、z 軸（外旋 XYZ 歐拉角
 added = "已將「{name}」放置為分子 {molecule}"
 duplicated = "已將分子 {source} 複製為分子 {molecule}"
 removed = "已刪除分子 {molecule}"
+removed_many = "已刪除 {n} 個分子"
 detached = "分子 {source} 已改為手動放置（分子 {molecule}）。可用 Alt/Shift+拖曳或輸入欄位移動"
 restored = "已放回從步驟中移出的分子"
 

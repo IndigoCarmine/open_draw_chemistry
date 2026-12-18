@@ -415,11 +415,11 @@ fn measure_bar(ui: &mut egui::Ui, view: &mut AssemblyView, images_hidden: bool, 
     }
 }
 
-/// Undo, redo, M (measure) and Escape (stop orienting or measuring, clear the selection) from
-/// the keyboard.
+/// Undo, redo, M (measure), Escape (stop orienting or measuring, clear the selection) and
+/// Delete or Backspace (remove the selected molecules) from the keyboard.
 fn shortcuts(ui: &egui::Ui, state: &mut AssemblyState, view: &mut AssemblyView) {
     use egui::{Key, KeyboardShortcut, Modifiers};
-    let (redo, undo, escape_pressed, measure) = ui.input_mut(|i| {
+    let (redo, undo, escape_pressed, measure, delete) = ui.input_mut(|i| {
         let redo = i.consume_shortcut(&KeyboardShortcut::new(
             Modifiers::COMMAND | Modifiers::SHIFT,
             Key::Z,
@@ -427,7 +427,9 @@ fn shortcuts(ui: &egui::Ui, state: &mut AssemblyState, view: &mut AssemblyView) 
         let undo = i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Z));
         let escape = i.consume_key(Modifiers::NONE, Key::Escape);
         let measure = i.consume_key(Modifiers::NONE, Key::M);
-        (redo, undo, escape, measure)
+        let delete = i.consume_key(Modifiers::NONE, Key::Delete)
+            || i.consume_key(Modifiers::NONE, Key::Backspace);
+        (redo, undo, escape, measure, delete)
     });
     if undo {
         history(state, view, false);
@@ -440,6 +442,42 @@ fn shortcuts(ui: &egui::Ui, state: &mut AssemblyState, view: &mut AssemblyView) 
     }
     if escape_pressed {
         escape(state, view);
+    }
+    if delete {
+        remove_selected(state, view);
+    }
+}
+
+/// Delete: remove the selected molecules as one undo step, each as the 配置 section's 削除
+/// button removes it — a hand-placed molecule is deleted, one the steps made is taken out of
+/// the steps (手順に戻す brings those back). Not while measuring or orienting a monomer, which
+/// show no selection.
+fn remove_selected(state: &mut AssemblyState, view: &mut AssemblyView) {
+    if view.orient.is_some() || view.measure.is_some() {
+        return;
+    }
+    let count = state.built().map_or(0, |b| b.molecule_count());
+    let mut molecules: Vec<usize> = state
+        .selection()
+        .iter()
+        .copied()
+        .filter(|&m| m < count)
+        .collect();
+    // From the last: removing a molecule renumbers only those after it.
+    molecules.sort_unstable_by(|a, b| b.cmp(a));
+    let removed = match molecules.as_slice() {
+        [] => return,
+        &[m] => state
+            .edit(|d| d.remove_molecule(m))
+            .then(|| t!("assembly.place.report.removed", molecule = m + 1)),
+        many => {
+            let n = state.edit(|d| many.iter().filter(|&&m| d.remove_molecule(m)).count());
+            (n > 0).then(|| tn!("assembly.place.report.removed_many", n))
+        }
+    };
+    if let Some(text) = removed {
+        state.select(None);
+        view.report = Some((text, false));
     }
 }
 
@@ -2642,6 +2680,61 @@ mod tests {
         let picked = measured_atoms(&doc.assembly, &mut view, &built);
         let places: Vec<_> = picked.iter().map(|&a| built.atoms[a].pos).collect();
         assert_eq!(places, vec![[0.0; 3], [20.0, 0.0, 0.0]]);
+    }
+
+    /// Delete removes the selected molecules as one undo step, each as the 削除 button does: a
+    /// hand-placed one is deleted, a step's is taken out of the steps (and can be put back).
+    /// Nothing while measuring; nothing without a selection.
+    #[test]
+    fn delete_removes_the_selected_molecules_as_one_step() {
+        let mut state = ring_of_water();
+        let mut view = AssemblyView::default();
+        state.edit(|d| {
+            for x in [20.0, 30.0] {
+                d.manual.push(Instance {
+                    component: 0,
+                    transform: crate::assembly::math::Rigid::translation([x, 0.0, 0.0]),
+                });
+            }
+        });
+        let count = state.built().unwrap().molecule_count();
+        let steps = state.design.step_molecule_count();
+        assert_eq!(count, steps + 2);
+
+        remove_selected(&mut state, &mut view);
+        assert_eq!(
+            state.built().unwrap().molecule_count(),
+            count,
+            "nothing selected"
+        );
+
+        // A step's molecule and the first hand-placed one.
+        state.select(Some(1));
+        state.add_to_selection([steps]);
+        view.set_measuring(true);
+        remove_selected(&mut state, &mut view);
+        assert_eq!(
+            state.built().unwrap().molecule_count(),
+            count,
+            "not while measuring"
+        );
+        view.set_measuring(false);
+        remove_selected(&mut state, &mut view);
+        assert_eq!(state.built().unwrap().molecule_count(), count - 2);
+        assert_eq!(state.design.manual.len(), 1);
+        assert_eq!(state.design.excluded, [1]);
+        assert!(state.selection().is_empty());
+        assert!(view.report.as_ref().is_some_and(|(_, problem)| !problem));
+
+        assert!(state.undo());
+        assert_eq!(state.built().unwrap().molecule_count(), count, "one step");
+
+        // One alone says which.
+        state.select(Some(steps + 1));
+        remove_selected(&mut state, &mut view);
+        assert_eq!(state.design.manual.len(), 1);
+        let said = t!("assembly.place.report.removed", molecule = steps + 2);
+        assert_eq!(view.report, Some((said, false)));
     }
 
     #[test]

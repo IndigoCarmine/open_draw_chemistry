@@ -1175,6 +1175,7 @@ rotation_tip = "Rotación alrededor del centroide, sobre el eje x, luego y, lueg
 added = "“{name}” colocado como molécula {molecule}"
 duplicated = "Molécula {source} duplicada como molécula {molecule}"
 removed = "Molécula {molecule} eliminada"
+removed_many = { one = "{n} molécula eliminada", other = "{n} moléculas eliminadas" }
 detached = "La molécula {source} ahora está colocada a mano (molécula {molecule}). Muévela con Alt/Mayús+arrastrar o con los campos"
 restored = "Se devolvieron las moléculas retiradas de los pasos"
 

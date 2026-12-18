@@ -1195,6 +1195,7 @@ rotation_tip = "무게중심을 중심으로 x, y, z 축 순서로 회전(외재
 added = "‘{name}’을(를) 분자 {molecule}(으)로 배치했습니다"
 duplicated = "분자 {source}을(를) 복제해 분자 {molecule}(으)로 배치했습니다"
 removed = "분자 {molecule}을(를) 삭제했습니다"
+removed_many = "분자 {n}개를 삭제했습니다"
 detached = "분자 {source}을(를) 수동 배치로 바꿨습니다(분자 {molecule}). Alt/Shift+드래그나 입력란으로 움직일 수 있습니다"
 restored = "단계에서 뺀 분자를 되돌렸습니다"
 
