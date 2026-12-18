@@ -975,6 +975,15 @@ undo_optimize = "Ottimizzazione della struttura"
 undo_generate = "Rigenera da 2D"
 regenerate_failed = "{error} (il modello 3D resta com'era)"
 fell_back = "{requested} non ha parametri per un atomo di questa struttura (un metallo, ad esempio), quindi è stato usato {used}"
+auto_regenerating = "Il disegno 2D è cambiato: rigenerazione del modello 3D…"
+carry_segments = { one = "{n} segmento", other = "{n} segmenti" }
+carry_anchor = "l’atomo fisso"
+carry_restraints = { one = "{n} vincolo", other = "{n} vincoli" }
+carry_interactions = { one = "{n} interazione diedrale", other = "{n} interazioni diedrali" }
+carry_list_separator = ", "
+carried = "Mantenuto dal modello precedente: {kept}"
+dropped = "Rimosso perché i suoi atomi non sono più nel modello: {dropped}"
+carried_and_dropped = "Mantenuto dal modello precedente: {kept}. Rimosso perché i suoi atomi non sono più nel modello: {dropped}"
 
 [three_d.molfile]
 note_polymer_unit = "Generazione 3D di una unità ripetitiva (n = 1, con i gruppi terminali)"

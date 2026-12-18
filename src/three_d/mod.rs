@@ -14,6 +14,7 @@ use std::fmt;
 
 use chembuider_rs::{Config, Molecule};
 
+mod carry;
 pub mod edit;
 mod engine;
 pub mod geom;

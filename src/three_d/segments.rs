@@ -8,8 +8,8 @@
 //! the view, the pictures, the exports and the saved files.
 //!
 //! [`Segments`] lives in [`super::Edit3d`] beside the restraints: it is part of the undo
-//! history, follows the atoms when some are deleted, and is let go when the model is generated
-//! again from the drawing. A package saves it in `model3d/meta.json`; PDB and MOL2 exports
+//! history, follows the atoms when some are deleted, and follows the drawing's atoms when the
+//! model is generated again from the drawing (see [`super::carry`]). A package saves it in `model3d/meta.json`; PDB and MOL2 exports
 //! write it as residues (see [`super::export_with`]), and reading such a file with two
 //! residues or more makes them segments again.
 
