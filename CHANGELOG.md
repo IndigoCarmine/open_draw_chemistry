@@ -23,6 +23,12 @@ everything, so it looks the same until one of its settings is changed.
 - Making, splitting, releasing and changing segments are undone like any edit; regenerating the
   model from the drawing clears them.
 
+### Fixed
+
+- A ring double bond whose ends both carry something outside the ring (a substituent, a fused
+  ring) is drawn with its inner line inside the ring, as a Kekulé structure, rather than
+  centred; a bond shared by two rings goes into the one with more double bonds.
+
 ## 0.15.0
 
 The candidate for 1.0.0: what follows is what 1.0.0 is to be, to be tried before it is
