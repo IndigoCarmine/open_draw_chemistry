@@ -2755,4 +2755,62 @@ pub(crate) mod tests {
             assert!(differing(&plain, &spheres) > 50, "{kind:?} picture");
         }
     }
+    /// An assembly's molecules are drawn with their monomer's segments on the GPU, in every
+    /// look, by molecule as by element: a segment drawn its own way changes every copy, one
+    /// that follows the view changes nothing.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn every_look_draws_an_assemblys_segments() {
+        use crate::assembly::{AssemblyState, Component, Design, Step};
+        use crate::ui::assembly::{ColorMode, atom_paints};
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        let built = |segments: Segments| {
+            let mut state = AssemblyState::with_design(Design {
+                components: vec![Component {
+                    segments,
+                    ..Component::from_model("ethanol", &model)
+                }],
+                steps: vec![Step::new_ring()],
+                ..Default::default()
+            });
+            state.built().unwrap()
+        };
+        let plain = built(Segments::default());
+        let following = built(heavy_segment(&model, |_| {}));
+        let hidden = built(heavy_segment(&model, |s| s.visible = false));
+        let spheres = built(heavy_segment(&model, |s| s.style = SegmentStyle::Spheres));
+        for look in every_look() {
+            for mode in [ColorMode::Element, ColorMode::Molecule] {
+                let mut view = Viewport3d::new();
+                let mut draw = |source: u64, built: &crate::assembly::Built| {
+                    view.sync_scene(
+                        Some(Scene {
+                            source,
+                            revision: 1,
+                            atoms: &built.atoms,
+                            bonds: &built.bonds,
+                            segments: &built.segments,
+                        }),
+                        mode as u64,
+                        || atom_paints(built, mode),
+                    );
+                    // The same camera for every one: framed on the plain assembly.
+                    shown_as(&render_state, &mut view, look, None, false)
+                };
+                let before = draw(1, &plain);
+                let kind = look.kind;
+                assert_eq!(differing(&before, &draw(2, &following)), 0, "{kind:?}");
+                for (name, source, assembly) in [("hidden", 3, &hidden), ("spheres", 4, &spheres)] {
+                    let changed = differing(&before, &draw(source, assembly));
+                    eprintln!("{kind:?} {mode:?} {name}: {changed} px");
+                    assert!(changed > 50, "{kind:?} {mode:?} {name}: {changed}");
+                }
+                view.free(&render_state);
+            }
+        }
+    }
 }
