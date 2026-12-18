@@ -442,6 +442,7 @@ select_hint = "選取結構後進行分析"
 
 [properties.title]
 analysis = "分析"
+structure_2d = "2D 結構"
 edit_3d = "3D 編輯"
 assembly = "組裝體"
 
@@ -690,10 +691,10 @@ set_symbol = "設定"
 
 [three_d.view]
 working = "處理中…"
-title = "3D 編輯"
 section_display = "顯示"
 section_model = "模型"
 section_edit = "編輯"
+tab_needs_model = "請先產生 3D 模型"
 style_ball_and_stick = "球棍"
 style_spheres = "球"
 style_wireframe = "線框"
@@ -885,7 +886,7 @@ stack_parallel = "平行"
 stack_t_shaped = "T 形"
 
 [three_d.push]
-section = "外力"
+tab = "外力"
 dryer = "吹風"
 dryer_tip = "沿螢幕上的方向吹動所選原子（每個原子加速度相同）：分子其餘部分保持不動，結構隨之偏向該方向"
 spin = "旋轉"
@@ -960,7 +961,6 @@ not_shown = "請先顯示 3D 檢視"
 no_gpu = "沒有可用的 GPU 繪製器"
 
 [assembly.view]
-title = "組裝體"
 no_document = "沒有開啟的文件"
 tab_build = "建構"
 tab_display = "顯示"

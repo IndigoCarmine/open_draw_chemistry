@@ -429,6 +429,7 @@ select_hint = "Выберите структуру для анализа"
 
 [properties.title]
 analysis = "Анализ"
+structure_2d = "2D-структура"
 edit_3d = "3D-редактирование"
 assembly = "Ансамбль"
 
@@ -671,10 +672,10 @@ set_symbol = "Задать"
 
 [three_d.view]
 working = "Выполняется…"
-title = "3D-редактирование"
 section_display = "Отображение"
 section_model = "Модель"
 section_edit = "Правка"
+tab_needs_model = "Сначала создайте 3D-модель"
 style_ball_and_stick = "Шаростержневая"
 style_spheres = "Сферы"
 style_wireframe = "Каркас"
@@ -865,7 +866,7 @@ stack_parallel = "Параллельный"
 stack_t_shaped = "T-образный"
 
 [three_d.push]
-section = "Внешняя сила"
+tab = "Сила"
 dryer = "Фен"
 dryer_tip = "Обдувает выбранные атомы в направлении на экране (у всех одинаковое ускорение): они изгибаются туда, а остальная часть молекулы удерживает её на месте"
 spin = "Вращение"
@@ -940,7 +941,6 @@ not_shown = "Сначала откройте 3D-вид"
 no_gpu = "Нет доступного GPU-рендерера"
 
 [assembly.view]
-title = "Ансамбль"
 no_document = "Нет открытого документа"
 tab_build = "Построение"
 tab_display = "Отображение"

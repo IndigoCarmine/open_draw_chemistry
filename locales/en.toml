@@ -581,8 +581,11 @@ expand = "Open the {title} panel"
 select_hint = "Select a structure to analyse it"
 
 [properties.title]
-# Panel titles; also shown vertically, one letter per line, in the collapsed strip
+# Titles of the right panel in the 2D view (structure_2d), the 3D view and the assembly
+# view; also shown vertically, one letter per line, in the collapsed strip. analysis is
+# also the 2D panel's first tab.
 analysis = "Analysis"
+structure_2d = "2D structure"
 edit_3d = "3D editing"
 assembly = "Assembly"
 
@@ -866,12 +869,12 @@ set_symbol = "Set"
 [three_d.view]
 # Overlay on the 3D viewer while a 3D model is generated or optimized.
 working = "Working…"
-# Heading of the right panel in the 3D view.
-title = "3D editing"
-# Section headings in the 3D view's right panel.
+# Tabs of the 3D view's right panel (keep short).
 section_display = "Display"
 section_model = "Model"
 section_edit = "Edit"
+# Tooltip of the 3D panel's Edit and Push tabs while there is no 3D model.
+tab_needs_model = "Generate a 3D model first"
 # How the 3D model is drawn: small spheres joined by sticks, cheap to render.
 style_ball_and_stick = "Ball-and-stick"
 style_spheres = "Spheres"
@@ -1119,8 +1122,8 @@ stack_parallel = "Parallel"
 stack_t_shaped = "T-shaped"
 
 [three_d.push]
-# Heading of the 3D panel's section that pushes the model out of shape (外力最適化).
-section = "Push (external force)"
+# Tab of the 3D view's right panel that pushes the model out of shape (外力最適化); keep short.
+tab = "Push"
 # The kinds of push: blow the atoms along a direction, spin the structure, drop it onto a floor.
 dryer = "Dryer"
 dryer_tip = "Blow the selected atoms along a direction on the screen (every atom accelerated alike): they bend that way while the rest of the molecule holds it in place"
@@ -1219,8 +1222,6 @@ not_shown = "Show the 3D view first"
 no_gpu = "No GPU renderer is available"
 
 [assembly.view]
-# Panel heading of the assembly view (a molecular assembly built from monomers)
-title = "Assembly"
 no_document = "No document is open"
 # Panel tab: building the assembly (monomers, steps, placement)
 tab_build = "Build"

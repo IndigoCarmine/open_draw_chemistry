@@ -21,6 +21,7 @@ use serde::{Deserialize, Serialize};
 use style::Look;
 
 use super::Command;
+use super::panel;
 use super::viewport3d::{
     CellImages, Frame3d, Hit, OutlineMode, Outlines, Paint, Scene, Style3d, ViewLook, Viewport3d,
     exclusive_groups,
@@ -119,7 +120,7 @@ struct Measuring {
 }
 
 /// The right panel's tabs.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Default, Serialize, Deserialize)]
 pub enum PanelTab {
     /// 表示: how the assembly is shown, what it holds, exporting.
     Display,
@@ -886,8 +887,9 @@ enum Change {
     ToggleStep(usize),
 }
 
-/// The right panel in the assembly view: the heading and the tabs, the tab's contents
-/// (scrolling), and a footer with the counts and undo / redo.
+/// The right panel's contents in the assembly view, under its title: while measuring, what is
+/// measured (above the tabs, so it stays in sight), the tabs, the tab's contents (scrolling),
+/// and a footer with the counts and undo / redo.
 pub fn panel(
     ui: &mut egui::Ui,
     doc: Option<&mut Document>,
@@ -896,63 +898,47 @@ pub fn panel(
 ) {
     let ink = Ink::of(ui);
     let look = Look::of(ui);
-    ui.spacing_mut().item_spacing.y = 5.0;
-    ui.label(
-        RichText::new(t!("assembly.view.title"))
-            .size(15.0)
-            .strong()
-            .color(look.ink),
-    );
-    ui.add_space(4.0);
     let Some(doc) = doc else {
         ui.label(ink.muted(t!("assembly.view.no_document")));
         return;
     };
-    let tabs = [
-        (PanelTab::Build, t!("assembly.view.tab_build")),
-        (PanelTab::Display, t!("assembly.view.tab_display")),
-    ];
-    if let Some(tab) = style::tabs(ui, &look, view.tab, &tabs) {
-        view.tab = tab;
-    }
     if view.is_measuring() {
         measure_section(ui, &mut doc.assembly, view, &look, &ink);
+    }
+    let tabs = [
+        panel::Tab::new(PanelTab::Build, t!("assembly.view.tab_build")),
+        panel::Tab::new(PanelTab::Display, t!("assembly.view.tab_display")),
+    ];
+    if let Some(tab) = panel::tabs(ui, view.tab, &tabs) {
+        view.tab = tab;
     }
     let model_name = model_name(doc);
     let has_model = doc.three_d.model().is_some();
     let softcore = SoftCoreStatus::of(doc);
     let mut changes = Vec::new();
 
-    egui::Panel::bottom("assembly_footer")
-        .frame(egui::Frame::NONE.inner_margin(egui::Margin {
-            top: 6,
-            ..egui::Margin::ZERO
-        }))
-        .resizable(false)
-        .show(ui, |ui| footer(ui, &mut doc.assembly, view, &look, &ink));
-    egui::ScrollArea::vertical()
-        .auto_shrink([false, false])
-        .show(ui, |ui| {
-            let state = &mut doc.assembly;
-            match view.tab {
-                PanelTab::Build => {
-                    build_tab(
-                        ui,
-                        state,
-                        view,
-                        (&look, &ink),
-                        has_model,
-                        &softcore,
-                        out,
-                        &mut changes,
-                    );
-                }
-                PanelTab::Display => {
-                    display_tab(ui, state, view, (&look, &ink), out);
-                }
+    panel::footer(ui, |ui| footer(ui, &mut doc.assembly, view, &look, &ink));
+    let tab = view.tab;
+    panel::scroll(ui, tab, |ui| {
+        let state = &mut doc.assembly;
+        match tab {
+            PanelTab::Build => {
+                build_tab(
+                    ui,
+                    state,
+                    view,
+                    (&look, &ink),
+                    has_model,
+                    &softcore,
+                    out,
+                    &mut changes,
+                );
             }
-            ui.add_space(8.0);
-        });
+            PanelTab::Display => {
+                display_tab(ui, state, view, (&look, &ink), out);
+            }
+        }
+    });
 
     for change in changes {
         apply(change, doc, &model_name, view);
@@ -968,7 +954,7 @@ fn measure_section(
     look: &Look,
     ink: &Ink,
 ) {
-    style::caption(ui, look, t!("assembly.measure.title"));
+    panel::caption(ui, t!("assembly.measure.title"));
     let Ok(built) = state.built() else { return };
     let picked = measured(&mut view.measure, state, &built);
     if picked.is_empty() {
@@ -1022,7 +1008,7 @@ fn build_tab(
     out: &mut Vec<Command>,
     changes: &mut Vec<Change>,
 ) {
-    style::caption(ui, look, t!("assembly.view.section_monomers"));
+    panel::caption(ui, t!("assembly.view.section_monomers"));
     components_section(ui, state, view, look, has_model, out, changes);
     if !state.is_empty() {
         ui.add_space(8.0);
@@ -1039,7 +1025,7 @@ fn build_tab(
         }
         softcore_row(ui, state, softcore, ink, out);
     }
-    style::caption(ui, look, t!("assembly.view.section_placement"));
+    panel::caption(ui, t!("assembly.view.section_placement"));
     style::card(ui, look, false, 0.0, |ui| {
         place::section(ui, state, view, ink)
     });
@@ -1113,7 +1099,7 @@ fn display_tab(
     out: &mut Vec<Command>,
 ) {
     let has_crystal = state.built().is_ok_and(|b| b.crystal.is_some());
-    style::caption(ui, look, t!("assembly.view.section_appearance"));
+    panel::caption(ui, t!("assembly.view.section_appearance"));
     style::card(ui, look, false, 0.0, |ui| {
         ui.horizontal_wrapped(|ui| {
             ui.label(ink.muted(t!("assembly.view.style")));
@@ -1159,19 +1145,19 @@ fn display_tab(
         }
     });
 
-    style::caption(ui, look, t!("assembly.view.section_interactions"));
+    panel::caption(ui, t!("assembly.view.section_interactions"));
     style::card(ui, look, false, 0.0, |ui| {
         contacts::toggles(ui, &mut view.interactions);
     });
 
-    style::caption(ui, look, t!("assembly.view.section_info"));
+    panel::caption(ui, t!("assembly.view.section_info"));
     style::card(ui, look, false, 0.0, |ui| {
         info_section(ui, state, ink);
         place::clash_info(ui, state, view, ink);
         contacts::info(ui, state, view, ink);
     });
 
-    style::caption(ui, look, t!("assembly.view.section_export"));
+    panel::caption(ui, t!("assembly.view.section_export"));
     style::card(ui, look, false, 0.0, |ui| {
         let can_export = state.built().is_ok_and(|b| !b.is_empty());
         ui.horizontal_wrapped(|ui| {

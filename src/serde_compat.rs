@@ -7,7 +7,7 @@
 //!
 //! - a unit enum whose default can stand in for any value reads a variant it does not know as
 //!   that default ([`lenient_unit_enum!`]): the force field, the solvent, a search's method,
-//!   the push's kind, the right panel's tab;
+//!   the push's kind, the right panel's tabs (with the drawing and with the 3D model);
 //! - a list a later version may add kinds of element to keeps the elements this version can
 //!   read and leaves out the others ([`known_elements`]): the 3D model's restraints and
 //!   dihedral interactions, a conformer search's restraints.

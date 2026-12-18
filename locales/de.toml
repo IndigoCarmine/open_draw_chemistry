@@ -429,6 +429,7 @@ select_hint = "Struktur auswählen, um sie zu analysieren"
 
 [properties.title]
 analysis = "Analyse"
+structure_2d = "2D-Struktur"
 edit_3d = "3D-Bearbeitung"
 assembly = "Aggregat"
 
@@ -671,10 +672,10 @@ set_symbol = "Setzen"
 
 [three_d.view]
 working = "Wird berechnet…"
-title = "3D-Bearbeitung"
 section_display = "Darstellung"
 section_model = "Modell"
 section_edit = "Bearbeiten"
+tab_needs_model = "Erzeugen Sie zuerst ein 3D-Modell"
 style_ball_and_stick = "Kugel-Stab"
 style_spheres = "Kugeln"
 style_wireframe = "Drahtgitter"
@@ -866,7 +867,7 @@ stack_parallel = "Parallel"
 stack_t_shaped = "T-förmig"
 
 [three_d.push]
-section = "Äußere Kraft"
+tab = "Kraft"
 dryer = "Föhn"
 dryer_tip = "Bläst die ausgewählten Atome in eine Richtung auf dem Bildschirm (alle gleich beschleunigt): Sie biegen sich dorthin, während der Rest des Moleküls es festhält"
 spin = "Drehen"
@@ -941,7 +942,6 @@ not_shown = "Zuerst die 3D-Ansicht anzeigen"
 no_gpu = "Kein GPU-Renderer verfügbar"
 
 [assembly.view]
-title = "Aggregat"
 no_document = "Kein Dokument geöffnet"
 tab_build = "Aufbau"
 tab_display = "Anzeige"

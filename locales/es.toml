@@ -432,6 +432,7 @@ select_hint = "Selecciona una estructura para analizarla"
 
 [properties.title]
 analysis = "Análisis"
+structure_2d = "Estructura 2D"
 edit_3d = "Edición 3D"
 assembly = "Ensamblaje"
 
@@ -674,10 +675,10 @@ set_symbol = "Aplicar"
 
 [three_d.view]
 working = "Procesando…"
-title = "Edición 3D"
 section_display = "Visualización"
 section_model = "Modelo"
 section_edit = "Edición"
+tab_needs_model = "Genera primero un modelo 3D"
 style_ball_and_stick = "Bolas y varillas"
 style_spheres = "Esferas"
 style_wireframe = "Alambre"
@@ -868,7 +869,7 @@ stack_parallel = "Paralelo"
 stack_t_shaped = "En T"
 
 [three_d.push]
-section = "Fuerza externa"
+tab = "Fuerza"
 dryer = "Secador"
 dryer_tip = "Sopla los átomos seleccionados en una dirección de la pantalla (todos con la misma aceleración): se doblan hacia allí mientras el resto de la molécula la sujeta"
 spin = "Giro"
@@ -943,7 +944,6 @@ not_shown = "Primero muestra la vista 3D"
 no_gpu = "No hay un renderizador GPU disponible"
 
 [assembly.view]
-title = "Ensamblaje"
 no_document = "No hay ningún documento abierto"
 tab_build = "Construir"
 tab_display = "Visualización"

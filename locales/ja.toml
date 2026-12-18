@@ -411,6 +411,7 @@ select_hint = "構造を選択すると解析します"
 
 [properties.title]
 analysis = "解析"
+structure_2d = "2D 構造"
 edit_3d = "3D 編集"
 assembly = "集合体"
 
@@ -676,10 +677,10 @@ set_symbol = "設定"
 
 [three_d.view]
 working = "処理中…"
-title = "3D 編集"
 section_display = "表示"
 section_model = "モデル"
 section_edit = "編集"
+tab_needs_model = "先に 3D モデルを生成してください"
 style_ball_and_stick = "ボール＆スティック"
 style_spheres = "球（空間充填）"
 style_wireframe = "Wireframe"
@@ -859,7 +860,7 @@ stack_parallel = "平行"
 stack_t_shaped = "T 字"
 
 [three_d.push]
-section = "外力"
+tab = "外力"
 dryer = "ドライヤー"
 dryer_tip = "選択した原子を画面上の向きへ吹き流す（どの原子も同じ加速度）。残りの部分が分子をその場に留めるので、構造がその向きへ偏る"
 spin = "スピン"
@@ -934,7 +935,6 @@ not_shown = "先に 3D ビューを表示してください"
 no_gpu = "GPU レンダラーが使えません"
 
 [assembly.view]
-title = "集合体"
 no_document = "文書が開かれていません"
 tab_build = "構築"
 tab_display = "表示"

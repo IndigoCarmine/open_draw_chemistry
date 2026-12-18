@@ -1,5 +1,6 @@
-//! The look of the 集合体 panel: its colours on the light and the dark theme, cards, captions,
-//! tabs and the small icon buttons on the cards.
+//! The look of the 集合体 panel: its colours on the light and the dark theme, cards and the
+//! small icon buttons on the cards. Its title, tabs and captions are every panel's
+//! ([`crate::ui::panel`]).
 
 use egui::{
     Color32, CornerRadius, Margin, Pos2, Rect, Response, RichText, Sense, Stroke, Ui, vec2,
@@ -91,13 +92,6 @@ fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
     Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
 }
 
-/// A small grey caption over a group ("単量体").
-pub(super) fn caption(ui: &mut Ui, look: &Look, text: &str) {
-    ui.add_space(8.0);
-    ui.label(RichText::new(text).size(11.0).color(look.muted));
-    ui.add_space(1.0);
-}
-
 /// A white card with a subtle border (the accent when `selected`), as wide as the panel.
 pub(super) fn card<R>(
     ui: &mut Ui,
@@ -150,52 +144,6 @@ pub(super) fn dashed_box(ui: &Ui, rect: Rect, color: Color32) {
         4.0,
         3.0,
     ));
-}
-
-/// Two tabs side by side, the selected one underlined in the accent. Returns the one clicked.
-pub(super) fn tabs<T: Copy + PartialEq>(
-    ui: &mut Ui,
-    look: &Look,
-    current: T,
-    all: &[(T, &str)],
-) -> Option<T> {
-    let mut clicked = None;
-    let row = ui.horizontal(|ui| {
-        ui.spacing_mut().item_spacing.x = 18.0;
-        for &(tab, name) in all {
-            let selected = tab == current;
-            let color = if selected { look.ink } else { look.muted };
-            let mut text = RichText::new(name).size(13.0).color(color);
-            if selected {
-                text = text.strong();
-            }
-            let response = ui
-                .add(
-                    egui::Label::new(text)
-                        .sense(Sense::click())
-                        .selectable(false),
-                )
-                .on_hover_cursor(egui::CursorIcon::PointingHand);
-            if selected {
-                let r = response.rect;
-                ui.painter().line_segment(
-                    [
-                        egui::pos2(r.left(), r.bottom() + 4.0),
-                        egui::pos2(r.right(), r.bottom() + 4.0),
-                    ],
-                    Stroke::new(2.0, look.accent),
-                );
-            } else if response.clicked() {
-                clicked = Some(tab);
-            }
-        }
-    });
-    // A hairline under the whole row.
-    let y = row.response.rect.bottom() + 5.0;
-    let x = ui.max_rect().x_range();
-    ui.painter().hline(x, y, Stroke::new(1.0, look.border));
-    ui.add_space(8.0);
-    clicked
 }
 
 /// A small flat button showing `icon`: muted, darker on hover (red for `danger`), the accent

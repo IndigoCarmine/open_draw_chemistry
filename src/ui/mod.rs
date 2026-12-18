@@ -28,6 +28,7 @@ pub mod live;
 pub mod look_picker;
 pub mod menu;
 pub mod palette;
+pub mod panel;
 pub mod periodic_table;
 pub mod properties;
 pub mod scan;
@@ -41,8 +42,8 @@ pub mod view3d;
 pub mod viewport3d;
 
 /// What the window's central area shows: the 2D drawing, the 3D model or the molecular
-/// assembly, one at a time. The right panel follows it (解析 for the drawing, 3D 編集 for the
-/// model, 集合体 for the assembly).
+/// assembly, one at a time. The right panel follows it (2D 構造 for the drawing, 3D 編集 for the
+/// model, 集合体 for the assembly; see [`panel`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(from = "SavedViewMode")]
 pub enum ViewMode {

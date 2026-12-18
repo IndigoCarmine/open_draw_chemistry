@@ -2093,6 +2093,42 @@ fn report_failed_install(error: &update::Error) {
     }
 }
 
+impl OpenDrawApp {
+    /// The expanded right panel of the active document in the current view: its title, then
+    /// what the view keeps in sight, its tabs, the tab's contents (scrolling) and a footer if
+    /// it has one, laid out alike in every view (see [`ui::panel`]). Returns `true` when its
+    /// collapse button was clicked.
+    fn right_panel(&mut self, ui: &mut egui::Ui, commands: &mut Vec<Command>) -> bool {
+        let view = self.view;
+        let Some(doc) = self.docs.get_mut(self.active) else {
+            return false;
+        };
+        ui::panel::expanded(ui, ui::panel::title(view), |ui| match view {
+            ViewMode::Assembly => {
+                ui::assembly::panel(ui, Some(doc), &mut self.assembly_view, commands);
+            }
+            ViewMode::ThreeD => ui::view3d::edit_panel(ui, Some(doc), &mut self.view3d, commands),
+            ViewMode::TwoD => {
+                ui::properties::tabs(ui, &mut self.properties_tab);
+                let tab = self.properties_tab;
+                ui::panel::scroll(ui, tab, |ui| match tab {
+                    // Of the selection only: nothing is analysed without one.
+                    ui::properties::Tab::Analysis => ui::properties::analysis(
+                        ui,
+                        &mut self.analysis,
+                        &doc.editor.molecule,
+                        &doc.editor.selected_atoms,
+                        &self.config,
+                    ),
+                    ui::properties::Tab::Design => {
+                        ui::design_panel::panel(ui, &doc.editor, &mut self.appearance, commands);
+                    }
+                });
+            }
+        })
+    }
+}
+
 impl eframe::App for OpenDrawApp {
     /// Called by eframe on a timer and at shutdown (needs the `persistence` feature).
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
@@ -2239,12 +2275,11 @@ impl eframe::App for OpenDrawApp {
                         )
                     });
             }
-            // The right panel follows the view: 解析 of the drawing, 3D 編集 of the model, or
-            // the 集合体 panel.
-            let title = match (view, self.properties_tab) {
-                (ViewMode::TwoD, ui::properties::Tab::Design) => t!("design_panel.title"),
-                _ => ui::properties::title(view),
-            };
+        }
+        if self.docs.get(self.active).is_some() {
+            // The right panel follows the view: the drawing's, 3D 編集 of the model, or the
+            // 集合体 panel, each laid out alike (see `ui::panel`).
+            let title = ui::panel::title(view);
             if self.show_properties {
                 egui::Panel::right("properties")
                     .frame(bar(visuals.panel_fill, 14, 12))
@@ -2252,47 +2287,7 @@ impl eframe::App for OpenDrawApp {
                     .default_size(280.0)
                     .size_range(220.0..=420.0)
                     .show(ui, |ui| {
-                        // The 集合体 panel scrolls between its own tabs and footer.
-                        let collapse = if view.is_assembly() {
-                            ui::properties::properties_unscrolled(ui, |ui| {
-                                ui::assembly::panel(
-                                    ui,
-                                    Some(doc),
-                                    &mut self.assembly_view,
-                                    &mut commands,
-                                );
-                            })
-                        } else {
-                            ui::properties::properties(ui, |ui| {
-                                if view.is_3d() {
-                                    ui::view3d::edit_panel(
-                                        ui,
-                                        Some(doc),
-                                        &mut self.view3d,
-                                        &mut commands,
-                                    );
-                                } else {
-                                    ui::properties::tabs(ui, &mut self.properties_tab);
-                                    match self.properties_tab {
-                                        // Of the selection only: nothing is analysed without one.
-                                        ui::properties::Tab::Analysis => ui::properties::analysis(
-                                            ui,
-                                            &mut self.analysis,
-                                            &doc.editor.molecule,
-                                            &doc.editor.selected_atoms,
-                                            &self.config,
-                                        ),
-                                        ui::properties::Tab::Design => ui::design_panel::panel(
-                                            ui,
-                                            &doc.editor,
-                                            &mut self.appearance,
-                                            &mut commands,
-                                        ),
-                                    }
-                                }
-                            })
-                        };
-                        if collapse {
+                        if self.right_panel(ui, &mut commands) {
                             commands.push(Command::ToggleProperties);
                         }
                     });
@@ -2301,9 +2296,9 @@ impl eframe::App for OpenDrawApp {
                 egui::Panel::right("properties_collapsed")
                     .frame(bar(visuals.panel_fill, 4, 10))
                     .resizable(false)
-                    .exact_size(ui::properties::COLLAPSED_WIDTH)
+                    .exact_size(ui::panel::COLLAPSED_WIDTH)
                     .show(ui, |ui| {
-                        if ui::properties::collapsed(ui, title) {
+                        if ui::panel::collapsed(ui, title) {
                             commands.push(Command::ToggleProperties);
                         }
                     });
@@ -2484,6 +2479,166 @@ mod tests {
         let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
         assert_eq!(back.properties_tab, ui::properties::Tab::Design);
         assert_eq!(back.view3d.push.kind, PushKind::Spin);
+    }
+
+    /// The 3D panel's tab is remembered with the settings; one a later version added, or none
+    /// saved (an earlier version's settings), reads as the default, 編集, the rest as saved.
+    #[test]
+    fn the_3d_panels_tab_is_remembered() {
+        use ui::view3d::Tab3d;
+        assert_eq!(Tab3d::default(), Tab3d::Edit);
+        for tab in Tab3d::ALL {
+            let mut storage = SavedState(String::new());
+            let mut app = OpenDrawApp::default();
+            app.view3d.tab = tab;
+            eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+            let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+            assert_eq!(back.view3d.tab, tab);
+        }
+        for saved in ["(tab: Lighting, numbers: true)", "(numbers: true)"] {
+            let storage = SavedState(format!("(show_properties: false, view3d: {saved})"));
+            let app: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY)
+                .unwrap_or_else(|| panic!("{saved}: the saved state did not load"));
+            assert_eq!(app.view3d.tab, Tab3d::default(), "{saved}");
+            assert!(app.view3d.numbers && !app.show_properties, "{saved}");
+        }
+    }
+
+    /// The right panel reads alike in every view: its title, then the tabs, drawn by the same
+    /// strip, then the contents. The title is the collapsed strip's too.
+    #[test]
+    fn every_views_panel_has_its_title_over_the_shared_tabs() {
+        let mut app = app_with_one_untitled();
+        let mut h = ui::appearance::tests::Harness::new();
+        let tab = |label: &str, current: bool, enabled: bool| (label.to_owned(), current, enabled);
+        let expected = [
+            (
+                ViewMode::TwoD,
+                vec![
+                    tab(t!("properties.title.analysis"), true, true),
+                    tab(t!("design_panel.title"), false, true),
+                ],
+            ),
+            (
+                ViewMode::ThreeD,
+                vec![
+                    tab(t!("three_d.view.section_display"), false, true),
+                    // No model yet: its tab, and those that need one greyed out.
+                    tab(t!("three_d.view.section_model"), true, true),
+                    tab(t!("three_d.view.section_edit"), false, false),
+                    tab(t!("three_d.push.tab"), false, false),
+                ],
+            ),
+            (
+                ViewMode::Assembly,
+                vec![
+                    tab(t!("assembly.view.tab_build"), true, true),
+                    tab(t!("assembly.view.tab_display"), false, true),
+                ],
+            ),
+        ];
+        for (view, tabs) in expected {
+            app.view = view;
+            let mut commands = Vec::new();
+            h.frame(Vec::new(), |ui| {
+                assert!(!app.right_panel(ui, &mut commands));
+            });
+            assert_eq!(h.tabs(), tabs, "{view:?}");
+            let title = ui::panel::title(view);
+            assert!(
+                h.text_pos(title).y < h.pos(&tabs[0].0).y,
+                "{view:?}: the title is not above the tabs"
+            );
+            assert!(commands.is_empty(), "{view:?}");
+        }
+    }
+
+    /// The 3D panel's tabs: 編集 and 外力 act on the model, so without one they are greyed out
+    /// (the strip keeps its tabs) and モデル is shown instead of the tab chosen, which comes back
+    /// once there is a model. With one the default is 編集. What the picked atoms measure stays
+    /// in sight above the tabs, whichever is open.
+    #[test]
+    fn the_3d_panels_tabs_need_a_model_to_edit_or_push_it() {
+        use ui::view3d::Tab3d;
+        let mut app = app_with_one_untitled();
+        app.view = ViewMode::ThreeD;
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut commands = Vec::new();
+        let (display, model, edit, push) = (
+            t!("three_d.view.section_display"),
+            t!("three_d.view.section_model"),
+            t!("three_d.view.section_edit"),
+            t!("three_d.push.tab"),
+        );
+        let current = |h: &ui::appearance::tests::Harness| {
+            h.tabs()
+                .into_iter()
+                .find(|(_, current, _)| *current)
+                .map(|(label, _, _)| label)
+        };
+        let enabled = |h: &ui::appearance::tests::Harness| {
+            h.tabs()
+                .into_iter()
+                .filter(|(_, _, enabled)| *enabled)
+                .map(|(label, _, _)| label)
+                .collect::<Vec<_>>()
+        };
+
+        // No model: a click on 編集 does nothing.
+        let mut show = |ui: &mut egui::Ui| {
+            app.right_panel(ui, &mut commands);
+        };
+        h.frame(Vec::new(), &mut show);
+        assert_eq!(current(&h).as_deref(), Some(model));
+        assert_eq!(enabled(&h), [display, model]);
+        h.click(edit, &mut show);
+        h.click(display, &mut show);
+        assert_eq!(current(&h).as_deref(), Some(display));
+        drop(show);
+        assert_eq!(app.view3d.tab, Tab3d::Display);
+
+        // A model: every tab can be opened, and the default is 編集.
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.view3d.tab = Tab3d::default();
+        let mut show = |ui: &mut egui::Ui| {
+            app.right_panel(ui, &mut commands);
+        };
+        h.frame(Vec::new(), &mut show);
+        assert_eq!(enabled(&h), [display, model, edit, push]);
+        assert_eq!(current(&h).as_deref(), Some(edit));
+        h.click(push, &mut show);
+        assert_eq!(current(&h).as_deref(), Some(push));
+        drop(show);
+        assert_eq!(app.view3d.tab, Tab3d::Push);
+
+        // The O–H bond picked: its length shows above the tabs on any tab.
+        app.docs[0].three_d.edit.picked = vec![0, 1];
+        for tab in Tab3d::ALL {
+            app.view3d.tab = tab;
+            h.frame(Vec::new(), |ui| {
+                app.right_panel(ui, &mut commands);
+            });
+            let bond = t!("three_d.view.bond_length");
+            assert!(h.labels().iter().any(|l| l == bond), "{tab:?}");
+            assert!(
+                h.text_pos(bond).y < h.pos(display).y,
+                "{tab:?}: the measurement is not above the tabs"
+            );
+        }
+
+        // The model gone: モデル is shown, and the tab chosen kept for the next one.
+        app.view3d.tab = Tab3d::Push;
+        app.docs[0].three_d = three_d::Job::default();
+        h.frame(Vec::new(), |ui| {
+            app.right_panel(ui, &mut commands);
+        });
+        assert_eq!(current(&h).as_deref(), Some(model));
+        assert_eq!(app.view3d.tab, Tab3d::Push);
+        assert_eq!(Tab3d::Push.shown(false), Tab3d::Model);
+        assert_eq!(Tab3d::Display.shown(false), Tab3d::Display);
+        assert_eq!(Tab3d::Push.shown(true), Tab3d::Push);
+        assert!(commands.is_empty());
     }
 
     /// Every 3D style name saved by an earlier version loads as the style that draws it now:

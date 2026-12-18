@@ -439,6 +439,7 @@ select_hint = "选择结构后进行分析"
 
 [properties.title]
 analysis = "分析"
+structure_2d = "2D 结构"
 edit_3d = "3D 编辑"
 assembly = "组装体"
 
@@ -687,10 +688,10 @@ set_symbol = "设置"
 
 [three_d.view]
 working = "处理中…"
-title = "3D 编辑"
 section_display = "显示"
 section_model = "模型"
 section_edit = "编辑"
+tab_needs_model = "请先生成 3D 模型"
 style_ball_and_stick = "球棍"
 style_spheres = "球"
 style_wireframe = "线框"
@@ -882,7 +883,7 @@ stack_parallel = "平行"
 stack_t_shaped = "T 形"
 
 [three_d.push]
-section = "外力"
+tab = "外力"
 dryer = "吹风"
 dryer_tip = "沿屏幕上的方向吹动所选原子（每个原子加速度相同）：分子其余部分保持不动，结构随之偏向该方向"
 spin = "旋转"
@@ -957,7 +958,6 @@ not_shown = "请先显示 3D 视图"
 no_gpu = "没有可用的 GPU 渲染器"
 
 [assembly.view]
-title = "组装体"
 no_document = "没有打开的文档"
 tab_build = "构建"
 tab_display = "显示"
