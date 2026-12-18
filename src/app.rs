@@ -2961,6 +2961,28 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
+    /// The installer's file association starts the app with `"%1"`, and `main` hands each
+    /// argument on as a `PathBuf`, unchanged: a package at a path with spaces and characters
+    /// outside ASCII opens as given.
+    #[test]
+    fn a_package_opens_from_a_path_with_spaces_and_non_ascii_characters() {
+        let dir = std::env::temp_dir().join(format!("odc app test {} 化学 ü", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("ベンゼン 1.odchem");
+        let mut app = app_with_one_untitled();
+        let mol = &mut app.docs[0].editor.molecule;
+        mol.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        app.docs[0].save_as(&path, Format::Package).unwrap();
+
+        let mut reopened = app_with_one_untitled();
+        reopened.open_path(&path);
+        assert_eq!(reopened.docs.len(), 1, "{}", reopened.status);
+        assert_eq!(reopened.docs[0].title(), "ベンゼン 1.odchem");
+        assert_eq!(reopened.docs[0].editor.molecule.atoms.len(), 1);
+        assert_eq!(reopened.recent, vec![path]);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
     #[test]
     fn opening_an_open_file_switches_to_its_tab() {
         let (dir, path) = one_atom_file("b.cdxml");

@@ -256,7 +256,8 @@ jobs:
           # AppDir/usr/bin already holds the app (staged above).
           APPDIR=AppDir
           mkdir -p "${APPDIR}/usr/share/applications" \
-                   "${APPDIR}/usr/share/icons/hicolor/512x512/apps"
+                   "${APPDIR}/usr/share/icons/hicolor/512x512/apps" \
+                   "${APPDIR}/usr/share/mime/packages"
 
           cp installer/linux/AppRun "${APPDIR}/AppRun"
           chmod +x "${APPDIR}/AppRun"
@@ -265,6 +266,9 @@ jobs:
           # as in their usual share/ locations.
           cp "installer/linux/${APP_NAME}.desktop" "${APPDIR}/"
           cp "installer/linux/${APP_NAME}.desktop" "${APPDIR}/usr/share/applications/"
+          # The .odchem type the .desktop file names. Nothing registers it from an AppImage
+          # (it runs uninstalled), but desktop integration tools pick it up from here.
+          cp "installer/linux/${APP_NAME}.xml" "${APPDIR}/usr/share/mime/packages/"
           cp resources/icon.png "${APPDIR}/${APP_NAME}.png"
           cp resources/icon.png "${APPDIR}/usr/share/icons/hicolor/512x512/apps/${APP_NAME}.png"
 

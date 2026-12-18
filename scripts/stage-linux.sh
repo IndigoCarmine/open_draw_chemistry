@@ -6,8 +6,8 @@
 #   usr/share/doc/open-draw-chemistry/LICENSE, THIRD-PARTY-LICENSES.txt
 #
 # Its libraries (glibc and the like) come from the system. The release workflow adds the
-# .desktop file and the icon to the AppImage itself; the .deb takes them straight from the
-# repository.
+# .desktop file, the .odchem MIME type (installer/linux/open-draw-chemistry.xml) and the icon to
+# the AppImage itself; the .deb takes them straight from the repository.
 #
 #   scripts/stage-linux.sh <root>
 #
