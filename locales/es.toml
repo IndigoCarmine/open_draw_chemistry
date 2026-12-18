@@ -365,6 +365,7 @@ saved_without_running_conformers = ". La búsqueda de confórmeros en curso no e
 saved_without_running_scan = ". El barrido de parámetros en curso no está en el archivo: vuelva a guardar cuando termine"
 unread_conformers = ". Los resultados de la búsqueda de confórmeros del archivo no se pueden leer y se omitieron ({detail})"
 unread_scan = ". El barrido de parámetros del archivo no se puede leer y se omitió ({detail})"
+unread_unknown_parts = { one = ". Se omitió {n} parte del archivo añadida por una versión más reciente de la aplicación (demasiadas o demasiado grandes para conservarlas): al guardar no se conservará", other = ". Se omitieron {n} partes del archivo añadidas por una versión más reciente de la aplicación (demasiadas o demasiado grandes para conservarlas): al guardar no se conservarán" }
 conformers_mismatch = "los confórmeros no coinciden con la estructura buscada"
 scan_mismatch = "los puntos o los parámetros del barrido no coinciden con lo que se barrió"
 
@@ -380,6 +381,8 @@ list_last_separator = " y "
 sentence_separator = ". "
 kept = { one = "{n} objeto oculto se conservará al guardar", other = "{n} objetos ocultos se conservarán al guardar" }
 turned_3d = "las estructuras giradas en 3D se pueden seguir girando con la herramienta Rotación 3D"
+extended_changed = ". El dibujo se modificó fuera de Open DrawChemistry (por ejemplo, en ChemDraw) después de guardarse aquí, así que no se usaron los datos adicionales guardados con él (ID de átomos, fuentes, transparencia)"
+extended_unreadable = ". Los datos adicionales que Open DrawChemistry guardó con el dibujo (ID de átomos, fuentes, transparencia) no se pueden leer, quizá porque los escribió una versión más reciente, así que no se usaron"
 
 [smiles.row]
 computing = "Calculando…"

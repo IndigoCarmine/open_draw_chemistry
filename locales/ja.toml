@@ -344,6 +344,7 @@ saved_without_running_conformers = "。実行中の配座探索は保存され�
 saved_without_running_scan = "。実行中のパラメータスキャンは保存されていません。終わったら、もう一度保存してください"
 unread_conformers = "。ファイル内の配座探索の結果は読み込めないため、除いて開きました（{detail}）"
 unread_scan = "。ファイル内のパラメータスキャンの結果は読み込めないため、除いて開きました（{detail}）"
+unread_unknown_parts = "。新しい版のアプリが追加したデータ {n} 件は、数か大きさが上限を超えるため除いて開きました（保存しても残りません）"
 conformers_mismatch = "配座が、探索した構造と一致しません"
 scan_mismatch = "スキャンの点やパラメータが、スキャンした対象と一致しません"
 
@@ -359,6 +360,8 @@ list_last_separator = "・"
 sentence_separator = "。"
 kept = "表示されないオブジェクト {n} 個は保存時に保持されます"
 turned_3d = "3D 回転された構造は 3D 回転ツールで続けて回せます"
+extended_changed = "。この図は Open DrawChemistry で保存した後に ChemDraw などで変更されているため、一緒に保存した追加データ（原子 ID・フォント・透明度）は使用しませんでした"
+extended_unreadable = "。Open DrawChemistry が図と一緒に保存した追加データ（原子 ID・フォント・透明度）を読み込めないため（新しい版で保存された可能性があります）、使用しませんでした"
 
 [smiles.row]
 computing = "計算中…"

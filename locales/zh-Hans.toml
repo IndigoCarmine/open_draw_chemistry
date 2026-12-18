@@ -371,6 +371,7 @@ saved_without_running_conformers = "。正在进行的构象搜索未保存到�
 saved_without_running_scan = "。正在进行的参数扫描未保存到文件中：完成后请再次保存"
 unread_conformers = "。文件中的构象搜索结果无法读取，已略去（{detail}）"
 unread_scan = "。文件中的参数扫描结果无法读取，已略去（{detail}）"
+unread_unknown_parts = "。文件中由更新版本的应用添加的 {n} 个部分因数量或大小超出上限已略去，保存时不会保留"
 conformers_mismatch = "构象与所搜索的结构不一致"
 scan_mismatch = "扫描的点或参数与扫描对象不一致"
 
@@ -387,6 +388,8 @@ list_last_separator = "和"
 sentence_separator = "。"
 kept = "保存时将保留 {n} 个隐藏对象"
 turned_3d = "3D 旋转过的结构可用 3D 旋转工具继续旋转"
+extended_changed = "。此图在此保存后已在 Open DrawChemistry 之外（例如 ChemDraw）被修改，因此未使用随图保存的附加数据（原子 ID、字体、透明度）"
+extended_unreadable = "。无法读取 Open DrawChemistry 随图保存的附加数据（原子 ID、字体、透明度）（可能由更新版本写入），因此未使用"
 
 [smiles.row]
 computing = "计算中…"

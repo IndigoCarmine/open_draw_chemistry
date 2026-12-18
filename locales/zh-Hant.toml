@@ -374,6 +374,7 @@ saved_without_running_conformers = "。進行中的構形搜尋未儲存到檔�
 saved_without_running_scan = "。進行中的參數掃描未儲存到檔案中：完成後請再次儲存"
 unread_conformers = "。檔案中的構形搜尋結果無法讀取，已略去（{detail}）"
 unread_scan = "。檔案中的參數掃描結果無法讀取，已略去（{detail}）"
+unread_unknown_parts = "。檔案中由較新版本的應用程式新增的 {n} 個部分因數量或大小超出上限已略去，儲存時不會保留"
 conformers_mismatch = "構形與所搜尋的結構不一致"
 scan_mismatch = "掃描的點或參數與掃描對象不一致"
 
@@ -390,6 +391,8 @@ list_last_separator = "和"
 sentence_separator = "。"
 kept = "儲存時將保留 {n} 個隱藏物件"
 turned_3d = "3D 旋轉過的結構可用 3D 旋轉工具繼續旋轉"
+extended_changed = "。此圖在此儲存後已在 Open DrawChemistry 之外（例如 ChemDraw）被修改，因此未使用隨圖儲存的附加資料（原子 ID、字型、透明度）"
+extended_unreadable = "。無法讀取 Open DrawChemistry 隨圖儲存的附加資料（原子 ID、字型、透明度）（可能由較新版本寫入），因此未使用"
 
 [smiles.row]
 computing = "計算中…"

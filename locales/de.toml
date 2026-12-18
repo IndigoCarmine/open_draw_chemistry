@@ -362,6 +362,7 @@ saved_without_running_conformers = ". Die laufende Konformerensuche ist nicht in
 saved_without_running_scan = ". Der laufende Parameter-Scan ist nicht in der Datei: Speichern Sie erneut, wenn er fertig ist"
 unread_conformers = ". Die Ergebnisse der Konformerensuche in der Datei können nicht gelesen werden und wurden weggelassen ({detail})"
 unread_scan = ". Der Parameter-Scan in der Datei kann nicht gelesen werden und wurde weggelassen ({detail})"
+unread_unknown_parts = { one = ". {n} Teil der Datei, den eine neuere Version der App hinzugefügt hat, wurde weggelassen (zu viele oder zu groß zum Behalten): Beim Speichern bleibt er nicht erhalten", other = ". {n} Teile der Datei, die eine neuere Version der App hinzugefügt hat, wurden weggelassen (zu viele oder zu groß zum Behalten): Beim Speichern bleiben sie nicht erhalten" }
 conformers_mismatch = "die Konformere passen nicht zur durchsuchten Struktur"
 scan_mismatch = "die Punkte oder Parameter des Scans passen nicht zu dem, was gescannt wurde"
 
@@ -377,6 +378,8 @@ list_last_separator = " und "
 sentence_separator = ". "
 kept = { one = "{n} verborgenes Objekt bleibt beim Speichern erhalten", other = "{n} verborgene Objekte bleiben beim Speichern erhalten" }
 turned_3d = "in 3D gedrehte Strukturen lassen sich mit dem Werkzeug 3D-Drehung weiterdrehen"
+extended_changed = ". Die Zeichnung wurde nach dem Speichern hier außerhalb von Open DrawChemistry geändert (z. B. in ChemDraw), daher wurden die mitgespeicherten Zusatzdaten (Atom-IDs, Schriften, Transparenz) nicht verwendet"
+extended_unreadable = ". Die Zusatzdaten, die Open DrawChemistry mit der Zeichnung gespeichert hat (Atom-IDs, Schriften, Transparenz), können nicht gelesen werden – womöglich stammen sie von einer neueren Version – und wurden daher nicht verwendet"
 
 [smiles.row]
 computing = "Wird berechnet…"

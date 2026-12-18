@@ -359,14 +359,17 @@ impl OpenDrawApp {
         match io::guarded(|| io::load(path)) {
             Ok(loaded) => {
                 let summary = loaded.summary();
+                let note = loaded.note();
                 let doc = Document::from_loaded(&self.config, path, format, loaded);
                 let name = doc.title();
                 self.add_opened(doc, path);
-                self.status = if summary.is_empty() {
+                let opened = if summary.is_empty() {
                     t!("app.status.opened", name = name)
                 } else {
                     t!("app.status.opened_summary", name = name, summary = summary)
                 };
+                // Extended data the file had and that was not used: say what was lost.
+                self.status = opened + note;
             }
             Err(e) => self.status = t!("app.status.open_failed", path = path.display(), error = e),
         }
@@ -383,10 +386,8 @@ impl OpenDrawApp {
             }
         };
         let summary = package.drawing.summary();
-        let unread: String = package
-            .unread
-            .iter()
-            .map(io::package::Unread::note)
+        let unread: String = std::iter::once(package.drawing.note().to_owned())
+            .chain(package.unread.iter().map(io::package::Unread::note))
             .collect();
         let doc = Document::from_package(&self.config, path, package);
         let name = doc.title();
@@ -402,7 +403,8 @@ impl OpenDrawApp {
         } else {
             t!("app.status.opened_summary", name = name, summary = summary)
         };
-        // Results that could not be read were left out: say so.
+        // Results that could not be read were left out, and the drawing's extended data may not
+        // have been used: say so.
         self.status = opened + &unread;
     }
 
@@ -2453,6 +2455,37 @@ mod tests {
         fn flush(&mut self) {}
     }
 
+    /// Settings a later version saved with values this one does not have still load: the right
+    /// panel's tab and the push's kind as their defaults, the rest as saved, rather than every
+    /// setting going back to its default. Settings this version saves still load as saved.
+    #[test]
+    fn settings_of_a_later_version_load_with_their_unknown_values_as_defaults() {
+        use crate::three_d::push::PushKind;
+        let storage = SavedState(
+            "(show_properties: false, properties_tab: Reactions, \
+             view3d: (numbers: true, push: (kind: Magnet, angle: 30.0)), check_updates: false)"
+                .to_owned(),
+        );
+        let app: OpenDrawApp =
+            eframe::get_value(&storage, eframe::APP_KEY).expect("the saved state did not load");
+        assert_eq!(app.properties_tab, ui::properties::Tab::default());
+        assert_eq!(app.view3d.push.kind, PushKind::default());
+        assert_eq!(app.view3d.push.angle, 30.0);
+        assert!(app.view3d.numbers);
+        assert!(!app.show_properties && !app.check_updates);
+
+        let mut storage = SavedState(String::new());
+        let mut app = OpenDrawApp {
+            properties_tab: ui::properties::Tab::Design,
+            ..Default::default()
+        };
+        app.view3d.push.kind = PushKind::Spin;
+        eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+        let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+        assert_eq!(back.properties_tab, ui::properties::Tab::Design);
+        assert_eq!(back.view3d.push.kind, PushKind::Spin);
+    }
+
     /// Every 3D style name saved by an earlier version loads as the style that draws it now:
     /// the old light style (ball-and-stick with small atoms) and ball-and-stick as
     /// ball-and-stick, the sphere styles as spheres, an unknown name as the default. The state
@@ -3015,6 +3048,36 @@ mod tests {
         assert_eq!(reopened.docs[0].title(), "ベンゼン 1.odchem");
         assert_eq!(reopened.docs[0].editor.molecule.atoms.len(), 1);
         assert_eq!(reopened.recent, vec![path]);
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// A file saved here and changed in another program since opens as a standard file, and
+    /// the status bar says the extra data saved with it was not used; opened unchanged, it says
+    /// nothing of it.
+    #[test]
+    fn opening_a_file_changed_elsewhere_says_its_extra_data_was_not_used() {
+        use chembuider_rs::molecule::cdx::{
+            cdxml_document, cdxml_of_document, document_tag, set_document_tag,
+        };
+        const TAG: &str = "ODC/Molecule";
+        let (dir, path) = one_atom_file("saved.cdxml");
+        let mut app = app_with_one_untitled();
+        app.open_path(&path);
+        assert_eq!(app.status, "Opened saved.cdxml");
+        // As another program leaves it once the drawing is edited: the tag no longer describes
+        // the drawing.
+        let mut doc = cdxml_document(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        let tag = document_tag(&doc, TAG).unwrap();
+        let stale = tag.replacen(r#""fingerprint":""#, r#""fingerprint":"0"#, 1);
+        set_document_tag(&mut doc, TAG, &stale);
+        let edited = dir.join("edited.cdxml");
+        std::fs::write(&edited, cdxml_of_document(&doc)).unwrap();
+        app.open_path(&edited);
+        assert_eq!(app.docs.len(), 2);
+        assert_eq!(
+            app.status,
+            format!("Opened edited.cdxml{}", t!("io.summary.extended_changed"))
+        );
         std::fs::remove_dir_all(dir).ok();
     }
 

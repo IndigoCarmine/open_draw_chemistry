@@ -52,6 +52,9 @@ struct Meta {
     settings: Settings,
     structure: String,
     elements: Vec<String>,
+    /// Of the kinds this version has: one a later version added is left out (see
+    /// [`crate::serde_compat::known_elements`]).
+    #[serde(deserialize_with = "crate::serde_compat::known_elements")]
     constraints: Vec<Constraint>,
     conformers: Vec<Found>,
     completed: usize,
@@ -240,6 +243,33 @@ mod tests {
         assert_eq!(reopened.progress(), run.progress());
         assert_eq!(reopened.to_sdf(), run.to_sdf());
         assert_eq!(reopened.to_saved(), Some(saved));
+    }
+
+    /// Meta written by a later version with values this one does not have still reads: a
+    /// method, force field or solvent it does not know as the default, a restraint of a kind
+    /// it does not know left out.
+    #[test]
+    fn a_search_reads_a_later_versions_values() {
+        let saved = finished().to_saved().unwrap();
+        assert_eq!(saved.constraints, [Constraint::Fix(0)]);
+        let mut json: serde_json::Value = serde_json::from_slice(&saved.meta_json()).unwrap();
+        json["settings"]["method"] = serde_json::json!("Metadynamics");
+        json["settings"]["force_field"] = serde_json::json!("Amoeba");
+        json["settings"]["solvation"]["solvent"] = serde_json::json!("Supercritical CO2");
+        json["constraints"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!({"Plane": [[0, 1, 2], 0.0]}));
+        let back = SavedConformers::from_meta(&serde_json::to_vec(&json).unwrap()).unwrap();
+        assert_eq!(back.settings.method, super::super::Method::default());
+        assert_eq!(back.settings.force_field, ForceField::default());
+        assert_eq!(back.settings.solvation.solvent, three_d::Solvent::default());
+        assert_eq!(
+            back.settings.starts, saved.settings.starts,
+            "the rest is kept"
+        );
+        assert_eq!(back.constraints, saved.constraints);
+        assert_eq!(back.conformers, saved.conformers);
     }
 
     /// A search still running, or one that failed, is not saved.

@@ -17,6 +17,13 @@ pub const EXTENSION: &str = "odasm";
 /// read unchanged; an older app opening a version 2 file says it is newer instead of calling
 /// it damaged. 3 added the move/rotate step (`Transform`) the same way, and 4 the arc step
 /// (`Bend`).
+///
+/// A design's enums are read strictly: a step, a pivot or a bend's orientation this version
+/// does not have cannot stand in for one it does without building another assembly. So a new
+/// variant of any of them ([`Step`], [`super::model::Pivot`], [`super::model::BendOrient`])
+/// needs a new version here, and [`version_for`] to give it only to the designs that use it,
+/// so that an older app says the file is newer rather than damaged (see
+/// [`crate::serde_compat`] for the values that are read leniently instead).
 pub const VERSION: u32 = 4;
 
 /// The version a file of `design` needs: the oldest one that holds every step it uses, so

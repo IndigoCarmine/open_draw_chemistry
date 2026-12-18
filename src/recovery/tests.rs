@@ -92,6 +92,36 @@ fn a_running_apps_copies_are_never_offered_and_a_dead_ones_are_once() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A document opened from a package with a part a later version wrote: its autosaved copy
+/// has the part too (and so does the document restored from it, read as any package is).
+#[test]
+fn the_copy_keeps_the_parts_a_later_version_wrote() {
+    let root = root("unknown-parts");
+    std::fs::create_dir_all(&root).unwrap();
+    let mut writer = package::Writer::new();
+    writer.add(
+        package::part::DRAWING,
+        crate::io::encode(Format::Cdxml, &drawn(1).editor.molecule, None).unwrap(),
+    );
+    writer.add("later/extra.bin", &b"\x00\x01\x02"[..]);
+    let file = root.join("later.odchem");
+    std::fs::write(&file, writer.finish().unwrap()).unwrap();
+    let mut doc = Document::from_package(&Config::default(), &file, package::load(&file).unwrap());
+    doc.editor.molecule.add_atom("O".to_owned(), [1.0, 0.0], 0);
+
+    let mut autosave = Autosave::start(&root).unwrap();
+    let mut docs = vec![doc];
+    autosave.sync(&mut docs);
+    autosave.flush();
+    let copy = &store::entries_in(autosave.dir())[0];
+    let package = package::load(&copy.package).unwrap();
+    assert_eq!(package.unknown_parts.len(), 1);
+    assert_eq!(package.unknown_parts[0].name, "later/extra.bin");
+    assert_eq!(package.unknown_parts[0].bytes, b"\x00\x01\x02");
+    autosave.finish(&mut docs, true);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn only_unsaved_documents_are_copied_and_a_save_removes_the_copy() {
     let root = root("autosave");

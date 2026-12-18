@@ -366,6 +366,7 @@ saved_without_running_conformers = ". A busca conformacional em andamento não e
 saved_without_running_scan = ". A varredura de parâmetros em andamento não está no arquivo: salve novamente quando terminar"
 unread_conformers = ". Os resultados da busca conformacional no arquivo não podem ser lidos e foram deixados de fora ({detail})"
 unread_scan = ". A varredura de parâmetros no arquivo não pode ser lida e foi deixada de fora ({detail})"
+unread_unknown_parts = { one = ". {n} parte do arquivo adicionada por uma versão mais recente do aplicativo foi deixada de fora (muitas ou grandes demais para manter): ao salvar, ela não será mantida", other = ". {n} partes do arquivo adicionadas por uma versão mais recente do aplicativo foram deixadas de fora (muitas ou grandes demais para manter): ao salvar, elas não serão mantidas" }
 conformers_mismatch = "os confôrmeros não correspondem à estrutura buscada"
 scan_mismatch = "os pontos ou parâmetros da varredura não correspondem ao que foi varrido"
 
@@ -381,6 +382,8 @@ list_last_separator = " e "
 sentence_separator = ". "
 kept = { one = "{n} objeto oculto será mantido ao salvar", other = "{n} objetos ocultos serão mantidos ao salvar" }
 turned_3d = "as estruturas giradas em 3D podem continuar a ser giradas com a ferramenta Rotação 3D"
+extended_changed = ". O desenho foi alterado fora do Open DrawChemistry (no ChemDraw, por exemplo) depois de salvo aqui, então os dados extras salvos com ele (IDs dos átomos, fontes, transparência) não foram usados"
+extended_unreadable = ". Os dados extras que o Open DrawChemistry salvou com o desenho (IDs dos átomos, fontes, transparência) não podem ser lidos, talvez por terem sido gravados por uma versão mais recente, então não foram usados"
 
 [smiles.row]
 computing = "Calculando…"
