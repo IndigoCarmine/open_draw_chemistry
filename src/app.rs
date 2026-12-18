@@ -1175,6 +1175,7 @@ impl OpenDrawApp {
             Command::Undo
             | Command::Redo
             | Command::Copy
+            | Command::Cut
             | Command::Paste
             | Command::FitView
             | Command::ToggleCleanup => {
@@ -1192,6 +1193,21 @@ impl OpenDrawApp {
                     } else {
                         t!("app.status.nothing_to_copy")
                     }),
+                    // The selection copied, then deleted (one undo step); nothing is cut without
+                    // a selection.
+                    Command::Cut => Some(
+                        if editor.selected_atoms.is_empty()
+                            && editor.selected_bonds.is_empty()
+                            && editor.selected_objects.is_empty()
+                        {
+                            t!("app.status.nothing_to_cut")
+                        } else if crate::ole::copy(editor, ctx) {
+                            editor.delete_selection();
+                            t!("app.status.cut")
+                        } else {
+                            t!("app.status.nothing_to_copy")
+                        },
+                    ),
                     Command::Paste => match crate::ole::paste(editor) {
                         Ok(true) => Some(t!("app.status.pasted")),
                         Ok(false) => Some(t!("app.status.no_structure_on_clipboard")),
@@ -1497,6 +1513,12 @@ impl OpenDrawApp {
             .map(|label| t!("three_d.view.redo_tip", label = label));
         MenuState {
             has_document: editor.is_some(),
+            can_cut: self.view.is_drawing()
+                && editor.is_some_and(|e| {
+                    !(e.selected_atoms.is_empty()
+                        && e.selected_bonds.is_empty()
+                        && e.selected_objects.is_empty())
+                }),
             can_undo,
             can_redo,
             undo_tip,
@@ -2060,6 +2082,11 @@ fn editor_canvas(
     let response = doc.show(ui).response;
     if doc.take_paste_request() {
         out.push(Command::Paste);
+    }
+    match doc.take_clipboard_request() {
+        Some(crate::ole::Clip::Copy) => out.push(Command::Copy),
+        Some(crate::ole::Clip::Cut) => out.push(Command::Cut),
+        None => {}
     }
     let editor = &mut doc.editor;
     // The eyedropper takes the canvas's clicks while a colour is being picked.
@@ -6454,6 +6481,48 @@ mod tests {
             w.frame(vec![egui::Event::Cut]);
             assert_eq!(w.app.status, no_gpu, "{view:?}: Ctrl+X");
         }
+    }
+
+    /// In the drawing, Ctrl+C copies as Edit > Copy does and says so; Ctrl+X cuts: it copies the
+    /// selection and deletes it, one undo step, and without a selection says there is nothing
+    /// to cut and changes nothing.
+    #[test]
+    fn ctrl_c_copies_and_ctrl_x_cuts_in_the_drawing() {
+        let mut app = app_with_one_untitled();
+        let mol = &mut app.docs[0].editor.molecule;
+        let a = mol.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        let b = mol.add_atom("O".to_owned(), [1.5, 0.0], 0);
+        let c = mol.add_atom("N".to_owned(), [3.0, 0.0], 0);
+        mol.add_bond(a, b, chembuider_rs::BondOrder::Single);
+        mol.add_bond(b, c, chembuider_rs::BondOrder::Single);
+        let mut w = Window::new(app);
+        assert!(w.app.view.is_drawing());
+
+        // Nothing selected: Ctrl+X cuts nothing, Ctrl+C copies the whole drawing.
+        w.frame(vec![egui::Event::Cut]);
+        assert_eq!(w.app.status, t!("app.status.nothing_to_cut"));
+        assert_eq!(w.app.docs[0].editor.molecule.atoms.len(), 3);
+        w.frame(vec![egui::Event::Copy]);
+        assert_eq!(w.app.status, crate::ole::copied_message());
+
+        // The nitrogen selected: Ctrl+X takes it away, and undo brings it back.
+        w.app.docs[0].editor.selected_atoms.insert(c);
+        w.app.status.clear();
+        w.frame(vec![egui::Event::Cut]);
+        assert_eq!(w.app.status, t!("app.status.cut"));
+        let editor = &w.app.docs[0].editor;
+        assert_eq!(editor.molecule.atoms.len(), 2);
+        assert!(editor.molecule.atom_by_id(c).is_none());
+        assert!(w.app.docs[0].editor.undo());
+        assert_eq!(w.app.docs[0].editor.molecule.atoms.len(), 3);
+
+        // Edit > Cut is offered only with a selection, in the drawing.
+        w.app.docs[0].editor.selected_atoms.clear();
+        assert!(!w.app.menu_state().can_cut);
+        w.app.docs[0].editor.selected_atoms.insert(a);
+        assert!(w.app.menu_state().can_cut);
+        w.app.view = ViewMode::ThreeD;
+        assert!(!w.app.menu_state().can_cut);
     }
 
     /// The assembly view's copy puts its picture on the clipboard.

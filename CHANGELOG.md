@@ -95,6 +95,9 @@ reference](docs/KEYS.md)):
 
 ### Fixed
 
+- **Ctrl+C and Ctrl+X in the drawing**: Ctrl+C now says in the status bar that it copied, as Edit →
+  Copy does, and Ctrl+X cuts (copies the selection, then deletes it; Edit → Cut is new) instead
+  of only copying.
 - Expanding TDP draws its arms OC₁₂H₂₅, the counts as subscripts as in a typed label; they were
   drawn OC12H25 on the baseline.
 - Opening a CDX or CDXML file (or an `.odchem` file, or an embedded object) whose drawing was

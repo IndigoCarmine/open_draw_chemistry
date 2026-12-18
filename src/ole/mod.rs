@@ -87,22 +87,44 @@ pub fn take_view_copy_shortcut(ctx: &egui::Context) -> bool {
     })
 }
 
-/// Take this frame's copy shortcut (Ctrl+C, and egui's Copy/Cut events) away from the editor
-/// widget, which would otherwise publish its own clipboard over [`copy`]'s. Call it before the
-/// editor is shown; returns whether a copy was requested. Text fields keep their shortcut, and
-/// on platforms other than Windows nothing is taken.
-pub fn take_copy_shortcut(ctx: &egui::Context) -> bool {
-    if !cfg!(windows) || ctx.text_edit_focused() {
-        return false;
+/// What the drawing's clipboard shortcut asks for.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Clip {
+    /// Ctrl+C, or egui's Copy event.
+    Copy,
+    /// Ctrl+X, or egui's Cut event.
+    Cut,
+}
+
+/// Take this frame's clipboard shortcut (Ctrl+C and Ctrl+X, and egui's Copy and Cut events)
+/// away from the editor widget, which would otherwise copy on its own, without a word and
+/// without cutting. Call it before the editor is shown; the app then runs Copy or Cut, as Edit >
+/// Copy and Edit > Cut do. Text fields keep their shortcuts.
+pub fn take_clipboard_shortcut(ctx: &egui::Context) -> Option<Clip> {
+    if ctx.text_edit_focused() {
+        return None;
     }
     ctx.input_mut(|input| {
-        let before = input.events.len();
-        input
-            .events
-            .retain(|e| !matches!(e, egui::Event::Copy | egui::Event::Cut));
-        let had_event = input.events.len() != before;
-        // `|` (not `||`): the key press must be consumed even when the event was there too.
-        had_event | input.consume_key(egui::Modifiers::COMMAND, egui::Key::C)
+        let mut asked = None;
+        input.events.retain(|e| match e {
+            egui::Event::Copy => {
+                asked = asked.or(Some(Clip::Copy));
+                false
+            }
+            egui::Event::Cut => {
+                asked = Some(Clip::Cut);
+                false
+            }
+            _ => true,
+        });
+        // The key presses are consumed even when the events were there too.
+        if input.consume_key(egui::Modifiers::COMMAND, egui::Key::X) {
+            asked = Some(Clip::Cut);
+        }
+        if input.consume_key(egui::Modifiers::COMMAND, egui::Key::C) {
+            asked = asked.or(Some(Clip::Copy));
+        }
+        asked
     })
 }
 
@@ -275,16 +297,19 @@ mod tests {
 
     #[test]
     fn copy_and_cut_events_are_taken_from_the_editor() {
-        for event in [egui::Event::Copy, egui::Event::Cut] {
+        for (event, clip) in [
+            (egui::Event::Copy, Clip::Copy),
+            (egui::Event::Cut, Clip::Cut),
+        ] {
             frame_with(vec![event], |ctx| {
-                assert!(take_copy_shortcut(ctx));
+                assert_eq!(take_clipboard_shortcut(ctx), Some(clip));
                 // Nothing left for the widget to copy over ours.
                 assert!(!ctx.input(|i| {
                     i.events
                         .iter()
                         .any(|e| matches!(e, egui::Event::Copy | egui::Event::Cut))
                 }));
-                assert!(!take_copy_shortcut(ctx));
+                assert_eq!(take_clipboard_shortcut(ctx), None);
             });
         }
     }
@@ -311,7 +336,7 @@ mod tests {
     #[test]
     fn other_input_is_left_alone() {
         frame_with(vec![egui::Event::Text("c".into())], |ctx| {
-            assert!(!take_copy_shortcut(ctx));
+            assert_eq!(take_clipboard_shortcut(ctx), None);
             assert_eq!(ctx.input(|i| i.events.len()), 1);
         });
     }
