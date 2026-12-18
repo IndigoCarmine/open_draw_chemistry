@@ -167,7 +167,7 @@ pub(super) fn info(
         None => None,
     };
     if let Some(a) = atom {
-        state.selected = built.molecule_of_atom.get(a).copied();
+        state.select(built.molecule_of_atom.get(a).copied());
     }
 }
 

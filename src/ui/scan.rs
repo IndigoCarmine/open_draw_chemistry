@@ -469,7 +469,7 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanWindow, doc: &mut Document, target: Ta
     match target {
         Target::Assembly => {
             let state = &mut doc.assembly;
-            let selected_manual = state.selected.and_then(|m| state.design.manual_index(m));
+            let selected_manual = state.selected().and_then(|m| state.design.manual_index(m));
             let options = design_params(&state.design, selected_manual);
             atoms = state.design.atom_count();
             has_lattice = state

@@ -742,17 +742,11 @@ fn viewer(
         released = view.grab.take();
         if let Some((start, end)) = view.band.take() {
             let area = egui::Rect::from_two_pos(start, end);
-            banded = atoms_inside(&model, area, |p| viewport.project(frame.rect, p));
+            banded = atoms_inside(&model.atoms, area, |p| viewport.project(frame.rect, p));
         }
     }
-    if let Some((start, end)) = view.band {
-        ui.painter_at(frame.rect).rect(
-            egui::Rect::from_two_pos(start, end),
-            0.0,
-            SELECT_STROKE.gamma_multiply(0.15),
-            Stroke::new(1.0, SELECT_STROKE),
-            egui::StrokeKind::Inside,
-        );
+    if let Some(band) = view.band {
+        draw_band(ui, frame.rect, band);
     }
     if let Some(plate) = aimed {
         set_plate(doc, plate);
@@ -949,14 +943,25 @@ fn carry(
     }
 }
 
-/// The atoms of `model` drawn inside `area` of the screen, in front of the camera.
-fn atoms_inside(
-    model: &Model3d,
+/// The selection rectangle from `start` to `end` (a Ctrl+drag), over the viewer in `rect`: the
+/// 3D view's and the assembly view's.
+pub(super) fn draw_band(ui: &egui::Ui, rect: egui::Rect, (start, end): (Pos2, Pos2)) {
+    ui.painter_at(rect).rect(
+        egui::Rect::from_two_pos(start, end),
+        0.0,
+        SELECT_STROKE.gamma_multiply(0.15),
+        Stroke::new(1.0, SELECT_STROKE),
+        egui::StrokeKind::Inside,
+    );
+}
+
+/// The `atoms` drawn inside `area` of the screen, in front of the camera.
+pub(super) fn atoms_inside(
+    atoms: &[three_d::Atom3d],
     area: egui::Rect,
     project: impl Fn([f64; 3]) -> Option<Pos2>,
 ) -> Vec<usize> {
-    model
-        .atoms
+    atoms
         .iter()
         .enumerate()
         .filter(|(_, atom)| project(atom.pos).is_some_and(|p| area.contains(p)))
@@ -2743,9 +2748,9 @@ mod tests {
         // Ten points to the ångström; the atom at x = 2 is behind the camera.
         let project = |p: [f64; 3]| (p[0] != 2.0).then(|| egui::pos2(p[0] as f32 * 10.0, 5.0));
         let area = egui::Rect::from_two_pos(egui::pos2(25.0, 10.0), egui::pos2(5.0, 0.0));
-        assert_eq!(atoms_inside(&model, area, project), vec![1]);
+        assert_eq!(atoms_inside(&model.atoms, area, project), vec![1]);
         let all = egui::Rect::from_two_pos(egui::pos2(-5.0, 0.0), egui::pos2(35.0, 10.0));
-        assert_eq!(atoms_inside(&model, all, project), vec![0, 1, 3]);
+        assert_eq!(atoms_inside(&model.atoms, all, project), vec![0, 1, 3]);
     }
 
     #[test]
