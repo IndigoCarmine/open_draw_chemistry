@@ -411,6 +411,7 @@ select_hint = "構造を選択すると解析します"
 
 [properties.title]
 analysis = "解析"
+structure_2d = "2D 構造"
 edit_3d = "3D 編集"
 assembly = "集合体"
 
@@ -676,7 +677,6 @@ set_symbol = "設定"
 
 [three_d.view]
 working = "処理中…"
-title = "3D 編集"
 section_display = "表示"
 section_model = "モデル"
 section_edit = "編集"
@@ -934,7 +934,6 @@ not_shown = "先に 3D ビューを表示してください"
 no_gpu = "GPU レンダラーが使えません"
 
 [assembly.view]
-title = "集合体"
 no_document = "文書が開かれていません"
 tab_build = "構築"
 tab_display = "表示"

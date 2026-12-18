@@ -429,6 +429,7 @@ select_hint = "Struktur auswählen, um sie zu analysieren"
 
 [properties.title]
 analysis = "Analyse"
+structure_2d = "2D-Struktur"
 edit_3d = "3D-Bearbeitung"
 assembly = "Aggregat"
 
@@ -671,7 +672,6 @@ set_symbol = "Setzen"
 
 [three_d.view]
 working = "Wird berechnet…"
-title = "3D-Bearbeitung"
 section_display = "Darstellung"
 section_model = "Modell"
 section_edit = "Bearbeiten"
@@ -941,7 +941,6 @@ not_shown = "Zuerst die 3D-Ansicht anzeigen"
 no_gpu = "Kein GPU-Renderer verfügbar"
 
 [assembly.view]
-title = "Aggregat"
 no_document = "Kein Dokument geöffnet"
 tab_build = "Aufbau"
 tab_display = "Anzeige"

@@ -439,6 +439,7 @@ select_hint = "选择结构后进行分析"
 
 [properties.title]
 analysis = "分析"
+structure_2d = "2D 结构"
 edit_3d = "3D 编辑"
 assembly = "组装体"
 
@@ -687,7 +688,6 @@ set_symbol = "设置"
 
 [three_d.view]
 working = "处理中…"
-title = "3D 编辑"
 section_display = "显示"
 section_model = "模型"
 section_edit = "编辑"
@@ -957,7 +957,6 @@ not_shown = "请先显示 3D 视图"
 no_gpu = "没有可用的 GPU 渲染器"
 
 [assembly.view]
-title = "组装体"
 no_document = "没有打开的文档"
 tab_build = "构建"
 tab_display = "显示"

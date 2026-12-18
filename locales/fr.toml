@@ -429,6 +429,7 @@ select_hint = "Sélectionnez une structure pour l'analyser"
 
 [properties.title]
 analysis = "Analyse"
+structure_2d = "Structure 2D"
 edit_3d = "Édition 3D"
 assembly = "Assemblage"
 
@@ -671,7 +672,6 @@ set_symbol = "Appliquer"
 
 [three_d.view]
 working = "Calcul en cours…"
-title = "Édition 3D"
 section_display = "Affichage"
 section_model = "Modèle"
 section_edit = "Édition"
@@ -941,7 +941,6 @@ not_shown = "Affichez d'abord la vue 3D"
 no_gpu = "Aucun moteur de rendu GPU disponible"
 
 [assembly.view]
-title = "Assemblage"
 no_document = "Aucun document ouvert"
 tab_build = "Construction"
 tab_display = "Affichage"

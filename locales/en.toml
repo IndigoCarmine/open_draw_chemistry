@@ -581,8 +581,11 @@ expand = "Open the {title} panel"
 select_hint = "Select a structure to analyse it"
 
 [properties.title]
-# Panel titles; also shown vertically, one letter per line, in the collapsed strip
+# Titles of the right panel in the 2D view (structure_2d), the 3D view and the assembly
+# view; also shown vertically, one letter per line, in the collapsed strip. analysis is
+# also the 2D panel's first tab.
 analysis = "Analysis"
+structure_2d = "2D structure"
 edit_3d = "3D editing"
 assembly = "Assembly"
 
@@ -866,8 +869,6 @@ set_symbol = "Set"
 [three_d.view]
 # Overlay on the 3D viewer while a 3D model is generated or optimized.
 working = "Working…"
-# Heading of the right panel in the 3D view.
-title = "3D editing"
 # Section headings in the 3D view's right panel.
 section_display = "Display"
 section_model = "Model"
@@ -1219,8 +1220,6 @@ not_shown = "Show the 3D view first"
 no_gpu = "No GPU renderer is available"
 
 [assembly.view]
-# Panel heading of the assembly view (a molecular assembly built from monomers)
-title = "Assembly"
 no_document = "No document is open"
 # Panel tab: building the assembly (monomers, steps, placement)
 tab_build = "Build"

@@ -442,6 +442,7 @@ select_hint = "구조를 선택하면 분석합니다"
 
 [properties.title]
 analysis = "분석"
+structure_2d = "2D 구조"
 edit_3d = "3D 편집"
 assembly = "집합체"
 
@@ -690,7 +691,6 @@ set_symbol = "설정"
 
 [three_d.view]
 working = "처리 중…"
-title = "3D 편집"
 section_display = "표시"
 section_model = "모델"
 section_edit = "편집"
@@ -960,7 +960,6 @@ not_shown = "먼저 3D 뷰를 표시하세요"
 no_gpu = "사용할 수 있는 GPU 렌더러가 없습니다"
 
 [assembly.view]
-title = "집합체"
 no_document = "열린 문서가 없습니다"
 tab_build = "구성"
 tab_display = "표시"

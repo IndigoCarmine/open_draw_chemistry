@@ -429,6 +429,7 @@ select_hint = "Выберите структуру для анализа"
 
 [properties.title]
 analysis = "Анализ"
+structure_2d = "2D-структура"
 edit_3d = "3D-редактирование"
 assembly = "Ансамбль"
 
@@ -671,7 +672,6 @@ set_symbol = "Задать"
 
 [three_d.view]
 working = "Выполняется…"
-title = "3D-редактирование"
 section_display = "Отображение"
 section_model = "Модель"
 section_edit = "Правка"
@@ -940,7 +940,6 @@ not_shown = "Сначала откройте 3D-вид"
 no_gpu = "Нет доступного GPU-рендерера"
 
 [assembly.view]
-title = "Ансамбль"
 no_document = "Нет открытого документа"
 tab_build = "Построение"
 tab_display = "Отображение"

@@ -2093,6 +2093,42 @@ fn report_failed_install(error: &update::Error) {
     }
 }
 
+impl OpenDrawApp {
+    /// The expanded right panel of the active document in the current view: its title, then
+    /// what the view keeps in sight, its tabs, the tab's contents (scrolling) and a footer if
+    /// it has one, laid out alike in every view (see [`ui::panel`]). Returns `true` when its
+    /// collapse button was clicked.
+    fn right_panel(&mut self, ui: &mut egui::Ui, commands: &mut Vec<Command>) -> bool {
+        let view = self.view;
+        let Some(doc) = self.docs.get_mut(self.active) else {
+            return false;
+        };
+        ui::panel::expanded(ui, ui::panel::title(view), |ui| match view {
+            ViewMode::Assembly => {
+                ui::assembly::panel(ui, Some(doc), &mut self.assembly_view, commands);
+            }
+            ViewMode::ThreeD => ui::view3d::edit_panel(ui, Some(doc), &mut self.view3d, commands),
+            ViewMode::TwoD => {
+                ui::properties::tabs(ui, &mut self.properties_tab);
+                let tab = self.properties_tab;
+                ui::panel::scroll(ui, tab, |ui| match tab {
+                    // Of the selection only: nothing is analysed without one.
+                    ui::properties::Tab::Analysis => ui::properties::analysis(
+                        ui,
+                        &mut self.analysis,
+                        &doc.editor.molecule,
+                        &doc.editor.selected_atoms,
+                        &self.config,
+                    ),
+                    ui::properties::Tab::Design => {
+                        ui::design_panel::panel(ui, &doc.editor, &mut self.appearance, commands);
+                    }
+                });
+            }
+        })
+    }
+}
+
 impl eframe::App for OpenDrawApp {
     /// Called by eframe on a timer and at shutdown (needs the `persistence` feature).
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
@@ -2239,12 +2275,11 @@ impl eframe::App for OpenDrawApp {
                         )
                     });
             }
-            // The right panel follows the view: 解析 of the drawing, 3D 編集 of the model, or
-            // the 集合体 panel.
-            let title = match (view, self.properties_tab) {
-                (ViewMode::TwoD, ui::properties::Tab::Design) => t!("design_panel.title"),
-                _ => ui::properties::title(view),
-            };
+        }
+        if self.docs.get(self.active).is_some() {
+            // The right panel follows the view: the drawing's, 3D 編集 of the model, or the
+            // 集合体 panel, each laid out alike (see `ui::panel`).
+            let title = ui::panel::title(view);
             if self.show_properties {
                 egui::Panel::right("properties")
                     .frame(bar(visuals.panel_fill, 14, 12))
@@ -2252,47 +2287,7 @@ impl eframe::App for OpenDrawApp {
                     .default_size(280.0)
                     .size_range(220.0..=420.0)
                     .show(ui, |ui| {
-                        // The 集合体 panel scrolls between its own tabs and footer.
-                        let collapse = if view.is_assembly() {
-                            ui::properties::properties_unscrolled(ui, |ui| {
-                                ui::assembly::panel(
-                                    ui,
-                                    Some(doc),
-                                    &mut self.assembly_view,
-                                    &mut commands,
-                                );
-                            })
-                        } else {
-                            ui::properties::properties(ui, |ui| {
-                                if view.is_3d() {
-                                    ui::view3d::edit_panel(
-                                        ui,
-                                        Some(doc),
-                                        &mut self.view3d,
-                                        &mut commands,
-                                    );
-                                } else {
-                                    ui::properties::tabs(ui, &mut self.properties_tab);
-                                    match self.properties_tab {
-                                        // Of the selection only: nothing is analysed without one.
-                                        ui::properties::Tab::Analysis => ui::properties::analysis(
-                                            ui,
-                                            &mut self.analysis,
-                                            &doc.editor.molecule,
-                                            &doc.editor.selected_atoms,
-                                            &self.config,
-                                        ),
-                                        ui::properties::Tab::Design => ui::design_panel::panel(
-                                            ui,
-                                            &doc.editor,
-                                            &mut self.appearance,
-                                            &mut commands,
-                                        ),
-                                    }
-                                }
-                            })
-                        };
-                        if collapse {
+                        if self.right_panel(ui, &mut commands) {
                             commands.push(Command::ToggleProperties);
                         }
                     });
@@ -2301,9 +2296,9 @@ impl eframe::App for OpenDrawApp {
                 egui::Panel::right("properties_collapsed")
                     .frame(bar(visuals.panel_fill, 4, 10))
                     .resizable(false)
-                    .exact_size(ui::properties::COLLAPSED_WIDTH)
+                    .exact_size(ui::panel::COLLAPSED_WIDTH)
                     .show(ui, |ui| {
-                        if ui::properties::collapsed(ui, title) {
+                        if ui::panel::collapsed(ui, title) {
                             commands.push(Command::ToggleProperties);
                         }
                     });
@@ -2484,6 +2479,45 @@ mod tests {
         let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
         assert_eq!(back.properties_tab, ui::properties::Tab::Design);
         assert_eq!(back.view3d.push.kind, PushKind::Spin);
+    }
+
+    /// The right panel reads alike in the views with tabs: its title, then the tabs, drawn by
+    /// the same strip, then the contents. The title is the collapsed strip's too.
+    #[test]
+    fn every_views_panel_has_its_title_over_the_shared_tabs() {
+        let mut app = app_with_one_untitled();
+        let mut h = ui::appearance::tests::Harness::new();
+        let tab = |label: &str, current: bool, enabled: bool| (label.to_owned(), current, enabled);
+        let expected = [
+            (
+                ViewMode::TwoD,
+                vec![
+                    tab(t!("properties.title.analysis"), true, true),
+                    tab(t!("design_panel.title"), false, true),
+                ],
+            ),
+            (
+                ViewMode::Assembly,
+                vec![
+                    tab(t!("assembly.view.tab_build"), true, true),
+                    tab(t!("assembly.view.tab_display"), false, true),
+                ],
+            ),
+        ];
+        for (view, tabs) in expected {
+            app.view = view;
+            let mut commands = Vec::new();
+            h.frame(Vec::new(), |ui| {
+                assert!(!app.right_panel(ui, &mut commands));
+            });
+            assert_eq!(h.tabs(), tabs, "{view:?}");
+            let title = ui::panel::title(view);
+            assert!(
+                h.text_pos(title).y < h.pos(&tabs[0].0).y,
+                "{view:?}: the title is not above the tabs"
+            );
+            assert!(commands.is_empty(), "{view:?}");
+        }
     }
 
     /// Every 3D style name saved by an earlier version loads as the style that draws it now:

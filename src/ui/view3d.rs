@@ -26,6 +26,7 @@ use serde::{Deserialize, Serialize};
 
 use super::Command;
 use super::interactions::{self as contacts, ShowInteractions};
+use super::panel;
 use super::viewport3d::{
     CameraState, Frame3d, Hit, OutlineMode, Outlines, Style3d, ViewLook, Viewport3d,
     exclusive_groups,
@@ -404,11 +405,11 @@ fn running_overlay(ui: &egui::Ui, ground: Color32, ink: theme::OnGround) {
         });
 }
 
-/// The right panel's contents in the 3D view: what is shown over the model and the viewer's
-/// background, the force field and generating the model, and editing it by hand. Drawn in the
-/// app's own theme. The style, the look, the outline, 構造最適化, 配座探索, 2D へ, undo and the
-/// picture are the toolbar's ([`super::menu`]), and exporting and copying the model the menu
-/// bar's, not repeated here.
+/// The right panel's contents in the 3D view, under its title: what is shown over the model and
+/// the viewer's background, the force field and generating the model, and editing it by hand,
+/// scrolling. Drawn in the app's own theme. The style, the look, the outline, 構造最適化,
+/// 配座探索, 2D へ, undo and the picture are the toolbar's ([`super::menu`]), and exporting and
+/// copying the model the menu bar's, not repeated here.
 pub fn edit_panel(
     ui: &mut egui::Ui,
     doc: Option<&mut Document>,
@@ -416,45 +417,29 @@ pub fn edit_panel(
     out: &mut Vec<Command>,
 ) {
     let ink = Ink::of(ui);
-    ui.spacing_mut().item_spacing.y = 5.0;
-    // Headings in the text colour, as the analysis panel's (`strong` would be the accent).
-    let heading = ui.visuals().widgets.noninteractive.fg_stroke.color;
-    ui.label(
-        RichText::new(t!("three_d.view.title"))
-            .size(15.0)
-            .color(heading),
-    );
-    ui.add_space(2.0);
+    panel::scroll(ui, "3d", |ui| {
+        panel::caption(ui, t!("three_d.view.section_display"));
+        ui.horizontal_wrapped(|ui| {
+            ui.toggle_value(&mut view.numbers, t!("three_d.view.atom_numbers"))
+                .on_hover_text(t!("three_d.view.atom_numbers_tip"));
+        });
+        contacts::toggles(ui, &mut view.interactions);
+        super::background::row(ui, view.background, view.look, ink.muted, out);
 
-    section(ui, t!("three_d.view.section_display"));
-    ui.horizontal_wrapped(|ui| {
-        ui.toggle_value(&mut view.numbers, t!("three_d.view.atom_numbers"))
-            .on_hover_text(t!("three_d.view.atom_numbers_tip"));
+        panel::caption(ui, t!("three_d.view.section_model"));
+        model_section(ui, doc.as_deref(), &ink, out);
+
+        if let Some(doc) = doc
+            && doc.three_d.shown_model().is_some()
+        {
+            panel::caption(ui, t!("three_d.view.section_edit"));
+            // Not while a push moves the model.
+            let pushing = doc.is_pushing();
+            ui.add_enabled_ui(!pushing, |ui| tools(ui, doc, view, &ink));
+            panel::caption(ui, t!("three_d.push.section"));
+            push_section(ui, doc, &mut view.push, &ink, out);
+        }
     });
-    contacts::toggles(ui, &mut view.interactions);
-    super::background::row(ui, view.background, view.look, ink.muted, out);
-
-    section(ui, t!("three_d.view.section_model"));
-    model_section(ui, doc.as_deref(), &ink, out);
-
-    if let Some(doc) = doc
-        && doc.three_d.shown_model().is_some()
-    {
-        section(ui, t!("three_d.view.section_edit"));
-        // Not while a push moves the model.
-        let pushing = doc.is_pushing();
-        ui.add_enabled_ui(!pushing, |ui| tools(ui, doc, view, &ink));
-        section(ui, t!("three_d.push.section"));
-        push_section(ui, doc, &mut view.push, &ink, out);
-    }
-}
-
-/// A section heading in the panel.
-fn section(ui: &mut egui::Ui, title: &str) {
-    ui.add_space(6.0);
-    let heading = ui.visuals().widgets.noninteractive.fg_stroke.color;
-    ui.label(RichText::new(title).size(12.0).color(heading));
-    ui.separator();
 }
 
 /// Text colours for the panel, readable on the light and the dark theme alike.
