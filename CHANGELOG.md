@@ -35,6 +35,8 @@ are a promise kept through 1.x.
   before it installs an update (on 0.x the app only pointed to the Release page).
 - **Double-click an `.odchem` file** to open it, on Windows (the installer's "associate" option,
   on by default) and on Linux (.deb). Not yet on macOS.
+- **Ctrl+drag a rectangle in 2D** (⌘+drag on macOS) to add what it encloses to the selection, in
+  every tool and from anywhere, as Ctrl+drag does in the 3D view.
 - **Tools → Periodic table** opens the periodic table, as the palette's button does.
 - **Every language is complete**: the texts that showed in English in German, French, Italian,
   Spanish, Brazilian Portuguese, Russian, Korean and Chinese are translated. These are machine

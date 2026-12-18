@@ -250,6 +250,7 @@ The key assignments can be changed with a `chembuilder_config.json` in the app's
 | Drag | From an end of an arrow that is the only thing selected | Move that end. Its direction snaps to 15° |
 | `Shift`+drag | Same | Move that end in any direction |
 | Drag | From empty space | Lasso. It replaces the selection |
+| `Ctrl`+drag | Start anywhere (on an atom, a bond or empty space) | Draw a rectangle and add what it encloses to the selection, as `Ctrl`+drag does in the 3D view. Works in every tool |
 | `Alt`+drag | One or more atoms selected (start anywhere) | Rotate the selection freely about its centre |
 | Drag the rotation handle | Two or more atoms selected (a round handle appears above the selection) | Rotate the selection in 15° steps |
 | `Shift`+drag the rotation handle | Same | Rotate freely |
@@ -544,7 +545,7 @@ Facts only.
 | Move the view | Middle drag only | `Shift`+drag, right drag, middle drag | Same as 3D | Drag, wheel |
 | Zoom | Wheel | Wheel | Wheel | `Ctrl`+wheel |
 | Show everything | `Ctrl`+`0`, toolbar, menu | Double-click empty space, panel button | Double-click empty space | Double-click |
-| Select | Click with the Select tool, lasso, double-click | Click (pick); `Ctrl`+click and `Ctrl`+drag (delete selection) | Click (whole molecules) | — |
+| Select | Click with the Select tool, lasso, `Ctrl`+drag rectangle, double-click | Click (pick); `Ctrl`+click and `Ctrl`+drag (delete selection) | Click (whole molecules) | — |
 | Clear the selection | Click empty space with the Select tool (`Esc` does not) | `Esc`, click empty space | `Esc`, click empty space | — |
 | Delete | `Delete` (what it deletes depends on the tool), Eraser | `Delete`, panel button | Panel buttons | — |
 | Move a molecule | Drag with the Select tool, `Ctrl` / `Shift`+arrow | `Shift`+drag from the molecule | Select it, then `Shift`+drag (from anywhere) | — |
@@ -560,6 +561,7 @@ Facts only.
 | [Atom keys](#atom-keys), `Enter`, `Space`, `Tab`, moving the hotspot with the arrows | Bond tool and Select tool |
 | `Ctrl`+`R`, `Ctrl`+`Shift`+`F` (given a selection) | Every tool |
 | Lasso | Select tool and Bond tool (a selection lassoed in the Bond tool is not deleted by `Delete` in the Bond tool) |
+| `Ctrl`+drag rectangle | Every tool |
 | Switching tools by key | Select, Bond and Eraser only (the Arrow, Curly arrow and Text tools have no key) |
 
 ### 8.4 What the menu shows, and where the key is read
