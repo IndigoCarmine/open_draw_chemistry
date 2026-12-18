@@ -1,0 +1,8 @@
+# The Rust the app is built, linted and released with, here and in CI (.github/workflows run
+# `rustup toolchain install`, which installs what this file names). Pinned so a new stable's
+# lints or codegen do not change a release build unannounced; move it on deliberately, and keep
+# it at or above `rust-version` in Cargo.toml.
+[toolchain]
+channel = "1.97.1"
+components = ["rustfmt", "clippy"]
+profile = "minimal"
