@@ -14,6 +14,7 @@ pub mod assembly;
 #[cfg(test)]
 mod compat_fixtures;
 pub mod conformer;
+pub mod dimer;
 pub mod document;
 pub mod fragments;
 pub mod io;

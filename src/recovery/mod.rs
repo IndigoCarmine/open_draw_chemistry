@@ -66,6 +66,8 @@ struct Snapshot {
     view: Option<package::View>,
     model3d: Option<Saved3d>,
     conformers: Option<SavedConformers>,
+    dimers: Option<crate::dimer::SavedDimers>,
+    dimer_mc: Option<crate::dimer::mc::SavedMc>,
     scan: Option<SavedScan>,
     /// Shared with the document rather than copied: they are never changed.
     unknown_parts: std::sync::Arc<[package::UnknownPart]>,
@@ -82,6 +84,8 @@ impl Snapshot {
             view: saving.view,
             model3d: saving.model3d,
             conformers: saving.conformers,
+            dimers: saving.dimers,
+            dimer_mc: saving.dimer_mc,
             scan: saving.scan,
             unknown_parts: doc.unknown_parts(),
         }
@@ -95,6 +99,8 @@ impl Snapshot {
             view: self.view,
             model3d: self.model3d,
             conformers: self.conformers,
+            dimers: self.dimers,
+            dimer_mc: self.dimer_mc,
             scan: self.scan,
             unknown_parts: &self.unknown_parts,
         })

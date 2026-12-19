@@ -437,8 +437,8 @@ pub fn optimize_with(
 /// The minimiser behind [`optimize_with`]: a relaxed scan minimises each point with it (see
 /// `scan::energy`).
 pub(crate) use engine::{
-    ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, descend, field, fragment_count,
-    model as checked_model, push_live, read as read_molfile, relax, restrained_builder,
+    ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, descend, field, formula, fragment_count,
+    model as checked_model, molblock, push_live, read as read_molfile, relax, restrained_builder,
     restraint_energy, sdf_record, soft_core,
 };
 
