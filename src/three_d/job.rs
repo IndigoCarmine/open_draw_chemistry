@@ -111,6 +111,17 @@ pub(super) struct Origin {
     generated: Option<Topology>,
 }
 
+impl Origin {
+    /// The model no longer stands for the drawing atom by atom (it was made into something the
+    /// drawing does not show, a dimer of it, say): it is not regenerated automatically when
+    /// the drawing changes, as a model read from a file is not. Where it came from is kept, so
+    /// it still shows as out of date and Regenerate still works.
+    pub(super) fn detach(&mut self) {
+        self.atom_sources = None;
+        self.generated = None;
+    }
+}
+
 /// A model's elements and bonds (each atom pair, lower index first, sorted): what stays the
 /// same while only its geometry changes.
 type Topology = (Vec<String>, Vec<(usize, usize)>);

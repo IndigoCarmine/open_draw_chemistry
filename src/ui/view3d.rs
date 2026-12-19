@@ -1813,7 +1813,10 @@ fn value_row(
             }
         });
     }
-    if let Target::Distance([a, b]) = target {
+    // Turning bonds cannot bring two molecules together or apart.
+    if let Target::Distance([a, b]) = target
+        && !edit::apart(model, a, b)
+    {
         ui.horizontal_wrapped(|ui| {
             ui.label(muted(t!("three_d.view.turn_between")));
             if ui.small_button(t!("three_d.view.farthest")).clicked() {
@@ -2238,6 +2241,25 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
             };
             if button.clicked() {
                 out.push(Command::SoftCore3d);
+            }
+            let refused = match model {
+                Some(m) if job.is_some_and(|j| j.model().is_some()) => {
+                    crate::dimer::kind_of(m).err()
+                }
+                _ => Some(t!("dimer.window.no_model").to_owned()),
+            };
+            let button = ui
+                .add_enabled(
+                    refused.is_none(),
+                    egui::Button::new(t!("dimer.model_button")),
+                )
+                .on_hover_text(t!("dimer.model_tip"));
+            let button = match &refused {
+                Some(why) => button.on_disabled_hover_text(why),
+                None => button,
+            };
+            if button.clicked() {
+                out.push(Command::OpenDimers);
             }
         });
     });

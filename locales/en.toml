@@ -56,6 +56,7 @@ saved_left_out = "Saved {name}. Not in this file: {items}. Save as .odchem to ke
 left_out_model3d = "the 3D model"
 left_out_assembly = "the assembly"
 left_out_conformers = "the conformer search results"
+left_out_dimers = "the dimer search results"
 left_out_scan = "the parameter scan"
 save_failed = "Could not save: {error}"
 export_failed = "Could not export: {error}"
@@ -308,6 +309,7 @@ optimize = "Optimize structure"
 export = "Export 3D"
 parameter_scan = "Parameter scan…"
 conformer_search = "Conformer search…"
+dimer_search = "Dimer search…"
 softcore = "Soft-core optimization"
 create_assembly = "Create molecular assembly"
 create_assembly_tip = "Use the current 3D model as a monomer to build assemblies such as rings, stacks and helices (switches to the assembly view)"
@@ -492,10 +494,12 @@ model3d_mismatch = "the 3D model’s atoms do not match its molfile"
 model3d_bad_atom = "a restraint or the fixed atom names an atom the 3D model does not have"
 # Appended to “Saved {name}” when an .odchem file was saved while a conformer search was still running
 saved_without_running_conformers = ". The conformer search still running is not in the file: save again once it is done"
+saved_without_running_dimers = ". The dimer search still running is not in the file: save again once it is done"
 # Appended to “Saved {name}” when an .odchem file was saved while a parameter scan was still running
 saved_without_running_scan = ". The parameter scan still running is not in the file: save again once it is done"
 # Appended to “Opened {name}” when the conformer search results in an .odchem file cannot be read. {detail}: why
 unread_conformers = ". The conformer search results in the file cannot be read and were left out ({detail})"
+unread_dimers = ". The dimer search results in the file cannot be read and were left out ({detail})"
 # Appended to “Opened {name}” when the parameter scan in an .odchem file cannot be read. {detail}: why
 unread_scan = ". The parameter scan in the file cannot be read and was left out ({detail})"
 # Appended to “Opened {name}” when an .odchem file has more parts added by a newer version of
@@ -503,8 +507,12 @@ unread_scan = ". The parameter scan in the file cannot be read and was left out 
 unread_unknown_parts = { one = ". {n} part of the file that a newer version of the app added was left out (too many or too large to keep): saving will not keep it", other = ". {n} parts of the file that a newer version of the app added were left out (too many or too large to keep): saving will not keep them" }
 # Why the conformer search results in an .odchem file cannot be read
 conformers_mismatch = "the conformers do not match the structure searched"
+dimers_mismatch = "the dimers do not match the structure searched"
 # Why the parameter scan in an .odchem file cannot be read
 scan_mismatch = "the scan’s points or parameters do not match what was scanned"
+saved_without_running_dimer_mc = ". The dimer MC simulation still running is not in the file: save again once it is done"
+unread_dimer_mc = ". The dimer MC simulation in the file cannot be read and was left out ({detail})"
+dimer_mc_mismatch = "the samples do not match the simulation"
 
 [io.summary]
 # Status bar after opening a file. {items}: a list such as "2 arrows and 1 text"
@@ -1766,6 +1774,8 @@ unset = "Not set"
 # Small button: take the atoms selected in the 3D view as this axis's parameter.
 use_picked = "Use selected atoms"
 use_picked_tip = "Use the atoms selected in the 3D view for this axis (2 atoms: bond length, 3: bond angle, 4: dihedral)"
+dimer = "Dimer…"
+dimer_tip = "Scan a coordinate of molecule B's pose in molecule A's frame (the model has two molecules): the distance between their planes, the slip along A's long (x) and short (y) axes, or the twist about A's normal. B, the molecule moved as a whole, is the one selected in the 3D view (else the second). A relaxed scan holds B's whole pose while both molecules relax under the 3D view's constraints"
 use_picked_disabled_tip = "In the 3D view, select 2 to 4 bonded atoms in order (4 for a dihedral)"
 # Button: scan one more parameter (another axis).
 add_axis = "+ Add axis"
@@ -1839,10 +1849,12 @@ unconverged_points = { one = "{n} point did not converge within the optimization
 unconverged = "Not converged (optimization ran out of steps)"
 # {param}: the scanned parameter's name. Shown when atoms fixed in the 3D view are on both sides of it.
 relax_fixed_both_sides = "Atoms fixed in the 3D view are on both sides of {param}, so it cannot be set without moving one of them. Unfix the atoms on one side to relax this scan"
+dimer_mixed = "A relaxed scan of dimer coordinates cannot have other parameters: scan them rigidly, or only the dimer's coordinates"
 # Before a relaxed scan starts. {low}–{high}: the estimated time.
 relax_estimate = "Estimated time: {low}–{high}"
 # Replaces relax_estimate for a long relaxed scan. {cancel}: how long Cancel can take to stop it.
 relax_long = "Long run: estimated {low}–{high}. It runs in the background; Cancel stops it within about {cancel} and keeps the points done"
+color_capped = "Colours stop at the lowest energy + {span}: higher points take the top colour"
 
 [scan.progress]
 # Progress bar text; {elapsed} is a duration such as "12.3 s".
@@ -1890,6 +1902,12 @@ stack_rise = "Rise"
 stack_twist = "Twist"
 # Stack step parameter: the lateral shift between layers.
 stack_slip = "Slip"
+# {moved}: the formula of the molecule moved; {field}: which coordinate (below).
+dimer = "Dimer, {moved} moved: {field}"
+dimer_distance = "distance between planes"
+dimer_slip_x = "slip along x"
+dimer_slip_y = "slip along y"
+dimer_twist = "twist"
 # Array step parameter; {axis} is x, y or z.
 array_offset = "Offset {axis}"
 # Array step parameter; {axis} is x, y or z.
@@ -2155,6 +2173,168 @@ model_changed = "Cannot apply: the 3D model has changed since the search"
 undo_label = "Apply conformer"
 
 [conformer.export]
+cancelled = "Save cancelled"
+done = "Saved {path}"
+failed = "Could not save: {error}"
+
+[dimer]
+# Button in the 3D panel.
+model_button = "Dimer search…"
+model_tip = "Search how the model's molecule sits against a copy of itself, or how its two molecules sit against each other, and list the dimers by energy"
+
+[dimer.mode]
+rigid = "Rigid"
+rigid_tip = "The molecules keep the model's shape: only B's position and orientation are optimized. Fast; good for exploring stacking"
+flexible = "Flexible"
+flexible_tip = "B's position and orientation hop; every atom is minimized after each hop"
+alternating = "Alternating"
+alternating_tip = "Hops of B's position and orientation alternate with turns of the molecules' own rotatable bonds, every atom minimized after each: the pose and the conformations are searched together"
+
+[dimer.window]
+# Title of the dimer search window.
+title = "Dimer search"
+no_document = "Open a document with a 3D model to search its dimers"
+intro = "B is put against A at random many times and hops from minimum to minimum (basin hopping); the dimers found are listed lowest energy first."
+mode = "Mode"
+trials = "Placements"
+trials_tip = "How many random placements of B against A to start from"
+hops = "Hops per placement"
+hops_tip = "How many hops (a move, then a minimization, kept or not by the Metropolis criterion) from each placement"
+contact = "Contact distance"
+contact_tip = "How close B's heavy atoms are brought to A's when placed"
+temperature = "kT"
+temperature_tip = "How readily a hop uphill is kept (Metropolis criterion): larger explores more"
+threshold = "Same within"
+threshold_tip = "Two dimers whose sorted interatomic distances differ by less than this (RMS) and whose energies are within 0.5 kcal/mol count as one, whichever way their atoms are numbered"
+energy_window = "Energy window"
+energy_window_tip = "Keep dimers at most this far above the lowest (0: keep all)"
+force_field = "Force field"
+solvent = "Solvent"
+seed = "Random seed"
+seed_tip = "The same seed gives the same search"
+no_model = "Generate a 3D model first"
+# {count}: how many molecules the model has.
+too_many = "The 3D model has {count} molecules: a dimer search takes one molecule (searched as two copies) or two"
+copies = "One molecule: searched as two copies of it (a homodimer)"
+pair = "Two molecules: searched as the pair they are"
+no_restraints = "No constraints in the 3D view. Constraints set in the 3D panel's Edit tab (distances, angles, dihedrals, fixed atoms) are held through the search. A distance between the two molecules can be constrained too: pick two atoms and Set the distance, or Constrain current value (fixed atoms only in the molecule that stays)"
+# {count}: how many restraints of the 3D view are held.
+restraints = "Constraints of the 3D view held through the search: {count} (switch them off with Use constraints when optimizing in the 3D panel)"
+# Label of the choice of the molecule that moves (B).
+moving = "Molecule moved (B)"
+moving_tip = "The molecule moved against the other, which stays where the model has it. By default: never one with fixed atoms; else the one selected in the 3D view; else the one without the anchor (right-click Fix); else the second. Put it in place by hand first (Shift+drag in the 3D view moves a molecule, Alt+drag turns it): the first placement starts from there"
+# {index}: 1 for the molecule holding the model's first atom, else 2; {formula}: its formula.
+molecule = "Molecule {index}: {formula}"
+fixed_moving = "The molecule moved has fixed atoms: move the other one, or unfix them (it moves as a whole)"
+start = "Start search"
+start_disabled_tip = "Generate a 3D model of one or two molecules first (and wait for any 3D job to finish)"
+not_run = "No search yet"
+# {done}/{total}: placements done/asked for; {found}: unique dimers so far; {elapsed}: time taken.
+progress = "{done} / {total} placements, {found} dimers, {elapsed}"
+# Appended to the progress; {left}: estimated time left.
+time_left = " (about {left} left)"
+failed = "The search failed: {error}"
+cancelled = "Cancelled: {found} dimers from {done} of {total} placements ({elapsed})"
+done = "{found} dimers from {total} placements ({elapsed})"
+failed_trials = "{failed} placements could not be minimized"
+# {formula}: the molecule's formula.
+molecules_same = "A = B = {formula}"
+# {a}, {b}: the two molecules' formulas.
+molecules = "A = {a}, B = {b}"
+click_to_apply = "Click a number to put that dimer into the 3D model"
+save_sdf = "Save SDF…"
+save_sdf_tip = "Save every dimer as one SD file, with its energies"
+# Column headers; {unit}: the energy unit (kcal/mol).
+binding = "ΔE bind ({unit})"
+binding_tip = "Binding energy: the dimer's energy less A's and B's alone at their lowest (the model's shape minimized, or a lower conformer the search came on)"
+interaction = "E int ({unit})"
+interaction_tip = "Interaction energy: the dimer's energy less A's and B's alone in the shapes they have in it (their strain left out)"
+centres = "Centres"
+centres_tip = "The distance between A's and B's centres (heavy atoms)"
+geometry = "Height · tilt · twist"
+geometry_tip = "B's centre's height over A's plane, the angle between the planes, and B turned about A's normal"
+# Column header; {unit}: the energy unit (kcal/mol).
+penalty = "Constraints ({unit})"
+penalty_tip = "The constraints' penalty at this dimer: how far it is from what they ask (not part of the energies beside it)"
+apply_tip = "Put this dimer into the 3D model (undoable). A model of one molecule becomes the two copies, and no longer follows the drawing"
+scan = "Scan…"
+scan_tip = "Put this dimer into the 3D model and open the parameter scan of B's slip along A's axes around it"
+population = "Pop. {temperature} K"
+population_tip = "The share of time the MC simulation spends in this minimum at the temperature chosen in the MC section (samples quenched to their nearest minimum)"
+
+[dimer.mc]
+title = "MC simulation (replica exchange)"
+intro = "Moves B around A at finite temperature (rigid moves of B and turns of rotatable bonds, Metropolis), at several temperatures at once that swap configurations, and shows how the energy and the pose are spread and how often each minimum of the search is visited."
+temperatures = "Temperatures"
+temperatures_tip = "The lowest and highest temperature: the replicas' temperatures are spaced geometrically between them"
+replicas = "Replicas"
+replicas_tip = "How many temperatures run side by side and swap configurations; more help the coldest one leave a minimum"
+steps = "Steps"
+equilibration = "of which equilibration"
+steps_tip = "Monte Carlo steps per replica, and how many of the first are equilibration (step sizes tuned, nothing recorded)"
+every = "Every"
+swap_every = "swap"
+sample_every = "sample"
+quench_every = "quench"
+every_tip = "Steps between swap attempts, steps between recorded samples, and recorded samples between those minimised to find their minimum (0: none)"
+cage = "Cage"
+auto = "Automatic"
+cage_tip = "The largest distance between the molecules' centres: a move beyond it is refused, so the dimer does not fall apart. Automatic is both molecules' radii plus 3 Å"
+start_from = "Start from"
+start_model = "The 3D model"
+start_dimer = "Dimer {rank}"
+start_tip = "Where every replica starts"
+with_search = "Samples are matched against the {count} minima of the search above, with its force field and settings."
+without_search = "Run the dimer search first to see how often each minimum is visited; without it only the distributions are shown."
+start = "Start MC"
+start_disabled_tip = "Needs a 3D model of one or two molecules, and no 3D task or dimer search running"
+not_run = "No MC simulation yet."
+progress = "Simulating… {percent}% ({elapsed})"
+failed = "The simulation failed: {error}"
+cancelled = "Cancelled after {elapsed}: the samples so far are shown."
+done = "Done in {elapsed}."
+summary = "A: {a} · B: {b} · cage {cage} Å"
+restrained = "Sampled under the 3D view's constraints: these are the distributions of the constrained dimer (energies leave the penalty out)."
+model_changed = "The 3D model has changed since the simulation."
+temperature = "Temperature"
+rates = "accepted: rigid {rigid}, bonds {bond} · swaps {swap} · {samples} samples"
+rates_tip = "The share of moves accepted at this temperature, and of swaps with the next temperature accepted. Swaps rarely accepted mean the temperatures are too far apart: add replicas"
+energy_distribution = "Energy distribution"
+overlay = "All temperatures"
+mean = "mean {mean} ± {sd} {unit}"
+share = "Share"
+pose_distribution = "Pose distribution"
+against = "against"
+no_map = "(histogram)"
+map_tip = "Choose a second quantity to show both as a 2D map"
+undefined = "Tilt and twist are left out where a molecule has no plane or long axis to measure them by."
+populations = "Populations at {temperature} K"
+no_populations = "No minima to match against: run the dimer search first."
+no_quench = "No sample minimised yet."
+quenched = "from {count} samples minimised"
+minimum = "Dimer {rank}"
+other = "Other"
+other_tip = "Samples whose minimum is none of the search's"
+export_csv = "Export CSV…"
+no_start = "No starting dimer could be set up"
+q_interaction = "E interaction"
+q_energy = "E(AB)"
+q_centres = "Centre distance"
+q_distance = "Height over A's plane"
+q_slip_x = "Slip along A's x"
+q_slip_y = "Slip along A's y"
+q_tilt = "Tilt"
+q_twist = "Twist"
+
+[dimer.apply]
+# {rank}: the dimer's number in the list; {energy}: its binding energy.
+done = "Applied dimer {rank} (ΔE bind = {energy} {unit})"
+no_model = "No 3D model"
+model_changed = "Cannot apply: the 3D model has changed since the search"
+# Name of the undo step.
+undo_label = "Apply dimer"
+
+[dimer.export]
 cancelled = "Save cancelled"
 done = "Saved {path}"
 failed = "Could not save: {error}"

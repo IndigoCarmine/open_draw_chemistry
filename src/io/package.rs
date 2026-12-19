@@ -14,6 +14,10 @@
 //! | `model3d/meta.json` | the rest of the 3D model and what it was made from | [`Saved3d::meta_json`] |
 //! | `conformers/conformers.sdf` | the last conformer search's conformers, when it has ended | [`SavedConformers::to_sdf`] |
 //! | `conformers/meta.json` | that search, all of it, as the app reads it back | [`SavedConformers::meta_json`] |
+//! | `dimers/dimers.sdf` | the last dimer search's dimers, when it has ended | [`SavedDimers::to_sdf`] |
+//! | `dimers/meta.json` | that search, all of it, as the app reads it back | [`SavedDimers::meta_json`] |
+//! | `dimers/mc.json` | the last dimer Monte Carlo simulation, when it has ended: all but its samples | [`SavedMc::meta_json`] |
+//! | `dimers/mc.csv` | that simulation's samples | [`SavedMc::to_csv`] |
 //! | `scan/scan.json` | the last parameter scan, when it has ended: its grid, energies, relaxed structures and what was scanned | [`SavedScan::to_json`] |
 //!
 //! `drawing.cdxml` is exactly the CDXML that saving as CDXML writes, so ChemDraw opens it.
@@ -46,6 +50,8 @@ use serde::{Deserialize, Serialize};
 use super::{Format, Loaded};
 use crate::assembly::Design;
 use crate::conformer::SavedConformers;
+use crate::dimer::SavedDimers;
+use crate::dimer::mc::SavedMc;
 use crate::scan::SavedScan;
 use crate::three_d::Saved3d;
 use crate::ui::ViewMode;
@@ -84,11 +90,18 @@ pub mod part {
     /// which is what is read back.
     pub const CONFORMERS: &str = "conformers/conformers.sdf";
     pub const CONFORMERS_META: &str = "conformers/meta.json";
+    /// The dimers as an SD file, for other programs; written with [`DIMERS_META`], which is
+    /// what is read back.
+    pub const DIMERS: &str = "dimers/dimers.sdf";
+    pub const DIMERS_META: &str = "dimers/meta.json";
+    /// The dimer simulation: everything but the samples, and the samples.
+    pub const DIMER_MC: &str = "dimers/mc.json";
+    pub const DIMER_MC_SAMPLES: &str = "dimers/mc.csv";
     pub const SCAN: &str = "scan/scan.json";
 
     /// Every part this version reads or writes: any other is an unknown part, which a later
     /// version wrote (see [`super::Package::unknown_parts`]).
-    pub const KNOWN: [&str; 9] = [
+    pub const KNOWN: [&str; 13] = [
         MANIFEST,
         DRAWING,
         ASSEMBLY,
@@ -97,6 +110,10 @@ pub mod part {
         MODEL3D_META,
         CONFORMERS,
         CONFORMERS_META,
+        DIMERS,
+        DIMERS_META,
+        DIMER_MC,
+        DIMER_MC_SAMPLES,
         SCAN,
     ];
 }
@@ -250,6 +267,10 @@ pub struct Saving<'a> {
     pub model3d: Option<Saved3d>,
     /// The last conformer search, when it has ended; `None` writes no `conformers/` parts.
     pub conformers: Option<SavedConformers>,
+    /// The last dimer search, when it has ended; `None` writes no `dimers/` parts.
+    pub dimers: Option<SavedDimers>,
+    /// The last dimer simulation, when it has ended; `None` writes no `dimers/mc` parts.
+    pub dimer_mc: Option<SavedMc>,
     /// The last parameter scan, when it has ended; `None` writes no `scan/` part.
     pub scan: Option<SavedScan>,
     /// The parts a later version wrote that the document was opened with, written back as
@@ -270,6 +291,10 @@ pub struct Package {
     pub model3d: Option<Saved3d>,
     /// The last conformer search; `None` when the file has none, or it could not be read.
     pub conformers: Option<SavedConformers>,
+    /// The last dimer search; `None` when the file has none, or it could not be read.
+    pub dimers: Option<SavedDimers>,
+    /// The last dimer simulation; `None` when the file has none, or it could not be read.
+    pub dimer_mc: Option<SavedMc>,
     /// The last parameter scan; `None` when the file has none, or it could not be read.
     pub scan: Option<SavedScan>,
     /// The results in the file that could not be read and were left out.
@@ -300,6 +325,10 @@ pub struct UnknownPart {
 pub enum Unread {
     /// The conformer search, and why.
     Conformers(String),
+    /// The dimer search, and why.
+    Dimers(String),
+    /// The dimer simulation, and why.
+    DimerMc(String),
     /// The parameter scan, and why.
     Scan(String),
     /// How many parts a later version wrote were left out, over the limits of what is kept
@@ -312,6 +341,8 @@ impl Unread {
     pub fn note(&self) -> String {
         match self {
             Unread::Conformers(detail) => t!("io.package.unread_conformers", detail = detail),
+            Unread::Dimers(detail) => t!("io.package.unread_dimers", detail = detail),
+            Unread::DimerMc(detail) => t!("io.package.unread_dimer_mc", detail = detail),
             Unread::Scan(detail) => t!("io.package.unread_scan", detail = detail),
             Unread::UnknownParts(count) => tn!("io.package.unread_unknown_parts", *count),
         }
@@ -520,6 +551,14 @@ pub fn encode(saving: &Saving) -> Result<Vec<u8>, super::Error> {
         writer.add(part::CONFORMERS, saved.to_sdf());
         writer.add(part::CONFORMERS_META, saved.meta_json());
     }
+    if let Some(saved) = &saving.dimers {
+        writer.add(part::DIMERS, saved.to_sdf());
+        writer.add(part::DIMERS_META, saved.meta_json());
+    }
+    if let Some(saved) = &saving.dimer_mc {
+        writer.add(part::DIMER_MC, saved.meta_json());
+        writer.add(part::DIMER_MC_SAMPLES, saved.to_csv());
+    }
     if let Some(saved) = &saving.scan {
         writer.add(part::SCAN, saved.to_json());
     }
@@ -598,6 +637,54 @@ pub fn decode(bytes: &[u8]) -> Result<Package, super::Error> {
             None
         }
     };
+    // A dimer search whose structure cannot be set up again is left out too: there would be
+    // nothing to put into the model.
+    let dimers = match reader.part(part::DIMERS_META) {
+        Ok(Some(meta)) => SavedDimers::from_meta(&meta)
+            .and_then(|saved| crate::dimer::Run::from_saved(saved.clone()).map(|_| saved))
+            .map_err(|detail| {
+                unread.push(Unread::Dimers(format!("{}: {detail}", part::DIMERS_META)))
+            })
+            .ok(),
+        Ok(None) if !reader.has(part::DIMERS) => None,
+        Ok(None) => {
+            unread.push(Unread::Dimers(
+                Error::MissingPart(part::DIMERS_META).to_string(),
+            ));
+            None
+        }
+        Err(e) => {
+            unread.push(Unread::Dimers(e.to_string()));
+            None
+        }
+    };
+    let dimer_mc = match (
+        reader.part(part::DIMER_MC),
+        reader.part(part::DIMER_MC_SAMPLES),
+    ) {
+        (Ok(Some(meta)), Ok(Some(csv))) => String::from_utf8(csv)
+            .map_err(|e| e.to_string())
+            .and_then(|csv| SavedMc::from_parts(&meta, &csv))
+            .map_err(|detail| unread.push(Unread::DimerMc(format!("{}: {detail}", part::DIMER_MC))))
+            .ok(),
+        (Ok(None), Ok(None)) => None,
+        (Ok(None), Ok(Some(_))) => {
+            unread.push(Unread::DimerMc(
+                Error::MissingPart(part::DIMER_MC).to_string(),
+            ));
+            None
+        }
+        (Ok(Some(_)), Ok(None)) => {
+            unread.push(Unread::DimerMc(
+                Error::MissingPart(part::DIMER_MC_SAMPLES).to_string(),
+            ));
+            None
+        }
+        (Err(e), _) | (_, Err(e)) => {
+            unread.push(Unread::DimerMc(e.to_string()));
+            None
+        }
+    };
     let scan = match reader.part(part::SCAN) {
         Ok(Some(json)) => SavedScan::from_json(&json)
             .map_err(|detail| unread.push(Unread::Scan(format!("{}: {detail}", part::SCAN))))
@@ -615,6 +702,8 @@ pub fn decode(bytes: &[u8]) -> Result<Package, super::Error> {
         view,
         model3d,
         conformers,
+        dimers,
+        dimer_mc,
         scan,
         unread,
         unknown_parts,
@@ -686,6 +775,8 @@ mod tests {
             view: Some(View::default()),
             model3d: None,
             conformers: None,
+            dimers: None,
+            dimer_mc: None,
             scan: None,
             unknown_parts: &[],
         })
@@ -716,6 +807,8 @@ mod tests {
             view: Some(View::default()),
             model3d: None,
             conformers: None,
+            dimers: None,
+            dimer_mc: None,
             scan: None,
             unknown_parts: &[],
         })
@@ -832,6 +925,8 @@ mod tests {
             view: None,
             model3d: None,
             conformers: None,
+            dimers: None,
+            dimer_mc: None,
             scan: None,
             unknown_parts: &unknown_parts,
         })
@@ -960,6 +1055,8 @@ mod tests {
             view: None,
             model3d: Some(saved.clone()),
             conformers: None,
+            dimers: None,
+            dimer_mc: None,
             scan: None,
             unknown_parts: &[],
         })
@@ -1216,6 +1313,8 @@ mod tests {
             view: None,
             model3d: None,
             conformers: Some(conformers.clone()),
+            dimers: None,
+            dimer_mc: None,
             scan: Some(scan.clone()),
             unknown_parts: &[],
         })

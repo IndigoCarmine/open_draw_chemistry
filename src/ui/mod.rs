@@ -18,6 +18,8 @@ pub mod color_edit;
 pub mod conformer;
 pub mod design_panel;
 pub mod designs;
+pub mod dimer;
+pub mod dimer_mc;
 pub mod eyedropper;
 pub mod format_bar;
 pub mod fragments;
@@ -298,6 +300,8 @@ pub enum Command {
     OpenScan,
     /// Open the 配座探索 (conformational search) window.
     OpenConformers,
+    /// Open the ２量体探索 (dimer search) window.
+    OpenDimers,
     /// ソフトコア最適化: build the active document's 3D model up by soft-core λ-continuation.
     SoftCore3d,
     /// The same of the active assembly; the result opens as a new document.

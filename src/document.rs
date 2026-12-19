@@ -67,6 +67,12 @@ pub struct Document {
     /// The last conformational search of the 3D model (配座探索), running or done. A package
     /// saves it once it has ended.
     pub conformers: Option<crate::conformer::Run>,
+    /// The last dimer search of the 3D model (２量体探索), running or done. A package saves it
+    /// once it has ended.
+    pub dimers: Option<crate::dimer::Run>,
+    /// The last Monte Carlo simulation of the 3D model's dimer, running or done. A package
+    /// saves it once it has ended.
+    pub dimer_mc: Option<crate::dimer::McRun>,
     /// The runs (their [`crate::conformer::Run::id`] and [`crate::scan::Run::id`]) whose results
     /// a package document's file holds, as last opened or saved: one that has ended since is
     /// an unsaved change (see [`Document::is_dirty`]).
@@ -102,6 +108,7 @@ pub enum LeftOut {
     Model3d,
     Assembly,
     Conformers,
+    Dimers,
     Scan,
 }
 
@@ -112,6 +119,7 @@ impl LeftOut {
             LeftOut::Model3d => t!("app.status.left_out_model3d"),
             LeftOut::Assembly => t!("app.status.left_out_assembly"),
             LeftOut::Conformers => t!("app.status.left_out_conformers"),
+            LeftOut::Dimers => t!("app.status.left_out_dimers"),
             LeftOut::Scan => t!("app.status.left_out_scan"),
         }
     }
@@ -188,6 +196,8 @@ impl Document {
             embedded: None,
             scan: None,
             conformers: None,
+            dimers: None,
+            dimer_mc: None,
             softcore: None,
             push: None,
             plate: None,
@@ -225,6 +235,8 @@ impl Document {
             embedded: None,
             scan: None,
             conformers: None,
+            dimers: None,
+            dimer_mc: None,
             softcore: None,
             push: None,
             plate: None,
@@ -256,6 +268,10 @@ impl Document {
         doc.conformers = package
             .conformers
             .and_then(|saved| crate::conformer::Run::from_saved(saved).ok());
+        doc.dimers = package
+            .dimers
+            .and_then(|saved| crate::dimer::Run::from_saved(saved).ok());
+        doc.dimer_mc = package.dimer_mc.map(crate::dimer::McRun::from_saved);
         doc.scan = package.scan.map(crate::scan::Run::from_saved);
         doc.saved_results = doc.finished_results();
         doc.unknown_parts = package.unknown_parts.into();
@@ -311,6 +327,14 @@ impl Document {
                 .conformers
                 .as_ref()
                 .is_some_and(crate::conformer::Run::is_running),
+            running_dimers: self
+                .dimers
+                .as_ref()
+                .is_some_and(crate::dimer::Run::is_running),
+            running_dimer_mc: self
+                .dimer_mc
+                .as_ref()
+                .is_some_and(crate::dimer::McRun::is_running),
             running_scan: self.scan.as_ref().is_some_and(crate::scan::Run::is_running),
         };
         let saving = package::Saving {
@@ -329,6 +353,11 @@ impl Document {
                 .conformers
                 .as_ref()
                 .and_then(crate::conformer::Run::to_saved),
+            dimers: self.dimers.as_ref().and_then(crate::dimer::Run::to_saved),
+            dimer_mc: self
+                .dimer_mc
+                .as_ref()
+                .and_then(crate::dimer::McRun::to_saved),
             scan: self.scan.as_ref().and_then(crate::scan::Run::to_saved),
             unknown_parts: &self.unknown_parts,
         };
@@ -350,6 +379,16 @@ impl Document {
                 .as_ref()
                 .filter(|r| !r.is_running() && r.error().is_none())
                 .map(crate::conformer::Run::id),
+            dimers: self
+                .dimers
+                .as_ref()
+                .filter(|r| !r.is_running() && r.error().is_none())
+                .map(crate::dimer::Run::id),
+            dimer_mc: self
+                .dimer_mc
+                .as_ref()
+                .filter(|r| !r.is_running() && r.error().is_none())
+                .map(crate::dimer::McRun::id),
             scan: self
                 .scan
                 .as_ref()
@@ -418,6 +457,8 @@ impl Document {
             embedded: None,
             scan: None,
             conformers: None,
+            dimers: None,
+            dimer_mc: None,
             softcore: None,
             push: None,
             plate: None,
@@ -643,6 +684,10 @@ impl Document {
             (self.three_d.model().is_some(), LeftOut::Model3d),
             (!self.assembly.is_empty(), LeftOut::Assembly),
             (self.conformers.is_some(), LeftOut::Conformers),
+            (
+                self.dimers.is_some() || self.dimer_mc.is_some(),
+                LeftOut::Dimers,
+            ),
             (self.scan.is_some(), LeftOut::Scan),
         ]
         .into_iter()
@@ -659,6 +704,14 @@ impl Document {
                 .conformers
                 .as_ref()
                 .is_some_and(crate::conformer::Run::is_running)
+            || self
+                .dimers
+                .as_ref()
+                .is_some_and(crate::dimer::Run::is_running)
+            || self
+                .dimer_mc
+                .as_ref()
+                .is_some_and(crate::dimer::McRun::is_running)
             || self
                 .softcore
                 .as_ref()
@@ -775,6 +828,10 @@ pub struct Saved {
     /// A conformer search was running: the file has no conformer search (the one it ran
     /// after is gone from the document).
     pub running_conformers: bool,
+    /// A dimer search was running: the file has no dimer search.
+    pub running_dimers: bool,
+    /// A dimer simulation was running: the file has no dimer simulation.
+    pub running_dimer_mc: bool,
     /// A scan was running: the file has no scan.
     pub running_scan: bool,
 }
@@ -793,6 +850,12 @@ impl Saved {
         if self.running_conformers {
             note.push_str(t!("io.package.saved_without_running_conformers"));
         }
+        if self.running_dimers {
+            note.push_str(t!("io.package.saved_without_running_dimers"));
+        }
+        if self.running_dimer_mc {
+            note.push_str(t!("io.package.saved_without_running_dimer_mc"));
+        }
         if self.running_scan {
             note.push_str(t!("io.package.saved_without_running_scan"));
         }
@@ -805,6 +868,8 @@ impl Saved {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 struct SavedResults {
     conformers: Option<u64>,
+    dimers: Option<u64>,
+    dimer_mc: Option<u64>,
     scan: Option<u64>,
 }
 
@@ -1446,6 +1511,84 @@ pub(crate) mod tests {
             assert!(scan.structure(i).is_some());
             assert_eq!(scan.structure(i), before_scan.structure(i));
         }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    /// The last dimer search is saved finished and comes back so, its dimers still fitting
+    /// the model; a search still running is left out, saying so.
+    #[test]
+    fn a_package_brings_back_the_last_dimer_search() {
+        let dir = temp_dir("package-dimers");
+        let path = dir.join("acetic.odchem");
+        let mut doc = Document::new(&Config::default(), 1);
+        let model = crate::dimer::tests::molecule("acetic_acid", crate::three_d::ForceField::Uff);
+        doc.three_d = crate::three_d::Job::with_model(model.clone(), &doc.editor.molecule.clone());
+        let settings = crate::dimer::Settings {
+            trials: 3,
+            hops: 2,
+            force_field: crate::three_d::ForceField::Uff,
+            ..Default::default()
+        };
+        let mut search = crate::dimer::Run::start(&model, settings, &[], &[]).unwrap();
+        search.wait();
+        assert!(!search.dimers.is_empty());
+        doc.dimers = Some(search);
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved, Saved::default(), "nothing left out");
+        assert!(doc.left_out_of(Format::Package).is_empty());
+
+        let opened = reopened(&path);
+        assert!(!opened.is_dirty());
+        let (search, before) = (
+            opened.dimers.as_ref().unwrap(),
+            doc.dimers.as_ref().unwrap(),
+        );
+        assert!(!search.is_running());
+        assert_eq!(search.to_saved(), before.to_saved());
+        assert_eq!(search.dimers, before.dimers);
+        assert_eq!(search.settings, before.settings);
+        assert!(search.fits(opened.three_d.model().unwrap()));
+
+        // A finished MC simulation of that dimer is saved with it and comes back so.
+        let mut doc = opened;
+        let mc = crate::dimer::McSettings {
+            replicas: 2,
+            steps: 400,
+            equilibration: 100,
+            ..Default::default()
+        };
+        let mut sim = crate::dimer::McRun::start(
+            doc.three_d.model().unwrap(),
+            &settings,
+            mc,
+            &[],
+            &[],
+            doc.dimers.as_ref(),
+        )
+        .unwrap();
+        sim.wait();
+        doc.dimer_mc = Some(sim);
+        assert!(doc.is_dirty(), "a simulation run since is unsaved");
+        let saved = doc.save_as(&path, Format::Package).unwrap();
+        assert_eq!(saved, Saved::default());
+        let opened = reopened(&path);
+        assert!(!opened.is_dirty());
+        let (back, before) = (
+            opened.dimer_mc.as_ref().expect("the simulation"),
+            doc.dimer_mc.as_ref().unwrap(),
+        );
+        assert!(!back.is_running());
+        assert_eq!(back.temperatures(), before.temperatures());
+        assert_eq!(back.minima(), before.minima());
+        assert_eq!(back.samples(0).len(), before.samples(0).len());
+        assert_eq!(back.populations(0).len(), before.populations(0).len());
+        assert!(back.fits(opened.three_d.model().unwrap()));
+
+        let mut running = reopened(&path);
+        running.dimers = Some(crate::dimer::Run::running_for_test());
+        let saved = running.save_as(&path, Format::Package).unwrap();
+        assert!(saved.note().contains("dimer search"), "{}", saved.note());
+        assert!(reopened(&path).dimers.is_none());
         std::fs::remove_dir_all(&dir).ok();
     }
 
