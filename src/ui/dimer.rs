@@ -1,13 +1,13 @@
-//! The ２量体探索 (dimer search) window: search how the 3D model's molecule sits against a copy
-//! of itself, or its two molecules against each other (the user choosing which one moves), in
-//! the background, under the 3D view's restraints; list the dimers by energy with their
-//! binding and interaction energies; put one into the 3D model with a click (one undoable
-//! step); open a parameter scan of the stacking coordinates around one; and save them all as
-//! an SD file.
+//! The ２量体探索 (dimer search) panel, a tab of the 3D panel: search how the 3D model's molecule
+//! sits against a copy of itself, or its two molecules against each other (the user choosing
+//! which one moves), in the background, under the 3D view's restraints; list the dimers by
+//! energy with their binding and interaction energies; put one into the 3D model with a click
+//! (one undoable step); open a parameter scan of the stacking coordinates around one; and save
+//! them all as an SD file.
 
 use std::time::Duration;
 
-use egui::{Color32, RichText, vec2};
+use egui::{Color32, RichText};
 
 use crate::dimer::{Kind, Mode, Run, Settings};
 use crate::document::Document;
@@ -15,10 +15,9 @@ use crate::scan::run::format_duration;
 use crate::theme;
 use crate::three_d::{ENERGY_UNIT, ForceField};
 
-/// The window's state (not saved).
+/// The panel's state (not saved).
 #[derive(Debug, Default)]
-pub struct DimerWindow {
-    pub open: bool,
+pub struct DimerPanel {
     settings: Settings,
     force_field_chosen: bool,
     solvation_chosen: bool,
@@ -28,11 +27,11 @@ pub struct DimerWindow {
     /// atom; `None` follows the 3D view ([`crate::dimer::moving_first_by_default`]).
     moving: Option<bool>,
     message: Option<(String, bool)>,
-    /// A scan around a dimer was asked for: the app opens the scan window set up for it.
+    /// A scan around a dimer was asked for: the app shows the scan tab set up for it.
     pub scan_requested: bool,
 }
 
-/// Keep every document's search collecting its dimers, also while the window is closed.
+/// Keep every document's search collecting its dimers, also while its tab is not shown.
 pub fn poll(ctx: &egui::Context, docs: &mut [Document]) {
     let mut running = false;
     for doc in docs {
@@ -44,33 +43,6 @@ pub fn poll(ctx: &egui::Context, docs: &mut [Document]) {
     if running {
         ctx.request_repaint_after(Duration::from_millis(100));
     }
-}
-
-/// Show the window (when open). Returns a message for the status bar when a dimer was put into
-/// the model.
-pub fn window(
-    ctx: &egui::Context,
-    win: &mut DimerWindow,
-    doc: Option<&mut Document>,
-) -> Option<String> {
-    if !win.open {
-        return None;
-    }
-    let mut open = true;
-    let mut status = None;
-    egui::Window::new(t!("dimer.window.title"))
-        .open(&mut open)
-        .default_size(vec2(520.0, 600.0))
-        .min_width(380.0)
-        .resizable(true)
-        .collapsible(true)
-        .show(ctx, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                status = body(ui, win, doc);
-            });
-        });
-    win.open = open;
-    status
 }
 
 fn muted(ui: &egui::Ui, text: impl Into<String>) -> RichText {
@@ -87,7 +59,13 @@ fn warn_color(ui: &egui::Ui) -> Color32 {
     }
 }
 
-fn body(ui: &mut egui::Ui, win: &mut DimerWindow, doc: Option<&mut Document>) -> Option<String> {
+/// The panel's contents (a tab of the 3D panel). Returns a message for the status bar when
+/// one was put into the model.
+pub fn panel(
+    ui: &mut egui::Ui,
+    win: &mut DimerPanel,
+    doc: Option<&mut Document>,
+) -> Option<String> {
     ui.spacing_mut().item_spacing.y = 6.0;
     let Some(doc) = doc else {
         ui.label(muted(ui, t!("dimer.window.no_document")));
@@ -112,9 +90,9 @@ fn body(ui: &mut egui::Ui, win: &mut DimerWindow, doc: Option<&mut Document>) ->
     results(ui, win, doc)
 }
 
-/// The window's search settings, with the molecule that moves as a search started now would
+/// The panel's search settings, with the molecule that moves as a search started now would
 /// have it.
-fn search_settings(win: &DimerWindow, doc: &mut Document) -> Settings {
+fn search_settings(win: &DimerPanel, doc: &mut Document) -> Settings {
     let mut settings = win.settings;
     if let Some((model, edit)) = doc.three_d.model_and_edit() {
         let model: &crate::three_d::Model3d = model;
@@ -128,7 +106,7 @@ fn search_settings(win: &DimerWindow, doc: &mut Document) -> Settings {
 }
 
 /// The settings, and starting or cancelling the search.
-fn setup(ui: &mut egui::Ui, win: &mut DimerWindow, doc: &mut Document) {
+fn setup(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) {
     let running = doc.dimers.as_ref().is_some_and(Run::is_running);
     ui.label(muted(ui, t!("dimer.window.intro")));
 
@@ -324,7 +302,7 @@ fn setup(ui: &mut egui::Ui, win: &mut DimerWindow, doc: &mut Document) {
     });
 }
 
-fn start(win: &mut DimerWindow, doc: &mut Document) {
+fn start(win: &mut DimerPanel, doc: &mut Document) {
     win.settings = search_settings(win, doc);
     let Some((model, edit)) = doc.three_d.model_and_edit() else {
         return;
@@ -343,7 +321,7 @@ fn start(win: &mut DimerWindow, doc: &mut Document) {
 }
 
 /// The progress, the dimers found, and saving them.
-fn results(ui: &mut egui::Ui, win: &mut DimerWindow, doc: &mut Document) -> Option<String> {
+fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Option<String> {
     let Some(run) = &doc.dimers else {
         ui.label(muted(ui, t!("dimer.window.not_run")));
         return None;
@@ -564,14 +542,14 @@ mod tests {
     use crate::three_d::Job;
     use chembuider_rs::Config;
 
-    fn draw(ctx: &egui::Context, doc: &mut Document, win: &mut DimerWindow) {
+    fn draw(ctx: &egui::Context, doc: &mut Document, win: &mut DimerPanel) {
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            window(&ui.ctx().clone(), win, Some(doc));
+            panel(ui, win, Some(doc));
         });
         output.textures_delta.clear();
     }
 
-    /// The window draws before, during and after a search of one molecule; clicking a dimer
+    /// The panel draws before, during and after a search of one molecule; clicking a dimer
     /// makes the model the two copies as one undoable step, after which the model no longer
     /// follows the drawing, and undoing it brings the molecule back.
     #[test]
@@ -579,10 +557,7 @@ mod tests {
         let mut doc = Document::new(&Config::default(), 1);
         let model = crate::dimer::tests::molecule("acetic_acid", ForceField::Uff);
         doc.three_d = Job::with_model(model.clone(), &doc.editor.molecule.clone());
-        let mut win = DimerWindow {
-            open: true,
-            ..Default::default()
-        };
+        let mut win = DimerPanel::default();
         let ctx = egui::Context::default();
         draw(&ctx, &mut doc, &mut win);
         win.settings.trials = 4;
@@ -645,7 +620,7 @@ mod tests {
             .unwrap_or_else(|| panic!("{message}"))
             .atoms
             .len();
-        let mut win = DimerWindow::default();
+        let mut win = DimerPanel::default();
         win.settings.trials = 2;
         win.settings.hops = 1;
         start(&mut win, &mut doc);
@@ -677,10 +652,7 @@ mod tests {
         let mut doc = Document::new(&Config::default(), 1);
         let model = crate::dimer::tests::molecule("ammonium_acetate", ForceField::Uff);
         doc.three_d = Job::with_model(model.clone(), &doc.editor.molecule.clone());
-        let mut win = DimerWindow {
-            open: true,
-            ..Default::default()
-        };
+        let mut win = DimerPanel::default();
         win.settings.trials = 3;
         win.settings.hops = 2;
         win.settings.force_field = ForceField::Uff;
@@ -698,7 +670,7 @@ mod tests {
         draw(&ctx, &mut doc, &mut win);
         let wanted = doc.dimers.as_ref().unwrap().dimers[0].coords.clone();
         assert_eq!(wanted[1], model.atoms[1].pos);
-        // Chosen in the window, the other way round, it is refused: acetate has the fixed atom.
+        // Chosen in the panel, the other way round, it is refused: acetate has the fixed atom.
         win.moving = Some(false);
         start(&mut win, &mut doc);
         assert!(win.message.as_ref().is_some_and(|(_, problem)| *problem));

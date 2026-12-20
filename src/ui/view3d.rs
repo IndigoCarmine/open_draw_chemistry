@@ -478,11 +478,25 @@ pub enum Tab3d {
     Edit,
     /// 外力: pushing the model out of shape while it relaxes.
     Push,
+    /// スキャン: the parameter scan of the model ([`super::scan::panel`]).
+    Scan,
+    /// 配座探索: the conformational search of the model ([`super::conformer::panel`]).
+    Conformers,
+    /// ２量体: the dimer search ([`super::dimer::panel`]).
+    Dimers,
 }
 crate::serde_compat::lenient_unit_enum!(Tab3d);
 
 impl Tab3d {
-    pub const ALL: [Self; 4] = [Self::Display, Self::Model, Self::Edit, Self::Push];
+    pub const ALL: [Self; 7] = [
+        Self::Display,
+        Self::Model,
+        Self::Edit,
+        Self::Push,
+        Self::Scan,
+        Self::Conformers,
+        Self::Dimers,
+    ];
 
     fn label(self) -> &'static str {
         match self {
@@ -490,12 +504,20 @@ impl Tab3d {
             Self::Model => t!("three_d.view.section_model"),
             Self::Edit => t!("three_d.view.section_edit"),
             Self::Push => t!("three_d.push.tab"),
+            Self::Scan => t!("three_d.view.tab_scan"),
+            Self::Conformers => t!("three_d.view.tab_conformers"),
+            Self::Dimers => t!("three_d.view.tab_dimers"),
         }
     }
 
     /// Whether it acts on the model shown, so that it is greyed out while there is none.
     pub fn needs_model(self) -> bool {
-        matches!(self, Self::Edit | Self::Push)
+        !matches!(self, Self::Display | Self::Model)
+    }
+
+    /// Whether it is one of the searches, which need a wider panel than the others.
+    pub fn is_search(self) -> bool {
+        matches!(self, Self::Scan | Self::Conformers | Self::Dimers)
     }
 
     /// The tab shown while `self` is the one chosen: itself, or モデル while it needs a model
@@ -509,8 +531,8 @@ impl Tab3d {
     }
 }
 
-/// The 3D panel's tabs as [`panel::tabs`] draws them: 編集 and 外力 greyed out, saying why,
-/// while there is no model.
+/// The 3D panel's tabs as [`panel::tabs`] draws them: those acting on the model greyed out,
+/// saying why, while there is none.
 fn panel_tabs(has_model: bool) -> Vec<panel::Tab<'static, Tab3d>> {
     Tab3d::ALL
         .into_iter()
@@ -524,15 +546,18 @@ fn panel_tabs(has_model: bool) -> Vec<panel::Tab<'static, Tab3d>> {
 /// The right panel's contents in the 3D view, under its title, drawn in the app's own theme:
 /// what stays in sight whichever tab is open ([`status`]), then the tabs — 表示 (what is shown
 /// over the model and the viewer's background), モデル (the force field and generating the
-/// model), 編集 (editing it by hand) and 外力 (pushing it) — and the tab's contents. The style,
-/// the look, the outline, 構造最適化, 配座探索, 2D へ, undo and the picture are the toolbar's
-/// ([`super::menu`]), and exporting and copying the model the menu bar's, not repeated here.
+/// model), 編集 (editing it by hand), 外力 (pushing it) and the searches run on it, スキャン,
+/// 配座探索 and ２量体 (with `searches`' state) — and the tab's contents. The style, the look,
+/// the outline, 構造最適化, 2D へ, undo and the picture are the toolbar's ([`super::menu`]), and
+/// exporting and copying the model the menu bar's, not repeated here. Returns a message for the
+/// status bar when a search's result was put into the model.
 pub fn edit_panel(
     ui: &mut egui::Ui,
     mut doc: Option<&mut Document>,
     view: &mut View3d,
+    searches: &mut super::Searches,
     out: &mut Vec<Command>,
-) {
+) -> Option<String> {
     let ink = Ink::of(ui);
     let has_model = doc
         .as_deref()
@@ -542,6 +567,7 @@ pub fn edit_panel(
     if let Some(tab) = panel::tabs(ui, shown, &panel_tabs(has_model)) {
         view.tab = tab;
     }
+    let mut message = None;
     panel::scroll(ui, shown, |ui| match (shown, doc) {
         (Tab3d::Display, doc) => {
             ui.horizontal_wrapped(|ui| {
@@ -569,9 +595,18 @@ pub fn edit_panel(
             ui.add_enabled_ui(!pushing, |ui| tools(ui, doc, view, &ink));
         }
         (Tab3d::Push, Some(doc)) => push_section(ui, doc, &mut view.push, &ink, out),
+        (Tab3d::Scan, doc) => {
+            let scan = &mut searches.scan;
+            message = super::scan::panel(ui, scan, doc, super::ViewMode::ThreeD, out);
+        }
+        (Tab3d::Conformers, doc) => {
+            message = super::conformer::panel(ui, &mut searches.conformers, doc);
+        }
+        (Tab3d::Dimers, doc) => message = super::dimer::panel(ui, &mut searches.dimers, doc),
         // Not shown without a model, so not without a document.
         (Tab3d::Edit | Tab3d::Push, None) => {}
     });
+    message
 }
 
 /// What the 3D panel keeps in sight above its tabs: a running generation or optimisation (or

@@ -30,7 +30,7 @@ use super::viewport3d::{
     CellImages, Display3d, Frame3d, Hit, Paint, Scene, Style3d, Viewport3d, exclusive_groups,
     moves_or_turns,
 };
-use super::{Command, view3d};
+use super::{Command, ViewMode, view3d};
 use crate::assembly::measure::{self, AtomRef, MeasurePick};
 use crate::assembly::model::{
     Array, Bend, BendOrient, Lattice, Pivot, Ring, Stack, Transform, helix_radius,
@@ -135,6 +135,8 @@ struct Measuring {
 pub enum PanelTab {
     /// 表示: how the assembly is shown, what it holds, exporting.
     Display,
+    /// スキャン: the parameter scan of the assembly's design ([`super::scan::panel`]).
+    Scan,
     /// 構築: the monomers, the steps and the hand placement. Last, as serde requires of the
     /// catch-all.
     #[default]
@@ -994,19 +996,21 @@ enum Change {
 
 /// The right panel's contents in the assembly view, under its title: while measuring, what is
 /// measured (above the tabs, so it stays in sight), the tabs, the tab's contents (scrolling),
-/// and a footer with the counts and undo / redo.
+/// and a footer with the counts and undo / redo. The スキャン tab draws the parameter scan with
+/// `scan`'s state. Returns a message for the status bar when a point of the scan was applied.
 pub fn panel(
     ui: &mut egui::Ui,
     doc: Option<&mut Document>,
     view: &mut AssemblyView,
     display: &mut Display3d,
+    scan: &mut super::scan::ScanPanel,
     out: &mut Vec<Command>,
-) {
+) -> Option<String> {
     let ink = Ink::of(ui);
     let look = Look::of(ui);
     let Some(doc) = doc else {
         ui.label(ink.muted(t!("assembly.view.no_document")));
-        return;
+        return None;
     };
     if view.is_measuring() {
         measure_section(ui, &mut doc.assembly, view, &look, &ink);
@@ -1014,6 +1018,7 @@ pub fn panel(
     let tabs = [
         panel::Tab::new(PanelTab::Build, t!("assembly.view.tab_build")),
         panel::Tab::new(PanelTab::Display, t!("assembly.view.tab_display")),
+        panel::Tab::new(PanelTab::Scan, t!("assembly.view.tab_scan")),
     ];
     if let Some(tab) = panel::tabs(ui, view.tab, &tabs) {
         view.tab = tab;
@@ -1025,6 +1030,11 @@ pub fn panel(
 
     panel::footer(ui, |ui| footer(ui, &mut doc.assembly, view, &look, &ink));
     let tab = view.tab;
+    if tab == PanelTab::Scan {
+        return panel::scroll(ui, tab, |ui| {
+            super::scan::panel(ui, scan, Some(doc), ViewMode::Assembly, out)
+        });
+    }
     panel::scroll(ui, tab, |ui| {
         let state = &mut doc.assembly;
         match tab {
@@ -1043,12 +1053,14 @@ pub fn panel(
             PanelTab::Display => {
                 display_tab(ui, state, view, display, (&look, &ink), out);
             }
+            PanelTab::Scan => {}
         }
     });
 
     for change in changes {
         apply(change, doc, &model_name, view);
     }
+    None
 }
 
 /// While measuring, above the tabs: the atoms picked, what they measure, and buttons to copy it
@@ -2952,6 +2964,7 @@ mod tests {
                     Some(&mut doc),
                     &mut view,
                     &mut Display3d::default(),
+                    &mut crate::ui::scan::ScanPanel::default(),
                     &mut commands,
                 );
                 viewer_area(
@@ -2983,6 +2996,7 @@ mod tests {
                     Some(&mut doc),
                     &mut view,
                     &mut Display3d::default(),
+                    &mut crate::ui::scan::ScanPanel::default(),
                     &mut commands,
                 );
                 viewer_area(
@@ -3024,6 +3038,7 @@ mod tests {
                     Some(doc),
                     view,
                     &mut Display3d::default(),
+                    &mut crate::ui::scan::ScanPanel::default(),
                     &mut commands,
                 );
                 viewer_area(ui, "test", Some(doc), view, &Display3d::default(), None);
@@ -3223,6 +3238,7 @@ mod tests {
                     Some(&mut doc),
                     &mut view,
                     &mut Display3d::default(),
+                    &mut crate::ui::scan::ScanPanel::default(),
                     &mut commands,
                 );
             });

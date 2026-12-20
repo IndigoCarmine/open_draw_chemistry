@@ -7,7 +7,7 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Dimer search
 
-A new window (3D menu → Dimer search…, or the button in the 3D panel) searches how two molecules
+A new tab of the 3D panel, Dimers (also 3D menu → Dimer search…), searches how two molecules
 sit against each other: the 3D model's one molecule against a copy of itself (a homodimer), or
 its two molecules (a heterodimer, e.g. an ion pair or a host and guest).
 
@@ -39,6 +39,10 @@ its two molecules (a heterodimer, e.g. an ion pair or a host and guest).
 
 ### Fixes and changes
 
+- **The parameter scan, the conformer search and the dimer search are tabs of the right
+  panel** (Scan, Conformers, Dimers in the 3D view; the scan also in the assembly view) rather
+  than floating windows. The menu and toolbar items show their tab, and the panel widens
+  while one is shown.
 - **A distance between two molecules can be Set** in the 3D panel: the molecule without the
   anchor or fixed atoms slides along the line between the two atoms (it used to be refused as
   "not in the same molecule"). The farthest and closest buttons are not offered there.

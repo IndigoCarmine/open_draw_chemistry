@@ -1,10 +1,10 @@
-//! The 配座探索 (conformational search) window: search the 3D model's conformers in the
-//! background, list them lowest energy first, put one into the model with a click (one undoable
-//! step), and save them all as an SD file.
+//! The 配座探索 (conformational search) panel, a tab of the 3D panel: search the 3D model's
+//! conformers in the background, list them lowest energy first, put one into the model with a
+//! click (one undoable step), and save them all as an SD file.
 
 use std::time::Duration;
 
-use egui::{Color32, RichText, vec2};
+use egui::{Color32, RichText};
 
 use crate::conformer::{Method, Run, Settings};
 use crate::document::Document;
@@ -12,10 +12,9 @@ use crate::scan::run::format_duration;
 use crate::theme;
 use crate::three_d::{ENERGY_UNIT, ForceField};
 
-/// The window's state (not saved).
+/// The panel's state (not saved).
 #[derive(Debug, Default)]
-pub struct ConformerWindow {
-    pub open: bool,
+pub struct ConformerPanel {
     /// The settings as being edited; the force field and the solvent are the document's until
     /// changed.
     settings: Settings,
@@ -27,7 +26,7 @@ pub struct ConformerWindow {
     message: Option<(String, bool)>,
 }
 
-/// Keep every document's search collecting its conformers, also while the window is closed;
+/// Keep every document's search collecting its conformers, also while its tab is not shown;
 /// keeps frames coming while any runs.
 pub fn poll(ctx: &egui::Context, docs: &mut [Document]) {
     let mut running = false;
@@ -40,33 +39,6 @@ pub fn poll(ctx: &egui::Context, docs: &mut [Document]) {
     if running {
         ctx.request_repaint_after(Duration::from_millis(100));
     }
-}
-
-/// Show the window (when open). Returns a message for the status bar when a conformer was put
-/// into the model.
-pub fn window(
-    ctx: &egui::Context,
-    win: &mut ConformerWindow,
-    doc: Option<&mut Document>,
-) -> Option<String> {
-    if !win.open {
-        return None;
-    }
-    let mut open = true;
-    let mut status = None;
-    egui::Window::new(t!("conformer.window.title"))
-        .open(&mut open)
-        .default_size(vec2(460.0, 560.0))
-        .min_width(360.0)
-        .resizable(true)
-        .collapsible(true)
-        .show(ctx, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                status = body(ui, win, doc);
-            });
-        });
-    win.open = open;
-    status
 }
 
 fn muted(ui: &egui::Ui, text: impl Into<String>) -> RichText {
@@ -83,9 +55,11 @@ fn warn_color(ui: &egui::Ui) -> Color32 {
     }
 }
 
-fn body(
+/// The panel's contents (a tab of the 3D panel). Returns a message for the status bar when a
+/// conformer was put into the model.
+pub fn panel(
     ui: &mut egui::Ui,
-    win: &mut ConformerWindow,
+    win: &mut ConformerPanel,
     doc: Option<&mut Document>,
 ) -> Option<String> {
     ui.spacing_mut().item_spacing.y = 6.0;
@@ -113,7 +87,7 @@ fn body(
 }
 
 /// The settings, and starting or cancelling the search.
-fn setup(ui: &mut egui::Ui, win: &mut ConformerWindow, doc: &mut Document) {
+fn setup(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) {
     let running = doc.conformers.as_ref().is_some_and(Run::is_running);
     let atoms = doc.three_d.model().map(|m| m.atoms.len());
     ui.label(muted(ui, t!("conformer.window.intro")));
@@ -229,7 +203,7 @@ fn setup(ui: &mut egui::Ui, win: &mut ConformerWindow, doc: &mut Document) {
     });
 }
 
-fn start(win: &mut ConformerWindow, doc: &mut Document) {
+fn start(win: &mut ConformerPanel, doc: &mut Document) {
     let Some(model) = doc.three_d.model() else {
         return;
     };
@@ -246,7 +220,7 @@ fn start(win: &mut ConformerWindow, doc: &mut Document) {
 }
 
 /// The progress, the conformers found, and saving them.
-fn results(ui: &mut egui::Ui, win: &mut ConformerWindow, doc: &mut Document) -> Option<String> {
+fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> Option<String> {
     let Some(run) = &doc.conformers else {
         ui.label(muted(ui, t!("conformer.window.not_run")));
         return None;
@@ -417,21 +391,18 @@ mod tests {
     use crate::three_d::Job;
     use chembuider_rs::Config;
 
-    /// The window draws before, during and after a search, and clicking a conformer puts it
+    /// The panel draws before, during and after a search, and clicking a conformer puts it
     /// into the model as an undoable step.
     #[test]
     fn the_window_draws_and_a_conformer_is_applied() {
         let mut doc = Document::new(&Config::default(), 1);
         let model = crate::conformer::tests::butane(ForceField::Uff);
         doc.three_d = Job::with_model(model.clone(), &doc.editor.molecule.clone());
-        let mut win = ConformerWindow {
-            open: true,
-            ..Default::default()
-        };
+        let mut win = ConformerPanel::default();
         let ctx = egui::Context::default();
-        let draw = |doc: &mut Document, win: &mut ConformerWindow| {
+        let draw = |doc: &mut Document, win: &mut ConformerPanel| {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                window(&ui.ctx().clone(), win, Some(doc));
+                panel(ui, win, Some(doc));
             });
             output.textures_delta.clear();
         };
@@ -476,13 +447,10 @@ mod tests {
             &path,
             crate::io::package::load(&path).unwrap(),
         );
-        let mut win = ConformerWindow {
-            open: true,
-            ..Default::default()
-        };
+        let mut win = ConformerPanel::default();
         let ctx = egui::Context::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            window(&ui.ctx().clone(), &mut win, Some(&mut opened));
+            panel(ui, &mut win, Some(&mut opened));
         });
         output.textures_delta.clear();
         let rank = doc.conformers.as_ref().unwrap().conformers.len() - 1;

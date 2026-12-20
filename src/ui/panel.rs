@@ -24,6 +24,11 @@ use crate::ui::icons::{self, Icon};
 /// Width of the collapsed strip, including its frame's margins.
 pub const COLLAPSED_WIDTH: f32 = 30.0;
 
+/// The widths the expanded panel can be dragged to, and those while it shows one of the
+/// searches (scan, conformers, dimers), whose plots and lists need more room.
+pub const SIZES: std::ops::RangeInclusive<f32> = 220.0..=420.0;
+pub const WIDE_SIZES: std::ops::RangeInclusive<f32> = 440.0..=820.0;
+
 /// Side of the collapse / expand buttons.
 const BUTTON: f32 = 22.0;
 

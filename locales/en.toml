@@ -902,7 +902,11 @@ working = "Working…"
 section_display = "Display"
 section_model = "Model"
 section_edit = "Edit"
-# Tooltip of the 3D panel's Edit and Push tabs while there is no 3D model.
+# Tabs of the 3D panel with the searches run on the model (keep short)
+tab_scan = "Scan"
+tab_conformers = "Conformers"
+tab_dimers = "Dimers"
+# Tooltip of the 3D panel's tabs acting on the model (Edit, Push, the searches) while there is no 3D model.
 tab_needs_model = "Generate a 3D model first"
 # How the 3D model is drawn: small spheres joined by sticks, cheap to render.
 style_ball_and_stick = "Ball-and-stick"
@@ -1348,6 +1352,8 @@ no_document = "No document is open"
 tab_build = "Build"
 # Panel tab: how the assembly is shown, info, export
 tab_display = "Display"
+# Panel tab: the parameter scan of the assembly
+tab_scan = "Scan"
 # Section captions in the panel
 section_monomers = "Monomers"
 section_placement = "Placement"
@@ -1768,8 +1774,6 @@ no_identity = "Include the identity operation x,y,z"
 color_auto = "Auto"
 color_min = "Min"
 color_max = "Max"
-# Title of the parameter scan window.
-title = "Parameter scan"
 no_document = "No document is open"
 no_view = "Set up a scan in the 3D view (bond length, bond angle, dihedral) or the assembly view (step parameters, hand-placed molecules)"
 target_assembly = "Target: assembly (step parameters, selected hand-placed molecule)"
@@ -2135,8 +2139,6 @@ random_torsion = "Random torsions"
 random_torsion_tip = "Turns every rotatable bond of the current model to random angles: rings stay as they are; the first start is the model itself"
 
 [conformer.window]
-# Title of the conformer search window.
-title = "Conformer search"
 no_document = "Open a document with a 3D model to search its conformers"
 intro = "Many starting geometries are minimised under the force field; duplicates are dropped and the rest listed lowest energy first."
 method = "Method"
@@ -2200,8 +2202,6 @@ alternating = "Alternating"
 alternating_tip = "Hops of B's position and orientation alternate with turns of the molecules' own rotatable bonds, every atom minimized after each: the pose and the conformations are searched together"
 
 [dimer.window]
-# Title of the dimer search window.
-title = "Dimer search"
 no_document = "Open a document with a 3D model to search its dimers"
 intro = "B is put against A at random many times and hops from minimum to minimum (basin hopping); the dimers found are listed lowest energy first."
 mode = "Mode"

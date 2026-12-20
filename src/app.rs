@@ -182,15 +182,10 @@ pub struct OpenDrawApp {
     /// Set when the process is the OLE server: the link to its COM objects (see [`ole`]).
     #[serde(skip)]
     ole: Option<crate::ole_server::AppBridge>,
-    /// The パラメータスキャン window.
+    /// The panels of the searches on the 3D model: パラメータスキャン, 配座探索, ２量体探索 (tabs
+    /// of the right panel).
     #[serde(skip)]
-    scan_window: ui::scan::ScanWindow,
-    /// The 配座探索 (conformational search) window.
-    #[serde(skip)]
-    conformer_window: ui::conformer::ConformerWindow,
-    /// The ２量体探索 (dimer search) window.
-    #[serde(skip)]
-    dimer_window: ui::dimer::DimerWindow,
+    searches: ui::Searches,
     /// The update found at startup, if any (see [`crate::update`]).
     #[serde(skip)]
     update: UpdateFlow,
@@ -249,9 +244,7 @@ impl Default for OpenDrawApp {
             context_atom: None,
             live_step: None,
             ole: None,
-            scan_window: Default::default(),
-            conformer_window: Default::default(),
-            dimer_window: Default::default(),
+            searches: Default::default(),
             update: UpdateFlow::default(),
             pending_image: None,
             render_state: None,
@@ -1108,9 +1101,9 @@ impl OpenDrawApp {
             Command::SetLook3d(look) => self.view3d.look = look,
             Command::SetOutline(on) => self.view3d.outlines.set(self.view3d.look.kind, on),
             Command::SetBackground3d(rgb) => self.view3d.background = rgb,
-            Command::OpenScan => self.scan_window.open = true,
-            Command::OpenConformers => self.conformer_window.open = true,
-            Command::OpenDimers => self.dimer_window.open = true,
+            Command::OpenScan => self.open_search(ui::view3d::Tab3d::Scan),
+            Command::OpenConformers => self.open_search(ui::view3d::Tab3d::Conformers),
+            Command::OpenDimers => self.open_search(ui::view3d::Tab3d::Dimers),
             Command::InsertReactionTable => {
                 if let Some(doc) = self.active_doc_mut() {
                     // They leave the Select tool on, to edit what they put in with a double-click.
@@ -2323,19 +2316,29 @@ impl OpenDrawApp {
         let Some(doc) = self.docs.get_mut(self.active) else {
             return false;
         };
-        ui::panel::expanded(ui, ui::panel::title(view), |ui| match view {
+        let mut message = None;
+        let collapse = ui::panel::expanded(ui, ui::panel::title(view), |ui| match view {
             ViewMode::Assembly => {
                 let mut display = self.view3d.display();
-                ui::assembly::panel(
+                message = ui::assembly::panel(
                     ui,
                     Some(doc),
                     &mut self.assembly_view,
                     &mut display,
+                    &mut self.searches.scan,
                     commands,
                 );
                 self.view3d.set_display(display);
             }
-            ViewMode::ThreeD => ui::view3d::edit_panel(ui, Some(doc), &mut self.view3d, commands),
+            ViewMode::ThreeD => {
+                message = ui::view3d::edit_panel(
+                    ui,
+                    Some(doc),
+                    &mut self.view3d,
+                    &mut self.searches,
+                    commands,
+                );
+            }
             ViewMode::TwoD => {
                 ui::properties::tabs(ui, &mut self.properties_tab);
                 let tab = self.properties_tab;
@@ -2353,7 +2356,39 @@ impl OpenDrawApp {
                     }
                 });
             }
-        })
+        });
+        if let Some(message) = message {
+            self.status = message;
+        }
+        collapse
+    }
+
+    /// Show the search `tab` in the right panel, expanding it: the 3D panel's tab, or the
+    /// assembly panel's スキャン tab when the scan is asked for in the assembly view (where it
+    /// scans the design).
+    fn open_search(&mut self, tab: ui::view3d::Tab3d) {
+        if tab == ui::view3d::Tab3d::Scan && self.view.is_assembly() {
+            self.assembly_view.tab = ui::assembly::PanelTab::Scan;
+        } else {
+            self.view = ViewMode::ThreeD;
+            self.view3d.tab = tab;
+        }
+        self.show_properties = true;
+    }
+
+    /// Whether the right panel shows one of the searches, which needs it wider.
+    fn wide_panel(&self) -> bool {
+        match self.view {
+            ViewMode::ThreeD => {
+                let has_model = self
+                    .docs
+                    .get(self.active)
+                    .is_some_and(|d| d.three_d.shown_model().is_some());
+                self.view3d.tab.shown(has_model).is_search()
+            }
+            ViewMode::Assembly => self.assembly_view.tab == ui::assembly::PanelTab::Scan,
+            ViewMode::TwoD => false,
+        }
     }
 }
 
@@ -2518,11 +2553,17 @@ impl eframe::App for OpenDrawApp {
             // 集合体 panel, each laid out alike (see `ui::panel`).
             let title = ui::panel::title(view);
             if self.show_properties {
+                // A search's plots and lists need more room than the other tabs.
+                let sizes = if self.wide_panel() {
+                    ui::panel::WIDE_SIZES
+                } else {
+                    ui::panel::SIZES
+                };
                 egui::Panel::right("properties")
                     .frame(bar(visuals.panel_fill, 14, 12))
                     .resizable(true)
                     .default_size(280.0)
-                    .size_range(220.0..=420.0)
+                    .size_range(sizes)
                     .show(ui, |ui| {
                         if self.right_panel(ui, &mut commands) {
                             commands.push(Command::ToggleProperties);
@@ -2600,32 +2641,11 @@ impl eframe::App for OpenDrawApp {
         });
         self.track_3d_look();
 
-        if let Some(message) = ui::scan::window(
-            &ctx,
-            &mut self.scan_window,
-            self.docs.get_mut(self.active),
-            self.view,
-            &mut commands,
-        ) {
-            self.status = message;
-        }
-        if let Some(message) = ui::conformer::window(
-            &ctx,
-            &mut self.conformer_window,
-            self.docs.get_mut(self.active),
-        ) {
-            self.status = message;
-        }
-        if let Some(message) =
-            ui::dimer::window(&ctx, &mut self.dimer_window, self.docs.get_mut(self.active))
-        {
-            self.status = message;
-        }
-        if std::mem::take(&mut self.dimer_window.scan_requested)
+        if std::mem::take(&mut self.searches.dimers.scan_requested)
             && let Some(doc) = self.docs.get(self.active)
+            && self.searches.scan.around_dimer(doc)
         {
-            self.scan_window.around_dimer(doc);
-            self.view = ViewMode::ThreeD;
+            self.open_search(ui::view3d::Tab3d::Scan);
         }
         // `x` on a label that stands for no structure changes nothing; say so.
         if let Some(label) = self
@@ -2830,6 +2850,9 @@ mod tests {
                     tab(t!("three_d.view.section_model"), true, true),
                     tab(t!("three_d.view.section_edit"), false, false),
                     tab(t!("three_d.push.tab"), false, false),
+                    tab(t!("three_d.view.tab_scan"), false, false),
+                    tab(t!("three_d.view.tab_conformers"), false, false),
+                    tab(t!("three_d.view.tab_dimers"), false, false),
                 ],
             ),
             (
@@ -2837,6 +2860,7 @@ mod tests {
                 vec![
                     tab(t!("assembly.view.tab_build"), true, true),
                     tab(t!("assembly.view.tab_display"), false, true),
+                    tab(t!("assembly.view.tab_scan"), false, true),
                 ],
             ),
         ];
@@ -2856,7 +2880,7 @@ mod tests {
         }
     }
 
-    /// The 3D panel's tabs: 編集 and 外力 act on the model, so without one they are greyed out
+    /// The 3D panel's tabs: 編集, 外力 and the searches act on the model, so without one they are greyed out
     /// (the strip keeps its tabs) and モデル is shown instead of the tab chosen, which comes back
     /// once there is a model. With one the default is 編集. What the picked atoms measure stays
     /// in sight above the tabs, whichever is open.
@@ -2873,6 +2897,11 @@ mod tests {
             t!("three_d.view.section_edit"),
             t!("three_d.push.tab"),
         );
+        let searches = [
+            t!("three_d.view.tab_scan"),
+            t!("three_d.view.tab_conformers"),
+            t!("three_d.view.tab_dimers"),
+        ];
         let current = |h: &ui::appearance::tests::Harness| {
             h.tabs()
                 .into_iter()
@@ -2910,7 +2939,10 @@ mod tests {
                 app.right_panel(ui, &mut commands);
             };
             h.frame(Vec::new(), &mut show);
-            assert_eq!(enabled(&h), [display, model, edit, push]);
+            assert_eq!(
+                enabled(&h),
+                [[display, model, edit, push].as_slice(), &searches].concat()
+            );
             assert_eq!(current(&h).as_deref(), Some(edit));
             h.click(push, &mut show);
             assert_eq!(current(&h).as_deref(), Some(push));
@@ -2944,6 +2976,39 @@ mod tests {
         assert_eq!(Tab3d::Display.shown(false), Tab3d::Display);
         assert_eq!(Tab3d::Push.shown(true), Tab3d::Push);
         assert!(commands.is_empty());
+    }
+
+    /// The searches are tabs of the right panel: asking for one (from the menu, the toolbar or
+    /// a button) shows its tab in the 3D view, expanding the panel, and the scan asked for in
+    /// the assembly view is the assembly panel's. The panel is wider while a search is shown
+    /// (with a model: without one モデル is shown instead).
+    #[test]
+    fn the_searches_open_as_tabs_of_a_wider_right_panel() {
+        use ui::view3d::Tab3d;
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        app.show_properties = false;
+        app.run(&ctx, Command::OpenDimers);
+        assert_eq!(
+            (app.view, app.view3d.tab),
+            (ViewMode::ThreeD, Tab3d::Dimers)
+        );
+        assert!(app.show_properties);
+        assert!(!app.wide_panel(), "no model: モデル is shown");
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        assert!(app.wide_panel());
+        app.run(&ctx, Command::OpenConformers);
+        assert_eq!(app.view3d.tab, Tab3d::Conformers);
+        app.view3d.tab = Tab3d::Edit;
+        assert!(!app.wide_panel());
+
+        app.view = ViewMode::Assembly;
+        app.run(&ctx, Command::OpenScan);
+        assert_eq!(app.view, ViewMode::Assembly);
+        assert_eq!(app.assembly_view.tab, ui::assembly::PanelTab::Scan);
+        assert_eq!(app.view3d.tab, Tab3d::Edit);
+        assert!(app.wide_panel());
     }
 
     /// The 表示 tab's Segments section stays out of the way: collapsed at the end of the tab,
@@ -3937,7 +4002,8 @@ mod tests {
         let mut commands = Vec::new();
         let mut view = ui::view3d::View3d::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            ui::view3d::edit_panel(ui, app.docs.first_mut(), &mut view, &mut commands);
+            let searches = &mut ui::Searches::default();
+            ui::view3d::edit_panel(ui, app.docs.first_mut(), &mut view, searches, &mut commands);
             ui::view3d::viewer_area(
                 ui,
                 "test",
@@ -4179,7 +4245,8 @@ mod tests {
         // viewer (no renderer here, so it shows the summary).
         let mut commands = Vec::new();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            ui::view3d::edit_panel(ui, app.docs.first_mut(), &mut app.view3d, &mut commands);
+            let (docs, view, searches) = (&mut app.docs, &mut app.view3d, &mut app.searches);
+            ui::view3d::edit_panel(ui, docs.first_mut(), view, searches, &mut commands);
             ui::view3d::viewer_area(
                 ui,
                 "test",
@@ -4290,6 +4357,7 @@ mod tests {
                 app.docs.first_mut(),
                 &mut app.assembly_view,
                 &mut ui::viewport3d::Display3d::default(),
+                &mut app.searches.scan,
                 &mut commands,
             );
             ui::assembly::viewer_area(
