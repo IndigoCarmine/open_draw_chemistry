@@ -188,6 +188,9 @@ pub struct OpenDrawApp {
     /// The 配座探索 (conformational search) window.
     #[serde(skip)]
     conformer_window: ui::conformer::ConformerWindow,
+    /// The ２量体探索 (dimer search) window.
+    #[serde(skip)]
+    dimer_window: ui::dimer::DimerWindow,
     /// The update found at startup, if any (see [`crate::update`]).
     #[serde(skip)]
     update: UpdateFlow,
@@ -248,6 +251,7 @@ impl Default for OpenDrawApp {
             ole: None,
             scan_window: Default::default(),
             conformer_window: Default::default(),
+            dimer_window: Default::default(),
             update: UpdateFlow::default(),
             pending_image: None,
             render_state: None,
@@ -1106,6 +1110,7 @@ impl OpenDrawApp {
             Command::SetBackground3d(rgb) => self.view3d.background = rgb,
             Command::OpenScan => self.scan_window.open = true,
             Command::OpenConformers => self.conformer_window.open = true,
+            Command::OpenDimers => self.dimer_window.open = true,
             Command::InsertReactionTable => {
                 if let Some(doc) = self.active_doc_mut() {
                     // They leave the Select tool on, to edit what they put in with a double-click.
@@ -2426,6 +2431,7 @@ impl eframe::App for OpenDrawApp {
         self.poll_3d(&ctx);
         ui::scan::poll(&ctx, &mut self.docs);
         ui::conformer::poll(&ctx, &mut self.docs);
+        ui::dimer::poll(&ctx, &mut self.docs);
         self.poll_softcore(&ctx);
         self.poll_push(&ctx);
         // A gesture on the assembly (dragging a value) is one undo step, closed on release.
@@ -2609,6 +2615,17 @@ impl eframe::App for OpenDrawApp {
             self.docs.get_mut(self.active),
         ) {
             self.status = message;
+        }
+        if let Some(message) =
+            ui::dimer::window(&ctx, &mut self.dimer_window, self.docs.get_mut(self.active))
+        {
+            self.status = message;
+        }
+        if std::mem::take(&mut self.dimer_window.scan_requested)
+            && let Some(doc) = self.docs.get(self.active)
+        {
+            self.scan_window.around_dimer(doc);
+            self.view = ViewMode::ThreeD;
         }
         // `x` on a label that stands for no structure changes nothing; say so.
         if let Some(label) = self
@@ -3406,6 +3423,17 @@ mod tests {
         assert!(app.work_is_running());
         app.docs[0].conformers.as_mut().unwrap().cancel();
         app.docs[0].conformers.as_mut().unwrap().wait();
+        assert!(!app.work_is_running());
+    }
+
+    #[test]
+    fn a_dimer_search_counts_as_running_work() {
+        let mut app = app_with_one_clean_document();
+        app.docs[0].dimers = Some(crate::dimer::Run::running_for_test());
+        assert!(!app.docs[0].is_dirty());
+        assert!(app.work_is_running());
+        app.docs[0].dimers.as_mut().unwrap().cancel();
+        app.docs[0].dimers.as_mut().unwrap().wait();
         assert!(!app.work_is_running());
     }
 

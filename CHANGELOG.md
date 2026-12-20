@@ -3,6 +3,49 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
+## Unreleased
+
+### Dimer search
+
+A new window (3D menu → Dimer search…, or the button in the 3D panel) searches how two molecules
+sit against each other: the 3D model's one molecule against a copy of itself (a homodimer), or
+its two molecules (a heterodimer, e.g. an ion pair or a host and guest).
+
+- **Basin hopping**: molecule B is put against A at random many times, and from each placement
+  hops from minimum to minimum, each hop kept or not by the Metropolis criterion. Three modes:
+  **Rigid** (the molecules keep the model's shape; only B's position and orientation are
+  optimised: fast), **Flexible** (every atom minimised after each hop) and **Alternating**
+  (hops of B's pose alternate with turns of the molecules' own rotatable bonds, so the pose and
+  the conformations are searched together).
+- **The list** gives each dimer's binding energy (against A and B alone at their lowest), its
+  interaction energy (against A and B alone in the shapes they have in the dimer), the distance
+  between their centres, and B's height over A's plane, tilt and twist. Dimers that are the same
+  whichever way their atoms are numbered count as one. All can be saved as SDF, and the search
+  is saved in `.odchem` packages.
+- **Two molecules: you choose which one moves** (by default: never one with fixed atoms, else
+  the one selected in the 3D view, else the one without the anchor); the other stays where the model has it. The first placement is the model as it is, so a
+  molecule put in place by hand (Shift+drag in the 3D view, Alt+drag to turn) is searched from
+  there.
+- **The 3D view's constraints hold** through the search: distances, angles and dihedrals within
+  a molecule or between the two (a hydrogen bond, say), and fixed atoms in the molecule that
+  stays. For two copies, the molecule's constraints hold in both. The energies listed are the
+  molecules' own, the constraints' penalty in a column beside them.
+- **A click puts a dimer into the 3D model** (one undo step). A model of one molecule becomes the
+  two copies, and stops following the drawing until that step is undone.
+- **Scan around a dimer**: the parameter scan has B's pose in A's frame (distance between the
+  planes, slip along A's two axes, twist) as parameters, for any 3D model of two molecules. A
+  relaxed scan holds B's whole pose while both molecules relax under the 3D view's
+  constraints. "Scan…" on a dimer opens a heatmap of the two slips around it.
+
+### Fixes and changes
+
+- **A distance between two molecules can be Set** in the 3D panel: the molecule without the
+  anchor or fixed atoms slides along the line between the two atoms (it used to be refused as
+  "not in the same molecule"). The farthest and closest buttons are not offered there.
+- **Parameter scan heatmaps** keep their colours for the low-energy region: with an automatic
+  range, colours stop 50 kcal/mol above the lowest point, and points above (atoms overlapping in
+  a rigid scan) take the top colour.
+
 ## 0.17.0
 
 The last 0.x before 1.0.0: fixes to how files and settings are read and kept, released to be

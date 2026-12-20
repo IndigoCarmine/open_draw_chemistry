@@ -3054,6 +3054,7 @@ dependencies = [
  "moleucle_3dview_rs",
  "quantity",
  "raw-window-handle",
+ "rayon",
  "rfd",
  "semver",
  "serde",

@@ -533,6 +533,15 @@ pub fn menu_bar(
                 Command::OpenConformers,
                 out,
             );
+            item(
+                ui,
+                state.view,
+                t!("menu.three_d.dimer_search"),
+                "",
+                state.has_document,
+                Command::OpenDimers,
+                out,
+            );
             ui.separator();
             let button = egui::Button::new(t!("menu.three_d.create_assembly"));
             if ui

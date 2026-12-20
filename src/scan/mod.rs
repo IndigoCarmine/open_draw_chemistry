@@ -28,7 +28,7 @@ pub mod run;
 pub mod saved;
 pub mod source;
 
-pub use param::{Param, PoseField, StepField};
+pub use param::{DimerField, Param, PoseField, StepField};
 pub use run::{Progress, Run};
 pub use saved::SavedScan;
 

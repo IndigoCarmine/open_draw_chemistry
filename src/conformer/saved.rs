@@ -64,7 +64,7 @@ struct Meta {
 }
 
 /// `f64::INFINITY` for `null`: serde_json writes a value that is not finite as `null`.
-pub(super) fn infinite_for_null<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+pub(crate) fn infinite_for_null<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
     Ok(Option::<f64>::deserialize(d)?.unwrap_or(f64::INFINITY))
 }
 
