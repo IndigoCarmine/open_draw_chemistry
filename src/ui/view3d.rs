@@ -454,8 +454,8 @@ pub fn viewer_area(
 }
 
 /// The structures compared ([`super::compare`]) in the central area: Use puts one into the
-/// model (one undoable step, as clicking its number in its list does) and leaves the
-/// comparison, as Close does.
+/// model (one undoable step, as clicking its number in its list does), the model's pane then
+/// showing it; × takes a pane out; Close and Esc leave the comparison.
 fn compare_area(
     ui: &mut egui::Ui,
     doc: &mut Document,
@@ -463,24 +463,29 @@ fn compare_area(
     render_state: &RenderState,
     looks: (Color32, theme::OnGround),
 ) {
-    use super::compare::{Action, Origin};
-    let Some(origin) = view.compare.set().map(|s| s.origin) else {
-        return;
-    };
-    let can_use = !doc.three_d.is_running() && !doc.is_pushing() && origin.fits(doc);
+    use super::compare::{Action, Source};
+    let idle = !doc.three_d.is_running() && !doc.is_pushing();
+    let usable: Vec<bool> = view
+        .compare
+        .items()
+        .iter()
+        .map(|item| idle && item.usable(doc))
+        .collect();
     let display = view.display();
+    let current = doc.three_d.model();
     match view
         .compare
-        .show(ui, render_state, &display, looks, can_use)
+        .show(ui, render_state, &display, looks, current, &usable)
     {
         Some(Action::Close) => view.compare.close(),
-        Some(Action::Use(rank)) => {
-            let message = match origin {
-                Origin::Dimers(_) => super::dimer::apply(doc, rank),
-                Origin::Conformers(_) => super::conformer::apply(doc, rank),
+        Some(Action::Remove(i)) => view.compare.remove(i),
+        Some(Action::Use(i)) => {
+            let message = match view.compare.items().get(i).map(|item| item.source) {
+                Some(Source::Dimer { rank, .. }) => super::dimer::apply(doc, rank),
+                Some(Source::Conformer { rank, .. }) => super::conformer::apply(doc, rank),
+                Some(Source::Model) | None => return,
             };
             doc.three_d.edit.report = Some((message, false));
-            view.compare.close();
         }
         None => {}
     }
@@ -648,10 +653,25 @@ pub fn edit_panel(
         }
         (Tab3d::Conformers, doc) => {
             let (conformers, dimers) = (&mut searches.conformers, &mut searches.dimers);
+            // The lists mark the structures compared.
+            let key = doc.as_deref().map(|d| d.key);
+            dimers.compared = doc
+                .as_deref()
+                .map(|d| view.compare.dimer_ranks(d))
+                .unwrap_or_default();
+            conformers.compared = doc
+                .as_deref()
+                .map(|d| view.compare.conformer_ranks(d))
+                .unwrap_or_default();
             message = super::conformer::panel(ui, conformers, dimers, doc);
             // A comparison asked for in either list.
-            if let Some(set) = dimers.compare.take().or_else(|| conformers.compare.take()) {
-                view.compare.open(set);
+            let asked = [dimers.compare.take(), conformers.compare.take()];
+            for request in asked.into_iter().flatten() {
+                let Some(key) = key else { continue };
+                match request {
+                    super::compare::CompareRequest::Toggle(item) => view.compare.toggle(key, item),
+                    super::compare::CompareRequest::Show(items) => view.compare.open(key, items),
+                }
             }
         }
         // Not shown without a model, so not without a document.

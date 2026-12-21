@@ -15,6 +15,9 @@ use crate::ui::ViewMode;
 use crate::ui::viewport3d::{CameraState, Picture};
 
 pub struct Document {
+    /// Tells this document from every other one opened in this run of the app (never saved):
+    /// what a comparison of structures belongs to ([`crate::ui::compare`]).
+    pub key: u64,
     pub editor: ChemStructEditor,
     /// Where the document was opened from or last saved to; `None` until it is saved.
     pub path: Option<PathBuf>,
@@ -175,10 +178,17 @@ impl Embedded3d {
     }
 }
 
+/// A key no document has had yet in this run of the app.
+fn next_key() -> u64 {
+    static NEXT: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(1);
+    NEXT.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+}
+
 impl Document {
     /// An empty, untitled document.
     pub fn new(config: &Config, untitled_number: usize) -> Self {
         Self {
+            key: next_key(),
             editor: editor(config),
             path: None,
             format: Format::Package,
@@ -217,6 +227,7 @@ impl Document {
         let mut editor = editor(config);
         editor.molecule = loaded.molecule.clone();
         Self {
+            key: next_key(),
             editor,
             path: Some(path.to_owned()),
             format,
@@ -429,6 +440,7 @@ impl Document {
         // Unchanged until edited: saving goes to a new package, which then holds the model.
         let saved_3d = three_d.to_saved().0;
         Self {
+            key: next_key(),
             editor,
             path: Some(path.to_owned()),
             format: Format::Package,

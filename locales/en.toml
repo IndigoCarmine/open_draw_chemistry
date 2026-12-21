@@ -2159,7 +2159,6 @@ failed = "The search failed: {error}"
 cancelled = "Cancelled: {found} conformers from {done} of {total} starts ({elapsed})"
 done = "{found} conformers from {total} starts ({elapsed})"
 failed_starts = "{failed} starts could not be embedded or minimised"
-click_to_apply = "Click a number to put that conformer into the 3D model"
 save_sdf = "Save SDF…"
 save_sdf_tip = "Save every conformer as one SD file, with its energy"
 # Column headers; {unit}: the energy unit (kcal/mol).
@@ -2239,7 +2238,6 @@ failed_trials = "{failed} placements could not be minimized"
 molecules_same = "A = B = {formula}"
 # {a}, {b}: the two molecules' formulas.
 molecules = "A = {a}, B = {b}"
-click_to_apply = "Click a number to put that dimer into the 3D model"
 save_sdf = "Save SDF…"
 save_sdf_tip = "Save every dimer as one SD file, with its energies"
 # Column headers; {unit}: the energy unit (kcal/mol).
@@ -2376,8 +2374,6 @@ unchanged = "The design did not change"
 [compare.view]
 # Bar over the panes of structures compared side by side in the 3D view.
 heading = "Comparison"
-# {shown}: panes shown; {count}: structures asked for.
-truncated = "(the first {shown} of {count})"
 link = "Link cameras"
 link_tip = "Turn, move and zoom every pane together"
 fit = "Fit"
@@ -2385,16 +2381,21 @@ fit_tip = "Frame the structures again (a double click on empty space in a pane f
 close = "Close"
 close_tip = "Leave the comparison and show the 3D model again (Esc)"
 use = "Use"
-use_tip = "Put this structure into the 3D model (undoable) and leave the comparison"
+use_tip = "Put this structure into the 3D model (undoable); the model's pane then shows it"
+use_disabled_tip = "Only while its search is still this document's, has ended, and the 3D model is the structure searched"
+remove_tip = "Take this structure out of the comparison (Shift+click its number again does the same)"
+hint = "Shift+click a number to add or remove"
+# {max}: the most panes.
+hint_tip = "Shift+click a number in the dimer or conformer list to put it here, again to take it out. Up to {max} panes, the model's included: one more takes the place of the oldest"
 
 [compare.label]
 # Over a pane; {rank}: the structure's number in its list; {energy}: its energy.
+model = "Model now"
 dimer = "#{rank} · ΔE bind {energy} {unit}"
 conformer = "#{rank} · ΔE {energy} {unit}"
 
 [compare.list]
-# Button of the dimer and conformer lists; {count}: how many it compares.
-button = "Compare ({count})"
-checked_tip = "Show the ticked structures side by side in the 3D view, each in a pane of its own, the cameras turning together"
-top_tip = "Show the lowest ones ({count}) side by side in the 3D view, each in a pane of its own, the cameras turning together. Tick structures in the list to compare others"
-check_tip = "Tick to compare"
+shift_tip = "Shift+click: compare side by side in the 3D view (again: take it out)"
+# Under a search's list; {max}: the most panes compared.
+hint = "Click a number to put it into the 3D model, Shift+click to compare it side by side (up to {max})"
+compared_tip = "In the comparison"

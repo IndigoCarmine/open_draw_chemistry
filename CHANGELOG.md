@@ -30,10 +30,13 @@ where they are against each other.
   between A's and B's heavy atoms. The number of clusters is yours, or chosen automatically
   (2–10, by the mean silhouette, which is shown). Each row is coloured by its cluster, and the
   list can show only each cluster's lowest dimer.
-- **Compare side by side**: "Compare clusters" shows each cluster's lowest dimer in a split 3D
-  view, one pane each (up to 12), the cameras turning together (or each alone). The dimer and
-  conformer lists can also compare the rows ticked, or the lowest four. "Use" in a pane puts
-  that structure into the model; Esc or Close goes back to the model.
+- **Compare side by side**: Shift+click a number in the dimer or conformer list to show that
+  structure beside the 3D model in a split 3D view; Shift+click more to add them (dimers and
+  conformers together), again to take one out. The panes are laid out by their number: two side
+  by side, then 2 × 2, then 3 × 2, up to six with the model; one more takes the place of the
+  oldest. The cameras turn together (or each alone); "Use" puts a pane's structure into the
+  model, × takes it out, Esc or Close goes back to the model. "Compare clusters" shows each
+  cluster's lowest dimer the same way.
 - **Two molecules: you choose which one moves** (by default: never one with fixed atoms, else
   the one selected in the 3D view, else the one without the anchor); the other stays where the model has it. The first placement is the model as it is, so a
   molecule put in place by hand (Shift+drag in the 3D view, Alt+drag to turn) is searched from

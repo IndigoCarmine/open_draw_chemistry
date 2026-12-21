@@ -1,13 +1,19 @@
-//! Comparing structures side by side: the 3D view's central area split into a grid of panes,
-//! each showing one structure of a list (dimers of the dimer search, conformers of the
-//! conformational search) read-only under its label, the cameras turning together unless
+//! Comparing structures side by side: the 3D view's central area split into panes, each
+//! showing one structure read-only under its label, the cameras turning together unless
 //! unlinked.
 //!
-//! A search panel asks for a comparison by building a [`CompareSet`] (which structures, under
-//! which labels) and leaving it in its `compare` field; the 3D panel hands it to the view's
-//! [`CompareView`] ([`super::view3d::edit_panel`]), which [`super::view3d::viewer_area`] then
-//! draws instead of the model until it is closed. The structures of one search are superposed
-//! on the model already (the searches do it), so they are shown in the frame they come in.
+//! Shift+clicking a structure's number in the dimer or conformer list puts it into the
+//! comparison of its document, or takes it out when it is there ([`CompareView::toggle`]). The
+//! first opens the comparison with the 3D model as it is now in the first pane, beside it; the
+//! next ones follow in the order clicked, up to [`MAX_PANES`], after which the oldest after the
+//! model makes room. Dimers and conformers can be compared together. The panes are laid out by
+//! their number: one fills the area, two side by side, then 2 × 2, then 3 × 2 ([`grid`]).
+//!
+//! A search panel asks by leaving a [`CompareRequest`] in its `compare` field; the 3D panel
+//! hands it to the view's [`CompareView`] ([`super::view3d::edit_panel`]), which
+//! [`super::view3d::viewer_area`] then draws instead of the model while it is open for the
+//! document shown. The structures of a search are superposed on the model already (the
+//! searches do it), so they are shown in the frame they come in.
 //!
 //! Each pane is a [`Viewport3d`] of its own: its own offscreen target and egui texture, drawn
 //! each frame. The panes share the area one view had, so they draw as many pixels together as
@@ -23,11 +29,8 @@ use crate::document::Document;
 use crate::theme::OnGround;
 use crate::three_d::{ENERGY_UNIT, Model3d};
 
-/// The most panes shown at once (4 × 3): more are left out, the first ones kept.
-pub const MAX_PANES: usize = 12;
-
-/// How many of a list a Compare button with nothing ticked compares: the lowest ones.
-pub const DEFAULT_COUNT: usize = 4;
+/// The most panes shown at once (3 × 2), the model's included.
+pub const MAX_PANES: usize = 6;
 
 /// The space between panes, in points.
 const GAP: f32 = 4.0;
@@ -38,37 +41,15 @@ const LABEL_HEIGHT: f32 = 22.0;
 /// The height of the bar over the panes, in points.
 const BAR_HEIGHT: f32 = 32.0;
 
-/// Where the structures compared come from: which search of the document, by its run's id. The
-/// comparison is shown only while that run is the document's (another document, or a new
-/// search, hides it), and an item's [`CompareItem::rank`] indexes its list.
+/// Where a pane's structure comes from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Origin {
-    /// The dimer search with this [`crate::dimer::Run::id`].
-    Dimers(u64),
-    /// The conformational search with this [`crate::conformer::Run::id`].
-    Conformers(u64),
-}
-
-impl Origin {
-    /// Whether the run is `doc`'s.
-    fn is_of(self, doc: &Document) -> bool {
-        match self {
-            Origin::Dimers(id) => doc.dimers.as_ref().is_some_and(|r| r.id() == id),
-            Origin::Conformers(id) => doc.conformers.as_ref().is_some_and(|r| r.id() == id),
-        }
-    }
-
-    /// Whether a structure of the run can be put into `doc`'s 3D model now (it is still the
-    /// structure searched).
-    pub fn fits(self, doc: &Document) -> bool {
-        let Some(model) = doc.three_d.model() else {
-            return false;
-        };
-        match self {
-            Origin::Dimers(_) => doc.dimers.as_ref().is_some_and(|r| r.fits(model)),
-            Origin::Conformers(_) => doc.conformers.as_ref().is_some_and(|r| r.fits(model)),
-        }
-    }
+pub enum Source {
+    /// The document's 3D model as it is now, drawn anew as it changes.
+    Model,
+    /// The dimer of this rank of the dimer search with this [`crate::dimer::Run::id`].
+    Dimer { run: u64, rank: usize },
+    /// The conformer of this rank of the search with this [`crate::conformer::Run::id`].
+    Conformer { run: u64, rank: usize },
 }
 
 /// One structure compared.
@@ -77,136 +58,133 @@ pub struct CompareItem {
     /// Shown over its pane, e.g. `#3 · ΔE bind −12.30 kcal/mol` (a caller may add to it, such
     /// as the structure's cluster).
     pub label: String,
-    /// Its index in its search's list.
-    pub rank: usize,
-    pub model: Model3d,
+    pub source: Source,
+    /// The structure shown; `None` for [`Source::Model`], which shows the document's model.
+    pub model: Option<Model3d>,
 }
 
-/// The structures to compare, in the order shown (left to right, then down).
-#[derive(Debug, Clone)]
-pub struct CompareSet {
-    pub origin: Origin,
-    pub items: Vec<CompareItem>,
-    /// How many were asked for: more than [`MAX_PANES`] are left out.
-    pub asked: usize,
-}
-
-impl CompareSet {
-    /// The structures `items` of `origin`, the first [`MAX_PANES`] of them. `None` when there
-    /// are none.
-    pub fn new(origin: Origin, mut items: Vec<CompareItem>) -> Option<Self> {
-        if items.is_empty() {
-            return None;
+impl CompareItem {
+    /// The document's 3D model as it is now.
+    pub fn model() -> Self {
+        Self {
+            label: t!("compare.label.model").into(),
+            source: Source::Model,
+            model: None,
         }
-        let asked = items.len();
-        items.truncate(MAX_PANES);
+    }
+
+    /// The dimer of `rank` of `run`, labelled with its number and binding energy; `None` when
+    /// there is none of that rank.
+    pub fn dimer(run: &crate::dimer::Run, rank: usize) -> Option<Self> {
+        let found = run.dimers.get(rank)?;
+        let binding = run.binding(found);
+        let energy = if binding.is_finite() {
+            format!("{binding:.2}")
+        } else {
+            "…".to_owned()
+        };
         Some(Self {
-            origin,
-            items,
-            asked,
+            label: t!(
+                "compare.label.dimer",
+                rank = rank + 1,
+                energy = energy,
+                unit = ENERGY_UNIT
+            ),
+            source: Source::Dimer {
+                run: run.id(),
+                rank,
+            },
+            model: Some(run.model_of(found)),
         })
     }
 
-    /// The dimers of `run` at `ranks` (indices into [`crate::dimer::Run::dimers`], in the
-    /// order given; those out of range and repeats left out), each labelled with its number and
-    /// binding energy. `None` when none is left.
-    pub fn of_dimers(run: &crate::dimer::Run, ranks: &[usize]) -> Option<Self> {
-        let items = unique(ranks)
-            .filter_map(|rank| {
-                let found = run.dimers.get(rank)?;
-                let binding = run.binding(found);
-                let energy = if binding.is_finite() {
-                    format!("{binding:.2}")
-                } else {
-                    "…".to_owned()
-                };
-                Some(CompareItem {
-                    label: t!(
-                        "compare.label.dimer",
-                        rank = rank + 1,
-                        energy = energy,
-                        unit = ENERGY_UNIT
-                    ),
-                    rank,
-                    model: run.model_of(found),
-                })
-            })
-            .collect();
-        Self::new(Origin::Dimers(run.id()), items)
-    }
-
-    /// The conformers of `run` at `ranks` (as [`CompareSet::of_dimers`] takes them), each as
-    /// `model` (the structure searched) with its coordinates, labelled with its number and its
-    /// energy above the lowest. `None` when none is left or `model` is not the structure
-    /// searched.
-    pub fn of_conformers(
-        run: &crate::conformer::Run,
-        model: &Model3d,
-        ranks: &[usize],
-    ) -> Option<Self> {
+    /// The conformer of `rank` of `run`, as `model` (the structure searched) with its
+    /// coordinates, labelled with its number and its energy above the lowest. `None` when there
+    /// is none of that rank or `model` is not the structure searched.
+    pub fn conformer(run: &crate::conformer::Run, model: &Model3d, rank: usize) -> Option<Self> {
         if !run.fits(model) {
             return None;
         }
+        let found = run.conformers.get(rank)?;
         let lowest = run.lowest().unwrap_or(0.0);
-        let items = unique(ranks)
-            .filter_map(|rank| {
-                let found = run.conformers.get(rank)?;
-                let mut shown = model.clone();
-                for (atom, &pos) in shown.atoms.iter_mut().zip(&found.coords) {
-                    atom.pos = pos;
-                }
-                shown.energy = found.energy;
-                Some(CompareItem {
-                    label: t!(
-                        "compare.label.conformer",
-                        rank = rank + 1,
-                        energy = format!("{:.2}", found.energy - lowest),
-                        unit = ENERGY_UNIT
-                    ),
-                    rank,
-                    model: shown,
-                })
-            })
-            .collect();
-        Self::new(Origin::Conformers(run.id()), items)
+        let mut shown = model.clone();
+        for (atom, &pos) in shown.atoms.iter_mut().zip(&found.coords) {
+            atom.pos = pos;
+        }
+        shown.energy = found.energy;
+        Some(Self {
+            label: t!(
+                "compare.label.conformer",
+                rank = rank + 1,
+                energy = format!("{:.2}", found.energy - lowest),
+                unit = ENERGY_UNIT
+            ),
+            source: Source::Conformer {
+                run: run.id(),
+                rank,
+            },
+            model: Some(shown),
+        })
     }
 
-    /// Whether it is of `doc`'s search (see [`Origin`]).
-    pub fn is_of(&self, doc: &Document) -> bool {
-        self.origin.is_of(doc)
-    }
-}
-
-/// `ranks` in order, each once.
-fn unique(ranks: &[usize]) -> impl Iterator<Item = usize> + '_ {
-    let mut seen = BTreeSet::new();
-    ranks.iter().copied().filter(move |r| seen.insert(*r))
-}
-
-/// The columns and rows `n` panes are laid out in over `size`: the layout whose panes are
-/// largest on their shorter side (a molecule is framed to fit that side), then the one with
-/// fewer cells left empty.
-pub fn grid(n: usize, size: egui::Vec2) -> (usize, usize) {
-    let n = n.max(1);
-    let mut best = (n, 1);
-    let mut best_side = f32::NEG_INFINITY;
-    let mut best_empty = usize::MAX;
-    for cols in 1..=n {
-        let rows = n.div_ceil(cols);
-        let side = (size.x / cols as f32).min(size.y / rows as f32);
-        let empty = cols * rows - n;
-        let larger = side > best_side + 0.5;
-        let as_large = (side - best_side).abs() <= 0.5;
-        if larger || as_large && empty < best_empty {
-            (best, best_side, best_empty) = ((cols, rows), side.max(best_side), empty);
+    /// Whether the structure can be put into `doc`'s model now: its search is still the
+    /// document's and has ended, it still lists this structure at its rank, and the model is
+    /// the structure searched. Never for the model itself.
+    pub fn usable(&self, doc: &Document) -> bool {
+        let (Some(shown), Some(model)) = (&self.model, doc.three_d.model()) else {
+            return false;
+        };
+        let same = |coords: &[crate::three_d::geom::Vec3]| {
+            shown.atoms.len() == coords.len()
+                && shown.atoms.iter().zip(coords).all(|(a, &c)| a.pos == c)
+        };
+        match self.source {
+            Source::Model => false,
+            Source::Dimer { run, rank } => doc.dimers.as_ref().is_some_and(|r| {
+                r.id() == run
+                    && !r.is_running()
+                    && r.fits(model)
+                    && r.dimers.get(rank).is_some_and(|f| same(&f.coords))
+            }),
+            Source::Conformer { run, rank } => doc.conformers.as_ref().is_some_and(|r| {
+                r.id() == run
+                    && !r.is_running()
+                    && r.fits(model)
+                    && r.conformers.get(rank).is_some_and(|f| same(&f.coords))
+            }),
         }
     }
-    best
+}
+
+/// What a search panel asks of the comparison.
+#[derive(Debug, Clone)]
+pub enum CompareRequest {
+    /// Put the structure in, or take it out when it is there ([`CompareView::toggle`]).
+    Toggle(CompareItem),
+    /// Compare these structures, instead of what was compared ([`CompareView::open`]).
+    Show(Vec<CompareItem>),
+}
+
+/// Whether the number of a structure in a search's list was clicked with Shift held: then it
+/// is compared rather than put into the model.
+pub fn shift_held(ui: &egui::Ui) -> bool {
+    ui.input(|i| i.modifiers.shift)
+}
+
+/// The columns and rows `n` panes are laid out in: one fills the area, two side by side, three
+/// or four 2 × 2, five or six 3 × 2.
+pub fn grid(n: usize) -> (usize, usize) {
+    match n {
+        0 | 1 => (1, 1),
+        2 => (2, 1),
+        3 | 4 => (2, 2),
+        n => (3, n.div_ceil(3)),
+    }
 }
 
 /// The rectangles of `n` panes over `area`, row by row, `gap` apart (see [`grid`]).
 pub fn pane_rects(n: usize, area: Rect, gap: f32) -> Vec<Rect> {
-    let (cols, rows) = grid(n, area.size());
+    let (cols, rows) = grid(n);
     let width = ((area.width() - gap * (cols - 1) as f32) / cols as f32).max(1.0);
     let height = ((area.height() - gap * (rows - 1) as f32) / rows as f32).max(1.0);
     (0..n)
@@ -223,13 +201,19 @@ pub fn pane_rects(n: usize, area: Rect, gap: f32) -> Vec<Rect> {
 pub enum Action {
     /// Leave it.
     Close,
-    /// Put the structure of this rank (of [`CompareSet::origin`]) into the model, and leave.
+    /// Put the structure of this pane into the model.
     Use(usize),
+    /// Take this pane's structure out of the comparison.
+    Remove(usize),
 }
 
 /// The comparison shown in the 3D view's central area, and its panes' viewers. Not saved.
 pub struct CompareView {
-    set: Option<CompareSet>,
+    /// The document compared in ([`Document::key`]), while open.
+    doc: Option<u64>,
+    /// The structures compared, in the order shown (left to right, then down).
+    items: Vec<CompareItem>,
+    /// One viewer for each item, in the same order.
     panes: Vec<Viewport3d>,
     /// Viewers no longer shown, whose textures go where the GPU is at hand.
     retired: Vec<Viewport3d>,
@@ -244,7 +228,8 @@ pub struct CompareView {
 impl Default for CompareView {
     fn default() -> Self {
         Self {
-            set: None,
+            doc: None,
+            items: Vec::new(),
             panes: Vec::new(),
             retired: Vec::new(),
             linked: true,
@@ -255,31 +240,107 @@ impl Default for CompareView {
 }
 
 impl CompareView {
-    /// Compare `set`, instead of what was compared, framed anew.
-    pub fn open(&mut self, set: CompareSet) {
-        let extra = self.panes.len().saturating_sub(set.items.len());
+    /// Compare `items` (the first [`MAX_PANES`]) in the document whose key is `doc`, instead of
+    /// what was compared, framed anew. No items close the comparison.
+    pub fn open(&mut self, doc: u64, mut items: Vec<CompareItem>) {
+        items.truncate(MAX_PANES);
+        if items.is_empty() {
+            self.close();
+            return;
+        }
+        let extra = self.panes.len().saturating_sub(items.len());
         let gone = self.panes.split_off(self.panes.len() - extra);
         self.retired.extend(gone);
-        self.set = Some(set);
+        self.doc = Some(doc);
+        self.items = items;
         self.camera = None;
         self.frame = true;
     }
 
+    /// Shift+click: put `item` into the comparison of the document whose key is `doc`, or take
+    /// it out when it is there. A comparison not open for `doc` opens with the model first and
+    /// `item` beside it. Past [`MAX_PANES`] the oldest pane after the model makes room; left
+    /// with the model alone, the comparison closes.
+    pub fn toggle(&mut self, doc: u64, item: CompareItem) {
+        if self.doc != Some(doc) || self.items.is_empty() {
+            self.open(doc, vec![CompareItem::model(), item]);
+            return;
+        }
+        if let Some(i) = self.items.iter().position(|o| o.source == item.source) {
+            self.remove(i);
+            return;
+        }
+        self.items.push(item);
+        if self.items.len() > MAX_PANES {
+            let oldest = self
+                .items
+                .iter()
+                .position(|o| o.source != Source::Model)
+                .unwrap_or(0);
+            self.remove(oldest);
+        }
+    }
+
+    /// Take pane `i` out (its viewer with it, so the others keep their cameras); left with
+    /// nothing but the model, the comparison closes.
+    pub fn remove(&mut self, i: usize) {
+        if i >= self.items.len() {
+            return;
+        }
+        self.items.remove(i);
+        if i < self.panes.len() {
+            self.retired.push(self.panes.remove(i));
+        }
+        if self.items.iter().all(|o| o.source == Source::Model) {
+            self.close();
+        }
+    }
+
     /// Leave the comparison.
     pub fn close(&mut self) {
-        self.set = None;
+        self.doc = None;
+        self.items.clear();
         self.camera = None;
         self.retired.append(&mut self.panes);
     }
 
-    /// What is compared, while it is open.
-    pub fn set(&self) -> Option<&CompareSet> {
-        self.set.as_ref()
+    /// What is compared, in the order shown (empty while closed).
+    pub fn items(&self) -> &[CompareItem] {
+        &self.items
     }
 
-    /// Whether a comparison of `doc`'s search is open.
+    /// Whether a comparison is open in `doc`.
     pub fn is_open_for(&self, doc: &Document) -> bool {
-        self.set.as_ref().is_some_and(|s| s.is_of(doc))
+        !self.items.is_empty() && self.doc == Some(doc.key)
+    }
+
+    /// The ranks of `doc`'s dimers compared, to mark them in its list.
+    pub fn dimer_ranks(&self, doc: &Document) -> BTreeSet<usize> {
+        let Some(id) = doc.dimers.as_ref().map(crate::dimer::Run::id) else {
+            return BTreeSet::new();
+        };
+        self.ranks(doc, |s| match s {
+            Source::Dimer { run, rank } if run == id => Some(rank),
+            _ => None,
+        })
+    }
+
+    /// The ranks of `doc`'s conformers compared, to mark them in its list.
+    pub fn conformer_ranks(&self, doc: &Document) -> BTreeSet<usize> {
+        let Some(id) = doc.conformers.as_ref().map(crate::conformer::Run::id) else {
+            return BTreeSet::new();
+        };
+        self.ranks(doc, |s| match s {
+            Source::Conformer { run, rank } if run == id => Some(rank),
+            _ => None,
+        })
+    }
+
+    fn ranks(&self, doc: &Document, of: impl Fn(Source) -> Option<usize>) -> BTreeSet<usize> {
+        if !self.is_open_for(doc) {
+            return BTreeSet::new();
+        }
+        self.items.iter().filter_map(|i| of(i.source)).collect()
     }
 
     /// The cameras of the panes, as last shown (tests).
@@ -303,20 +364,24 @@ impl CompareView {
         }
     }
 
-    /// Draw the comparison into the space left in `ui`: a bar (what is compared, Link cameras,
-    /// Fit, Close) over the grid of panes, each with its label and Use. `can_use` says whether
-    /// a structure can be put into the model now. `None` while it is not open.
+    /// Draw the comparison into the space left in `ui`: a bar (Link cameras, Fit, Close) over
+    /// the panes, each with its label, Use and × (neither for the model's). `current` is the
+    /// document's model, for the model's pane; `usable[i]` whether pane `i`'s structure can be
+    /// put into the model now. `None` while it is not open.
     pub fn show(
         &mut self,
         ui: &mut egui::Ui,
         render_state: &RenderState,
         display: &Display3d,
         (ground, ink): (Color32, OnGround),
-        can_use: bool,
+        current: Option<&Model3d>,
+        usable: &[bool],
     ) -> Option<Action> {
         self.free_retired(render_state);
-        let set = self.set.as_ref()?;
-        let n = set.items.len();
+        if self.items.is_empty() {
+            return None;
+        }
+        let n = self.items.len();
         while self.panes.len() < n {
             self.panes.push(Viewport3d::new());
         }
@@ -337,12 +402,8 @@ impl CompareView {
                 .layout(egui::Layout::left_to_right(egui::Align::Center)),
             |ui| {
                 ui.label(RichText::new(t!("compare.view.heading")).strong());
-                if set.asked > n {
-                    ui.label(
-                        RichText::new(t!("compare.view.truncated", shown = n, count = set.asked))
-                            .color(ink.muted),
-                    );
-                }
+                ui.label(RichText::new(t!("compare.view.hint")).color(ink.muted))
+                    .on_hover_text(t!("compare.view.hint_tip", max = MAX_PANES));
                 ui.toggle_value(&mut self.linked, t!("compare.view.link"))
                     .on_hover_text(t!("compare.view.link_tip"));
                 fit = ui
@@ -374,11 +435,15 @@ impl CompareView {
         let mut shared = if self.linked { self.camera } else { None };
         let mut lagging = false;
         let border = Stroke::new(1.0, ink.muted.gamma_multiply(0.6));
-        for (i, ((item, rect), pane)) in
-            set.items.iter().zip(rects).zip(&mut self.panes).enumerate()
+        for (i, ((item, rect), pane)) in self
+            .items
+            .iter()
+            .zip(rects)
+            .zip(&mut self.panes)
+            .enumerate()
         {
             pane.set_display(display, ground);
-            pane.sync(Some(&item.model));
+            pane.sync(item.model.as_ref().or(current));
             // A pane framed anew lands on the shared camera when there is one.
             pane.prefer_camera(if self.linked { shared } else { None });
             if frame {
@@ -399,12 +464,26 @@ impl CompareView {
                     .layout(egui::Layout::left_to_right(egui::Align::Center)),
                 |ui| {
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui
-                            .add_enabled(can_use, egui::Button::new(t!("compare.view.use")).small())
-                            .on_hover_text(t!("compare.view.use_tip"))
-                            .clicked()
-                        {
-                            action = Some(Action::Use(item.rank));
+                        if item.source != Source::Model {
+                            if ui
+                                .add(egui::Button::new("×").small().frame(false))
+                                .on_hover_text(t!("compare.view.remove_tip"))
+                                .clicked()
+                            {
+                                action = Some(Action::Remove(i));
+                            }
+                            let can_use = usable.get(i).copied().unwrap_or(false);
+                            if ui
+                                .add_enabled(
+                                    can_use,
+                                    egui::Button::new(t!("compare.view.use")).small(),
+                                )
+                                .on_hover_text(t!("compare.view.use_tip"))
+                                .on_disabled_hover_text(t!("compare.view.use_disabled_tip"))
+                                .clicked()
+                            {
+                                action = Some(Action::Use(i));
+                            }
                         }
                         ui.with_layout(egui::Layout::left_to_right(egui::Align::Center), |ui| {
                             ui.add(
@@ -456,77 +535,19 @@ impl CompareView {
     }
 }
 
-/// The checkbox ticking the structure of `rank` for comparing, in a search's list.
-pub fn check_box(ui: &mut egui::Ui, checked: &mut BTreeSet<usize>, rank: usize) {
-    let mut on = checked.contains(&rank);
-    if ui
-        .checkbox(&mut on, "")
-        .on_hover_text(t!("compare.list.check_tip"))
-        .changed()
-    {
-        if on {
-            checked.insert(rank);
-        } else {
-            checked.remove(&rank);
-        }
-    }
-}
-
-/// The ranks a search's Compare button compares: those `checked` (of the `found` listed), else
-/// the lowest [`DEFAULT_COUNT`].
-pub fn ranks_to_compare(checked: &BTreeSet<usize>, found: usize) -> Vec<usize> {
-    let ticked: Vec<usize> = checked.iter().copied().filter(|&r| r < found).collect();
-    if ticked.is_empty() {
-        (0..found.min(DEFAULT_COUNT)).collect()
-    } else {
-        ticked
-    }
-}
-
-/// A search's Compare button, for a list of `found` structures with those `checked`: the ranks
-/// to compare when it is clicked (see [`ranks_to_compare`]).
-pub fn list_button(
-    ui: &mut egui::Ui,
-    checked: &BTreeSet<usize>,
-    found: usize,
-    enabled: bool,
-) -> Option<Vec<usize>> {
-    let ranks = ranks_to_compare(checked, found);
-    let tip = if checked.iter().any(|&r| r < found) {
-        t!("compare.list.checked_tip").to_owned()
-    } else {
-        t!("compare.list.top_tip", count = ranks.len())
-    };
-    ui.add_enabled(
-        enabled && !ranks.is_empty(),
-        egui::Button::new(t!("compare.list.button", count = ranks.len())),
-    )
-    .on_hover_text(tip)
-    .clicked()
-    .then_some(ranks)
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::three_d::ForceField;
 
+    /// One fills the area, two side by side, three or four 2 × 2, five or six 3 × 2.
     #[test]
-    fn panes_are_laid_out_as_large_as_they_fit() {
-        let wide = vec2(1600.0, 900.0);
-        let square = vec2(900.0, 900.0);
-        let tall = vec2(500.0, 1000.0);
-        assert_eq!(grid(1, wide), (1, 1));
-        assert_eq!(grid(2, wide), (2, 1));
-        assert_eq!(grid(2, tall), (1, 2));
-        assert_eq!(grid(3, wide), (3, 1));
-        assert_eq!(grid(4, wide), (2, 2));
-        assert_eq!(grid(4, square), (2, 2));
-        assert_eq!(grid(6, wide), (3, 2));
-        assert_eq!(grid(9, square), (3, 3));
-        assert_eq!(grid(12, wide), (4, 3));
-        // Nothing to show still gives a cell.
-        assert_eq!(grid(0, wide), (1, 1));
+    fn panes_are_laid_out_by_their_number() {
+        let layouts: Vec<_> = (0..=6).map(grid).collect();
+        assert_eq!(
+            layouts,
+            [(1, 1), (1, 1), (2, 1), (2, 2), (2, 2), (3, 2), (3, 2)]
+        );
     }
 
     #[test]
@@ -544,29 +565,86 @@ mod tests {
                     );
                 }
             }
-            // Row by row: the second pane is to the right of the first unless one column.
-            if n > 1 && grid(n, area.size()).0 > 1 {
+            if n > 1 {
                 assert!(rects[1].min.x > rects[0].min.x);
                 assert_eq!(rects[1].min.y, rects[0].min.y);
             }
         }
     }
 
-    #[test]
-    fn the_compare_button_takes_the_ticked_or_the_lowest() {
-        let mut checked = BTreeSet::new();
-        assert_eq!(ranks_to_compare(&checked, 10), vec![0, 1, 2, 3]);
-        assert_eq!(ranks_to_compare(&checked, 2), vec![0, 1]);
-        assert!(ranks_to_compare(&checked, 0).is_empty());
-        checked.extend([7, 2, 30]);
-        assert_eq!(ranks_to_compare(&checked, 10), vec![2, 7]);
+    fn item(rank: usize) -> CompareItem {
+        CompareItem {
+            label: format!("#{}", rank + 1),
+            source: Source::Dimer { run: 7, rank },
+            model: None,
+        }
     }
 
-    /// A set of dimers: in the order asked, each once, out-of-range ranks left out, each the
-    /// dimer's model with its number in the label; at most [`MAX_PANES`]; shown only for the
-    /// document whose search it is.
+    fn ranks(view: &CompareView) -> Vec<Option<usize>> {
+        view.items()
+            .iter()
+            .map(|i| match i.source {
+                Source::Model => None,
+                Source::Dimer { rank, .. } | Source::Conformer { rank, .. } => Some(rank),
+            })
+            .collect()
+    }
+
+    /// The first Shift+click opens the model and the structure side by side; the next ones
+    /// follow in order; past six the oldest after the model makes room; clicked again a
+    /// structure goes, and with the model alone left the comparison closes. Another
+    /// document's Shift+click starts its own.
     #[test]
-    fn a_set_of_dimers_is_built_from_ranks() {
+    fn shift_clicks_add_replace_and_remove() {
+        let mut view = CompareView::default();
+        view.toggle(1, item(4));
+        assert_eq!(ranks(&view), [None, Some(4)]);
+        for rank in [0, 1, 2, 3] {
+            view.toggle(1, item(rank));
+        }
+        assert_eq!(
+            ranks(&view),
+            [None, Some(4), Some(0), Some(1), Some(2), Some(3)]
+        );
+        view.toggle(1, item(9));
+        assert_eq!(
+            ranks(&view),
+            [None, Some(0), Some(1), Some(2), Some(3), Some(9)]
+        );
+        view.toggle(1, item(1));
+        assert_eq!(ranks(&view), [None, Some(0), Some(2), Some(3), Some(9)]);
+        // A conformer of the same rank is another structure.
+        let conformer = CompareItem {
+            source: Source::Conformer { run: 7, rank: 0 },
+            ..item(0)
+        };
+        view.toggle(1, conformer);
+        assert_eq!(view.items().len(), 6);
+        view.remove(0);
+        assert_eq!(view.items().len(), 5, "the model's pane can go by remove");
+        for rank in [0, 2, 3, 9] {
+            view.toggle(1, item(rank));
+        }
+        view.remove(0);
+        assert!(view.items().is_empty(), "nothing left: closed");
+
+        view.toggle(1, item(2));
+        view.toggle(2, item(5));
+        assert_eq!(ranks(&view), [None, Some(5)], "another document's");
+        view.toggle(2, item(5));
+        assert!(view.items().is_empty());
+        view.open(3, (0..9).map(item).collect());
+        assert_eq!(view.items().len(), MAX_PANES);
+        view.open(3, Vec::new());
+        assert!(view.items().is_empty());
+    }
+
+    /// A dimer compared is its search's model of it under its number; it can be used while its
+    /// search is the document's and unchanged, and the list marks it; Shift+clicking its
+    /// number in the list puts it into the comparison through the 3D panel, which then draws
+    /// it without a GPU.
+    #[test]
+    fn a_shift_clicked_dimer_is_compared() {
         let model = crate::dimer::tests::molecule("acetic_acid", ForceField::Uff);
         let settings = crate::dimer::Settings {
             trials: 4,
@@ -575,72 +653,50 @@ mod tests {
             ..Default::default()
         };
         let run = crate::dimer::tests::search(&model, settings);
-        assert!(!run.dimers.is_empty());
         let last = run.dimers.len() - 1;
-        let set = CompareSet::of_dimers(&run, &[last, 0, last, 999]).expect("a set");
-        let ranks: Vec<usize> = set.items.iter().map(|i| i.rank).collect();
-        if last == 0 {
-            assert_eq!(ranks, vec![0]);
-        } else {
-            assert_eq!(ranks, vec![last, 0]);
-        }
-        let item = &set.items[0];
+        let item = CompareItem::dimer(&run, last).expect("a dimer");
         assert!(
             item.label.contains(&format!("#{}", last + 1)),
             "{}",
             item.label
         );
-        assert_eq!(item.model.atoms.len(), 2 * model.atoms.len());
-        let coords: Vec<_> = item.model.atoms.iter().map(|a| a.pos).collect();
+        let shown = item.model.as_ref().unwrap();
+        let coords: Vec<_> = shown.atoms.iter().map(|a| a.pos).collect();
         assert_eq!(coords, run.dimers[last].coords);
-        assert!(CompareSet::of_dimers(&run, &[999]).is_none());
-
-        let many: Vec<usize> = (0..MAX_PANES + 3).map(|_| 0).collect();
-        assert_eq!(CompareSet::of_dimers(&run, &many).unwrap().items.len(), 1);
-        let items = vec![item.clone(); MAX_PANES + 3];
-        let big = CompareSet::new(set.origin, items).unwrap();
-        assert_eq!((big.items.len(), big.asked), (MAX_PANES, MAX_PANES + 3));
+        assert!(CompareItem::dimer(&run, 999).is_none());
 
         let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
-        assert!(!set.is_of(&doc));
-        let id = run.id();
-        doc.dimers = Some(run);
-        assert!(set.is_of(&doc));
-        let mut view = CompareView::default();
-        view.open(set.clone());
-        assert!(view.is_open_for(&doc));
-        assert_eq!(view.set().map(|s| s.origin), Some(Origin::Dimers(id)));
-        view.close();
-        assert!(!view.is_open_for(&doc));
-
-        // Asked for in the list, it is opened by the 3D panel; the view draws without a GPU.
         doc.three_d = crate::three_d::Job::with_model(model, &doc.editor.molecule.clone());
+        assert!(!item.usable(&doc), "not the document's search");
+        doc.dimers = Some(run);
+        assert!(item.usable(&doc));
+        assert!(!CompareItem::model().usable(&doc));
+
         let mut view = super::super::view3d::View3d::default();
         view.tab = super::super::view3d::Tab3d::Conformers;
         let mut searches = super::super::Searches::default();
-        searches.dimers.compare = Some(set);
+        searches.dimers.compare = Some(CompareRequest::Toggle(item));
         let ctx = egui::Context::default();
         let mut commands = Vec::new();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            super::super::view3d::edit_panel(
-                ui,
-                Some(&mut doc),
-                &mut view,
-                &mut searches,
-                &mut commands,
-            );
-            super::super::view3d::viewer_area(
-                ui,
-                "test",
-                Some(&mut doc),
-                &mut view,
-                None,
-                &mut commands,
-            );
-        });
-        output.textures_delta.clear();
+        let mut draw = |doc: &mut Document,
+                        view: &mut super::super::view3d::View3d,
+                        searches: &mut super::super::Searches| {
+            let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+                super::super::view3d::edit_panel(ui, Some(doc), view, searches, &mut commands);
+                super::super::view3d::viewer_area(ui, "test", Some(doc), view, None, &mut commands);
+            });
+            output.textures_delta.clear();
+        };
+        draw(&mut doc, &mut view, &mut searches);
         assert!(searches.dimers.compare.is_none());
         assert!(view.compare.is_open_for(&doc));
+        assert_eq!(view.compare.dimer_ranks(&doc), BTreeSet::from([last]));
+        draw(&mut doc, &mut view, &mut searches);
+        assert_eq!(searches.dimers.compared, BTreeSet::from([last]), "marked");
+
+        let other = Document::new(&chembuider_rs::Config::default(), 2);
+        assert!(!view.compare.is_open_for(&other));
+        assert!(view.compare.dimer_ranks(&other).is_empty());
     }
 
     /// One frame of `view` over a 900 × 600 screen with `events`.
@@ -665,7 +721,8 @@ mod tests {
                 render_state,
                 &Display3d::default(),
                 (ground, OnGround::of(ground)),
-                false,
+                None,
+                &[],
             );
         });
         output.textures_delta.clear();
@@ -723,13 +780,12 @@ mod tests {
         let model = crate::dimer::tests::molecule("ethanol", ForceField::Uff);
         let items = (0..3)
             .map(|rank| CompareItem {
-                label: format!("#{rank}"),
-                rank,
-                model: model.clone(),
+                model: Some(model.clone()),
+                ..item(rank)
             })
             .collect();
         let mut view = CompareView::default();
-        view.open(CompareSet::new(Origin::Dimers(0), items).unwrap());
+        view.open(1, items);
         let ctx = egui::Context::default();
         let mut time = 0.0;
         for _ in 0..2 {

@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use egui::{Color32, RichText};
 
-use super::compare::{self, CompareSet};
+use super::compare::{self, CompareItem, CompareRequest};
 use crate::dimer::cluster::Clusters;
 use crate::dimer::{Kind, Mode, Run, Settings};
 use crate::document::Document;
@@ -29,10 +29,11 @@ pub struct DimerPanel {
     /// atom; `None` follows the 3D view ([`crate::dimer::moving_first_by_default`]).
     moving: Option<bool>,
     message: Option<(String, bool)>,
-    /// The dimers ticked for comparing (their ranks).
-    checked: BTreeSet<usize>,
-    /// A comparison asked for, for the 3D view to open ([`super::compare`]).
-    pub compare: Option<CompareSet>,
+    /// The dimers compared in the 3D view (their ranks), set by the 3D panel each frame to mark
+    /// them in the list.
+    pub compared: BTreeSet<usize>,
+    /// What the list asked of the comparison, for the 3D panel to pass on ([`super::compare`]).
+    pub compare: Option<CompareRequest>,
     /// The number of clusters the user chose; `None` chooses it ([`crate::dimer::cluster::cluster`]).
     clusters: Option<usize>,
     /// Show only each cluster's lowest dimer.
@@ -346,7 +347,6 @@ fn start(win: &mut DimerPanel, doc: &mut Document) {
             doc.dimers = Some(run);
             win.applied = None;
             win.message = None;
-            win.checked.clear();
         }
         Err(e) => win.message = Some((e, true)),
     }
@@ -423,7 +423,7 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
     }
 
     ui.horizontal(|ui| {
-        ui.label(muted(ui, t!("dimer.window.click_to_apply")));
+        ui.label(muted(ui, t!("compare.list.hint", max = compare::MAX_PANES)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
                 .add_enabled(
@@ -434,9 +434,6 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
                 .clicked()
             {
                 win.message = Some(save_sdf(run));
-            }
-            if let Some(ranks) = compare::list_button(ui, &win.checked, found, !run.is_running()) {
-                win.compare = CompareSet::of_dimers(run, &ranks);
             }
         });
     });
@@ -476,17 +473,30 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
                     continue;
                 }
                 let selected = win.applied == Some(rank);
+                let shift = compare::shift_held(ui);
                 ui.horizontal(|ui| {
-                    compare::check_box(ui, &mut win.checked, rank);
+                    // With Shift held a dimer can be compared even when it cannot be applied.
                     if ui
                         .add_enabled(
-                            fits,
+                            fits || shift,
                             egui::Button::selectable(selected, format!("{}", rank + 1)),
                         )
-                        .on_hover_text(t!("dimer.window.apply_tip"))
+                        .on_hover_text(format!(
+                            "{}\n{}",
+                            t!("dimer.window.apply_tip"),
+                            t!("compare.list.shift_tip")
+                        ))
                         .clicked()
                     {
-                        clicked = Some(rank);
+                        if shift {
+                            win.compare = CompareItem::dimer(run, rank).map(CompareRequest::Toggle);
+                        } else if fits {
+                            clicked = Some(rank);
+                        }
+                    }
+                    if win.compared.contains(&rank) {
+                        ui.label(RichText::new("●").color(theme::accent(ui.visuals().dark_mode)))
+                            .on_hover_text(t!("compare.list.compared_tip"));
                     }
                 });
                 // The row's text in its cluster's colour.
@@ -525,21 +535,20 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
 
 /// The lowest dimer of each cluster (the first [`compare::MAX_PANES`]), to compare side by
 /// side, each labelled with its cluster.
-fn representatives(run: &Run, clusters: &Clusters) -> Option<CompareSet> {
-    let ranks: Vec<usize> = (0..clusters.count)
+fn representatives(run: &Run, clusters: &Clusters) -> Vec<CompareItem> {
+    (0..clusters.count)
         .filter_map(|c| clusters.members(c).next())
         .take(compare::MAX_PANES)
-        .collect();
-    let mut set = CompareSet::of_dimers(run, &ranks)?;
-    for item in &mut set.items {
-        let cluster = clusters.of[item.rank] + 1;
-        item.label = t!(
-            "dimer.cluster.pane",
-            label = item.label.as_str(),
-            cluster = cluster
-        );
-    }
-    Some(set)
+        .filter_map(|rank| {
+            let mut item = CompareItem::dimer(run, rank)?;
+            item.label = t!(
+                "dimer.cluster.pane",
+                label = item.label.as_str(),
+                cluster = clusters.of[rank] + 1
+            );
+            Some(item)
+        })
+        .collect()
 }
 
 /// Cluster `c`'s colour, for text on the light or the dark theme: ten hues, repeated past
@@ -610,7 +619,7 @@ fn cluster_row(ui: &mut egui::Ui, win: &mut DimerPanel, run: &Run) -> Option<Clu
                 .on_hover_text(t!("dimer.cluster.compare_tip", max = compare::MAX_PANES))
                 .clicked()
             {
-                win.compare = representatives(run, c);
+                win.compare = Some(CompareRequest::Show(representatives(run, c)));
             }
         }
     });
@@ -768,15 +777,15 @@ mod tests {
         );
 
         // Comparing the clusters' lowest dimers: one pane each, labelled with its cluster.
-        let set = representatives(run, &two).unwrap();
-        assert_eq!(set.items.len(), 2);
-        assert_eq!(set.items[0].rank, 0);
-        assert_eq!(set.items[1].rank, two.members(1).next().unwrap());
-        assert!(
-            set.items
-                .iter()
-                .all(|i| i.label.contains('2') || i.label.contains('1'))
-        );
+        let items = representatives(run, &two);
+        let ranks: Vec<_> = items
+            .iter()
+            .map(|i| match i.source {
+                compare::Source::Dimer { rank, .. } => rank,
+                other => panic!("{other:?}"),
+            })
+            .collect();
+        assert_eq!(ranks, [0, two.members(1).next().unwrap()]);
     }
 
     /// Ten clusters get ten colours on either theme, readable against its panel and the

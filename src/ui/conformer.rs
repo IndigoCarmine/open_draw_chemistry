@@ -9,7 +9,7 @@ use std::time::Duration;
 
 use egui::{Color32, RichText};
 
-use super::compare::{self, CompareSet};
+use super::compare::{self, CompareItem, CompareRequest};
 use crate::conformer::{Method, Run, Settings};
 use crate::document::Document;
 use crate::scan::run::format_duration;
@@ -31,10 +31,11 @@ pub struct ConformerPanel {
     /// Whether the ２量体 method is chosen; `None` until the user chooses a method: then it is
     /// for a model of two molecules ([`searches_dimers`]).
     dimers: Option<bool>,
-    /// The conformers ticked for comparing (their ranks).
-    checked: BTreeSet<usize>,
-    /// A comparison asked for, for the 3D view to open ([`super::compare`]).
-    pub compare: Option<CompareSet>,
+    /// The conformers compared in the 3D view (their ranks), set by the 3D panel each frame to
+    /// mark them in the list.
+    pub compared: BTreeSet<usize>,
+    /// What the list asked of the comparison, for the 3D panel to pass on ([`super::compare`]).
+    pub compare: Option<CompareRequest>,
 }
 
 /// Whether the panel shows the dimer search: the method chosen, or until one is, whether the
@@ -291,7 +292,6 @@ fn start(win: &mut ConformerPanel, doc: &mut Document) {
             doc.conformers = Some(run);
             win.applied = None;
             win.message = None;
-            win.checked.clear();
         }
         Err(e) => win.message = Some((e, true)),
     }
@@ -362,7 +362,7 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
     }
 
     ui.horizontal(|ui| {
-        ui.label(muted(ui, t!("conformer.window.click_to_apply")));
+        ui.label(muted(ui, t!("compare.list.hint", max = compare::MAX_PANES)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
                 .add_enabled(
@@ -373,13 +373,6 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
                 .clicked()
             {
                 win.message = Some(save_sdf(run));
-            }
-            let model = doc.three_d.model().filter(|_| fits);
-            if let Some(ranks) =
-                compare::list_button(ui, &win.checked, found, !run.is_running() && fits)
-                && let Some(model) = model
-            {
-                win.compare = CompareSet::of_conformers(run, model, &ranks);
             }
         });
     });
@@ -401,16 +394,31 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
             for (rank, c) in run.conformers.iter().enumerate() {
                 let selected = win.applied == Some(rank);
                 ui.horizontal(|ui| {
-                    compare::check_box(ui, &mut win.checked, rank);
                     if ui
                         .add_enabled(
                             fits,
                             egui::Button::selectable(selected, format!("{}", rank + 1)),
                         )
-                        .on_hover_text(t!("conformer.window.apply_tip"))
+                        .on_hover_text(format!(
+                            "{}\n{}",
+                            t!("conformer.window.apply_tip"),
+                            t!("compare.list.shift_tip")
+                        ))
                         .clicked()
                     {
-                        clicked = Some(rank);
+                        if compare::shift_held(ui) {
+                            win.compare = doc
+                                .three_d
+                                .model()
+                                .and_then(|model| CompareItem::conformer(run, model, rank))
+                                .map(CompareRequest::Toggle);
+                        } else {
+                            clicked = Some(rank);
+                        }
+                    }
+                    if win.compared.contains(&rank) {
+                        ui.label(RichText::new("●").color(theme::accent(ui.visuals().dark_mode)))
+                            .on_hover_text(t!("compare.list.compared_tip"));
                     }
                 });
                 ui.label(format!("{:.2}", c.energy - lowest));
