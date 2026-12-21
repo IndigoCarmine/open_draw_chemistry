@@ -28,8 +28,8 @@ where they are against each other.
   and the search is saved in `.odchem` packages.
 - **Clusters**: the list groups the dimers by structure, by k-means over the sorted distances
   between A's and B's heavy atoms. The number of clusters is yours, or chosen automatically
-  (2–10, by the mean silhouette, which is shown); the list can show only each cluster's lowest
-  dimer.
+  (2–10, by the mean silhouette, which is shown). Each row is coloured by its cluster, and the
+  list can show only each cluster's lowest dimer.
 - **Two molecules: you choose which one moves** (by default: never one with fixed atoms, else
   the one selected in the 3D view, else the one without the anchor); the other stays where the model has it. The first placement is the model as it is, so a
   molecule put in place by hand (Shift+drag in the 3D view, Alt+drag to turn) is searched from

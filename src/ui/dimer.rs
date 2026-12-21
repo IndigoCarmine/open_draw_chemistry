@@ -476,21 +476,29 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
                 {
                     clicked = Some(rank);
                 }
+                // The row's text in its cluster's colour.
+                let color = clusters
+                    .as_ref()
+                    .map(|c| cluster_color(c.of[rank], ui.visuals().dark_mode));
+                let cell = |text: String| match color {
+                    Some(color) => RichText::new(text).color(color),
+                    None => RichText::new(text),
+                };
                 if let Some(c) = &clusters {
                     let cluster = c.of[rank];
                     let size = c.members(cluster).count();
-                    ui.label(format!("{}", cluster + 1))
+                    ui.label(cell(format!("■ {}", cluster + 1)).strong())
                         .on_hover_text(t!("dimer.cluster.size", count = size));
                 }
                 let binding = run.binding(d);
-                ui.label(if binding.is_finite() {
+                ui.label(cell(if binding.is_finite() {
                     format!("{binding:.2}")
                 } else {
                     "…".to_owned()
-                });
-                ui.label(format!("{:.2}", d.interaction));
+                }));
+                ui.label(cell(format!("{:.2}", d.interaction)));
                 if restrained {
-                    ui.label(format!("{:.2}", d.penalty));
+                    ui.label(cell(format!("{:.2}", d.penalty)));
                 }
                 ui.end_row();
             }
@@ -500,6 +508,37 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
     let message = apply(doc, rank);
     win.applied = Some(rank);
     Some(message)
+}
+
+/// Cluster `c`'s colour, for text on the light or the dark theme: ten hues, repeated past
+/// ten clusters.
+fn cluster_color(c: usize, dark: bool) -> Color32 {
+    const LIGHT: [[u8; 3]; 10] = [
+        [0x1F, 0x5F, 0xA8],
+        [0xAA, 0x4E, 0x18],
+        [0x2C, 0x78, 0x30],
+        [0xC6, 0x28, 0x28],
+        [0x6A, 0x3F, 0xA0],
+        [0x7B, 0x4E, 0x2E],
+        [0xB0, 0x3A, 0x7A],
+        [0x00, 0x79, 0x6B],
+        [0x66, 0x66, 0x14],
+        [0x5F, 0x63, 0x68],
+    ];
+    const DARK: [[u8; 3]; 10] = [
+        [0x6E, 0xA8, 0xFE],
+        [0xFF, 0xA4, 0x5B],
+        [0x6C, 0xCB, 0x71],
+        [0xFF, 0x7A, 0x7A],
+        [0xB1, 0x8C, 0xF0],
+        [0xC8, 0x9B, 0x7B],
+        [0xF2, 0x8B, 0xC4],
+        [0x4D, 0xD0, 0xC4],
+        [0xCA, 0xCA, 0x5A],
+        [0xB0, 0xB4, 0xBA],
+    ];
+    let [r, g, b] = if dark { DARK } else { LIGHT }[c % 10];
+    Color32::from_rgb(r, g, b)
 }
 
 /// The row choosing how the dimers are grouped (k-means: the number of clusters, or chosen
@@ -678,6 +717,41 @@ mod tests {
         let two = win.clusters_of(run).cloned().unwrap();
         assert_eq!(two.count, 2);
         assert_eq!(run.clusters(Some(2)), Some(two), "the same each time");
+    }
+
+    /// Ten clusters get ten colours on either theme, readable against its panel and the
+    /// list's stripes (WCAG contrast 4.5 or more).
+    #[test]
+    fn clusters_get_distinct_readable_colours() {
+        fn luminance(c: Color32) -> f64 {
+            let lin = |v: u8| {
+                let v = f64::from(v) / 255.0;
+                if v <= 0.040_45 {
+                    v / 12.92
+                } else {
+                    ((v + 0.055) / 1.055).powf(2.4)
+                }
+            };
+            0.2126 * lin(c.r()) + 0.7152 * lin(c.g()) + 0.0722 * lin(c.b())
+        }
+        let contrast = |a: Color32, b: Color32| {
+            let (x, y) = (luminance(a), luminance(b));
+            (x.max(y) + 0.05) / (x.min(y) + 0.05)
+        };
+        for (dark, backs) in [
+            (false, [theme::light::PANEL, theme::light::HOVER]),
+            (true, [theme::DARK_SURFACE, theme::dark::HOVER]),
+        ] {
+            let colours: Vec<Color32> = (0..10).map(|c| cluster_color(c, dark)).collect();
+            for (i, &c) in colours.iter().enumerate() {
+                assert!(!colours[..i].contains(&c), "{c:?} twice");
+                for back in backs {
+                    let ratio = contrast(c, back);
+                    assert!(ratio >= 4.5, "{c:?} on {back:?}: {ratio}");
+                }
+            }
+            assert_eq!(cluster_color(10, dark), colours[0]);
+        }
     }
 
     /// A model generated from the drawing, made the two copies, is left as it is when the
