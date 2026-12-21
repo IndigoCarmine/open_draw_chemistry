@@ -1724,6 +1724,7 @@ apply_tip = "将此二聚体应用到 3D 模型（可撤销）。单分子的模
 
 [dimer.cluster]
 label = "聚类（K 均值）"
+waiting = "搜索结束后进行聚类"
 tip = "按两个分子的相对排布对二聚体分组：对 A 与 B 重原子间距离排序后做 K 均值（二聚体平移、旋转或原子重新编号都不会改变）"
 auto = "自动"
 column = "簇"
@@ -1848,6 +1849,6 @@ dimer = "#{rank} · ΔE 结合 {energy} {unit}"
 conformer = "#{rank} · ΔE {energy} {unit}"
 
 [compare.list]
-shift_tip = "Shift+单击：在 3D 视图中并排比较（再次：移出）"
+shift_tip = "Shift+单击（搜索结束后）：在 3D 视图中并排比较，再次单击移出"
 hint = "单击编号放入 3D 模型，Shift+单击并排比较（最多 {max} 个）"
 compared_tip = "比较中"

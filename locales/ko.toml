@@ -1727,6 +1727,7 @@ apply_tip = "이 이량체를 3D 모델에 적용합니다 (실행 취소 가능
 
 [dimer.cluster]
 label = "클러스터 (K-평균)"
+waiting = "탐색이 끝나면 클러스터로 나눕니다"
 tip = "두 분자의 배치에 따라 이량체를 묶습니다. A와 B의 무거운 원자 사이 거리를 정렬한 값에 K-평균을 적용합니다(이량체를 옮기거나 돌리거나 원자 번호를 바꿔도 변하지 않습니다)"
 auto = "자동"
 column = "클러스터"
@@ -1851,6 +1852,6 @@ dimer = "#{rank} · ΔE 결합 {energy} {unit}"
 conformer = "#{rank} · ΔE {energy} {unit}"
 
 [compare.list]
-shift_tip = "Shift+클릭: 3D 보기에 나란히 비교(다시: 빼기)"
+shift_tip = "Shift+클릭(탐색이 끝난 뒤): 3D 보기에 나란히 비교, 다시 하면 빼기"
 hint = "번호를 클릭하면 3D 모델에 적용, Shift+클릭하면 나란히 비교(최대 {max})"
 compared_tip = "비교 중"

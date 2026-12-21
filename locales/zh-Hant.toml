@@ -1727,6 +1727,7 @@ apply_tip = "將此二聚體套用到 3D 模型（可復原）。單分子的模
 
 [dimer.cluster]
 label = "分群（K 平均）"
+waiting = "搜尋結束後進行分群"
 tip = "依兩個分子的相對排列將二聚體分群：對 A 與 B 重原子間距離排序後做 K 平均（二聚體平移、旋轉或原子重新編號都不會改變）"
 auto = "自動"
 column = "群"
@@ -1851,6 +1852,6 @@ dimer = "#{rank} · ΔE 結合 {energy} {unit}"
 conformer = "#{rank} · ΔE {energy} {unit}"
 
 [compare.list]
-shift_tip = "Shift+按一下：在 3D 檢視中並排比較（再按：移出）"
+shift_tip = "Shift+按一下（搜尋結束後）：在 3D 檢視中並排比較，再按一次移出"
 hint = "按一下編號放入 3D 模型，Shift+按一下並排比較（最多 {max} 個）"
 compared_tip = "比較中"

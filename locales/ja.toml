@@ -1692,6 +1692,7 @@ apply_tip = "この２量体を 3D モデルに適用します（元に戻せま
 
 [dimer.cluster]
 label = "クラスタ（K-means）"
+waiting = "探索が終わるとクラスタに分けます"
 tip = "２つの分子の配置の違いで２量体をまとめます。A と B の重原子間距離を並べ替えたものに K-means をかけます（２量体を動かしても回しても、原子の番号を付け替えても変わりません）"
 auto = "自動"
 column = "クラスタ"
@@ -1810,6 +1811,6 @@ dimer = "#{rank} · ΔE 結合 {energy} {unit}"
 conformer = "#{rank} · ΔE {energy} {unit}"
 
 [compare.list]
-shift_tip = "Shift＋クリック：3D ビューに並べて比較（もう一度で外す）"
+shift_tip = "Shift＋クリック（探索が終わってから）：3D ビューに並べて比較、もう一度で外す"
 hint = "番号をクリックで 3D モデルに適用、Shift＋クリックで並べて比較（最大 {max}）"
 compared_tip = "比較中"

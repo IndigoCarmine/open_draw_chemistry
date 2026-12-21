@@ -406,12 +406,15 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
                         ))
                         .clicked()
                     {
+                        // Only once the search has ended: until then the ranks move.
                         if compare::shift_held(ui) {
-                            win.compare = doc
-                                .three_d
-                                .model()
-                                .and_then(|model| CompareItem::conformer(run, model, rank))
-                                .map(CompareRequest::Toggle);
+                            if !run.is_running() {
+                                win.compare = doc
+                                    .three_d
+                                    .model()
+                                    .and_then(|model| CompareItem::conformer(run, model, rank))
+                                    .map(CompareRequest::Toggle);
+                            }
                         } else {
                             clicked = Some(rank);
                         }

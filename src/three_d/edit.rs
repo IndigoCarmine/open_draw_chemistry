@@ -909,7 +909,8 @@ pub fn apart(model: &Model3d, a: usize, b: usize) -> bool {
 
 /// Bring `a` and `b`, atoms of two molecules, `value` (Å) apart by sliding one molecule whole
 /// along the line between them: the one that holds neither the anchor nor a fixed atom, `b`'s
-/// when both or neither do. Restrains the distance when [`Edit3d::lock_on_set`].
+/// when neither does. Refused when both do: neither may move. Restrains the distance when
+/// [`Edit3d::lock_on_set`].
 fn set_apart(model: &mut Model3d, edit: &mut Edit3d, a: usize, b: usize, value: f64) -> bool {
     if !(value.is_finite() && value > 0.0) {
         edit.report = Some((geom::EditError::BadTarget.to_string(), true));
@@ -923,10 +924,13 @@ fn set_apart(model: &mut Model3d, edit: &mut Edit3d, a: usize, b: usize, value: 
                 .any(|c| matches!(c, Constraint::Fix(i) if molecule.contains(i)))
     };
     let (of_a, of_b) = (molecules_of(model, [a]), molecules_of(model, [b]));
-    let (moving, sign) = if held(&of_b) && !held(&of_a) {
-        (of_a, -1.0)
-    } else {
-        (of_b, 1.0)
+    let (moving, sign) = match (held(&of_a), held(&of_b)) {
+        (true, true) => {
+            edit.report = Some((geom::EditError::AnchorBlocks.to_string(), true));
+            return false;
+        }
+        (false, true) => (of_a, -1.0),
+        _ => (of_b, 1.0),
     };
     let mut next = coords(model);
     let (pa, pb) = (next[a], next[b]);
@@ -1486,6 +1490,11 @@ mod tests {
         assert!((geom::distance(then[2], then[3]) - 5.0).abs() < 1e-9);
         assert_eq!((then[1], then[3]), (after[1], after[3]));
         assert!(edit.can_undo());
+        // With a fixed atom in the other molecule too, neither may move: refused.
+        edit.constraints.push(Constraint::Fix(0));
+        assert!(!set_value(&mut two, &mut edit, 6.0));
+        assert_eq!(coords(&two), then, "nothing moved");
+        assert!(edit.report.as_ref().is_some_and(|(_, error)| *error));
     }
 
     #[test]
