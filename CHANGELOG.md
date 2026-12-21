@@ -3,7 +3,10 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
-## Unreleased
+## 0.18.0
+
+A dimer search, as a method of the conformer search, and the parameter scan and the conformer
+search as tabs of the right panel.
 
 ### Dimer search
 
