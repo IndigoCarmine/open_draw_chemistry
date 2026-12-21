@@ -170,6 +170,10 @@ pub struct View3d {
     /// The Segments section's rows opened and fields being typed.
     #[serde(skip)]
     segments_ui: segments::SegmentsUi,
+    /// Structures compared side by side in the central area instead of the model, while open
+    /// ([`super::compare`]).
+    #[serde(skip)]
+    pub compare: super::compare::CompareView,
 }
 
 impl View3d {
@@ -328,6 +332,7 @@ impl View3d {
         if let Some(viewport) = &mut self.viewport {
             viewport.free(render_state);
         }
+        self.compare.free(render_state);
     }
 
     /// The view as last drawn, as a PNG with a transparent background (see
@@ -393,7 +398,7 @@ impl View3d {
 pub fn viewer_area(
     ui: &mut egui::Ui,
     _title: &str,
-    doc: Option<&mut Document>,
+    mut doc: Option<&mut Document>,
     view: &mut View3d,
     render_state: Option<&RenderState>,
     out: &mut Vec<Command>,
@@ -406,6 +411,17 @@ pub fn viewer_area(
     // Widgets to suit the ground too, or the light theme's white buttons carry light text.
     *ui.visuals_mut() = ink.visuals();
     ui.visuals_mut().override_text_color = Some(ink.text);
+
+    if let Some(render_state) = render_state {
+        view.compare.free_retired(render_state);
+    }
+    // Structures compared side by side, instead of the model.
+    if let (Some(doc), Some(render_state)) = (doc.as_deref_mut(), render_state)
+        && view.compare.is_open_for(doc)
+    {
+        compare_area(ui, doc, view, render_state, (ground, ink));
+        return;
+    }
 
     let running = doc.as_deref().is_some_and(|d| d.three_d.is_running());
     if running {
@@ -434,6 +450,44 @@ pub fn viewer_area(
                 });
             });
         }
+    }
+}
+
+/// The structures compared ([`super::compare`]) in the central area: Use puts one into the
+/// model (one undoable step, as clicking its number in its list does), the model's pane then
+/// showing it; × takes a pane out; Close and Esc leave the comparison.
+fn compare_area(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    view: &mut View3d,
+    render_state: &RenderState,
+    looks: (Color32, theme::OnGround),
+) {
+    use super::compare::{Action, Source};
+    let idle = !doc.three_d.is_running() && !doc.is_pushing();
+    let usable: Vec<bool> = view
+        .compare
+        .items()
+        .iter()
+        .map(|item| idle && item.usable(doc))
+        .collect();
+    let display = view.display();
+    let current = doc.three_d.model();
+    match view
+        .compare
+        .show(ui, render_state, &display, looks, current, &usable)
+    {
+        Some(Action::Close) => view.compare.close(),
+        Some(Action::Remove(i)) => view.compare.remove(i),
+        Some(Action::Use(i)) => {
+            let message = match view.compare.items().get(i).map(|item| item.source) {
+                Some(Source::Dimer { rank, .. }) => super::dimer::apply(doc, rank),
+                Some(Source::Conformer { rank, .. }) => super::conformer::apply(doc, rank),
+                Some(Source::Model) | None => return,
+            };
+            doc.three_d.edit.report = Some((message, false));
+        }
+        None => {}
     }
 }
 
@@ -478,11 +532,23 @@ pub enum Tab3d {
     Edit,
     /// 外力: pushing the model out of shape while it relaxes.
     Push,
+    /// スキャン: the parameter scan of the model ([`super::scan::panel`]).
+    Scan,
+    /// 配座探索: the conformational search of the model, its methods including the dimer
+    /// search ([`super::conformer::panel`]).
+    Conformers,
 }
 crate::serde_compat::lenient_unit_enum!(Tab3d);
 
 impl Tab3d {
-    pub const ALL: [Self; 4] = [Self::Display, Self::Model, Self::Edit, Self::Push];
+    pub const ALL: [Self; 6] = [
+        Self::Display,
+        Self::Model,
+        Self::Edit,
+        Self::Push,
+        Self::Scan,
+        Self::Conformers,
+    ];
 
     fn label(self) -> &'static str {
         match self {
@@ -490,12 +556,19 @@ impl Tab3d {
             Self::Model => t!("three_d.view.section_model"),
             Self::Edit => t!("three_d.view.section_edit"),
             Self::Push => t!("three_d.push.tab"),
+            Self::Scan => t!("three_d.view.tab_scan"),
+            Self::Conformers => t!("three_d.view.tab_conformers"),
         }
     }
 
     /// Whether it acts on the model shown, so that it is greyed out while there is none.
     pub fn needs_model(self) -> bool {
-        matches!(self, Self::Edit | Self::Push)
+        !matches!(self, Self::Display | Self::Model)
+    }
+
+    /// Whether it is one of the searches, which need a wider panel than the others.
+    pub fn is_search(self) -> bool {
+        matches!(self, Self::Scan | Self::Conformers)
     }
 
     /// The tab shown while `self` is the one chosen: itself, or モデル while it needs a model
@@ -509,8 +582,8 @@ impl Tab3d {
     }
 }
 
-/// The 3D panel's tabs as [`panel::tabs`] draws them: 編集 and 外力 greyed out, saying why,
-/// while there is no model.
+/// The 3D panel's tabs as [`panel::tabs`] draws them: those acting on the model greyed out,
+/// saying why, while there is none.
 fn panel_tabs(has_model: bool) -> Vec<panel::Tab<'static, Tab3d>> {
     Tab3d::ALL
         .into_iter()
@@ -524,15 +597,19 @@ fn panel_tabs(has_model: bool) -> Vec<panel::Tab<'static, Tab3d>> {
 /// The right panel's contents in the 3D view, under its title, drawn in the app's own theme:
 /// what stays in sight whichever tab is open ([`status`]), then the tabs — 表示 (what is shown
 /// over the model and the viewer's background), モデル (the force field and generating the
-/// model), 編集 (editing it by hand) and 外力 (pushing it) — and the tab's contents. The style,
-/// the look, the outline, 構造最適化, 配座探索, 2D へ, undo and the picture are the toolbar's
-/// ([`super::menu`]), and exporting and copying the model the menu bar's, not repeated here.
+/// model), 編集 (editing it by hand), 外力 (pushing it) and the searches run on it, スキャン,
+/// and 配座探索, the dimer search one of its methods (with `searches`' state) — and the tab's
+/// contents. The style, the look,
+/// the outline, 構造最適化, 2D へ, undo and the picture are the toolbar's ([`super::menu`]), and
+/// exporting and copying the model the menu bar's, not repeated here. Returns a message for the
+/// status bar when a search's result was put into the model.
 pub fn edit_panel(
     ui: &mut egui::Ui,
     mut doc: Option<&mut Document>,
     view: &mut View3d,
+    searches: &mut super::Searches,
     out: &mut Vec<Command>,
-) {
+) -> Option<String> {
     let ink = Ink::of(ui);
     let has_model = doc
         .as_deref()
@@ -542,6 +619,7 @@ pub fn edit_panel(
     if let Some(tab) = panel::tabs(ui, shown, &panel_tabs(has_model)) {
         view.tab = tab;
     }
+    let mut message = None;
     panel::scroll(ui, shown, |ui| match (shown, doc) {
         (Tab3d::Display, doc) => {
             ui.horizontal_wrapped(|ui| {
@@ -569,9 +647,37 @@ pub fn edit_panel(
             ui.add_enabled_ui(!pushing, |ui| tools(ui, doc, view, &ink));
         }
         (Tab3d::Push, Some(doc)) => push_section(ui, doc, &mut view.push, &ink, out),
+        (Tab3d::Scan, doc) => {
+            let scan = &mut searches.scan;
+            message = super::scan::panel(ui, scan, doc, super::ViewMode::ThreeD, out);
+        }
+        (Tab3d::Conformers, doc) => {
+            let (conformers, dimers) = (&mut searches.conformers, &mut searches.dimers);
+            // The lists mark the structures compared.
+            let key = doc.as_deref().map(|d| d.key);
+            dimers.compared = doc
+                .as_deref()
+                .map(|d| view.compare.dimer_ranks(d))
+                .unwrap_or_default();
+            conformers.compared = doc
+                .as_deref()
+                .map(|d| view.compare.conformer_ranks(d))
+                .unwrap_or_default();
+            message = super::conformer::panel(ui, conformers, dimers, doc);
+            // A comparison asked for in either list.
+            let asked = [dimers.compare.take(), conformers.compare.take()];
+            for request in asked.into_iter().flatten() {
+                let Some(key) = key else { continue };
+                match request {
+                    super::compare::CompareRequest::Toggle(item) => view.compare.toggle(key, item),
+                    super::compare::CompareRequest::Show(items) => view.compare.open(key, items),
+                }
+            }
+        }
         // Not shown without a model, so not without a document.
         (Tab3d::Edit | Tab3d::Push, None) => {}
     });
+    message
 }
 
 /// What the 3D panel keeps in sight above its tabs: a running generation or optimisation (or
@@ -1813,7 +1919,10 @@ fn value_row(
             }
         });
     }
-    if let Target::Distance([a, b]) = target {
+    // Turning bonds cannot bring two molecules together or apart.
+    if let Target::Distance([a, b]) = target
+        && !edit::apart(model, a, b)
+    {
         ui.horizontal_wrapped(|ui| {
             ui.label(muted(t!("three_d.view.turn_between")));
             if ui.small_button(t!("three_d.view.farthest")).clicked() {

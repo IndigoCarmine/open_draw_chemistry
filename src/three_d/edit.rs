@@ -456,7 +456,32 @@ impl Edit3d {
         map: &[Option<usize>],
         label: &str,
     ) {
-        let step = self.structural_snapshot(model, label, false);
+        self.restructure_with(model, next, map, label, false);
+    }
+
+    /// [`Edit3d::restructure`] into a structure the drawing does not show (two copies of the
+    /// molecule, say): the model no longer follows the drawing (see [`Origin::detach`]), and
+    /// undoing the step makes it follow it again.
+    pub fn restructure_apart(
+        &mut self,
+        model: &mut Model3d,
+        next: Model3d,
+        map: &[Option<usize>],
+        label: &str,
+    ) {
+        self.restructure_with(model, next, map, label, true);
+        self.origin.detach();
+    }
+
+    fn restructure_with(
+        &mut self,
+        model: &mut Model3d,
+        next: Model3d,
+        map: &[Option<usize>],
+        label: &str,
+        with_origin: bool,
+    ) {
+        let step = self.structural_snapshot(model, label, with_origin);
         self.push_undo(step);
         self.redo.clear();
         self.segments = self.segments.remapped(map, &graph(&next));
@@ -721,7 +746,8 @@ pub enum Target {
     None,
     /// Two bonded atoms: the bond length (the smaller side slides along the bond).
     BondLength([usize; 2]),
-    /// Two atoms not bonded to each other: their distance, by turning the bonds between.
+    /// Two atoms not bonded to each other: their distance, by turning the bonds between (or,
+    /// in two molecules, by sliding one of them whole).
     Distance([usize; 2]),
     /// Three atoms in a chain: the angle at the middle one.
     Angle([usize; 3]),
@@ -775,6 +801,9 @@ pub fn set_value(model: &mut Model3d, edit: &mut Edit3d, value: f64) -> bool {
         Target::BondLength([a, b]) => geom::set_bond_length(&coords, &graph, a, b, value, anchor),
         Target::Angle(atoms) => geom::set_angle(&coords, &graph, atoms, value, anchor),
         Target::Dihedral(atoms) => geom::set_dihedral(&coords, &graph, atoms, value, anchor),
+        Target::Distance([a, b]) if apart(model, a, b) => {
+            return set_apart(model, edit, a, b, value);
+        }
         Target::Distance([a, b]) => {
             return solve(model, edit, a, b, geom::Goal::Distance(value));
         }
@@ -871,6 +900,63 @@ pub fn solve(model: &mut Model3d, edit: &mut Edit3d, a: usize, b: usize, goal: g
             false
         }
     }
+}
+
+/// Whether atoms `a` and `b` lie in different molecules of `model` (no bonds join them).
+pub fn apart(model: &Model3d, a: usize, b: usize) -> bool {
+    a != b && !molecules_of(model, [a]).contains(&b)
+}
+
+/// Bring `a` and `b`, atoms of two molecules, `value` (Å) apart by sliding one molecule whole
+/// along the line between them: the one that holds neither the anchor nor a fixed atom, `b`'s
+/// when both or neither do. Restrains the distance when [`Edit3d::lock_on_set`].
+fn set_apart(model: &mut Model3d, edit: &mut Edit3d, a: usize, b: usize, value: f64) -> bool {
+    if !(value.is_finite() && value > 0.0) {
+        edit.report = Some((geom::EditError::BadTarget.to_string(), true));
+        return false;
+    }
+    let held = |molecule: &BTreeSet<usize>| {
+        edit.anchor.is_some_and(|i| molecule.contains(&i))
+            || edit
+                .constraints
+                .iter()
+                .any(|c| matches!(c, Constraint::Fix(i) if molecule.contains(i)))
+    };
+    let (of_a, of_b) = (molecules_of(model, [a]), molecules_of(model, [b]));
+    let (moving, sign) = if held(&of_b) && !held(&of_a) {
+        (of_a, -1.0)
+    } else {
+        (of_b, 1.0)
+    };
+    let mut next = coords(model);
+    let (pa, pb) = (next[a], next[b]);
+    let now = geom::distance(pa, pb);
+    if (now - value).abs() < 1e-6 {
+        edit.report = Some((
+            t!(
+                "three_d.edit.distance_already",
+                distance = format!("{now:.2}")
+            )
+            .to_owned(),
+            false,
+        ));
+        return false;
+    }
+    let along = geom::unit(geom::sub(pb, pa)).unwrap_or([1.0, 0.0, 0.0]);
+    let shift = geom::scale(along, sign * (value - now));
+    for i in moving {
+        next[i] = geom::add(next[i], shift);
+    }
+    edit.apply(model, next, t!("three_d.edit.undo_distance"));
+    if edit.lock_on_set {
+        edit.constrain(&[a, b], value);
+    }
+    let text = t!(
+        "three_d.edit.distance_set",
+        distance = format!("{value:.2}")
+    );
+    edit.report = Some((clash_note(model, &text), false));
+    true
 }
 
 /// What deleting some atoms takes out of a model, and the hydrogens it puts in.
@@ -1361,6 +1447,45 @@ mod tests {
             formula: "C2H2".to_owned(),
             molfile,
         }
+    }
+
+    #[test]
+    fn a_distance_between_two_molecules_slides_one_of_them() {
+        // Two molecules: C0–H2 and C1–H3.
+        let mut two = model();
+        two.bonds.remove(0);
+        two.molfile = two
+            .molfile
+            .replace(
+                "  3  0  0  0  0  0  0  0  0999",
+                "  2  0  0  0  0  0  0  0  0999",
+            )
+            .replace("  1  2  1  0  0  0  0\n", "");
+        assert!(apart(&two, 2, 3) && !apart(&two, 0, 2));
+        let before = coords(&two);
+        let mut edit = Edit3d {
+            lock_on_set: true,
+            ..Edit3d::default()
+        };
+        edit.picked = vec![2, 3];
+        assert!(set_value(&mut two, &mut edit, 4.0));
+        let after = coords(&two);
+        assert!((geom::distance(after[2], after[3]) - 4.0).abs() < 1e-9);
+        assert_eq!(
+            (after[0], after[2]),
+            (before[0], before[2]),
+            "3's molecule slid"
+        );
+        let shift = geom::sub(after[1], before[1]);
+        assert!(geom::distance(geom::sub(after[3], before[3]), shift) < 1e-9);
+        assert_eq!(edit.constraints, vec![Constraint::Distance([2, 3], 4.0)]);
+        // The anchor's molecule stays.
+        edit.anchor = Some(3);
+        assert!(set_value(&mut two, &mut edit, 5.0));
+        let then = coords(&two);
+        assert!((geom::distance(then[2], then[3]) - 5.0).abs() < 1e-9);
+        assert_eq!((then[1], then[3]), (after[1], after[3]));
+        assert!(edit.can_undo());
     }
 
     #[test]

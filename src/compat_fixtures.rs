@@ -164,6 +164,7 @@ fn write_v1_compat_fixtures() {
         }),
         model3d: Some(model3d),
         conformers: Some(search.to_saved().expect("the search ended")),
+        dimers: None,
         scan: Some(scan.to_saved().expect("the scan ended")),
         unknown_parts: &[],
     })

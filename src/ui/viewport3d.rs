@@ -507,6 +507,12 @@ impl Viewport3d {
         self.preferred_camera = state.filter(CameraState::is_usable);
     }
 
+    /// Frame the model again on the next [`Viewport3d::show`], once the view's aspect ratio is
+    /// known: where [`Viewport3d::prefer_camera`] asked, or framing the whole model.
+    pub fn frame_on_next_show(&mut self) {
+        self.reframe = true;
+    }
+
     /// The size the view was last shown at, in points; `None` before it has been shown.
     pub fn shown_points(&self) -> Option<egui::Vec2> {
         self.shown_points

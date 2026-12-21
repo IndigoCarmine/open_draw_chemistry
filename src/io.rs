@@ -368,6 +368,7 @@ pub fn encode(format: Format, mol: &Molecule, original: Option<&[u8]>) -> Result
             view: None,
             model3d: None,
             conformers: None,
+            dimers: None,
             scan: None,
             unknown_parts: &[],
         });

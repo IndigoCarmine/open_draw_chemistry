@@ -3,6 +3,63 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
+## 0.18.0
+
+A dimer search, as a method of the conformer search, and the parameter scan and the conformer
+search as tabs of the right panel.
+
+### Dimer search
+
+A new method of the conformer search, **Dimer**, searches how two molecules sit against each
+other: the 3D model's one molecule against a copy of itself (a homodimer), or its two molecules
+(a heterodimer, e.g. an ion pair or a host and guest). It is the method chosen at first for a
+model of two molecules; on such a model the other methods say that they keep the molecules
+where they are against each other.
+
+- **Basin hopping**: molecule B is put against A at random many times, and from each placement
+  hops from minimum to minimum, each hop kept or not by the Metropolis criterion. Three modes:
+  **Rigid** (the molecules keep the model's shape; only B's position and orientation are
+  optimised: fast), **Flexible** (every atom minimised after each hop) and **Alternating**
+  (hops of B's pose alternate with turns of the molecules' own rotatable bonds, so the pose and
+  the conformations are searched together).
+- **The list** gives each dimer's binding energy (against A and B alone at their lowest), its
+  interaction energy (against A and B alone in the shapes they have in the dimer). Dimers that
+  are the same whichever way their atoms are numbered count as one. All can be saved as SDF,
+  and the search is saved in `.odchem` packages.
+- **Clusters**: the list groups the dimers by structure, by k-means over the sorted distances
+  between A's and B's heavy atoms. The number of clusters is yours, or chosen automatically
+  (2–10, by the mean silhouette, which is shown). Each row is coloured by its cluster, and the
+  list can show only each cluster's lowest dimer.
+- **Compare side by side**: Shift+click a number in the dimer or conformer list to show that
+  structure beside the 3D model in a split 3D view; Shift+click more to add them (dimers and
+  conformers together), again to take one out. The panes are laid out by their number: two side
+  by side, then 2 × 2, then 3 × 2, up to six with the model; one more takes the place of the
+  oldest. The cameras turn together (or each alone); "Use" puts a pane's structure into the
+  model, × takes it out, Esc or Close goes back to the model. "Compare clusters" shows each
+  cluster's lowest dimer the same way.
+- **Two molecules: you choose which one moves** (by default: never one with fixed atoms, else
+  the one selected in the 3D view, else the one without the anchor); the other stays where the model has it. The first placement is the model as it is, so a
+  molecule put in place by hand (Shift+drag in the 3D view, Alt+drag to turn) is searched from
+  there.
+- **The 3D view's constraints hold** through the search: distances, angles and dihedrals within
+  a molecule or between the two (a hydrogen bond, say), and fixed atoms in the molecule that
+  stays. For two copies, the molecule's constraints hold in both. The energies listed are the
+  molecules' own, the constraints' penalty in a column beside them.
+- **A click puts a dimer into the 3D model** (one undo step). A model of one molecule becomes the
+  two copies, and stops following the drawing until that step is undone.
+
+### Fixes and changes
+
+- **The parameter scan and the conformer search are tabs of the right panel** (Scan and
+  Conformers in the 3D view; the scan also in the assembly view) rather than floating windows. The menu and toolbar items show their tab, and the panel widens
+  while one is shown.
+- **A distance between two molecules can be Set** in the 3D panel: the molecule without the
+  anchor or fixed atoms slides along the line between the two atoms (it used to be refused as
+  "not in the same molecule"). The farthest and closest buttons are not offered there.
+- **Parameter scan heatmaps** keep their colours for the low-energy region: with an automatic
+  range, colours stop 50 kcal/mol above the lowest point, and points above (atoms overlapping in
+  a rigid scan) take the top colour.
+
 ## 0.17.0
 
 The last 0.x before 1.0.0: fixes to how files and settings are read and kept, released to be

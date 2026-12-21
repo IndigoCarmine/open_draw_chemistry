@@ -1,6 +1,6 @@
 [package]
 name = "open_draw_chemistry"
-version = "0.17.0"
+version = "0.18.0"
 edition = "2024"
 # Raised from edition 2024's 1.85 by the egui-winit fork in [patch.crates-io].
 rust-version = "1.95"
@@ -29,6 +29,8 @@ serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 # The parameter scan's energy curve and heatmap (see `src/ui/scan.rs`). 0.38 is the release
 # built against egui 0.37.
 egui_plot = "0.38.0"
+# The dimer search runs its trials in parallel on the force-field engine's pool (see `src/dimer`).
+rayon = "1.12.0"
 
 # UI translations (see `src/i18n/`): the catalogs in `locales/` are TOML, the OS locale picks
 # the first language, and the system font fallback is told the language so Han characters are

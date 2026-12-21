@@ -15,9 +15,11 @@ pub mod assembly;
 pub mod background;
 pub mod canvas_tools;
 pub mod color_edit;
+pub mod compare;
 pub mod conformer;
 pub mod design_panel;
 pub mod designs;
+pub mod dimer;
 pub mod eyedropper;
 pub mod format_bar;
 pub mod fragments;
@@ -40,6 +42,16 @@ pub mod thermo_row;
 pub mod update;
 pub mod view3d;
 pub mod viewport3d;
+
+/// The state of the panels of the searches run on the 3D model, kept while the app runs (not
+/// saved): the パラメータスキャン tab of the 3D panel (also the assembly panel's), and its
+/// 配座探索 tab, which also runs the ２量体 search.
+#[derive(Debug, Default)]
+pub struct Searches {
+    pub scan: scan::ScanPanel,
+    pub conformers: conformer::ConformerPanel,
+    pub dimers: dimer::DimerPanel,
+}
 
 /// What the window's central area shows: the 2D drawing, the 3D model or the molecular
 /// assembly, one at a time. The right panel follows it (2D 構造 for the drawing, 3D 編集 for the
