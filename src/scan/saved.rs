@@ -243,7 +243,10 @@ impl SavedScan {
                     && molfile_atom_count(&molfile) == Some(n)
                     && bonds.iter().all(|b| b.begin < n && b.end < n)
                     && anchor.is_none_or(|a| a < n)
-                    && params.iter().all(|p| p.fits_atoms(n))
+                    && params.iter().all(|p| {
+                        p.restraint(0.0)
+                            .is_some_and(|restraint| restraint.is_valid_for(n))
+                    })
                     && structures.iter().flatten().all(|s| s.len() == n);
                 if !fits {
                     return Err(mismatch());

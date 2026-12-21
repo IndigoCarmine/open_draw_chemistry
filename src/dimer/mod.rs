@@ -13,8 +13,7 @@
 //!   in it: what holds them together, their strain left out;
 //! - B's pose in A's frame ([`pose`]).
 //!
-//! One can be put into the 3D model with a click; around it, a parameter scan can map the
-//! energy over the stacking coordinates ([`crate::scan::Param::Dimer`]).
+//! One can be put into the 3D model with a click.
 //!
 //! Of two molecules, the user chooses which is B, the one moved: by default the one selected in
 //! the 3D view ([`moving_first_by_default`]). The first trial starts from the model as it is,
@@ -213,7 +212,7 @@ pub fn parts_of(model: &Model3d, move_first: bool) -> Option<Parts> {
     })
 }
 
-/// Which of `model`'s two molecules a dimer search or scan moves unless the user says, in this
+/// Which of `model`'s two molecules a dimer search moves unless the user says, in this
 /// order: not one with fixed atoms among `constraints` (it cannot move as a whole); the one the
 /// 3D view's selection (else its picked atoms) lies in, when it lies in one; not the one that
 /// holds the anchor (the atom edits keep in place); else the second.

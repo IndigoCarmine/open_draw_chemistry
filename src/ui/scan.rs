@@ -17,7 +17,7 @@ use crate::scan::param::design_params;
 use crate::scan::run::Relax;
 use crate::scan::run::format_duration;
 use crate::scan::source::{Point, Source};
-use crate::scan::{self, Axis, DimerField, Param, Reduce, Run, Scan};
+use crate::scan::{self, Axis, Param, Reduce, Run, Scan};
 use crate::theme;
 use crate::three_d::RESTRAINED_OPTIMIZE_STEPS;
 use crate::three_d::{ForceField, Solvation, edit};
@@ -70,11 +70,6 @@ impl AxisForm {
         let (start, end) = param.default_range(current);
         self.points = match param {
             Param::Dihedral(_) => 37,
-            Param::Dimer {
-                field: DimerField::Distance,
-                ..
-            } => 9,
-            Param::Dimer { .. } => 13,
             _ => 11,
         };
         self.start = start;
@@ -122,45 +117,6 @@ const MIN_RELAX_STEPS: u32 = 100;
 const MAX_RELAX_STEPS: u32 = 1_000_000;
 
 impl ScanPanel {
-    /// Set the panel up to scan the 3D model of `doc`, a dimer, over B's slip along A's two
-    /// axes around where it is now (a heatmap), rigidly. Returns whether it did: not unless
-    /// the model is two molecules.
-    pub fn around_dimer(&mut self, doc: &Document) -> bool {
-        let Some(model) = doc.three_d.model() else {
-            return false;
-        };
-        // The frame of the search the dimer came from, if it did.
-        let constraints = doc.three_d.edit.active_constraints(model.atoms.len());
-        let move_first = doc
-            .dimers
-            .as_ref()
-            .filter(|run| run.fits(model))
-            .map_or_else(
-                || crate::dimer::moving_first_by_default(model, &doc.three_d.edit, &constraints),
-                |run| run.settings.move_first,
-            );
-        let Some(parts) = crate::dimer::parts_of(model, move_first) else {
-            return false;
-        };
-        let coords = edit::coords(model);
-        self.axes = [DimerField::SlipX, DimerField::SlipY]
-            .into_iter()
-            .map(|field| {
-                let param = Param::Dimer {
-                    parts: parts.clone(),
-                    field,
-                };
-                let mut form = AxisForm::default();
-                let now = param.read_coords(&coords);
-                form.set(param, now);
-                form
-            })
-            .collect();
-        self.relax = false;
-        self.message = None;
-        true
-    }
-
     /// The most minimiser iterations per point of a relaxed scan.
     fn steps(&self) -> u32 {
         self.max_steps.unwrap_or(RESTRAINED_OPTIMIZE_STEPS)
@@ -320,16 +276,12 @@ fn edit_axes(axes: &mut Vec<AxisForm>, k: usize, action: AxisAction) {
 }
 
 /// What keeps a scan of `axes` from starting, if anything: a parameter on two axes.
-fn refusal(axes: &[Axis], relax: bool) -> Option<String> {
+fn refusal(axes: &[Axis]) -> Option<String> {
     let same = axes
         .iter()
         .enumerate()
         .any(|(k, a)| axes[..k].iter().any(|b| b.param == a.param));
-    if same {
-        return Some(t!("scan.window.same_axes").into());
-    }
-    let dimer = axes.iter().filter(|a| a.param.is_dimer()).count();
-    (relax && dimer > 0 && dimer < axes.len()).then(|| t!("scan.window.dimer_mixed").into())
+    same.then(|| t!("scan.window.same_axes").into())
 }
 
 #[derive(Debug)]
@@ -555,29 +507,16 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanPanel, doc: &mut Document, target: Tar
             let graph = edit::graph(model);
             let picked = Param::of_picked(&edit3d.picked, &graph);
             let coords = edit::coords(model);
-            // B, the molecule moved, the one selected in the 3D view (see
-            // `moving_first_by_default`); a coordinate chosen with the other one moved stays.
-            let constraints = edit3d.active_constraints(atoms);
-            let move_first = crate::dimer::moving_first_by_default(model, edit3d, &constraints);
-            let dimer = crate::dimer::parts_of(model, move_first);
-            let swapped = crate::dimer::parts_of(model, !move_first);
-            let dimer_options = dimer.as_ref().map(Param::dimer_params).unwrap_or_default();
             for (k, form) in win.axes.iter_mut().enumerate() {
-                // Atoms that are no longer a chain of this model are dropped, and a dimer's
-                // coordinate once the model is no longer those two molecules.
-                if form.param.as_ref().is_some_and(|p| match p {
-                    Param::Dimer { parts, .. } => {
-                        dimer.as_ref() != Some(parts) && swapped.as_ref() != Some(parts)
-                    }
-                    _ => {
-                        let atoms: Vec<usize> = match p {
-                            Param::Bond(a) => a.to_vec(),
-                            Param::Angle(a) => a.to_vec(),
-                            Param::Dihedral(a) => a.to_vec(),
-                            _ => Vec::new(),
-                        };
-                        Param::of_picked(&atoms, &graph).as_ref() != Some(p)
-                    }
+                // Atoms that are no longer a chain of this model are dropped.
+                if form.param.as_ref().is_some_and(|p| {
+                    let atoms: Vec<usize> = match p {
+                        Param::Bond(a) => a.to_vec(),
+                        Param::Angle(a) => a.to_vec(),
+                        Param::Dihedral(a) => a.to_vec(),
+                        _ => Vec::new(),
+                    };
+                    Param::of_picked(&atoms, &graph).as_ref() != Some(p)
                 }) {
                     form.param = None;
                 }
@@ -598,18 +537,6 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanPanel, doc: &mut Document, target: Tar
                         && let Some(p) = &picked
                     {
                         form.set(p.clone(), p.read_coords(&coords));
-                    }
-                    if !dimer_options.is_empty() {
-                        ui.menu_button(t!("scan.window.dimer"), |ui| {
-                            for p in &dimer_options {
-                                if ui.button(p.label(None, Some(model))).clicked() {
-                                    form.set(p.clone(), p.read_coords(&coords));
-                                    ui.close();
-                                }
-                            }
-                        })
-                        .response
-                        .on_hover_text(t!("scan.window.dimer_tip"));
                     }
                 });
                 action = action.or(row.map(|a| (k, a)));
@@ -712,7 +639,7 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanPanel, doc: &mut Document, target: Tar
     if has_lattice {
         ui.label(muted(ui, t!("scan.window.crystal_note")));
     }
-    let refused = refusal(&axes, relax);
+    let refused = refusal(&axes);
     if let Some(why) = &refused {
         ui.label(RichText::new(why).color(warn_color(ui)));
     } else if relax && all_set {
@@ -1807,61 +1734,6 @@ mod tests {
         }
     }
 
-    /// "Scan around this dimer" opens the panel on B's two slips around where it is, and
-    /// the panel draws them; a model of one molecule leaves the panel as it was.
-    #[test]
-    fn a_dimer_is_scanned_over_its_slips() {
-        let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
-        let monomer = crate::dimer::tests::molecule("acetic_acid", three_d::ForceField::Uff);
-        doc.three_d = three_d::Job::with_model(monomer.clone(), &doc.editor.molecule);
-        let mut win = ScanPanel::default();
-        assert!(
-            !win.around_dimer(&doc) && win.axes.is_empty(),
-            "one molecule"
-        );
-
-        let settings = crate::dimer::Settings {
-            trials: 2,
-            hops: 1,
-            force_field: three_d::ForceField::Uff,
-            ..Default::default()
-        };
-        let mut search = crate::dimer::Run::start(&monomer, settings, &[], &[]).unwrap();
-        search.wait();
-        let model = search.model_of(&search.dimers[0]);
-        doc.three_d = three_d::Job::with_model(model.clone(), &doc.editor.molecule);
-        win.relax = true;
-        assert!(win.around_dimer(&doc) && !win.relax);
-        let coords = edit::coords(&model);
-        let fields: Vec<_> = win
-            .axes
-            .iter()
-            .map(|form| match form.param.as_ref().unwrap() {
-                p @ Param::Dimer { field, .. } => {
-                    let now = p.read_coords(&coords).unwrap();
-                    assert!(form.start < now && now < form.end);
-                    *field
-                }
-                other => panic!("{other:?}"),
-            })
-            .collect();
-        assert_eq!(fields, [DimerField::SlipX, DimerField::SlipY]);
-
-        let ctx = egui::Context::default();
-        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            panel(
-                ui,
-                &mut win,
-                Some(&mut doc),
-                ViewMode::ThreeD,
-                &mut Vec::new(),
-            );
-        });
-        output.textures_delta.clear();
-        assert_eq!(win.axes.len(), 2, "kept while the model is that dimer");
-        assert!(win.axes.iter().all(|f| f.param.is_some()));
-    }
-
     #[test]
     fn a_1d_and_a_2d_scan_render_headless_in_both_themes() {
         let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
@@ -2310,9 +2182,9 @@ mod tests {
             axis(Param::Bond([1, 2]), 500),
             axis(Param::Bond([2, 3]), 2),
         ];
-        assert_eq!(refusal(&many, false), None);
+        assert_eq!(refusal(&many), None);
         let same = [axis(Param::Bond([0, 1]), 3), axis(Param::Bond([0, 1]), 3)];
-        assert!(refusal(&same, false).unwrap().contains("same parameter"));
+        assert!(refusal(&same).unwrap().contains("same parameter"));
     }
 
     /// Axes are added, moved and removed; the last one stays.

@@ -1,7 +1,6 @@
 //! A dimer's geometry: a frame fixed to molecule A, and molecule B's pose in it — how high it
 //! sits over A's plane, how far it is slipped along A's two in-plane axes, and how far it is
-//! turned about A's normal. The search lists them, and a parameter scan steps them
-//! ([`crate::scan::Param::Dimer`]).
+//! turned about A's normal. The search lists them.
 //!
 //! A molecule's frame is its heavy atoms' principal axes (all its atoms when it has fewer than
 //! three heavy ones): x the axis of the largest spread, the normal that of the smallest, y
@@ -10,7 +9,7 @@
 //! the centre normal to it: the frame of one molecule does not flip as its geometry relaxes a
 //! little, and two copies of one molecule get frames that correspond.
 
-use crate::assembly::math::{Mat3, axis_angle, mat_mul, mat_vec, transpose};
+use crate::assembly::math::{Mat3, mat_vec};
 use crate::three_d::geom::{self, Vec3};
 
 /// An atom closer than this (Å) to the plane normal to an axis does not decide its sign.
@@ -133,24 +132,12 @@ pub struct Pose {
     pub centres: f64,
 }
 
-/// Which atoms are which molecule of a dimer, and which are heavy. Serialised as a scan of
-/// the dimer's coordinates saves it (see [`crate::scan::Param::Dimer`]).
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+/// Which atoms are which molecule of a dimer, and which are heavy.
+#[derive(Debug, Clone, PartialEq)]
 pub struct Parts {
     pub a: Vec<usize>,
     pub b: Vec<usize>,
     pub heavy: Vec<bool>,
-}
-
-/// B's frame in A's: its rotation (the columns B's axes in A's frame) and its origin there.
-pub type Relative = (Mat3, Vec3);
-
-impl Frame {
-    /// The rotation whose columns are the axes.
-    fn matrix(&self) -> Mat3 {
-        let [x, y, n] = self.axes;
-        [[x[0], y[0], n[0]], [x[1], y[1], n[1]], [x[2], y[2], n[2]]]
-    }
 }
 
 impl Parts {
@@ -160,42 +147,7 @@ impl Parts {
         Self { a, b, heavy }
     }
 
-    /// Whether the parts name atoms of a structure of `atoms` atoms, each at most once.
-    pub fn fits(&self, atoms: usize) -> bool {
-        let mut seen = vec![false; atoms];
-        self.heavy.len() == atoms
-            && !self.a.is_empty()
-            && !self.b.is_empty()
-            && self
-                .a
-                .iter()
-                .chain(&self.b)
-                .all(|&i| i < atoms && !std::mem::replace(&mut seen[i], true))
-    }
-
-    /// B's frame in A's at `coords`.
-    pub fn relative(&self, coords: &[Vec3]) -> Relative {
-        let (fa, fb) = self.frames(coords);
-        let ra = transpose(&fa.matrix());
-        (mat_mul(&ra, &fb.matrix()), fa.local(fb.origin))
-    }
-
-    /// Move B rigidly so that its frame in A's is `relative` again, whatever shapes A and B
-    /// have taken: the pose a relaxed scan holds while the molecules relax.
-    pub fn hold(&self, coords: &mut [Vec3], relative: &Relative) {
-        if coords.len() != self.heavy.len() {
-            return;
-        }
-        let (fa, fb) = self.frames(coords);
-        let a = fa.matrix();
-        let want = mat_mul(&a, &relative.0);
-        let origin = geom::add(fa.origin, mat_vec(&a, relative.1));
-        let turn = mat_mul(&want, &transpose(&fb.matrix()));
-        for &i in &self.b {
-            coords[i] = geom::add(origin, mat_vec(&turn, geom::sub(coords[i], fb.origin)));
-        }
-    }
-
+    /// A's frame and B's at `coords`.
     pub fn frames(&self, coords: &[Vec3]) -> (Frame, Frame) {
         (
             Frame::of(coords, &self.a, &self.heavy),
@@ -237,30 +189,6 @@ impl Parts {
             out[i] = geom::add(centre, mat_vec(rot, geom::sub(out[i], centre)));
         }
         out
-    }
-
-    /// `coords` with B's centre at height `value` over A's plane, A where it is.
-    pub fn with_distance(&self, coords: &[Vec3], value: f64) -> Vec<Vec3> {
-        self.with_local(coords, 2, value)
-    }
-
-    /// `coords` with B's centre slipped to `value` along A's x (`axis` 0) or y (1).
-    pub fn with_slip(&self, coords: &[Vec3], axis: usize, value: f64) -> Vec<Vec3> {
-        self.with_local(coords, axis.min(1), value)
-    }
-
-    fn with_local(&self, coords: &[Vec3], k: usize, value: f64) -> Vec<Vec3> {
-        let (fa, fb) = self.frames(coords);
-        let now = fa.local(fb.origin)[k];
-        self.shifted(coords, geom::scale(fa.axes[k], value - now))
-    }
-
-    /// `coords` with B turned about A's normal (through B's centre) to the twist `value`.
-    pub fn with_twist(&self, coords: &[Vec3], value: f64) -> Vec<Vec3> {
-        let (fa, fb) = self.frames(coords);
-        let now = self.pose(coords).twist;
-        let rot = axis_angle(fa.axes[2], geom::wrap_degrees(value - now));
-        self.turned(coords, &rot, fb.origin)
     }
 }
 
@@ -362,43 +290,6 @@ mod tests {
         assert!((pose.slip[1] + 0.5).abs() < 1e-9, "{pose:?}");
         assert!((pose.twist - 30.0).abs() < 1e-6, "{pose:?}");
         assert!(pose.tilt < 1e-6, "{pose:?}");
-    }
-
-    /// Each value written is read back, the others unchanged, and A never moves.
-    #[test]
-    fn values_written_are_read_back() {
-        let (parts, coords) = dimer([0.4, 0.3, 3.6], &euler_xyz([5.0, -3.0, 20.0]));
-        let before = parts.pose(&coords);
-        let set = parts.with_distance(&coords, 4.2);
-        assert!((parts.pose(&set).distance - 4.2).abs() < 1e-9);
-        assert!((parts.pose(&set).slip[0] - before.slip[0]).abs() < 1e-9);
-        let set = parts.with_slip(&coords, 1, -1.5);
-        assert!((parts.pose(&set).slip[1] + 1.5).abs() < 1e-9);
-        assert!((parts.pose(&set).distance - before.distance).abs() < 1e-9);
-        let set = parts.with_twist(&coords, -75.0);
-        let after = parts.pose(&set);
-        assert!((after.twist + 75.0).abs() < 1e-6, "{after:?}");
-        assert!((after.distance - before.distance).abs() < 1e-9);
-        assert!((after.slip[0] - before.slip[0]).abs() < 1e-9);
-        assert_eq!(set[..6], coords[..6], "A stays");
-    }
-
-    /// Holding B puts it back where it was relative to A, after A and B both moved.
-    #[test]
-    fn hold_restores_bs_pose() {
-        let (parts, coords) = dimer([0.7, -0.2, 3.4], &euler_xyz([4.0, 2.0, 25.0]));
-        let relative = parts.relative(&coords);
-        let before = parts.pose(&coords);
-        let mut moved = parts.turned(&coords, &euler_xyz([10.0, -5.0, 40.0]), [0.0; 3]);
-        moved = parts.shifted(&moved, [0.5, 0.3, -0.4]);
-        moved[0] = geom::add(moved[0], [0.01, 0.0, 0.0]);
-        parts.hold(&mut moved, &relative);
-        let after = parts.pose(&moved);
-        assert!((after.distance - before.distance).abs() < 0.01, "{after:?}");
-        assert!((after.slip[0] - before.slip[0]).abs() < 0.01, "{after:?}");
-        assert!((after.twist - before.twist).abs() < 0.5, "{after:?}");
-        assert!(parts.fits(12));
-        assert!(!parts.fits(11));
     }
 
     /// A frame keeps its signs when the molecule moves a little.

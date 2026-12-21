@@ -147,37 +147,6 @@ impl PoseField {
     }
 }
 
-/// One coordinate of molecule B's pose in molecule A's frame (see [`crate::dimer::pose`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
-pub enum DimerField {
-    /// B's centre's height over A's plane (Å).
-    Distance,
-    /// B's centre slipped along A's x axis (Å).
-    SlipX,
-    /// B's centre slipped along A's y axis (Å).
-    SlipY,
-    /// B turned about A's normal (degrees).
-    Twist,
-}
-
-impl DimerField {
-    pub const ALL: [DimerField; 4] = [
-        DimerField::Distance,
-        DimerField::SlipX,
-        DimerField::SlipY,
-        DimerField::Twist,
-    ];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            DimerField::Distance => t!("scan.param.dimer_distance"),
-            DimerField::SlipX => t!("scan.param.dimer_slip_x"),
-            DimerField::SlipY => t!("scan.param.dimer_slip_y"),
-            DimerField::Twist => t!("scan.param.dimer_twist"),
-        }
-    }
-}
-
 /// A scanned parameter. Serialised as a package saves a scan (see [`super::saved`]).
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Param {
@@ -191,12 +160,6 @@ pub enum Param {
     Angle([usize; 3]),
     /// A dihedral of the 3D model, about the middle bond.
     Dihedral([usize; 4]),
-    /// A coordinate of the pose of the 3D model's molecule B in the frame of its molecule A:
-    /// B moves as a rigid body, A stays (see [`crate::dimer::pose`]).
-    Dimer {
-        parts: crate::dimer::Parts,
-        field: DimerField,
-    },
 }
 
 /// Why a value could not be put into the design or the model.
@@ -227,34 +190,6 @@ impl Param {
         }
     }
 
-    /// The coordinates of the pose of molecule B in molecule A's frame of a model whose two
-    /// molecules `parts` gives, in panel order.
-    pub fn dimer_params(parts: &crate::dimer::Parts) -> Vec<Param> {
-        DimerField::ALL
-            .into_iter()
-            .map(|field| Param::Dimer {
-                parts: parts.clone(),
-                field,
-            })
-            .collect()
-    }
-
-    /// Whether the parameter is a coordinate of a dimer's pose.
-    pub fn is_dimer(&self) -> bool {
-        matches!(self, Param::Dimer { .. })
-    }
-
-    /// Whether the 3D model's parameter names atoms of a structure of `atoms` atoms (false for
-    /// the assembly's).
-    pub fn fits_atoms(&self, atoms: usize) -> bool {
-        match self {
-            Param::Dimer { parts, .. } => parts.fits(atoms),
-            _ => self
-                .restraint(0.0)
-                .is_some_and(|restraint| restraint.is_valid_for(atoms)),
-        }
-    }
-
     /// Å or °.
     pub fn unit(&self) -> &'static str {
         let angle = match self {
@@ -262,7 +197,6 @@ impl Param {
             Param::Pose { field, .. } => matches!(field, PoseField::Rotation(_)),
             Param::Bond(_) => false,
             Param::Angle(_) | Param::Dihedral(_) => true,
-            Param::Dimer { field, .. } => *field == DimerField::Twist,
         };
         if angle { "°" } else { "Å" }
     }
@@ -292,12 +226,6 @@ impl Param {
             Param::Bond(a) => t!("scan.param.bond", atoms = atoms(a)),
             Param::Angle(a) => t!("scan.param.angle", atoms = atoms(a)),
             Param::Dihedral(a) => t!("scan.param.dihedral", atoms = atoms(a)),
-            Param::Dimer { parts, field } => {
-                let moved = model
-                    .filter(|m| parts.fits(m.atoms.len()))
-                    .map_or_else(|| "B".to_owned(), |m| crate::dimer::formula_of(m, &parts.b));
-                t!("scan.param.dimer", moved = moved, field = field.label())
-            }
         }
     }
 
@@ -352,25 +280,12 @@ impl Param {
             Param::Bond([a, b]) => geom::distance(p(a)?, p(b)?),
             Param::Angle([a, b, c]) => geom::angle(p(a)?, p(b)?, p(c)?),
             Param::Dihedral([a, b, c, d]) => geom::dihedral(p(a)?, p(b)?, p(c)?, p(d)?),
-            Param::Dimer { ref parts, field } => {
-                if !parts.fits(coords.len()) {
-                    return None;
-                }
-                let pose = parts.pose(coords);
-                match field {
-                    DimerField::Distance => pose.distance,
-                    DimerField::SlipX => pose.slip[0],
-                    DimerField::SlipY => pose.slip[1],
-                    DimerField::Twist => pose.twist,
-                }
-            }
             _ => return None,
         })
     }
 
     /// `coords` with the parameter set to `value`, moving the smaller side as the 編集 tools
-    /// do (never an atom of `pinned`: the anchor, or the atoms a relaxed scan holds fixed). A
-    /// dimer's coordinate moves molecule B as a whole, whatever is pinned.
+    /// do (never an atom of `pinned`: the anchor, or the atoms a relaxed scan holds fixed).
     pub fn write_coords(
         &self,
         coords: &[Vec3],
@@ -385,17 +300,6 @@ impl Param {
             Param::Angle(atoms) => geom::set_angle_avoiding(coords, graph, atoms, value, pinned),
             Param::Dihedral(atoms) => {
                 geom::set_dihedral_avoiding(coords, graph, atoms, value, pinned)
-            }
-            Param::Dimer { ref parts, field } => {
-                if !parts.fits(coords.len()) {
-                    return Err(ApplyError(t!("scan.error.item_missing").into()));
-                }
-                return Ok(match field {
-                    DimerField::Distance => parts.with_distance(coords, value),
-                    DimerField::SlipX => parts.with_slip(coords, 0, value),
-                    DimerField::SlipY => parts.with_slip(coords, 1, value),
-                    DimerField::Twist => parts.with_twist(coords, value),
-                });
             }
             _ => return Err(ApplyError(t!("scan.error.assembly_param").into())),
         };
@@ -431,11 +335,6 @@ impl Param {
     pub fn default_range(&self, current: f64) -> (f64, f64) {
         match self {
             Param::Dihedral(_) => (-180.0, 180.0),
-            Param::Dimer { field, .. } => match field {
-                DimerField::Distance => (current - 0.8, current + 0.8),
-                DimerField::SlipX | DimerField::SlipY => (current - 3.0, current + 3.0),
-                DimerField::Twist => (current - 60.0, current + 60.0),
-            },
             Param::Angle(_) => ((current - 20.0).max(1.0), (current + 20.0).min(179.0)),
             Param::Bond(_) => ((current - 0.3).max(0.5), current + 0.5),
             _ if self.unit() == "°" => (current - 30.0, current + 30.0),
@@ -599,40 +498,6 @@ mod tests {
                 .write_design(&mut d, 1.0)
                 .is_err()
         );
-    }
-
-    /// A dimer's coordinates are read back as written, B moved and A not.
-    #[test]
-    fn a_dimers_coordinates_round_trip() {
-        let ring = |c: Vec3| -> Vec<Vec3> {
-            (0..6)
-                .map(|k| {
-                    let t = (k as f64 * 60.0 + 10.0).to_radians();
-                    geom::add(c, [1.4 * t.cos(), 1.1 * t.sin(), 0.0])
-                })
-                .collect()
-        };
-        let mut coords = ring([0.0; 3]);
-        coords.extend(ring([0.5, 0.2, 3.6]));
-        let parts = crate::dimer::Parts::new((0..6).collect(), (6..12).collect(), vec![true; 12]);
-        let graph = Graph::new(
-            12,
-            (0..5)
-                .map(|k| (k, k + 1))
-                .chain((6..11).map(|k| (k, k + 1))),
-        );
-        for param in Param::dimer_params(&parts) {
-            let target = if param.unit() == "°" { 33.0 } else { 1.7 };
-            let next = param
-                .write_coords(&coords, &graph, target, &[0, 6])
-                .unwrap();
-            let back = param.read_coords(&next).unwrap();
-            assert!((back - target).abs() < 1e-6, "{param:?}: {back}");
-            assert_eq!(next[..6], coords[..6]);
-            assert!(param.fits_atoms(12) && !param.fits_atoms(10));
-            assert!(param.restraint(1.0).is_none());
-            assert!(!param.label(None, None).is_empty());
-        }
     }
 
     /// A dihedral written into a chain's coordinates is read back, for any target.

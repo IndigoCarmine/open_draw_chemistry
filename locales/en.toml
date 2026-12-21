@@ -1785,8 +1785,6 @@ unset = "Not set"
 # Small button: take the atoms selected in the 3D view as this axis's parameter.
 use_picked = "Use selected atoms"
 use_picked_tip = "Use the atoms selected in the 3D view for this axis (2 atoms: bond length, 3: bond angle, 4: dihedral)"
-dimer = "Dimer…"
-dimer_tip = "Scan a coordinate of molecule B's pose in molecule A's frame (the model has two molecules): the distance between their planes, the slip along A's long (x) and short (y) axes, or the twist about A's normal. B, the molecule moved as a whole, is the one selected in the 3D view (else the second). A relaxed scan holds B's whole pose while both molecules relax under the 3D view's constraints"
 use_picked_disabled_tip = "In the 3D view, select 2 to 4 bonded atoms in order (4 for a dihedral)"
 # Button: scan one more parameter (another axis).
 add_axis = "+ Add axis"
@@ -1860,7 +1858,6 @@ unconverged_points = { one = "{n} point did not converge within the optimization
 unconverged = "Not converged (optimization ran out of steps)"
 # {param}: the scanned parameter's name. Shown when atoms fixed in the 3D view are on both sides of it.
 relax_fixed_both_sides = "Atoms fixed in the 3D view are on both sides of {param}, so it cannot be set without moving one of them. Unfix the atoms on one side to relax this scan"
-dimer_mixed = "A relaxed scan of dimer coordinates cannot have other parameters: scan them rigidly, or only the dimer's coordinates"
 # Before a relaxed scan starts. {low}–{high}: the estimated time.
 relax_estimate = "Estimated time: {low}–{high}"
 # Replaces relax_estimate for a long relaxed scan. {cancel}: how long Cancel can take to stop it.
@@ -1913,12 +1910,6 @@ stack_rise = "Rise"
 stack_twist = "Twist"
 # Stack step parameter: the lateral shift between layers.
 stack_slip = "Slip"
-# {moved}: the formula of the molecule moved; {field}: which coordinate (below).
-dimer = "Dimer, {moved} moved: {field}"
-dimer_distance = "distance between planes"
-dimer_slip_x = "slip along x"
-dimer_slip_y = "slip along y"
-dimer_twist = "twist"
 # Array step parameter; {axis} is x, y or z.
 array_offset = "Offset {axis}"
 # Array step parameter; {axis} is x, y or z.
@@ -2264,8 +2255,6 @@ geometry_tip = "B's centre's height over A's plane, the angle between the planes
 penalty = "Constraints ({unit})"
 penalty_tip = "The constraints' penalty at this dimer: how far it is from what they ask (not part of the energies beside it)"
 apply_tip = "Put this dimer into the 3D model (undoable). A model of one molecule becomes the two copies, and no longer follows the drawing"
-scan = "Scan…"
-scan_tip = "Put this dimer into the 3D model and open the parameter scan of B's slip along A's axes around it"
 
 [dimer.apply]
 # {rank}: the dimer's number in the list; {energy}: its binding energy.

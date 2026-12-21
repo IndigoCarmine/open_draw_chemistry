@@ -178,12 +178,6 @@ impl Run {
     /// rigid scan's. A point whose atoms differ from the start's (see [`Point::Rebuilt`]) has
     /// no neighbour of the same atoms: it is relaxed on its own from its rigid structure, on a
     /// molecule read for it.
-    ///
-    /// A dimer's coordinates ([`super::Param::Dimer`]) hold molecule B's whole pose in molecule
-    /// A's frame at every point — all six of its coordinates, not only those scanned — while
-    /// both molecules' shapes relax ([`crate::dimer::Parts::hold`]) under the 3D view's
-    /// restraints. A scan of them with other parameters is refused, and so is one whose B has
-    /// a fixed atom (it moves as a whole).
     pub fn start_relaxed(
         source: Source,
         axes: &[Axis],
@@ -196,12 +190,6 @@ impl Run {
         let fixed = relax.fixed();
         if let Some(why) = source.fixed_conflict(&fixed) {
             return Err(why);
-        }
-        if params.iter().any(super::Param::is_dimer) && !params.iter().all(super::Param::is_dimer) {
-            return Err(t!("scan.window.dimer_mixed").into());
-        }
-        if dimer_parts(&params).is_some_and(|parts| parts.b.iter().any(|i| fixed.contains(i))) {
-            return Err(t!("dimer.window.fixed_moving").into());
         }
         let shape: Vec<usize> = axes.iter().map(Axis::count).collect();
         let work = move |source: &Source, send: &Sender<Message>, cancel: &AtomicBool| {
@@ -225,16 +213,7 @@ impl Run {
                         }
                     }
                     match source.at_from(&from, values, &fixed) {
-                        // A dimer's coordinates hold B's whole pose in A's frame, the two
-                        // molecules' shapes relaxing (see `Parts::hold`).
-                        Ok(Point::Coords(coords)) => match dimer_parts(&params) {
-                            Some(parts) => {
-                                let relative = parts.relative(&coords);
-                                let hold = |c: &mut [Vec3]| parts.hold(c, &relative);
-                                evaluator.relax_held_under(&coords, &held, steps, cancel, &hold)
-                            }
-                            None => evaluator.relax(&coords, &held, steps, cancel),
-                        },
+                        Ok(Point::Coords(coords)) => evaluator.relax(&coords, &held, steps, cancel),
                         Ok(Point::Rebuilt { .. }) | Err(_) => Relaxation::Failed,
                     }
                 };
@@ -623,14 +602,6 @@ fn relax_placed(
         _ => None,
     };
     (relaxed, keep)
-}
-
-/// The molecules of the first dimer coordinate among `params`, if there is one.
-fn dimer_parts(params: &[super::Param]) -> Option<&crate::dimer::Parts> {
-    params.iter().find_map(|p| match p {
-        super::Param::Dimer { parts, .. } => Some(parts),
-        _ => None,
-    })
 }
 
 /// Relax a point of the 3D model with `relax_from` (on `evaluator`, from the structure given)
@@ -2025,124 +1996,6 @@ mod energy_tests {
         assert!(relaxed.scan.relaxed && !rigid.scan.relaxed);
         assert_eq!(relaxed.scan.done(), axis.points);
         (relaxed, rigid)
-    }
-
-    /// A relaxed scan of a dimer's slip holds B's whole pose in A's frame, the scanned slip
-    /// and the rest, while the two molecules' shapes relax below the rigid scan's energies;
-    /// mixed with a bond it is refused. The parameter is saved and read back as it was.
-    #[test]
-    fn a_relaxed_dimer_scan_holds_bs_pose() {
-        let monomer = crate::dimer::tests::molecule("acetic_acid", ForceField::Uff);
-        let settings = crate::dimer::Settings {
-            mode: crate::dimer::Mode::Rigid,
-            trials: 2,
-            hops: 1,
-            force_field: ForceField::Uff,
-            ..Default::default()
-        };
-        let mut search = crate::dimer::Run::start(&monomer, settings, &[], &[]).unwrap();
-        search.wait();
-        let model = search.model_of(&search.dimers[0]);
-        let parts = crate::dimer::parts_of(&model, false).expect("two molecules");
-        let slip = Param::Dimer {
-            parts: parts.clone(),
-            field: crate::scan::DimerField::SlipX,
-        };
-        let json = serde_json::to_string(&slip).unwrap();
-        assert_eq!(serde_json::from_str::<Param>(&json).unwrap(), slip);
-
-        let coords = crate::three_d::edit::coords(&model);
-        let now = slip.read_coords(&coords).unwrap();
-        let axis = Axis {
-            param: slip.clone(),
-            start: now - 1.0,
-            end: now + 1.0,
-            points: 3,
-        };
-        let source = Source::model(&model, None, vec![slip.clone()]);
-        let (relaxed, rigid) = relaxed_and_rigid(&source, &axis, ForceField::Uff);
-        assert!(worst_deviation(&relaxed) < 1e-6, "the slip is held");
-        let distance = Param::Dimer {
-            parts,
-            field: crate::scan::DimerField::Distance,
-        };
-        for i in 0..3 {
-            let held = distance.read_coords(rigid.structure(i).unwrap_or(&coords));
-            let relaxed_at = distance.read_coords(relaxed.structure(i).unwrap()).unwrap();
-            if let Some(held) = held {
-                assert!((relaxed_at - held).abs() < 0.05, "{relaxed_at} vs {held}");
-            }
-            assert!(
-                relaxed.scan.energies[i].unwrap() <= rigid.scan.energies[i].unwrap() + 0.01,
-                "point {i}"
-            );
-        }
-
-        let mixed = [
-            axis.clone(),
-            Axis {
-                param: Param::Bond([0, 1]),
-                start: 1.2,
-                end: 1.4,
-                points: 2,
-            },
-        ];
-        let Err(message) = Run::start_relaxed(
-            Source::model(
-                &model,
-                None,
-                mixed.iter().map(|a| a.param.clone()).collect(),
-            ),
-            &mixed,
-            ForceField::Uff,
-            Solvation::default(),
-            Relax::new(vec![]),
-        ) else {
-            panic!("a dimer's coordinate with a bond");
-        };
-        assert!(!message.is_empty());
-
-        // The 3D view's restraints hold: A's fixed atom stays, a distance within A keeps its
-        // length, and the energy is the molecules' own. B fixed is refused.
-        let n = monomer.atoms.len();
-        let (c, o) = (1, 2);
-        let length = crate::three_d::geom::distance(coords[c], coords[o]) + 0.05;
-        let constraints = vec![Constraint::Fix(0), Constraint::Distance([c, o], length)];
-        let axes = [axis.clone()];
-        let mut run = Run::start_relaxed(
-            Source::model(&model, None, vec![slip.clone()]),
-            &axes,
-            ForceField::Uff,
-            Solvation::default(),
-            Relax::new(constraints),
-        )
-        .expect("relaxed under restraints");
-        run.wait();
-        assert_eq!(run.error, None);
-        for i in 0..3 {
-            let at = run.structure(i).unwrap();
-            assert!(crate::three_d::geom::distance(at[0], coords[0]) < 1e-9);
-            let held = crate::three_d::geom::distance(at[c], at[o]);
-            assert!((held - length).abs() < 0.01, "{held} vs {length}");
-            let mut plain = super::super::energy::Evaluator::new(
-                &model.molfile,
-                ForceField::Uff,
-                Solvation::default(),
-            )
-            .unwrap();
-            let energy = plain.energy(at);
-            assert!((energy - run.scan.energies[i].unwrap()).abs() < 1e-6);
-        }
-        let Err(message) = Run::start_relaxed(
-            Source::model(&model, None, vec![slip.clone()]),
-            &axes,
-            ForceField::Uff,
-            Solvation::default(),
-            Relax::new(vec![Constraint::Fix(n)]),
-        ) else {
-            panic!("B fixed");
-        };
-        assert_eq!(message, t!("dimer.window.fixed_moving"));
     }
 
     /// Every relaxed point's energy is at most the rigid one's at the same point; and how much

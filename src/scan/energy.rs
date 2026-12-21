@@ -93,8 +93,6 @@ pub struct Evaluator {
     /// Where the structure's atoms are now (flat): the last energy's coordinates, or where a
     /// segment of [`Evaluator::relax_held`] left them.
     at: Vec<f64>,
-    /// The field with the restraints of [`Evaluator::relax_held_under`], and those restraints.
-    restrained: Option<(Vec<Constraint>, Box<dyn Field>)>,
 }
 
 impl Evaluator {
@@ -131,7 +129,6 @@ impl Evaluator {
             solvation,
             terms,
             at,
-            restrained: None,
         })
     }
 
@@ -264,60 +261,6 @@ impl Evaluator {
         hold: &dyn Fn(&mut [Vec3]),
     ) -> Relaxation {
         self.relax_held_from(coords, steps, cancel, hold, RELAX_CHUNK_STEPS)
-    }
-
-    /// [`Evaluator::relax_held`] under `constraints` besides (the 3D view's restraints), their
-    /// penalty left out of the energy returned. The restrained field is set up once and kept
-    /// while the constraints stay the same.
-    pub fn relax_held_under(
-        &mut self,
-        coords: &[Vec3],
-        constraints: &[Constraint],
-        steps: u32,
-        cancel: &AtomicBool,
-        hold: &dyn Fn(&mut [Vec3]),
-    ) -> Relaxation {
-        if constraints.is_empty() {
-            return self.relax_held(coords, steps, cancel, hold);
-        }
-        if self
-            .restrained
-            .as_ref()
-            .is_none_or(|(held, _)| held.as_slice() != constraints)
-        {
-            let Ok(field) = three_d::field(
-                &self.mol,
-                self.force_field,
-                self.solvation,
-                constraints,
-                &self.terms,
-            ) else {
-                return Relaxation::Failed;
-            };
-            self.restrained = Some((constraints.to_vec(), field));
-        }
-        let (held, field) = self.restrained.take().expect("set up above");
-        let plain = std::mem::replace(&mut self.field, field);
-        let relaxed = self.relax_held(coords, steps, cancel, hold);
-        let field = std::mem::replace(&mut self.field, plain);
-        self.restrained = Some((held, field));
-        match relaxed {
-            Relaxation::Done {
-                coords, converged, ..
-            } => {
-                let energy = self.energy(&coords);
-                if energy.is_nan() {
-                    Relaxation::Failed
-                } else {
-                    Relaxation::Done {
-                        coords,
-                        energy,
-                        converged,
-                    }
-                }
-            }
-            other => other,
-        }
     }
 
     /// [`Evaluator::relax_held`], its segments starting at `longest` steps.

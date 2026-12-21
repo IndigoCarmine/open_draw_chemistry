@@ -2,8 +2,7 @@
 //! sits against a copy of itself, or its two molecules against each other (the user choosing
 //! which one moves), in the background, under the 3D view's restraints; list the dimers by
 //! energy with their binding and interaction energies; put one into the 3D model with a click
-//! (one undoable step); open a parameter scan of the stacking coordinates around one; and save
-//! them all as an SD file.
+//! (one undoable step); and save them all as an SD file.
 
 use std::time::Duration;
 
@@ -27,8 +26,6 @@ pub struct DimerPanel {
     /// atom; `None` follows the 3D view ([`crate::dimer::moving_first_by_default`]).
     moving: Option<bool>,
     message: Option<(String, bool)>,
-    /// A scan around a dimer was asked for: the app shows the scan tab set up for it.
-    pub scan_requested: bool,
 }
 
 /// Keep every document's search collecting its dimers, also while its tab is not shown.
@@ -407,13 +404,12 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
     });
 
     let mut clicked = None;
-    let mut scan = None;
     let restrained = run.has_restraints();
     let Some(run) = &doc.dimers else {
         return None;
     };
     egui::Grid::new("dimer_list")
-        .num_columns(6 + usize::from(restrained))
+        .num_columns(5 + usize::from(restrained))
         .striped(true)
         .spacing([14.0, 4.0])
         .show(ui, |ui| {
@@ -430,7 +426,6 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
                 ui.label(RichText::new(t!("dimer.window.penalty", unit = ENERGY_UNIT)).strong())
                     .on_hover_text(t!("dimer.window.penalty_tip"));
             }
-            ui.label("");
             ui.end_row();
             for (rank, d) in run.dimers.iter().enumerate() {
                 let selected = win.applied == Some(rank);
@@ -462,26 +457,10 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
                 if restrained {
                     ui.label(format!("{:.2}", d.penalty));
                 }
-                if ui
-                    .add_enabled(
-                        fits && !run.is_running(),
-                        egui::Button::new(t!("dimer.window.scan")),
-                    )
-                    .on_hover_text(t!("dimer.window.scan_tip"))
-                    .clicked()
-                {
-                    scan = Some(rank);
-                }
                 ui.end_row();
             }
         });
 
-    if let Some(rank) = scan {
-        let message = apply(doc, rank);
-        win.applied = Some(rank);
-        win.scan_requested = true;
-        return Some(message);
-    }
     let rank = clicked?;
     let message = apply(doc, rank);
     win.applied = Some(rank);

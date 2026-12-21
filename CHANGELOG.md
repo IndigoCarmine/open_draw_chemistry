@@ -34,10 +34,6 @@ where they are against each other.
   molecules' own, the constraints' penalty in a column beside them.
 - **A click puts a dimer into the 3D model** (one undo step). A model of one molecule becomes the
   two copies, and stops following the drawing until that step is undone.
-- **Scan around a dimer**: the parameter scan has B's pose in A's frame (distance between the
-  planes, slip along A's two axes, twist) as parameters, for any 3D model of two molecules. A
-  relaxed scan holds B's whole pose while both molecules relax under the 3D view's
-  constraints. "Scan…" on a dimer opens a heatmap of the two slips around it.
 
 ### Fixes and changes
 

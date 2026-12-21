@@ -2640,12 +2640,6 @@ impl eframe::App for OpenDrawApp {
         });
         self.track_3d_look();
 
-        if std::mem::take(&mut self.searches.dimers.scan_requested)
-            && let Some(doc) = self.docs.get(self.active)
-            && self.searches.scan.around_dimer(doc)
-        {
-            self.open_search(ui::view3d::Tab3d::Scan);
-        }
         // `x` on a label that stands for no structure changes nothing; say so.
         if let Some(label) = self
             .docs
