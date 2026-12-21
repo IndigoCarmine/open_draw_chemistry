@@ -473,7 +473,8 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
                     continue;
                 }
                 let selected = win.applied == Some(rank);
-                let shift = compare::shift_held(ui);
+                // Only once the search has ended: until then the ranks move as minima come in.
+                let shift = compare::shift_held(ui) && !run.is_running();
                 ui.horizontal(|ui| {
                     // With Shift held a dimer can be compared even when it cannot be applied.
                     if ui
@@ -590,6 +591,11 @@ fn cluster_row(ui: &mut egui::Ui, win: &mut DimerPanel, run: &Run) -> Option<Clu
     if n < 2 {
         return None;
     }
+    // Not while the search runs: every new minimum would mean clustering them all again.
+    if run.is_running() {
+        ui.label(muted(ui, t!("dimer.cluster.waiting")));
+        return None;
+    }
     let clusters = win.clusters_of(run).cloned();
     ui.horizontal_wrapped(|ui| {
         ui.label(t!("dimer.cluster.label"))
@@ -660,8 +666,25 @@ pub(crate) fn apply(doc: &mut Document, rank: usize) -> String {
     match next {
         None => edit3d.apply(model, found.coords.clone(), t!("dimer.apply.undo_label")),
         Some(next) => {
-            let map: Vec<Option<usize>> = (0..model.atoms.len()).map(Some).collect();
+            let n = model.atoms.len();
+            let map: Vec<Option<usize>> = (0..n).map(Some).collect();
             edit3d.restructure_apart(model, next, &map, t!("dimer.apply.undo_label"));
+            // The copy B gets A's restraints but for the fixed atoms, and A's dihedral terms,
+            // as the search held them (part of the same undoable step).
+            let shifted: Vec<Option<usize>> = (0..n).map(|i| Some(i + n)).collect();
+            let copies: Vec<_> = edit3d
+                .constraints
+                .iter()
+                .filter(|c| !matches!(c, crate::three_d::Constraint::Fix(_)))
+                .filter_map(|c| c.remapped(&shifted))
+                .collect();
+            edit3d.constraints.extend(copies);
+            let terms: Vec<_> = edit3d
+                .torsion_terms
+                .iter()
+                .filter_map(|t| t.remapped(&shifted))
+                .collect();
+            edit3d.torsion_terms.extend(terms);
         }
     }
     t!(
@@ -697,6 +720,86 @@ mod tests {
             panel(ui, win, Some(doc));
         });
         output.textures_delta.clear();
+    }
+
+    /// A homodimer put into a model of one molecule keeps the restraints and dihedral terms the
+    /// search held: A's as they were, B's copies of them (not of a fixed atom); undoing the step
+    /// brings back the one molecule's alone.
+    #[test]
+    fn a_homodimer_keeps_the_restraints_and_terms_on_both_copies() {
+        use crate::three_d::Constraint;
+        use crate::three_d::edit::PeriodicTorsion;
+        let mut doc = Document::new(&Config::default(), 1);
+        let model = crate::dimer::tests::molecule("acetic_acid", ForceField::Uff);
+        let n = model.atoms.len();
+        doc.three_d = Job::with_model(model, &doc.editor.molecule.clone());
+        let term = PeriodicTorsion {
+            atoms: [0, 1, 2, 3],
+            barrier: 1.0,
+            periodicity: 3,
+            phase: 0.0,
+        };
+        let before = {
+            let (_, edit) = doc.three_d.model_and_edit().unwrap();
+            edit.constraints = vec![Constraint::Distance([0, 1], 1.5), Constraint::Fix(2)];
+            edit.torsion_terms = vec![term];
+            (edit.constraints.clone(), edit.torsion_terms.clone())
+        };
+        let mut win = DimerPanel::default();
+        win.settings.trials = 2;
+        win.settings.hops = 1;
+        start(&mut win, &mut doc);
+        doc.dimers.as_mut().unwrap().wait();
+        assert!(!apply(&mut doc, 0).is_empty());
+
+        let (model, edit) = doc.three_d.model_and_edit().unwrap();
+        assert_eq!(model.atoms.len(), 2 * n);
+        assert_eq!(
+            edit.constraints,
+            vec![
+                Constraint::Distance([0, 1], 1.5),
+                Constraint::Fix(2),
+                Constraint::Distance([n, n + 1], 1.5),
+            ]
+        );
+        let shifted = PeriodicTorsion {
+            atoms: [n, n + 1, n + 2, n + 3],
+            ..term
+        };
+        assert_eq!(edit.torsion_terms, vec![term, shifted]);
+        edit.undo(model);
+        assert_eq!(
+            (edit.constraints.clone(), edit.torsion_terms.clone()),
+            before
+        );
+    }
+
+    /// While the search runs the dimers are not clustered (every new minimum would mean doing
+    /// it all again); once it has ended they are.
+    #[test]
+    fn the_dimers_are_clustered_once_the_search_has_ended() {
+        let mut doc = Document::new(&Config::default(), 1);
+        let model = crate::dimer::tests::molecule("acetic_acid", ForceField::Uff);
+        doc.three_d = Job::with_model(model, &doc.editor.molecule.clone());
+        let mut win = DimerPanel::default();
+        win.settings.trials = 6;
+        win.settings.hops = 3;
+        start(&mut win, &mut doc);
+        let ctx = egui::Context::default();
+        // Drawn while it runs (once there are minima to list), nothing is clustered.
+        while doc.dimers.as_ref().is_some_and(Run::is_running) {
+            draw(&ctx, &mut doc, &mut win);
+            let run = doc.dimers.as_ref().unwrap();
+            if run.is_running() && run.dimers.len() >= 2 {
+                assert!(win.cached.is_none(), "clustered while running");
+            }
+            std::thread::sleep(Duration::from_millis(5));
+            doc.dimers.as_mut().unwrap().poll();
+        }
+        draw(&ctx, &mut doc, &mut win);
+        if doc.dimers.as_ref().unwrap().dimers.len() >= 2 {
+            assert!(win.cached.is_some(), "clustered once ended");
+        }
     }
 
     /// The panel draws before, during and after a search of one molecule; clicking a dimer

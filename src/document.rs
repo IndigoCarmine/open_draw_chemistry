@@ -705,6 +705,7 @@ impl Document {
                 results.conformers != self.saved_results.conformers,
                 LeftOut::Conformers,
             ),
+            (results.dimers != self.saved_results.dimers, LeftOut::Dimers),
             (results.scan != self.saved_results.scan, LeftOut::Scan),
         ]
         .into_iter()
@@ -1766,6 +1767,16 @@ pub(crate) mod tests {
             vec![LeftOut::Model3d, LeftOut::Conformers, LeftOut::Scan],
             "but the document has it, with the model and the search"
         );
+        assert!(chemdraw.has_unsaved_work());
+        // Nor a dimer search: closing asks, and the autosave keeps it.
+        let settings = crate::dimer::Settings {
+            trials: 2,
+            hops: 1,
+            force_field: crate::three_d::ForceField::Uff,
+            ..Default::default()
+        };
+        chemdraw.dimers = Some(crate::dimer::tests::search(&model, settings));
+        assert!(chemdraw.unheld_work().contains(&LeftOut::Dimers));
         assert!(chemdraw.has_unsaved_work());
         std::fs::remove_dir_all(&dir).ok();
     }
