@@ -1,13 +1,14 @@
 //! The ２量体探索 (dimer search) panel, a tab of the 3D panel: search how the 3D model's molecule
 //! sits against a copy of itself, or its two molecules against each other (the user choosing
 //! which one moves), in the background, under the 3D view's restraints; list the dimers by
-//! energy with their binding and interaction energies; put one into the 3D model with a click
-//! (one undoable step); and save them all as an SD file.
+//! energy with their binding and interaction energies, grouped by structure (k-means); put one
+//! into the 3D model with a click (one undoable step); and save them all as an SD file.
 
 use std::time::Duration;
 
 use egui::{Color32, RichText};
 
+use crate::dimer::cluster::Clusters;
 use crate::dimer::{Kind, Mode, Run, Settings};
 use crate::document::Document;
 use crate::scan::run::format_duration;
@@ -26,6 +27,33 @@ pub struct DimerPanel {
     /// atom; `None` follows the 3D view ([`crate::dimer::moving_first_by_default`]).
     moving: Option<bool>,
     message: Option<(String, bool)>,
+    /// The number of clusters the user chose; `None` chooses it ([`crate::dimer::cluster::cluster`]).
+    clusters: Option<usize>,
+    /// Show only each cluster's lowest dimer.
+    best_of_each: bool,
+    /// The clusters last worked out, and what they were worked out for.
+    cached: Option<(ClusterKey, Option<Clusters>)>,
+}
+
+/// What the clusters depend on: the dimers (each one's trial and energy) and the number asked.
+type ClusterKey = (Vec<(usize, u64)>, Option<usize>);
+
+impl DimerPanel {
+    /// The clusters of `run`'s dimers, worked out again only when they or the number changed.
+    fn clusters_of(&mut self, run: &Run) -> Option<&Clusters> {
+        let key: ClusterKey = (
+            run.dimers
+                .iter()
+                .map(|d| (d.trial, d.energy.to_bits()))
+                .collect(),
+            self.clusters,
+        );
+        if self.cached.as_ref().is_none_or(|(k, _)| *k != key) {
+            let found = run.clusters(self.clusters);
+            self.cached = Some((key, found));
+        }
+        self.cached.as_ref().and_then(|(_, c)| c.as_ref())
+    }
 }
 
 /// Keep every document's search collecting its dimers, also while its tab is not shown.
@@ -408,26 +436,35 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
     let Some(run) = &doc.dimers else {
         return None;
     };
+    let clusters = cluster_row(ui, win, run);
+    // Each cluster's lowest dimer is its first: the dimers are listed lowest first.
+    let shown = |rank: usize| match (&clusters, win.best_of_each) {
+        (Some(c), true) => c.members(c.of[rank]).next() == Some(rank),
+        _ => true,
+    };
     egui::Grid::new("dimer_list")
-        .num_columns(5 + usize::from(restrained))
+        .num_columns(3 + usize::from(clusters.is_some()) + usize::from(restrained))
         .striped(true)
         .spacing([14.0, 4.0])
         .show(ui, |ui| {
             ui.label(RichText::new("#").strong());
+            if clusters.is_some() {
+                ui.label(RichText::new(t!("dimer.cluster.column")).strong())
+                    .on_hover_text(t!("dimer.cluster.column_tip"));
+            }
             ui.label(RichText::new(t!("dimer.window.binding", unit = ENERGY_UNIT)).strong())
                 .on_hover_text(t!("dimer.window.binding_tip"));
             ui.label(RichText::new(t!("dimer.window.interaction", unit = ENERGY_UNIT)).strong())
                 .on_hover_text(t!("dimer.window.interaction_tip"));
-            ui.label(RichText::new(t!("dimer.window.centres")).strong())
-                .on_hover_text(t!("dimer.window.centres_tip"));
-            ui.label(RichText::new(t!("dimer.window.geometry")).strong())
-                .on_hover_text(t!("dimer.window.geometry_tip"));
             if restrained {
                 ui.label(RichText::new(t!("dimer.window.penalty", unit = ENERGY_UNIT)).strong())
                     .on_hover_text(t!("dimer.window.penalty_tip"));
             }
             ui.end_row();
             for (rank, d) in run.dimers.iter().enumerate() {
+                if !shown(rank) {
+                    continue;
+                }
                 let selected = win.applied == Some(rank);
                 if ui
                     .add_enabled(
@@ -439,6 +476,12 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
                 {
                     clicked = Some(rank);
                 }
+                if let Some(c) = &clusters {
+                    let cluster = c.of[rank];
+                    let size = c.members(cluster).count();
+                    ui.label(format!("{}", cluster + 1))
+                        .on_hover_text(t!("dimer.cluster.size", count = size));
+                }
                 let binding = run.binding(d);
                 ui.label(if binding.is_finite() {
                     format!("{binding:.2}")
@@ -446,14 +489,6 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
                     "…".to_owned()
                 });
                 ui.label(format!("{:.2}", d.interaction));
-                let pose = run.pose(d);
-                ui.label(format!("{:.2} Å", pose.centres));
-                ui.label(format!(
-                    "{:.2} Å · {:.0}° · {:.0}°",
-                    pose.distance.abs(),
-                    pose.tilt,
-                    pose.twist
-                ));
                 if restrained {
                     ui.label(format!("{:.2}", d.penalty));
                 }
@@ -465,6 +500,49 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
     let message = apply(doc, rank);
     win.applied = Some(rank);
     Some(message)
+}
+
+/// The row choosing how the dimers are grouped (k-means: the number of clusters, or chosen
+/// automatically; whether only each cluster's lowest is listed): the clusters, when there are
+/// at least two dimers to group.
+fn cluster_row(ui: &mut egui::Ui, win: &mut DimerPanel, run: &Run) -> Option<Clusters> {
+    let n = run.dimers.len();
+    if n < 2 {
+        return None;
+    }
+    let clusters = win.clusters_of(run).cloned();
+    ui.horizontal_wrapped(|ui| {
+        ui.label(t!("dimer.cluster.label"))
+            .on_hover_text(t!("dimer.cluster.tip"));
+        let auto = t!("dimer.cluster.auto");
+        let current = win
+            .clusters
+            .map_or_else(|| auto.to_owned(), |k| k.to_string());
+        egui::ComboBox::from_id_salt("dimer_clusters")
+            .selected_text(current)
+            .width(64.0)
+            .show_ui(ui, |ui| {
+                ui.selectable_value(&mut win.clusters, None, auto);
+                for k in 1..=n.min(20) {
+                    ui.selectable_value(&mut win.clusters, Some(k), k.to_string());
+                }
+            });
+        ui.checkbox(&mut win.best_of_each, t!("dimer.cluster.best_of_each"))
+            .on_hover_text(t!("dimer.cluster.best_of_each_tip"));
+    });
+    if let Some(c) = &clusters {
+        let summary = match c.silhouette {
+            Some(s) => t!(
+                "dimer.cluster.summary_silhouette",
+                count = c.count,
+                silhouette = format!("{s:.2}")
+            ),
+            None => t!("dimer.cluster.summary", count = c.count),
+        };
+        ui.label(muted(ui, summary))
+            .on_hover_text(t!("dimer.cluster.silhouette_tip"));
+    }
+    clusters
 }
 
 /// Put dimer `rank` into the model, as one undo step: its coordinates when the model is the
@@ -568,6 +646,38 @@ mod tests {
         edit.undo(model_now);
         edit.undo(model_now);
         assert_eq!(doc.three_d.model().unwrap().atoms.len(), model.atoms.len());
+    }
+
+    /// The dimers found are grouped into clusters that cover them all, numbered from the
+    /// lowest; the list draws with them, a number chosen, and only each cluster's lowest.
+    #[test]
+    fn the_dimers_are_grouped_into_clusters() {
+        let mut doc = Document::new(&Config::default(), 1);
+        let model = crate::dimer::tests::molecule("acetic_acid", ForceField::Uff);
+        doc.three_d = Job::with_model(model, &doc.editor.molecule.clone());
+        let mut win = DimerPanel::default();
+        win.settings.trials = 6;
+        win.settings.hops = 3;
+        start(&mut win, &mut doc);
+        doc.dimers.as_mut().unwrap().wait();
+        let ctx = egui::Context::default();
+        draw(&ctx, &mut doc, &mut win);
+        let run = doc.dimers.as_ref().unwrap();
+        let n = run.dimers.len();
+        assert!(n >= 2, "{n} dimers");
+        let auto = win.clusters_of(run).cloned().unwrap();
+        assert_eq!(auto.of.len(), n);
+        assert_eq!(auto.of[0], 0);
+        assert!((1..=n).contains(&auto.count));
+        assert!((0..auto.count).all(|c| auto.members(c).next().is_some()));
+
+        win.clusters = Some(2);
+        win.best_of_each = true;
+        draw(&ctx, &mut doc, &mut win);
+        let run = doc.dimers.as_ref().unwrap();
+        let two = win.clusters_of(run).cloned().unwrap();
+        assert_eq!(two.count, 2);
+        assert_eq!(run.clusters(Some(2)), Some(two), "the same each time");
     }
 
     /// A model generated from the drawing, made the two copies, is left as it is when the

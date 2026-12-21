@@ -23,10 +23,13 @@ where they are against each other.
   (hops of B's pose alternate with turns of the molecules' own rotatable bonds, so the pose and
   the conformations are searched together).
 - **The list** gives each dimer's binding energy (against A and B alone at their lowest), its
-  interaction energy (against A and B alone in the shapes they have in the dimer), the distance
-  between their centres, and B's height over A's plane, tilt and twist. Dimers that are the same
-  whichever way their atoms are numbered count as one. All can be saved as SDF, and the search
-  is saved in `.odchem` packages.
+  interaction energy (against A and B alone in the shapes they have in the dimer). Dimers that
+  are the same whichever way their atoms are numbered count as one. All can be saved as SDF,
+  and the search is saved in `.odchem` packages.
+- **Clusters**: the list groups the dimers by structure, by k-means over the sorted distances
+  between A's and B's heavy atoms. The number of clusters is yours, or chosen automatically
+  (2–10, by the mean silhouette, which is shown); the list can show only each cluster's lowest
+  dimer.
 - **Two molecules: you choose which one moves** (by default: never one with fixed atoms, else
   the one selected in the 3D view, else the one without the anchor); the other stays where the model has it. The first placement is the model as it is, so a
   molecule put in place by hand (Shift+drag in the 3D view, Alt+drag to turn) is searched from

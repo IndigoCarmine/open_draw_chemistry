@@ -288,6 +288,20 @@ impl Fingerprint {
         Self { between, within }
     }
 
+    /// The sorted distances between A's and B's heavy atoms: what tells how the two sit
+    /// against each other ([`super::cluster`]).
+    pub(crate) fn between(&self) -> &[f64] {
+        &self.between
+    }
+
+    #[cfg(test)]
+    pub(crate) fn from_between(between: Vec<f64>) -> Self {
+        Self {
+            between,
+            within: Vec::new(),
+        }
+    }
+
     /// Whether `other` is within `threshold` (Å, RMS) of this, between and within.
     pub fn matches(&self, other: &Fingerprint, threshold: f64) -> bool {
         let rms = |x: &[f64], y: &[f64]| -> f64 {

@@ -10,10 +10,10 @@
 //! - its binding energy, the dimer's energy less A's and B's alone at their best (the model's
 //!   geometry minimised, or a lower conformer one of the trials came on);
 //! - its interaction energy, the dimer's energy less A's and B's alone in the shapes they have
-//!   in it: what holds them together, their strain left out;
-//! - B's pose in A's frame ([`pose`]).
+//!   in it: what holds them together, their strain left out.
 //!
-//! One can be put into the 3D model with a click.
+//! They can be grouped by structure ([`cluster`], k-means), and one put into the 3D model with
+//! a click.
 //!
 //! Of two molecules, the user chooses which is B, the one moved: by default the one selected in
 //! the 3D view ([`moving_first_by_default`]). The first trial starts from the model as it is,
@@ -37,6 +37,7 @@ use molecule_optimizer_rs::tasks::{Engine, JobHandle};
 use crate::three_d::geom::Vec3;
 use crate::three_d::{self, Constraint, ForceField, Model3d, PeriodicTorsion, Solvation};
 
+pub mod cluster;
 pub mod pose;
 pub mod rigid;
 pub mod saved;
@@ -719,6 +720,13 @@ impl Run {
     /// energies; NaN until those are known.
     pub fn binding(&self, found: &Found) -> f64 {
         found.energy - self.reference[0] - self.reference[1]
+    }
+
+    /// The dimers' clusters by structure ([`cluster::cluster`]): into `k`, or as many as fit
+    /// best when `None`.
+    pub fn clusters(&self, k: Option<usize>) -> Option<cluster::Clusters> {
+        let prints: Vec<&search::Fingerprint> = self.dimers.iter().map(|d| &d.print).collect();
+        cluster::cluster(&prints, k)
     }
 
     /// B's pose in A's frame in `found`.

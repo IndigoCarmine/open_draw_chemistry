@@ -2247,14 +2247,25 @@ binding = "ΔE bind ({unit})"
 binding_tip = "Binding energy: the dimer's energy less A's and B's alone at their lowest (the model's shape minimized, or a lower conformer the search came on)"
 interaction = "E int ({unit})"
 interaction_tip = "Interaction energy: the dimer's energy less A's and B's alone in the shapes they have in it (their strain left out)"
-centres = "Centres"
-centres_tip = "The distance between A's and B's centres (heavy atoms)"
-geometry = "Height · tilt · twist"
-geometry_tip = "B's centre's height over A's plane, the angle between the planes, and B turned about A's normal"
 # Column header; {unit}: the energy unit (kcal/mol).
 penalty = "Constraints ({unit})"
 penalty_tip = "The constraints' penalty at this dimer: how far it is from what they ask (not part of the energies beside it)"
 apply_tip = "Put this dimer into the 3D model (undoable). A model of one molecule becomes the two copies, and no longer follows the drawing"
+
+[dimer.cluster]
+# Grouping the dimer search's list by structure. {count}: a number of clusters or dimers;
+# {silhouette}: the mean silhouette, e.g. 0.62.
+label = "Clusters (k-means)"
+tip = "Group the dimers by how the two molecules sit against each other: k-means over the sorted distances between A's and B's heavy atoms, which do not change when the dimer is moved or turned or its atoms renumbered"
+auto = "Auto"
+column = "Cluster"
+column_tip = "The dimer's cluster, numbered by its lowest dimer"
+size = "{count} dimers in this cluster"
+best_of_each = "Lowest of each only"
+best_of_each_tip = "List only each cluster's lowest dimer"
+summary = "{count} clusters"
+summary_silhouette = "{count} clusters · silhouette {silhouette}"
+silhouette_tip = "Automatic picks the number of clusters (2 to 10) with the highest mean silhouette, from −1 to 1: near 1, the clusters are well apart; near 0, they overlap"
 
 [dimer.apply]
 # {rank}: the dimer's number in the list; {energy}: its binding energy.
