@@ -4,10 +4,12 @@
 //! conformer search's own methods, the ２量体 search of how two molecules sit against each other
 //! ([`super::dimer::panel`]), chosen at first for a model of two molecules.
 
+use std::collections::BTreeSet;
 use std::time::Duration;
 
 use egui::{Color32, RichText};
 
+use super::compare::{self, CompareSet};
 use crate::conformer::{Method, Run, Settings};
 use crate::document::Document;
 use crate::scan::run::format_duration;
@@ -29,6 +31,10 @@ pub struct ConformerPanel {
     /// Whether the ２量体 method is chosen; `None` until the user chooses a method: then it is
     /// for a model of two molecules ([`searches_dimers`]).
     dimers: Option<bool>,
+    /// The conformers ticked for comparing (their ranks).
+    checked: BTreeSet<usize>,
+    /// A comparison asked for, for the 3D view to open ([`super::compare`]).
+    pub compare: Option<CompareSet>,
 }
 
 /// Whether the panel shows the dimer search: the method chosen, or until one is, whether the
@@ -285,6 +291,7 @@ fn start(win: &mut ConformerPanel, doc: &mut Document) {
             doc.conformers = Some(run);
             win.applied = None;
             win.message = None;
+            win.checked.clear();
         }
         Err(e) => win.message = Some((e, true)),
     }
@@ -367,6 +374,13 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
             {
                 win.message = Some(save_sdf(run));
             }
+            let model = doc.three_d.model().filter(|_| fits);
+            if let Some(ranks) =
+                compare::list_button(ui, &win.checked, found, !run.is_running() && fits)
+                && let Some(model) = model
+            {
+                win.compare = CompareSet::of_conformers(run, model, &ranks);
+            }
         });
     });
 
@@ -386,16 +400,19 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
             ui.end_row();
             for (rank, c) in run.conformers.iter().enumerate() {
                 let selected = win.applied == Some(rank);
-                if ui
-                    .add_enabled(
-                        fits,
-                        egui::Button::selectable(selected, format!("{}", rank + 1)),
-                    )
-                    .on_hover_text(t!("conformer.window.apply_tip"))
-                    .clicked()
-                {
-                    clicked = Some(rank);
-                }
+                ui.horizontal(|ui| {
+                    compare::check_box(ui, &mut win.checked, rank);
+                    if ui
+                        .add_enabled(
+                            fits,
+                            egui::Button::selectable(selected, format!("{}", rank + 1)),
+                        )
+                        .on_hover_text(t!("conformer.window.apply_tip"))
+                        .clicked()
+                    {
+                        clicked = Some(rank);
+                    }
+                });
                 ui.label(format!("{:.2}", c.energy - lowest));
                 ui.label(format!("{:.3}", c.energy));
                 if c.converged {
@@ -415,7 +432,7 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
 }
 
 /// Put conformer `rank` into the model, as one undo step.
-fn apply(doc: &mut Document, rank: usize) -> String {
+pub(crate) fn apply(doc: &mut Document, rank: usize) -> String {
     let Some(run) = &doc.conformers else {
         return String::new();
     };

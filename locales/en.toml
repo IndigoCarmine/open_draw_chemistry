@@ -2266,6 +2266,10 @@ best_of_each_tip = "List only each cluster's lowest dimer"
 summary = "{count} clusters"
 summary_silhouette = "{count} clusters · silhouette {silhouette}"
 silhouette_tip = "Automatic picks the number of clusters (2 to 10) with the highest mean silhouette, from −1 to 1: near 1, the clusters are well apart; near 0, they overlap"
+compare = "Compare clusters ({count})"
+compare_tip = "Show each cluster's lowest dimer side by side in the 3D view (the first {max} clusters), the cameras turning together"
+# A pane of the comparison; {label}: the dimer's own label, {cluster}: its cluster's number.
+pane = "{label} · cluster {cluster}"
 
 [dimer.apply]
 # {rank}: the dimer's number in the list; {energy}: its binding energy.
@@ -2368,3 +2372,29 @@ contrast = "Thick and thin"
 [design_panel.status]
 changed = "Changed the design"
 unchanged = "The design did not change"
+
+[compare.view]
+# Bar over the panes of structures compared side by side in the 3D view.
+heading = "Comparison"
+# {shown}: panes shown; {count}: structures asked for.
+truncated = "(the first {shown} of {count})"
+link = "Link cameras"
+link_tip = "Turn, move and zoom every pane together"
+fit = "Fit"
+fit_tip = "Frame the structures again (a double click on empty space in a pane fits that pane)"
+close = "Close"
+close_tip = "Leave the comparison and show the 3D model again (Esc)"
+use = "Use"
+use_tip = "Put this structure into the 3D model (undoable) and leave the comparison"
+
+[compare.label]
+# Over a pane; {rank}: the structure's number in its list; {energy}: its energy.
+dimer = "#{rank} · ΔE bind {energy} {unit}"
+conformer = "#{rank} · ΔE {energy} {unit}"
+
+[compare.list]
+# Button of the dimer and conformer lists; {count}: how many it compares.
+button = "Compare ({count})"
+checked_tip = "Show the ticked structures side by side in the 3D view, each in a pane of its own, the cameras turning together"
+top_tip = "Show the lowest ones ({count}) side by side in the 3D view, each in a pane of its own, the cameras turning together. Tick structures in the list to compare others"
+check_tip = "Tick to compare"

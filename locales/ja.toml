@@ -1704,6 +1704,9 @@ best_of_each_tip = "各クラスタでいちばんエネルギーの低い２量
 summary = "{count} クラスタ"
 summary_silhouette = "{count} クラスタ · シルエット {silhouette}"
 silhouette_tip = "自動では、平均シルエット値（−1〜1）がいちばん高くなるクラスタ数（2〜10）を選びます。1 に近いほどクラスタがよく分かれ、0 に近いと重なっています"
+compare = "クラスタを比較（{count}）"
+compare_tip = "各クラスタの最安定の２量体を 3D ビューに並べて表示します（最初の {max} クラスタまで）。カメラは連動して回ります"
+pane = "{label} · クラスタ {cluster}"
 
 [dimer.apply]
 done = "２量体 {rank} を適用しました（ΔE 結合 = {energy} {unit}）"
@@ -1787,3 +1790,25 @@ contrast = "太細の差"
 [design_panel.status]
 changed = "デザインを変更しました"
 unchanged = "デザインは変わりませんでした"
+
+[compare.view]
+heading = "構造の比較"
+truncated = "（{count} 個のうち最初の {shown} 個）"
+link = "視点を連動"
+link_tip = "すべての枠をいっしょに回転・移動・拡大縮小します"
+fit = "全体表示"
+fit_tip = "構造を表示し直します（枠の何もない所をダブルクリックするとその枠だけ）"
+close = "閉じる"
+close_tip = "比較をやめて 3D モデルの表示に戻ります（Esc）"
+use = "適用"
+use_tip = "この構造を 3D モデルに適用して（元に戻せます）比較を閉じます"
+
+[compare.label]
+dimer = "#{rank} · ΔE 結合 {energy} {unit}"
+conformer = "#{rank} · ΔE {energy} {unit}"
+
+[compare.list]
+button = "比較 ({count})"
+checked_tip = "チェックした構造を 3D ビューに枠を分けて並べ、視点を連動させて表示します"
+top_tip = "エネルギーの低いもの（{count} 個）を 3D ビューに枠を分けて並べ、視点を連動させて表示します。ほかの構造を比べるには一覧でチェックしてください"
+check_tip = "チェックして比較"

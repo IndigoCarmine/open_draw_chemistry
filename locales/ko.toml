@@ -1739,6 +1739,9 @@ best_of_each_tip = "각 클러스터에서 에너지가 가장 낮은 이량체�
 summary = "클러스터 {count}개"
 summary_silhouette = "클러스터 {count}개 · 실루엣 {silhouette}"
 silhouette_tip = "자동은 평균 실루엣(−1~1)이 가장 높은 클러스터 수(2~10)를 고릅니다. 1에 가까우면 클러스터가 잘 나뉘고, 0에 가까우면 겹칩니다"
+compare = "클러스터 비교 ({count})"
+compare_tip = "각 클러스터에서 가장 낮은 이량체를 3D 보기에 나란히 표시합니다(처음 {max}개 클러스터까지). 카메라가 함께 돕니다"
+pane = "{label} · 클러스터 {cluster}"
 
 [dimer.apply]
 done = "이량체 {rank}을(를) 적용했습니다 (ΔE 결합 = {energy} {unit})"
@@ -1828,3 +1831,25 @@ contrast = "굵기 대비"
 [design_panel.status]
 changed = "디자인을 바꿨습니다"
 unchanged = "디자인이 바뀌지 않았습니다"
+
+[compare.view]
+heading = "구조 비교"
+truncated = "({count}개 중 처음 {shown}개)"
+link = "시점 연동"
+link_tip = "모든 칸을 함께 회전·이동·확대/축소합니다"
+fit = "전체 보기"
+fit_tip = "구조를 다시 화면에 맞춥니다 (칸의 빈 곳을 더블클릭하면 그 칸만)"
+close = "닫기"
+close_tip = "비교를 끝내고 3D 모델 표시로 돌아갑니다 (Esc)"
+use = "적용"
+use_tip = "이 구조를 3D 모델에 적용하고 (되돌리기 가능) 비교를 닫습니다"
+
+[compare.label]
+dimer = "#{rank} · ΔE 결합 {energy} {unit}"
+conformer = "#{rank} · ΔE {energy} {unit}"
+
+[compare.list]
+button = "비교 ({count})"
+checked_tip = "체크한 구조를 3D 뷰에 칸을 나누어 나란히 표시하고 시점을 연동합니다"
+top_tip = "에너지가 낮은 것({count}개)을 3D 뷰에 칸을 나누어 나란히 표시하고 시점을 연동합니다. 다른 구조를 비교하려면 목록에서 체크하세요"
+check_tip = "체크하여 비교"

@@ -15,6 +15,7 @@ pub mod assembly;
 pub mod background;
 pub mod canvas_tools;
 pub mod color_edit;
+pub mod compare;
 pub mod conformer;
 pub mod design_panel;
 pub mod designs;

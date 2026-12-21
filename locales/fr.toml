@@ -1715,6 +1715,9 @@ best_of_each_tip = "N'afficher que le dimère le plus bas de chaque groupe"
 summary = "{count} groupes"
 summary_silhouette = "{count} groupes · silhouette {silhouette}"
 silhouette_tip = "Automatique choisit le nombre de groupes (2 à 10) de silhouette moyenne la plus haute (−1 à 1) : près de 1, les groupes sont bien séparés ; près de 0, ils se recouvrent"
+compare = "Comparer les groupes ({count})"
+compare_tip = "Afficher côte à côte dans la vue 3D le dimère le plus bas de chaque groupe (les {max} premiers groupes), les caméras tournant ensemble"
+pane = "{label} · groupe {cluster}"
 
 [dimer.apply]
 done = "Dimère {rank} appliqué (ΔE liaison = {energy} {unit})"
@@ -1804,3 +1807,25 @@ contrast = "Pleins et déliés"
 [design_panel.status]
 changed = "Design modifié"
 unchanged = "Le design n’a pas changé"
+
+[compare.view]
+heading = "Comparaison"
+truncated = "(les {shown} premières sur {count})"
+link = "Lier les caméras"
+link_tip = "Tourner, déplacer et zoomer tous les panneaux ensemble"
+fit = "Cadrer"
+fit_tip = "Cadrer de nouveau les structures (un double-clic dans le vide d’un panneau cadre ce panneau)"
+close = "Fermer"
+close_tip = "Quitter la comparaison et revenir au modèle 3D (Échap)"
+use = "Utiliser"
+use_tip = "Mettre cette structure dans le modèle 3D (annulable) et quitter la comparaison"
+
+[compare.label]
+dimer = "#{rank} · ΔE liaison {energy} {unit}"
+conformer = "#{rank} · ΔE {energy} {unit}"
+
+[compare.list]
+button = "Comparer ({count})"
+checked_tip = "Afficher côte à côte dans la vue 3D les structures cochées, chacune dans son panneau, les caméras liées"
+top_tip = "Afficher côte à côte dans la vue 3D les plus basses ({count}), chacune dans son panneau, les caméras liées. Cochez des structures dans la liste pour en comparer d’autres"
+check_tip = "Cocher pour comparer"

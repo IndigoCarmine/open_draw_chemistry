@@ -1715,6 +1715,9 @@ best_of_each_tip = "Nur das niedrigste Dimer jedes Clusters auflisten"
 summary = "{count} Cluster"
 summary_silhouette = "{count} Cluster · Silhouette {silhouette}"
 silhouette_tip = "Automatisch wählt die Clusterzahl (2 bis 10) mit der höchsten mittleren Silhouette (−1 bis 1): nahe 1 sind die Cluster gut getrennt, nahe 0 überlappen sie"
+compare = "Cluster vergleichen ({count})"
+compare_tip = "Das niedrigste Dimer jedes Clusters nebeneinander in der 3D-Ansicht zeigen (die ersten {max} Cluster), die Kameras drehen sich gemeinsam"
+pane = "{label} · Cluster {cluster}"
 
 [dimer.apply]
 done = "Dimer {rank} übernommen (ΔE Bind. = {energy} {unit})"
@@ -1804,3 +1807,25 @@ contrast = "Dick-Dünn-Kontrast"
 [design_panel.status]
 changed = "Design geändert"
 unchanged = "Das Design hat sich nicht geändert"
+
+[compare.view]
+heading = "Vergleich"
+truncated = "(die ersten {shown} von {count})"
+link = "Kameras koppeln"
+link_tip = "Alle Felder gemeinsam drehen, verschieben und zoomen"
+fit = "Einpassen"
+fit_tip = "Die Strukturen neu einpassen (ein Doppelklick auf eine leere Stelle eines Feldes passt dieses ein)"
+close = "Schließen"
+close_tip = "Den Vergleich verlassen und wieder das 3D-Modell zeigen (Esc)"
+use = "Übernehmen"
+use_tip = "Diese Struktur ins 3D-Modell übernehmen (rückgängig machbar) und den Vergleich verlassen"
+
+[compare.label]
+dimer = "#{rank} · ΔE Bind. {energy} {unit}"
+conformer = "#{rank} · ΔE {energy} {unit}"
+
+[compare.list]
+button = "Vergleichen ({count})"
+checked_tip = "Die angehakten Strukturen in der 3D-Ansicht nebeneinander zeigen, jede in einem eigenen Feld, die Kameras gekoppelt"
+top_tip = "Die niedrigsten ({count}) in der 3D-Ansicht nebeneinander zeigen, jede in einem eigenen Feld, die Kameras gekoppelt. Haken Sie Strukturen in der Liste an, um andere zu vergleichen"
+check_tip = "Zum Vergleichen anhaken"

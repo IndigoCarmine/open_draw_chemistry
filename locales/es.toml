@@ -1717,6 +1717,9 @@ best_of_each_tip = "Mostrar solo el dímero más bajo de cada clúster"
 summary = "{count} clústeres"
 summary_silhouette = "{count} clústeres · silueta {silhouette}"
 silhouette_tip = "Automático elige el número de clústeres (2 a 10) con la silueta media más alta (−1 a 1): cerca de 1, los clústeres están bien separados; cerca de 0, se solapan"
+compare = "Comparar clústeres ({count})"
+compare_tip = "Mostrar el dímero más bajo de cada clúster lado a lado en la vista 3D (los primeros {max} clústeres), con las cámaras girando juntas"
+pane = "{label} · clúster {cluster}"
 
 [dimer.apply]
 done = "Dímero {rank} aplicado (ΔE unión = {energy} {unit})"
@@ -1806,3 +1809,25 @@ contrast = "Contraste de grosor"
 [design_panel.status]
 changed = "Diseño cambiado"
 unchanged = "El diseño no ha cambiado"
+
+[compare.view]
+heading = "Comparación"
+truncated = "(las primeras {shown} de {count})"
+link = "Vincular cámaras"
+link_tip = "Girar, mover y ampliar todos los paneles a la vez"
+fit = "Encuadrar"
+fit_tip = "Volver a encuadrar las estructuras (un doble clic en un espacio vacío de un panel encuadra ese panel)"
+close = "Cerrar"
+close_tip = "Salir de la comparación y volver a mostrar el modelo 3D (Esc)"
+use = "Usar"
+use_tip = "Poner esta estructura en el modelo 3D (se puede deshacer) y salir de la comparación"
+
+[compare.label]
+dimer = "#{rank} · ΔE unión {energy} {unit}"
+conformer = "#{rank} · ΔE {energy} {unit}"
+
+[compare.list]
+button = "Comparar ({count})"
+checked_tip = "Mostrar las estructuras marcadas lado a lado en la vista 3D, cada una en su propio panel, con las cámaras vinculadas"
+top_tip = "Mostrar las más bajas ({count}) lado a lado en la vista 3D, cada una en su propio panel, con las cámaras vinculadas. Marque estructuras en la lista para comparar otras"
+check_tip = "Marcar para comparar"

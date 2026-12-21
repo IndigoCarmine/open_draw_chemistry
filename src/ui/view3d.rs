@@ -170,6 +170,10 @@ pub struct View3d {
     /// The Segments section's rows opened and fields being typed.
     #[serde(skip)]
     segments_ui: segments::SegmentsUi,
+    /// Structures compared side by side in the central area instead of the model, while open
+    /// ([`super::compare`]).
+    #[serde(skip)]
+    pub compare: super::compare::CompareView,
 }
 
 impl View3d {
@@ -328,6 +332,7 @@ impl View3d {
         if let Some(viewport) = &mut self.viewport {
             viewport.free(render_state);
         }
+        self.compare.free(render_state);
     }
 
     /// The view as last drawn, as a PNG with a transparent background (see
@@ -393,7 +398,7 @@ impl View3d {
 pub fn viewer_area(
     ui: &mut egui::Ui,
     _title: &str,
-    doc: Option<&mut Document>,
+    mut doc: Option<&mut Document>,
     view: &mut View3d,
     render_state: Option<&RenderState>,
     out: &mut Vec<Command>,
@@ -406,6 +411,17 @@ pub fn viewer_area(
     // Widgets to suit the ground too, or the light theme's white buttons carry light text.
     *ui.visuals_mut() = ink.visuals();
     ui.visuals_mut().override_text_color = Some(ink.text);
+
+    if let Some(render_state) = render_state {
+        view.compare.free_retired(render_state);
+    }
+    // Structures compared side by side, instead of the model.
+    if let (Some(doc), Some(render_state)) = (doc.as_deref_mut(), render_state)
+        && view.compare.is_open_for(doc)
+    {
+        compare_area(ui, doc, view, render_state, (ground, ink));
+        return;
+    }
 
     let running = doc.as_deref().is_some_and(|d| d.three_d.is_running());
     if running {
@@ -434,6 +450,39 @@ pub fn viewer_area(
                 });
             });
         }
+    }
+}
+
+/// The structures compared ([`super::compare`]) in the central area: Use puts one into the
+/// model (one undoable step, as clicking its number in its list does) and leaves the
+/// comparison, as Close does.
+fn compare_area(
+    ui: &mut egui::Ui,
+    doc: &mut Document,
+    view: &mut View3d,
+    render_state: &RenderState,
+    looks: (Color32, theme::OnGround),
+) {
+    use super::compare::{Action, Origin};
+    let Some(origin) = view.compare.set().map(|s| s.origin) else {
+        return;
+    };
+    let can_use = !doc.three_d.is_running() && !doc.is_pushing() && origin.fits(doc);
+    let display = view.display();
+    match view
+        .compare
+        .show(ui, render_state, &display, looks, can_use)
+    {
+        Some(Action::Close) => view.compare.close(),
+        Some(Action::Use(rank)) => {
+            let message = match origin {
+                Origin::Dimers(_) => super::dimer::apply(doc, rank),
+                Origin::Conformers(_) => super::conformer::apply(doc, rank),
+            };
+            doc.three_d.edit.report = Some((message, false));
+            view.compare.close();
+        }
+        None => {}
     }
 }
 
@@ -600,6 +649,10 @@ pub fn edit_panel(
         (Tab3d::Conformers, doc) => {
             let (conformers, dimers) = (&mut searches.conformers, &mut searches.dimers);
             message = super::conformer::panel(ui, conformers, dimers, doc);
+            // A comparison asked for in either list.
+            if let Some(set) = dimers.compare.take().or_else(|| conformers.compare.take()) {
+                view.compare.open(set);
+            }
         }
         // Not shown without a model, so not without a document.
         (Tab3d::Edit | Tab3d::Push, None) => {}

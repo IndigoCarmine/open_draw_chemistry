@@ -1736,6 +1736,9 @@ best_of_each_tip = "只列出每个簇中能量最低的二聚体"
 summary = "{count} 个簇"
 summary_silhouette = "{count} 个簇 · 轮廓系数 {silhouette}"
 silhouette_tip = "自动会选择平均轮廓系数（−1 到 1）最高的簇数（2 到 10）：接近 1 表示簇分得很开，接近 0 表示簇相互重叠"
+compare = "比较各簇（{count}）"
+compare_tip = "在 3D 视图中并排显示每个簇能量最低的二聚体（最多前 {max} 个簇），各视图相机同步旋转"
+pane = "{label} · 簇 {cluster}"
 
 [dimer.apply]
 done = "已应用二聚体 {rank}（ΔE 结合 = {energy} {unit}）"
@@ -1825,3 +1828,25 @@ contrast = "粗细对比"
 [design_panel.status]
 changed = "已更改设计"
 unchanged = "设计未改变"
+
+[compare.view]
+heading = "结构比较"
+truncated = "（{count} 个中的前 {shown} 个）"
+link = "联动视角"
+link_tip = "所有窗格一起旋转、移动和缩放"
+fit = "全部显示"
+fit_tip = "重新显示整个结构（在窗格空白处双击只调整该窗格）"
+close = "关闭"
+close_tip = "退出比较，回到 3D 模型显示（Esc）"
+use = "应用"
+use_tip = "将此结构应用到 3D 模型（可撤销）并退出比较"
+
+[compare.label]
+dimer = "#{rank} · ΔE 结合 {energy} {unit}"
+conformer = "#{rank} · ΔE {energy} {unit}"
+
+[compare.list]
+button = "比较 ({count})"
+checked_tip = "在 3D 视图中分窗格并排显示勾选的结构，视角联动"
+top_tip = "在 3D 视图中分窗格并排显示能量最低的（{count} 个），视角联动。在列表中勾选结构可比较其他结构"
+check_tip = "勾选以比较"

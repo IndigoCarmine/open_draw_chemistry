@@ -1739,6 +1739,9 @@ best_of_each_tip = "只列出每個群中能量最低的二聚體"
 summary = "{count} 個群"
 summary_silhouette = "{count} 個群 · 輪廓係數 {silhouette}"
 silhouette_tip = "自動會選擇平均輪廓係數（−1 到 1）最高的群數（2 到 10）：接近 1 表示群分得很開，接近 0 表示群彼此重疊"
+compare = "比較各群（{count}）"
+compare_tip = "在 3D 檢視中並排顯示每個群能量最低的二聚體（最多前 {max} 個群），各檢視相機同步旋轉"
+pane = "{label} · 群 {cluster}"
 
 [dimer.apply]
 done = "已套用二聚體 {rank}（ΔE 結合 = {energy} {unit}）"
@@ -1828,3 +1831,25 @@ contrast = "粗細對比"
 [design_panel.status]
 changed = "已變更設計"
 unchanged = "設計未變更"
+
+[compare.view]
+heading = "結構比較"
+truncated = "（{count} 個中的前 {shown} 個）"
+link = "連動視角"
+link_tip = "所有窗格一起旋轉、移動和縮放"
+fit = "全部顯示"
+fit_tip = "重新顯示整個結構（在窗格空白處按兩下只調整該窗格）"
+close = "關閉"
+close_tip = "結束比較，回到 3D 模型顯示（Esc）"
+use = "套用"
+use_tip = "將此結構套用到 3D 模型（可復原）並結束比較"
+
+[compare.label]
+dimer = "#{rank} · ΔE 結合 {energy} {unit}"
+conformer = "#{rank} · ΔE {energy} {unit}"
+
+[compare.list]
+button = "比較 ({count})"
+checked_tip = "在 3D 檢視中分窗格並排顯示勾選的結構，視角連動"
+top_tip = "在 3D 檢視中分窗格並排顯示能量最低的（{count} 個），視角連動。在清單中勾選結構可比較其他結構"
+check_tip = "勾選以比較"

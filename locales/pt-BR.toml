@@ -1718,6 +1718,9 @@ best_of_each_tip = "Listar só o dímero mais baixo de cada grupo"
 summary = "{count} grupos"
 summary_silhouette = "{count} grupos · silhueta {silhouette}"
 silhouette_tip = "Automático escolhe o número de grupos (2 a 10) com a maior silhueta média (−1 a 1): perto de 1, os grupos estão bem separados; perto de 0, se sobrepõem"
+compare = "Comparar grupos ({count})"
+compare_tip = "Mostrar lado a lado na vista 3D o dímero mais baixo de cada grupo (os primeiros {max} grupos), com as câmeras girando juntas"
+pane = "{label} · grupo {cluster}"
 
 [dimer.apply]
 done = "Dímero {rank} aplicado (ΔE lig. = {energy} {unit})"
@@ -1807,3 +1810,25 @@ contrast = "Contraste de espessura"
 [design_panel.status]
 changed = "Design alterado"
 unchanged = "O design não mudou"
+
+[compare.view]
+heading = "Comparação"
+truncated = "(as primeiras {shown} de {count})"
+link = "Vincular câmeras"
+link_tip = "Girar, mover e ampliar todos os painéis juntos"
+fit = "Enquadrar"
+fit_tip = "Enquadrar de novo as estruturas (um clique duplo num espaço vazio de um painel enquadra esse painel)"
+close = "Fechar"
+close_tip = "Sair da comparação e voltar a mostrar o modelo 3D (Esc)"
+use = "Usar"
+use_tip = "Colocar esta estrutura no modelo 3D (pode ser desfeito) e sair da comparação"
+
+[compare.label]
+dimer = "#{rank} · ΔE lig. {energy} {unit}"
+conformer = "#{rank} · ΔE {energy} {unit}"
+
+[compare.list]
+button = "Comparar ({count})"
+checked_tip = "Mostrar as estruturas marcadas lado a lado na vista 3D, cada uma em seu painel, com as câmeras vinculadas"
+top_tip = "Mostrar as mais baixas ({count}) lado a lado na vista 3D, cada uma em seu painel, com as câmeras vinculadas. Marque estruturas na lista para comparar outras"
+check_tip = "Marcar para comparar"
