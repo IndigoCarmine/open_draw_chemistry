@@ -1703,6 +1703,7 @@ apply_tip = "Dieses Dimer ins 3D-Modell übernehmen (rückgängig machbar). Ein 
 
 [dimer.cluster]
 label = "Cluster (k-Means)"
+waiting = "Cluster, sobald die Suche beendet ist"
 tip = "Gruppiert die Dimere danach, wie die beiden Moleküle zueinander liegen: k-Means über die sortierten Abstände zwischen den Schweratomen von A und B, die sich beim Verschieben, Drehen oder Umnummerieren nicht ändern"
 auto = "Automatisch"
 column = "Cluster"
@@ -1827,6 +1828,6 @@ dimer = "#{rank} · ΔE Bind. {energy} {unit}"
 conformer = "#{rank} · ΔE {energy} {unit}"
 
 [compare.list]
-shift_tip = "Umschalt+Klick: in der 3D-Ansicht nebeneinander vergleichen (erneut: herausnehmen)"
+shift_tip = "Umschalt+Klick, sobald die Suche beendet ist: in der 3D-Ansicht nebeneinander vergleichen (erneut: herausnehmen)"
 hint = "Klick auf eine Nummer übernimmt ins 3D-Modell, Umschalt+Klick vergleicht nebeneinander (bis zu {max})"
 compared_tip = "Im Vergleich"

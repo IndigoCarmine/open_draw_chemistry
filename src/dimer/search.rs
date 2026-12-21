@@ -395,11 +395,22 @@ fn trial(sys: &System, settings: &Settings, t: usize, ctx: &JobContext<Snapshot>
         place(sys, settings.contact, &mut rng)
     };
     let mut current = settle(sys, settings.mode, placed, &stop)?;
-    let mut reached = current.is_some();
-    let mut best = current.clone();
-    if let Some((coords, energy, converged)) = &current {
+    let mut reached = false;
+    let mut best: Option<(Vec<Vec3>, f64, bool)> = None;
+    // A minimum reached from a placement: listed, and the trial's best so far.
+    let keep = |minimum: &(Vec<Vec3>, f64, bool),
+                reached: &mut bool,
+                best: &mut Option<(Vec<Vec3>, f64, bool)>| {
+        let (coords, energy, converged) = minimum;
+        *reached = true;
         let f = sys.found(t, coords.clone(), *energy, *converged);
         ctx.update(|s| insert(&mut s.found, f, settings));
+        if best.as_ref().is_none_or(|b| *energy < b.1) {
+            *best = Some(minimum.clone());
+        }
+    };
+    if let Some(minimum) = &current {
+        keep(minimum, &mut reached, &mut best);
     }
     let can_turn = settings.mode == Mode::Alternating && !sys.rotors.is_empty();
     for hop in 0..settings.hops {
@@ -407,13 +418,16 @@ fn trial(sys: &System, settings: &Settings, t: usize, ctx: &JobContext<Snapshot>
             return None;
         }
         let Some((from, from_energy, _)) = &current else {
-            // Nothing settled yet: start again from a new placement.
+            // Nothing settled yet: start again from a new placement, listed like the first.
             current = settle(
                 sys,
                 settings.mode,
                 place(sys, settings.contact, &mut rng),
                 &stop,
             )?;
+            if let Some(minimum) = &current {
+                keep(minimum, &mut reached, &mut best);
+            }
             continue;
         };
         let moved = if can_turn && hop % 2 == 1 {
@@ -421,15 +435,11 @@ fn trial(sys: &System, settings: &Settings, t: usize, ctx: &JobContext<Snapshot>
         } else {
             shift_b(sys, from, &mut rng)
         };
-        let Some((coords, energy, converged)) = settle(sys, settings.mode, moved, &stop)? else {
+        let Some(minimum) = settle(sys, settings.mode, moved, &stop)? else {
             continue;
         };
-        reached = true;
-        let f = sys.found(t, coords.clone(), energy, converged);
-        ctx.update(|s| insert(&mut s.found, f, settings));
-        if best.as_ref().is_none_or(|b| energy < b.1) {
-            best = Some((coords.clone(), energy, converged));
-        }
+        keep(&minimum, &mut reached, &mut best);
+        let (coords, energy, converged) = minimum;
         let accept = energy <= *from_energy
             || rng.unit() < (-(energy - from_energy) / settings.temperature.max(1e-6)).exp();
         if accept {

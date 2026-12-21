@@ -2254,6 +2254,7 @@ apply_tip = "Put this dimer into the 3D model (undoable). A model of one molecul
 # Grouping the dimer search's list by structure. {count}: a number of clusters or dimers;
 # {silhouette}: the mean silhouette, e.g. 0.62.
 label = "Clusters (k-means)"
+waiting = "Clusters once the search has ended"
 tip = "Group the dimers by how the two molecules sit against each other: k-means over the sorted distances between A's and B's heavy atoms, which do not change when the dimer is moved or turned or its atoms renumbered"
 auto = "Auto"
 column = "Cluster"
@@ -2395,7 +2396,7 @@ dimer = "#{rank} · ΔE bind {energy} {unit}"
 conformer = "#{rank} · ΔE {energy} {unit}"
 
 [compare.list]
-shift_tip = "Shift+click: compare side by side in the 3D view (again: take it out)"
+shift_tip = "Shift+click, once the search has ended: compare side by side in the 3D view (again: take it out)"
 # Under a search's list; {max}: the most panes compared.
 hint = "Click a number to put it into the 3D model, Shift+click to compare it side by side (up to {max})"
 compared_tip = "In the comparison"

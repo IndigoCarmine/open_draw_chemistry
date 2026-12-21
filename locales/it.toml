@@ -1706,6 +1706,7 @@ apply_tip = "Applica questo dimero al modello 3D (annullabile). Un modello di un
 
 [dimer.cluster]
 label = "Cluster (k-means)"
+waiting = "Cluster al termine della ricerca"
 tip = "Raggruppa i dimeri in base a come si dispongono le due molecole: k-means sulle distanze ordinate tra gli atomi pesanti di A e B, che non cambiano se il dimero viene spostato, ruotato o rinumerato"
 auto = "Automatico"
 column = "Cluster"
@@ -1830,6 +1831,6 @@ dimer = "#{rank} · ΔE legame {energy} {unit}"
 conformer = "#{rank} · ΔE {energy} {unit}"
 
 [compare.list]
-shift_tip = "Maiusc+clic: confronta affiancato nella vista 3D (di nuovo: togli)"
+shift_tip = "Maiusc+clic, al termine della ricerca: confronta affiancato nella vista 3D (di nuovo: togli)"
 hint = "Clic su un numero per metterlo nel modello 3D, Maiusc+clic per confrontarlo affiancato (fino a {max})"
 compared_tip = "Nel confronto"

@@ -1703,6 +1703,7 @@ apply_tip = "Appliquer ce dimère au modèle 3D (annulable). Un modèle d'une mo
 
 [dimer.cluster]
 label = "Groupes (k-moyennes)"
+waiting = "Groupes une fois la recherche terminée"
 tip = "Regroupe les dimères selon la façon dont les deux molécules se placent : k-moyennes sur les distances triées entre les atomes lourds de A et de B, qui ne changent pas quand le dimère est déplacé, tourné ou renuméroté"
 auto = "Automatique"
 column = "Groupe"
@@ -1827,6 +1828,6 @@ dimer = "#{rank} · ΔE liaison {energy} {unit}"
 conformer = "#{rank} · ΔE {energy} {unit}"
 
 [compare.list]
-shift_tip = "Maj+clic : comparer côte à côte dans la vue 3D (à nouveau : retirer)"
+shift_tip = "Maj+clic, une fois la recherche terminée : comparer côte à côte dans la vue 3D (à nouveau : retirer)"
 hint = "Clic sur un numéro pour le placer dans le modèle 3D, Maj+clic pour le comparer côte à côte (jusqu'à {max})"
 compared_tip = "Dans la comparaison"
