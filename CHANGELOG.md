@@ -3,10 +3,12 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
-## 0.18.0
+## 0.18.1
 
 A dimer search, as a method of the conformer search, and the parameter scan and the conformer
 search as tabs of the right panel.
+
+0.18.0 was not released: what it was to bring is here, with the fixes found before release.
 
 ### Dimer search
 
@@ -25,12 +27,14 @@ where they are against each other.
 - **The list** gives each dimer's binding energy (against A and B alone at their lowest), its
   interaction energy (against A and B alone in the shapes they have in the dimer). Dimers that
   are the same whichever way their atoms are numbered count as one. All can be saved as SDF,
-  and the search is saved in `.odchem` packages.
+  and the search is saved in `.odchem` packages (beside a CDX/CDXML file, which cannot hold
+  it, closing asks and the autosave keeps it, as for a conformer search).
 - **Clusters**: the list groups the dimers by structure, by k-means over the sorted distances
   between A's and B's heavy atoms. The number of clusters is yours, or chosen automatically
-  (2–10, by the mean silhouette, which is shown). Each row is coloured by its cluster, and the
-  list can show only each cluster's lowest dimer.
-- **Compare side by side**: Shift+click a number in the dimer or conformer list to show that
+  (2–10, by the mean silhouette, which is shown), once the search has ended. Each row is
+  coloured by its cluster, and the list can show only each cluster's lowest dimer.
+- **Compare side by side**: once the search has ended, Shift+click a number in the dimer or
+  conformer list to show that
   structure beside the 3D model in a split 3D view; Shift+click more to add them (dimers and
   conformers together), again to take one out. The panes are laid out by their number: two side
   by side, then 2 × 2, then 3 × 2, up to six with the model; one more takes the place of the
@@ -46,7 +50,8 @@ where they are against each other.
   stays. For two copies, the molecule's constraints hold in both. The energies listed are the
   molecules' own, the constraints' penalty in a column beside them.
 - **A click puts a dimer into the 3D model** (one undo step). A model of one molecule becomes the
-  two copies, and stops following the drawing until that step is undone.
+  two copies, with the molecule's constraints (but fixed atoms) and dihedral terms on both, as
+  the search held them, and stops following the drawing until that step is undone.
 
 ### Fixes and changes
 
@@ -55,7 +60,8 @@ where they are against each other.
   while one is shown.
 - **A distance between two molecules can be Set** in the 3D panel: the molecule without the
   anchor or fixed atoms slides along the line between the two atoms (it used to be refused as
-  "not in the same molecule"). The farthest and closest buttons are not offered there.
+  "not in the same molecule"); with both held it is refused. The farthest and closest buttons
+  are not offered there.
 - **Parameter scan heatmaps** keep their colours for the low-energy region: with an automatic
   range, colours stop 50 kcal/mol above the lowest point, and points above (atoms overlapping in
   a rigid scan) take the top colour.
