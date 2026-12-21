@@ -320,7 +320,6 @@ optimize = "Optimize structure"
 export = "Export 3D"
 parameter_scan = "Parameter scan…"
 conformer_search = "Conformer search…"
-dimer_search = "Dimer search…"
 softcore = "Soft-core optimization"
 create_assembly = "Create molecular assembly"
 create_assembly_tip = "Use the current 3D model as a monomer to build assemblies such as rings, stacks and helices (switches to the assembly view)"
@@ -905,7 +904,6 @@ section_edit = "Edit"
 # Tabs of the 3D panel with the searches run on the model (keep short)
 tab_scan = "Scan"
 tab_conformers = "Conformers"
-tab_dimers = "Dimers"
 # Tooltip of the 3D panel's tabs acting on the model (Edit, Push, the searches) while there is no 3D model.
 tab_needs_model = "Generate a 3D model first"
 # How the 3D model is drawn: small spheres joined by sticks, cheap to render.
@@ -2137,10 +2135,15 @@ etkdg = "ETKDG embedding"
 etkdg_tip = "Embeds the structure afresh many times with ETKDG: rings are sampled too, and the model's stereochemistry is kept"
 random_torsion = "Random torsions"
 random_torsion_tip = "Turns every rotatable bond of the current model to random angles: rings stay as they are; the first start is the model itself"
+# The dimer search, a method of the conformer search
+dimer = "Dimer (two molecules' pose)"
+dimer_tip = "Search how two molecules sit against each other by basin hopping: the model's molecule against a copy of itself, or its two molecules; the dimers listed by binding and interaction energy"
 
 [conformer.window]
 no_document = "Open a document with a 3D model to search its conformers"
 intro = "Many starting geometries are minimised under the force field; duplicates are dropped and the rest listed lowest energy first."
+# Under the intro while the model has more than one molecule and a conformer method is chosen. {count}: how many
+several_molecules = "The model has {count} molecules: this method keeps them where they are against each other. To search how two molecules sit, choose Dimer."
 method = "Method"
 starts = "Starting geometries"
 starts_tip = "How many starting geometries are generated and minimised"
@@ -2187,11 +2190,6 @@ undo_label = "Apply conformer"
 cancelled = "Save cancelled"
 done = "Saved {path}"
 failed = "Could not save: {error}"
-
-[dimer]
-# Button in the 3D panel.
-model_button = "Dimer search…"
-model_tip = "Search how the model's molecule sits against a copy of itself, or how its two molecules sit against each other, and list the dimers by energy"
 
 [dimer.mode]
 rigid = "Rigid"

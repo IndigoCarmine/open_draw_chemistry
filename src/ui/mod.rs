@@ -44,7 +44,7 @@ pub mod viewport3d;
 
 /// The state of the panels of the searches run on the 3D model, kept while the app runs (not
 /// saved): the パラメータスキャン tab of the 3D panel (also the assembly panel's), and its
-/// 配座探索 and ２量体探索 tabs.
+/// 配座探索 tab, which also runs the ２量体 search.
 #[derive(Debug, Default)]
 pub struct Searches {
     pub scan: scan::ScanPanel,
@@ -309,8 +309,6 @@ pub enum Command {
     OpenScan,
     /// Open the 配座探索 (conformational search) window.
     OpenConformers,
-    /// Open the ２量体探索 (dimer search) window.
-    OpenDimers,
     /// ソフトコア最適化: build the active document's 3D model up by soft-core λ-continuation.
     SoftCore3d,
     /// The same of the active assembly; the result opens as a new document.

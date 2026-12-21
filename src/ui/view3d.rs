@@ -480,22 +480,20 @@ pub enum Tab3d {
     Push,
     /// スキャン: the parameter scan of the model ([`super::scan::panel`]).
     Scan,
-    /// 配座探索: the conformational search of the model ([`super::conformer::panel`]).
+    /// 配座探索: the conformational search of the model, its methods including the dimer
+    /// search ([`super::conformer::panel`]).
     Conformers,
-    /// ２量体: the dimer search ([`super::dimer::panel`]).
-    Dimers,
 }
 crate::serde_compat::lenient_unit_enum!(Tab3d);
 
 impl Tab3d {
-    pub const ALL: [Self; 7] = [
+    pub const ALL: [Self; 6] = [
         Self::Display,
         Self::Model,
         Self::Edit,
         Self::Push,
         Self::Scan,
         Self::Conformers,
-        Self::Dimers,
     ];
 
     fn label(self) -> &'static str {
@@ -506,7 +504,6 @@ impl Tab3d {
             Self::Push => t!("three_d.push.tab"),
             Self::Scan => t!("three_d.view.tab_scan"),
             Self::Conformers => t!("three_d.view.tab_conformers"),
-            Self::Dimers => t!("three_d.view.tab_dimers"),
         }
     }
 
@@ -517,7 +514,7 @@ impl Tab3d {
 
     /// Whether it is one of the searches, which need a wider panel than the others.
     pub fn is_search(self) -> bool {
-        matches!(self, Self::Scan | Self::Conformers | Self::Dimers)
+        matches!(self, Self::Scan | Self::Conformers)
     }
 
     /// The tab shown while `self` is the one chosen: itself, or モデル while it needs a model
@@ -547,7 +544,8 @@ fn panel_tabs(has_model: bool) -> Vec<panel::Tab<'static, Tab3d>> {
 /// what stays in sight whichever tab is open ([`status`]), then the tabs — 表示 (what is shown
 /// over the model and the viewer's background), モデル (the force field and generating the
 /// model), 編集 (editing it by hand), 外力 (pushing it) and the searches run on it, スキャン,
-/// 配座探索 and ２量体 (with `searches`' state) — and the tab's contents. The style, the look,
+/// and 配座探索, the dimer search one of its methods (with `searches`' state) — and the tab's
+/// contents. The style, the look,
 /// the outline, 構造最適化, 2D へ, undo and the picture are the toolbar's ([`super::menu`]), and
 /// exporting and copying the model the menu bar's, not repeated here. Returns a message for the
 /// status bar when a search's result was put into the model.
@@ -600,9 +598,9 @@ pub fn edit_panel(
             message = super::scan::panel(ui, scan, doc, super::ViewMode::ThreeD, out);
         }
         (Tab3d::Conformers, doc) => {
-            message = super::conformer::panel(ui, &mut searches.conformers, doc);
+            let (conformers, dimers) = (&mut searches.conformers, &mut searches.dimers);
+            message = super::conformer::panel(ui, conformers, dimers, doc);
         }
-        (Tab3d::Dimers, doc) => message = super::dimer::panel(ui, &mut searches.dimers, doc),
         // Not shown without a model, so not without a document.
         (Tab3d::Edit | Tab3d::Push, None) => {}
     });
@@ -2276,25 +2274,6 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
             };
             if button.clicked() {
                 out.push(Command::SoftCore3d);
-            }
-            let refused = match model {
-                Some(m) if job.is_some_and(|j| j.model().is_some()) => {
-                    crate::dimer::kind_of(m).err()
-                }
-                _ => Some(t!("dimer.window.no_model").to_owned()),
-            };
-            let button = ui
-                .add_enabled(
-                    refused.is_none(),
-                    egui::Button::new(t!("dimer.model_button")),
-                )
-                .on_hover_text(t!("dimer.model_tip"));
-            let button = match &refused {
-                Some(why) => button.on_disabled_hover_text(why),
-                None => button,
-            };
-            if button.clicked() {
-                out.push(Command::OpenDimers);
             }
         });
     });

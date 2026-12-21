@@ -1103,7 +1103,6 @@ impl OpenDrawApp {
             Command::SetBackground3d(rgb) => self.view3d.background = rgb,
             Command::OpenScan => self.open_search(ui::view3d::Tab3d::Scan),
             Command::OpenConformers => self.open_search(ui::view3d::Tab3d::Conformers),
-            Command::OpenDimers => self.open_search(ui::view3d::Tab3d::Dimers),
             Command::InsertReactionTable => {
                 if let Some(doc) = self.active_doc_mut() {
                     // They leave the Select tool on, to edit what they put in with a double-click.
@@ -2852,7 +2851,6 @@ mod tests {
                     tab(t!("three_d.push.tab"), false, false),
                     tab(t!("three_d.view.tab_scan"), false, false),
                     tab(t!("three_d.view.tab_conformers"), false, false),
-                    tab(t!("three_d.view.tab_dimers"), false, false),
                 ],
             ),
             (
@@ -2900,7 +2898,6 @@ mod tests {
         let searches = [
             t!("three_d.view.tab_scan"),
             t!("three_d.view.tab_conformers"),
-            t!("three_d.view.tab_dimers"),
         ];
         let current = |h: &ui::appearance::tests::Harness| {
             h.tabs()
@@ -2988,18 +2985,16 @@ mod tests {
         let ctx = egui::Context::default();
         let mut app = app_with_one_untitled();
         app.show_properties = false;
-        app.run(&ctx, Command::OpenDimers);
+        app.run(&ctx, Command::OpenConformers);
         assert_eq!(
             (app.view, app.view3d.tab),
-            (ViewMode::ThreeD, Tab3d::Dimers)
+            (ViewMode::ThreeD, Tab3d::Conformers)
         );
         assert!(app.show_properties);
         assert!(!app.wide_panel(), "no model: モデル is shown");
         let drawing = app.docs[0].editor.molecule.clone();
         app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
         assert!(app.wide_panel());
-        app.run(&ctx, Command::OpenConformers);
-        assert_eq!(app.view3d.tab, Tab3d::Conformers);
         app.view3d.tab = Tab3d::Edit;
         assert!(!app.wide_panel());
 

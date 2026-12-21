@@ -7,9 +7,11 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Dimer search
 
-A new tab of the 3D panel, Dimers (also 3D menu → Dimer search…), searches how two molecules
-sit against each other: the 3D model's one molecule against a copy of itself (a homodimer), or
-its two molecules (a heterodimer, e.g. an ion pair or a host and guest).
+A new method of the conformer search, **Dimer**, searches how two molecules sit against each
+other: the 3D model's one molecule against a copy of itself (a homodimer), or its two molecules
+(a heterodimer, e.g. an ion pair or a host and guest). It is the method chosen at first for a
+model of two molecules; on such a model the other methods say that they keep the molecules
+where they are against each other.
 
 - **Basin hopping**: molecule B is put against A at random many times, and from each placement
   hops from minimum to minimum, each hop kept or not by the Metropolis criterion. Three modes:
@@ -39,9 +41,8 @@ its two molecules (a heterodimer, e.g. an ion pair or a host and guest).
 
 ### Fixes and changes
 
-- **The parameter scan, the conformer search and the dimer search are tabs of the right
-  panel** (Scan, Conformers, Dimers in the 3D view; the scan also in the assembly view) rather
-  than floating windows. The menu and toolbar items show their tab, and the panel widens
+- **The parameter scan and the conformer search are tabs of the right panel** (Scan and
+  Conformers in the 3D view; the scan also in the assembly view) rather than floating windows. The menu and toolbar items show their tab, and the panel widens
   while one is shown.
 - **A distance between two molecules can be Set** in the 3D panel: the molecule without the
   anchor or fixed atoms slides along the line between the two atoms (it used to be refused as
