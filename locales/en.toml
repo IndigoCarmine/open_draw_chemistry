@@ -140,6 +140,17 @@ quit_message = { one = "{n} document has unsaved changes.", other = "{n} documen
 save = "Save"
 # Button: close without saving.
 discard = "Don't save"
+# When closing a CDX/CDXML document with work its file cannot hold. {name}: the document's title;
+# {items}: a list of the app.status.left_out_* texts, e.g. "the 3D model and the assembly".
+work_message = "“{name}” has work that its ChemDraw file cannot hold: {items}. Save it as a package (.odchem) to keep it."
+# As work_message, when the drawing has unsaved changes too.
+changes_and_work_message = "“{name}” has unsaved changes, and work that its ChemDraw file cannot hold: {items}. Save it as a package (.odchem) to keep everything, or save only the drawing to its ChemDraw file."
+# Below quit_message when a document has work its ChemDraw file cannot hold.
+quit_work_note = "Work that a ChemDraw file cannot hold (a 3D model, an assembly, calculation results) is saved as a package (.odchem): Save asks where."
+# Button: ask where to save the document as a package, then close.
+save_package = "Save as .odchem…"
+# Button: save the drawing to its ChemDraw file, giving up what that file cannot hold, then close.
+save_drawing = "Save drawing only"
 
 [dialog.about]
 # Title of the About window (Help menu).
@@ -488,8 +499,9 @@ saved_before_generating_3d = ". The 3D model is saved as it was before the gener
 saved_before_optimizing_3d = ". The 3D model is saved as it was before the optimization now running"
 # The {detail} of bad_part when the 3D model's two parts in the file do not agree
 model3d_mismatch = "the 3D model’s atoms do not match its molfile"
-# The {detail} of bad_part when a restraint or the fixed atom of the 3D model names an atom it does not have
-model3d_bad_atom = "a restraint or the fixed atom names an atom the 3D model does not have"
+# Appended to “Opened {name}” when restraints, dihedral interactions, segments or the fixed atom of the 3D model in an .odchem file
+# cannot be used by this version (a newer version wrote them) and were left out. {n}: how many
+unread_model3d = { one = ". {n} restraint, dihedral interaction, segment or fixed atom of the 3D model, written by a newer version of the app, cannot be used here and was left out: saving will not keep it", other = ". {n} restraints, dihedral interactions, segments or fixed atoms of the 3D model, written by a newer version of the app, cannot be used here and were left out: saving will not keep them" }
 # Appended to “Saved {name}” when an .odchem file was saved while a conformer search was still running
 saved_without_running_conformers = ". The conformer search still running is not in the file: save again once it is done"
 # Appended to “Saved {name}” when an .odchem file was saved while a parameter scan was still running

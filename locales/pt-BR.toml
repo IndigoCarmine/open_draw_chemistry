@@ -101,6 +101,11 @@ quit_title = "Salvar antes de sair?"
 quit_message = { one = "{n} documento tem alterações não salvas.", other = "{n} documentos têm alterações não salvas." }
 save = "Salvar"
 discard = "Não salvar"
+work_message = "“{name}” tem trabalho que o arquivo ChemDraw dele não comporta: {items}. Salve como .odchem para mantê-lo."
+changes_and_work_message = "“{name}” tem alterações não salvas e trabalho que o arquivo ChemDraw dele não comporta: {items}. Salve como .odchem para manter tudo, ou salve só o desenho no arquivo ChemDraw."
+quit_work_note = "O que um arquivo ChemDraw não comporta (um modelo 3D, uma montagem, resultados de cálculo) é salvo como .odchem: ao salvar, o local é perguntado."
+save_package = "Salvar como .odchem…"
+save_drawing = "Salvar só o desenho"
 
 [dialog.about]
 title = "Sobre"
@@ -368,7 +373,7 @@ saved_without_generating_3d = ". O modelo 3D que está sendo gerado não está n
 saved_before_generating_3d = ". O modelo 3D foi salvo como estava antes da geração em andamento"
 saved_before_optimizing_3d = ". O modelo 3D foi salvo como estava antes da otimização em andamento"
 model3d_mismatch = "os átomos do modelo 3D não correspondem ao seu molfile"
-model3d_bad_atom = "uma restrição ou o átomo fixo aponta para um átomo que o modelo 3D não tem"
+unread_model3d = { one = ". {n} restrição, interação diédrica, segmento ou átomo fixo do modelo 3D, escrito por uma versão mais recente do aplicativo, não pode ser usado aqui e foi deixado de fora: ao salvar, não será mantido", other = ". {n} restrições, interações diédricas, segmentos ou átomos fixos do modelo 3D, escritos por uma versão mais recente do aplicativo, não podem ser usados aqui e foram deixados de fora: ao salvar, não serão mantidos" }
 saved_without_running_conformers = ". A busca conformacional em andamento não está no arquivo: salve novamente quando terminar"
 saved_without_running_scan = ". A varredura de parâmetros em andamento não está no arquivo: salve novamente quando terminar"
 unread_conformers = ". Os resultados da busca conformacional no arquivo não podem ser lidos e foram deixados de fora ({detail})"

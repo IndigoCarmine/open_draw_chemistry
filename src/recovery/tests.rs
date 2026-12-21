@@ -225,6 +225,53 @@ fn a_restored_document_is_unsaved_and_saves_to_its_original_file() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// A ChemDraw document whose file is up to date but whose 3D model is not in it is copied, the
+/// model with it: restored, it is the CDX document with its model.
+#[test]
+fn a_chemdraw_document_s_3d_model_is_copied_and_restored() {
+    let root = root("chemdraw-3d");
+    std::fs::create_dir_all(&root).unwrap();
+    let file = root.join("butane.cdx");
+    let mut doc = drawn(1);
+    doc.save_as(&file, Format::Cdx).unwrap();
+    let model = crate::conformer::tests::butane(crate::three_d::ForceField::Uff);
+    doc.three_d = crate::three_d::Job::with_model(model.clone(), &doc.editor.molecule);
+    assert!(!doc.is_dirty() && doc.has_unsaved_work());
+    let mut docs = vec![doc];
+
+    let mut crashed = Autosave::start(&root).unwrap();
+    crashed.sync(&mut docs);
+    crashed.flush();
+    assert_eq!(
+        store::entries_in(crashed.dir()).len(),
+        1,
+        "the model is copied"
+    );
+    drop(crashed);
+
+    let mut autosave = Autosave::start(&root).unwrap();
+    let entry = autosave.offered[0].clone();
+    let mut restored = autosave.restore(&entry, &Config::default(), 0).unwrap();
+    assert_eq!(restored.format, Format::Cdx);
+    assert_eq!(restored.path.as_deref(), Some(file.as_path()));
+    assert_eq!(restored.three_d.model(), Some(&model));
+
+    // Saved to its CDX file, the copy stays for the model; saved as a package, it goes.
+    restored.save().unwrap();
+    let mut docs = vec![restored];
+    autosave.sync(&mut docs);
+    autosave.flush();
+    assert_eq!(store::entries_in(autosave.dir()).len(), 1);
+    docs[0]
+        .save_as(&root.join("butane.odchem"), Format::Package)
+        .unwrap();
+    autosave.sync(&mut docs);
+    autosave.flush();
+    assert!(store::entries_in(autosave.dir()).is_empty());
+    autosave.finish(&mut docs, true);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
 #[test]
 fn quitting_keeps_copies_only_when_the_user_did_not_say_so() {
     let root = root("quit");

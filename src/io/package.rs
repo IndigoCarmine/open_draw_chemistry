@@ -188,7 +188,7 @@ pub struct View {
     pub mode: ViewMode,
     /// Where the 3D view's camera was when it last showed the model; `None` frames the model
     /// as a newly shown one is. One that cannot be read is left out, the rest of the view kept.
-    #[serde(deserialize_with = "or_none")]
+    #[serde(deserialize_with = "crate::serde_compat::or_none")]
     pub camera3d: Option<CameraState>,
 }
 
@@ -202,17 +202,6 @@ impl Default for View {
             camera3d: None,
         }
     }
-}
-
-/// The value, or `None` when it is not one (a damaged file's, or a later version's of
-/// another shape).
-fn or_none<'de, D, T>(d: D) -> Result<Option<T>, D::Error>
-where
-    D: serde::Deserializer<'de>,
-    T: serde::de::DeserializeOwned,
-{
-    let value = serde_json::Value::deserialize(d)?;
-    Ok(serde_json::from_value(value).ok())
 }
 
 impl View {
@@ -294,8 +283,9 @@ pub struct UnknownPart {
     pub bytes: Vec<u8>,
 }
 
-/// A calculation's results in a package that could not be read: the rest of the document
-/// opens without them (they can be computed again), and the status bar says so.
+/// What of a package could not be read: a calculation's results (the rest of the document
+/// opens without them, and they can be computed again), or what of its 3D model a later
+/// version wrote that this one cannot use. The status bar says so.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Unread {
     /// The conformer search, and why.
@@ -305,6 +295,11 @@ pub enum Unread {
     /// How many parts a later version wrote were left out, over the limits of what is kept
     /// (see [`Package::unknown_parts`]): saving the document does not write them.
     UnknownParts(usize),
+    /// How many of the 3D model's restraints, dihedral interactions and segments, and its
+    /// fixed atom, were left out: of a kind or with values (a periodicity, an atom) this
+    /// version does not have, as a later version may write them (see [`Saved3d::from_parts`]).
+    /// Saving the document does not write them.
+    Model3d(usize),
 }
 
 impl Unread {
@@ -314,6 +309,7 @@ impl Unread {
             Unread::Conformers(detail) => t!("io.package.unread_conformers", detail = detail),
             Unread::Scan(detail) => t!("io.package.unread_scan", detail = detail),
             Unread::UnknownParts(count) => tn!("io.package.unread_unknown_parts", *count),
+            Unread::Model3d(count) => tn!("io.package.unread_model3d", *count),
         }
     }
 }
@@ -558,25 +554,31 @@ pub fn decode(bytes: &[u8]) -> Result<Package, super::Error> {
         .and_then(|bytes| serde_json::from_slice::<View>(&bytes).ok());
     // A 3D model that cannot be read fails the whole file, as the assembly does: opened
     // without it, the next save would lose it (and its hand edits, which cannot be made
-    // again from the drawing).
+    // again from the drawing). What of its hand edits a later version wrote that this one
+    // cannot use is left out, saying so.
+    let mut unread = Vec::new();
     let model3d = match (
         reader.text(part::MODEL3D)?,
         reader.part(part::MODEL3D_META)?,
     ) {
         (None, None) => None,
-        (Some(molfile), Some(meta)) => Some(Saved3d::from_parts(molfile, &meta).map_err(
-            |detail| Error::BadPart {
-                part: part::MODEL3D_META,
-                detail,
-            },
-        )?),
+        (Some(molfile), Some(meta)) => {
+            let (saved, left_out) =
+                Saved3d::from_parts(molfile, &meta).map_err(|detail| Error::BadPart {
+                    part: part::MODEL3D_META,
+                    detail,
+                })?;
+            if left_out > 0 {
+                unread.push(Unread::Model3d(left_out));
+            }
+            Some(saved)
+        }
         (None, Some(_)) => return Err(Error::MissingPart(part::MODEL3D).into()),
         (Some(_), None) => return Err(Error::MissingPart(part::MODEL3D_META).into()),
     };
     // Results that cannot be read are left out, saying so: they can be computed again, and
     // the document is worth opening without them. (`conformers.sdf` is not read: the meta
     // holds the conformers at full precision.)
-    let mut unread = Vec::new();
     let conformers = match reader.part(part::CONFORMERS_META) {
         Ok(Some(meta)) => SavedConformers::from_meta(&meta)
             .map_err(|detail| {
@@ -1028,29 +1030,89 @@ mod tests {
             e.to_string().contains(t!("io.package.model3d_mismatch")),
             "{e}"
         );
-        // A restraint on an atom the model does not have.
+        // A bond to an atom the model does not have.
         let mut json: serde_json::Value = serde_json::from_slice(&meta).unwrap();
-        json["constraints"] = serde_json::json!([{"Distance": [[0, 42], 1.5]}]);
+        json["bonds"][0]["end"] = serde_json::json!(42);
         let bad = serde_json::to_vec(&json).unwrap();
         let e = refused(&[(part::MODEL3D, molfile), (part::MODEL3D_META, &bad)]);
         assert!(
-            e.to_string().contains(t!("io.package.model3d_bad_atom")),
+            e.to_string().contains(t!("io.package.model3d_mismatch")),
             "{e}"
         );
-        // A dihedral interaction on an atom the model does not have, or with no minimum.
-        for term in [
+    }
+
+    /// A restraint, a dihedral interaction or the fixed atom this version cannot use (on an
+    /// atom past the model's, a periodicity above its limit, of a kind it does not have), as a
+    /// later version may write them, is left out and the rest opens, the status bar saying
+    /// how many were.
+    #[test]
+    fn a_3d_models_edits_this_version_cannot_use_are_left_out_and_said_to_be() {
+        let (_, saved) = with_model();
+        let molfile = saved.model.molfile.as_bytes();
+        let mut json: serde_json::Value = serde_json::from_slice(&saved.meta_json()).unwrap();
+        json["anchor"] = serde_json::json!(42);
+        json["constraints"].as_array_mut().unwrap().extend([
+            serde_json::json!({"Distance": [[0, 42], 1.5]}),
+            serde_json::json!({"Plane": [[0, 1, 2], 0.0]}),
+        ]);
+        json["torsion_terms"].as_array_mut().unwrap().extend([
             serde_json::json!({"atoms": [0, 1, 2, 42], "barrier": 1.0, "periodicity": 1, "phase": 0.0}),
+            serde_json::json!({"atoms": [0, 1, 2, 3], "barrier": 1.0, "periodicity": 12, "phase": 0.0}),
             serde_json::json!({"atoms": [0, 1, 2, 3], "barrier": 1.0, "periodicity": 0, "phase": 0.0}),
-        ] {
-            let mut json: serde_json::Value = serde_json::from_slice(&meta).unwrap();
-            json["torsion_terms"] = serde_json::json!([term]);
-            let bad = serde_json::to_vec(&json).unwrap();
-            let e = refused(&[(part::MODEL3D, molfile), (part::MODEL3D_META, &bad)]);
-            assert!(
-                e.to_string().contains(t!("io.package.model3d_bad_atom")),
-                "{e}"
-            );
-        }
+        ]);
+        let meta = serde_json::to_vec(&json).unwrap();
+        let package = decode(&with_parts(&[
+            (part::MODEL3D, molfile),
+            (part::MODEL3D_META, &meta),
+        ]))
+        .unwrap();
+        let back = package.model3d.expect("the model");
+        assert_eq!(back.model, saved.model);
+        assert_eq!(back.anchor, None);
+        assert_eq!(back.constraints, saved.constraints);
+        assert_eq!(back.torsion_terms, saved.torsion_terms);
+        assert_eq!(package.unread, [Unread::Model3d(6)]);
+        let note = package.unread[0].note();
+        assert!(note.contains('6'), "{note}");
+
+        // Nothing left out, nothing said.
+        let package = decode(&with_parts(&[
+            (part::MODEL3D, molfile),
+            (part::MODEL3D_META, &saved.meta_json()),
+        ]))
+        .unwrap();
+        assert!(package.unread.is_empty(), "{:?}", package.unread);
+    }
+
+    /// What the model was generated from, in a shape this version cannot read (a later
+    /// version's drawing), is none: the model opens, as stale, and is not regenerated by
+    /// itself.
+    #[test]
+    fn a_3d_models_source_this_version_cannot_read_is_none() {
+        let (mol, saved) = with_model();
+        assert!(saved.source.is_some());
+        let mut json: serde_json::Value = serde_json::from_slice(&saved.meta_json()).unwrap();
+        json["source"] = serde_json::json!({"atoms": "a later version's", "bonds": 7});
+        // As a model generated from the drawing has them, which one current would be
+        // regenerated by once the drawing changed.
+        let mut sources: Vec<Option<u32>> = mol.atoms.iter().map(|a| Some(a.id)).collect();
+        sources.resize(saved.model.atoms.len(), None);
+        json["atom_sources"] = serde_json::json!(sources);
+        let meta = serde_json::to_vec(&json).unwrap();
+        let package = decode(&with_parts(&[
+            (part::MODEL3D, saved.model.molfile.as_bytes()),
+            (part::MODEL3D_META, &meta),
+        ]))
+        .unwrap();
+        assert!(package.unread.is_empty(), "{:?}", package.unread);
+        let back = package.model3d.expect("the model");
+        assert_eq!(back.source, None);
+        assert_eq!(back.model, saved.model);
+        assert_eq!(back.constraints, saved.constraints);
+        let mut job = crate::three_d::Job::from_saved(back);
+        assert!(job.is_stale(&mol));
+        assert!(!job.regenerate_if_stale(&mol, &chembuider_rs::Config::default()));
+        assert!(!job.is_running());
     }
 
     /// Meta written by a later version (a field added) or without the fields it may leave out
@@ -1074,7 +1136,8 @@ mod tests {
             object.remove(optional);
         }
         let meta = serde_json::to_vec(&json).unwrap();
-        let back = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        let (back, left_out) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        assert_eq!(left_out, 0);
         assert!(back.model.energy.is_nan());
         assert_eq!(back.model.atoms, saved.model.atoms);
         assert_eq!(back.force_field, saved.model.force_field);
@@ -1109,7 +1172,8 @@ mod tests {
         terms.push(serde_json::json!({"Fourier": {"atoms": [0, 1, 2, 3], "coefficients": [1.0]}}));
         terms.push(serde_json::json!({"atoms": [0, 1, 2, 3], "kind": "cosine squared"}));
         let meta = serde_json::to_vec(&json).unwrap();
-        let back = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        let (back, left_out) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        assert_eq!(left_out, 3, "a restraint and two interactions");
         assert_eq!(back.model.force_field, ForceField::default());
         assert_eq!(
             back.force_field,
@@ -1154,7 +1218,7 @@ mod tests {
             ..saved.clone()
         };
         let meta = with.meta_json();
-        let back = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        let (back, _) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
         assert_eq!(back.segments, segments);
         assert_eq!(back, with);
 
@@ -1162,7 +1226,8 @@ mod tests {
         json["segments"]["list"][0]["color"] = serde_json::json!("Rainbow");
         json["segments"]["list"][0]["style"] = serde_json::json!("Ribbon");
         let later = serde_json::to_vec(&json).unwrap();
-        let back = Saved3d::from_parts(saved.model.molfile.clone(), &later).unwrap();
+        let (back, left_out) = Saved3d::from_parts(saved.model.molfile.clone(), &later).unwrap();
+        assert_eq!(left_out, 0);
         let read = &back.segments.list[0];
         assert_eq!(read.color, SegmentColor::FollowView);
         assert_eq!(read.style, SegmentStyle::FollowView);
@@ -1175,12 +1240,39 @@ mod tests {
             serde_json::json!("not segments"),
             serde_json::json!({"of_atom": [1], "list": [{"id": 1}]}),
         ] {
+            let mut json = json.clone();
             json["segments"] = bad;
             let meta = serde_json::to_vec(&json).unwrap();
-            let back = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+            let (back, _) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
             assert!(back.segments.is_empty());
             assert_eq!(back.model, saved.model);
         }
+
+        // A second segment, then one of a later version's shape (a chain of two letters, a
+        // colour of four values): only that one is left out, and counted, its atoms in none.
+        let (segments, other) = segments.with_new(&[3, 4], atoms).unwrap();
+        let mut json: serde_json::Value = serde_json::from_slice(
+            &Saved3d {
+                segments: segments.clone(),
+                ..saved.clone()
+            }
+            .meta_json(),
+        )
+        .unwrap();
+        json["segments"]["list"][0]["chain"] = serde_json::json!("AB");
+        json["segments"]["list"][0]["rgb"] = serde_json::json!([1, 2, 3, 4]);
+        let meta = serde_json::to_vec(&json).unwrap();
+        let (back, left_out) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        assert_eq!(left_out, 1);
+        assert_eq!(back.segments.list.len(), 1);
+        assert_eq!(back.segments.list[0], *segments.segment(other).unwrap());
+        assert_eq!(back.segments.atoms_of(other), [3, 4]);
+        assert_eq!(back.segments.of_atom[0], None);
+        // Without an atom list it can read, every segment listed is.
+        json["segments"]["of_atom"] = serde_json::json!("later");
+        let meta = serde_json::to_vec(&json).unwrap();
+        let (back, left_out) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        assert_eq!((back.segments.is_empty(), left_out), (true, 2));
     }
 
     /// A finished conformer search and a finished relaxed scan of butane.

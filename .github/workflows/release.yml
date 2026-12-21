@@ -31,7 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      # The toolchain rust-toolchain.toml names, with its components (rustfmt, clippy).
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@v2
 
       - name: Derive version
@@ -92,9 +94,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-apple-darwin,aarch64-apple-darwin
+      # The toolchain rust-toolchain.toml names, and both Mac targets for the universal build.
+      - name: Install Rust
+        run: |
+          rustup toolchain install --no-self-update
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
       - uses: Swatinem/rust-cache@v2
 
       - name: Derive version
@@ -190,7 +194,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      # The toolchain rust-toolchain.toml names, with its components (rustfmt, clippy).
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@v2
 
       - name: Derive version
@@ -274,8 +280,13 @@ jobs:
 
           desktop-file-validate "${APPDIR}/${APP_NAME}.desktop"
 
+          # A released appimagetool, not the moving `continuous` build, checked against the
+          # SHA-256 of that release's asset: what packs the release must not change unseen.
+          # To move it on, change both (GitHub shows an asset's digest on its release page).
           curl -fsSL -o appimagetool \
-            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool" \
+            | sha256sum --check --strict
           chmod +x appimagetool
 
           # --appimage-extract-and-run avoids needing FUSE, which the runner lacks.

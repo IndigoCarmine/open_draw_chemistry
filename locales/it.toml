@@ -100,6 +100,11 @@ quit_title = "Salvare prima di uscire?"
 quit_message = { one = "{n} documento contiene modifiche non salvate.", other = "{n} documenti contengono modifiche non salvate." }
 save = "Salva"
 discard = "Non salvare"
+work_message = "“{name}” contiene lavoro che il suo file ChemDraw non può contenere: {items}. Salvalo come .odchem per conservarlo."
+changes_and_work_message = "“{name}” contiene modifiche non salvate e lavoro che il suo file ChemDraw non può contenere: {items}. Salva come .odchem per conservare tutto, oppure salva solo il disegno nel file ChemDraw."
+quit_work_note = "Ciò che un file ChemDraw non può contenere (un modello 3D, un assemblaggio, risultati di calcolo) viene salvato come .odchem: al salvataggio viene chiesta la posizione."
+save_package = "Salva come .odchem…"
+save_drawing = "Salva solo il disegno"
 
 [dialog.about]
 title = "Informazioni"
@@ -367,7 +372,7 @@ saved_without_generating_3d = ". Il modello 3D in fase di generazione non è nel
 saved_before_generating_3d = ". Il modello 3D è salvato com’era prima della generazione in corso"
 saved_before_optimizing_3d = ". Il modello 3D è salvato com’era prima dell’ottimizzazione in corso"
 model3d_mismatch = "gli atomi del modello 3D non corrispondono al suo molfile"
-model3d_bad_atom = "un vincolo o l’atomo fisso indica un atomo che il modello 3D non ha"
+unread_model3d = { one = ". {n} vincolo, interazione diedrale, segmento o atomo fisso del modello 3D, scritto da una versione più recente dell’app, non si può usare qui ed è stato tralasciato: salvando non verrà mantenuto", other = ". {n} vincoli, interazioni diedrali, segmenti o atomi fissi del modello 3D, scritti da una versione più recente dell’app, non si possono usare qui e sono stati tralasciati: salvando non verranno mantenuti" }
 saved_without_running_conformers = ". La ricerca conformazionale in corso non è nel file: salva di nuovo quando è finita"
 saved_without_running_scan = ". La scansione dei parametri in corso non è nel file: salva di nuovo quando è finita"
 unread_conformers = ". I risultati della ricerca conformazionale nel file non si possono leggere e sono stati tralasciati ({detail})"
