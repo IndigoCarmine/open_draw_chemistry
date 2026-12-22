@@ -12,6 +12,9 @@ graphics = "Не найдено подходящее графическое ус
 # {error} is the technical reason (in English).
 details = "Подробности: {error}"
 
+[graphics]
+hang = "{app} начал отрисовку через {api}, но за {seconds} с так и не показал окно: возможно, графический драйвер перестал отвечать.\n\nОК: закрыть и перезапустить с отрисовкой через {next}.\nОтмена: продолжать ждать."
+
 [language]
 menu = "Язык (Language)"
 tooltip = "Язык (Language)"

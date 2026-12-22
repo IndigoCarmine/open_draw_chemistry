@@ -11,6 +11,8 @@ use open_draw_chemistry::ole_server::{self, script::Script};
 use open_draw_chemistry::{APP_NAME, OpenDrawApp, acauda};
 
 mod fatal;
+#[cfg(windows)]
+mod graphics;
 
 /// The window/taskbar icon, embedded at compile time — the source tree is not
 /// present on an end user's machine, so it cannot be loaded from disk.
@@ -52,6 +54,8 @@ fn main() -> ExitCode {
     #[cfg(windows)]
     console::attach_to_parent();
     fatal::install_panic_hook();
+    #[cfg(windows)]
+    fatal::install_crash_filter();
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -82,16 +86,25 @@ fn run() -> eframe::Result<()> {
                 ole_server::open_log(std::path::Path::new(path));
             }
             bridge.script = test_script(&args);
-            let result = eframe::run_native(
-                APP_NAME,
-                native_options(),
-                Box::new(move |cc| {
-                    let ctx = cc.egui_ctx.clone();
-                    Ok(Box::new(
-                        OpenDrawApp::new(cc, Vec::new()).with_ole(bridge, &ctx),
-                    ))
-                }),
-            );
+            // Taken by the run that creates the app: one whose graphics fail before that leaves it
+            // for the next.
+            let bridge = std::cell::RefCell::new(Some(bridge));
+            let result = run_window(false, |options| {
+                let bridge = &bridge;
+                eframe::run_native(
+                    APP_NAME,
+                    options,
+                    Box::new(move |cc| {
+                        note_created(cc);
+                        let ctx = cc.egui_ctx.clone();
+                        let app = OpenDrawApp::new(cc, Vec::new());
+                        Ok(Box::new(match bridge.borrow_mut().take() {
+                            Some(bridge) => app.with_ole(bridge, &ctx),
+                            None => app,
+                        }))
+                    }),
+                )
+            });
             server.shutdown();
             return result;
         }
@@ -113,17 +126,46 @@ fn run() -> eframe::Result<()> {
     // Files to open, as passed by the desktop (`%F`) or a drop onto the executable.
     let files: Vec<PathBuf> = args.into_iter().map(PathBuf::from).collect();
 
-    eframe::run_native(
-        APP_NAME,
-        native_options(),
-        Box::new(|cc| {
-            Ok(Box::new(
-                OpenDrawApp::new(cc, files)
-                    .with_update_check()
-                    .with_recovery(),
-            ))
-        }),
-    )
+    run_window(true, |options| {
+        let files = files.clone();
+        eframe::run_native(
+            APP_NAME,
+            options,
+            Box::new(move |cc| {
+                note_created(cc);
+                Ok(Box::new(
+                    OpenDrawApp::new(cc, files)
+                        .with_update_check()
+                        .with_recovery(),
+                ))
+            }),
+        )
+    })
+}
+
+/// Run a window with `run` (`eframe::run_native` with the options it is given). On Windows the
+/// graphics API is chosen and, should it fail, the next tried (see `graphics`); `watch` is for
+/// the app's own start, whose window is meant to appear at once.
+fn run_window(
+    watch: bool,
+    run: impl FnMut(eframe::NativeOptions) -> eframe::Result<()>,
+) -> eframe::Result<()> {
+    #[cfg(windows)]
+    return graphics::run(native_options, run, watch);
+    #[cfg(not(windows))]
+    {
+        let _ = watch;
+        let mut run = run;
+        run(native_options())
+    }
+}
+
+/// Note the window the app was created in and the adapter it is drawn on (see `graphics`).
+fn note_created(cc: &eframe::CreationContext<'_>) {
+    #[cfg(windows)]
+    graphics::note_created(cc);
+    #[cfg(not(windows))]
+    let _ = cc;
 }
 
 /// The terminal a GUI-subsystem program is run from, for its output (`--register-ole`'s report,
@@ -274,16 +316,25 @@ mod ole {
             return Ok(());
         }
         ole_server::log("showing the window");
-        let result = eframe::run_native(
-            APP_NAME,
-            super::native_options(),
-            Box::new(move |cc| {
-                let ctx = cc.egui_ctx.clone();
-                Ok(Box::new(
-                    OpenDrawApp::new(cc, Vec::new()).with_ole(bridge, &ctx),
-                ))
-            }),
-        );
+        // Taken by the run that creates the app: one whose graphics fail before that leaves it
+        // for the next.
+        let bridge = std::cell::RefCell::new(Some(bridge));
+        let result = super::run_window(false, |options| {
+            let bridge = &bridge;
+            eframe::run_native(
+                APP_NAME,
+                options,
+                Box::new(move |cc| {
+                    super::note_created(cc);
+                    let ctx = cc.egui_ctx.clone();
+                    let app = OpenDrawApp::new(cc, Vec::new());
+                    Ok(Box::new(match bridge.borrow_mut().take() {
+                        Some(bridge) => app.with_ole(bridge, &ctx),
+                        None => app,
+                    }))
+                }),
+            )
+        });
         ole_server::log(&format!("window closed: {result:?}"));
         server.shutdown();
         ole_server::log("server stopped");
