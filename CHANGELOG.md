@@ -5,8 +5,23 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ## Unreleased
 
+### Changed
+
+- **Drawings from ChemDraw (CDX, CDXML) look as they do in ChemDraw**: how bonds join, where
+  they stop at a label, the gaps where they cross, wedges and hashes, ring fills, rounded boxes
+  with shadows, brackets and arrows. Edits show in the same look.
+- **The standard font of a drawing is Arial** (Liberation Sans, Arimo or Helvetica where it is
+  missing), not Ubuntu Light. Older drawings that name no font are shown in it too; their files
+  are not changed.
+- **Bold text uses the font's own bold face** where it has one, instead of being drawn twice.
+- Saving a ChemDraw file keeps which bonds are on top, the side of double bonds and where the
+  labels stand.
+
 ### Fixed
 
+- **Clean-up works on large pages.** On a page of some 4,800 atoms even a small selection did
+  not move for minutes; it now takes milliseconds, and the whole page a few seconds. It keeps
+  the document's own bond length.
 - **Windows: the app no longer fails to appear on machines with a broken Vulkan or OpenGL
   driver.** The window was drawn after wgpu had set up Vulkan, Direct3D 12 and OpenGL together,
   so a Vulkan layer (from a screen recorder or an overlay, say) or OpenGL driver that crashed

@@ -154,7 +154,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "54dae3d1d7b8956f3506c4e999a74e77f932a59153ccf38ab8cf96db74bb9dc0"
 dependencies = [
  "cfg-if",
- "getrandom 0.3.4",
  "getrandom 0.4.3",
  "once_cell",
  "serde",
@@ -699,7 +698,7 @@ dependencies = [
 [[package]]
 name = "chembuider-rs"
 version = "0.5.0"
-source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=1090e0c981c9eabcde6ccf13bc14a99e599edd65#1090e0c981c9eabcde6ccf13bc14a99e599edd65"
+source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=c4d89f001964b8f5f90b9dcb4bf3234ced33b9d9#c4d89f001964b8f5f90b9dcb4bf3234ced33b9d9"
 dependencies = [
  "cdx-file-rs",
  "cfb",
@@ -710,6 +709,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tiny-skia 0.12.0",
+ "ttf-parser",
  "uuid",
 ]
 
@@ -4278,7 +4278,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "32497e9a4c7b38532efcdebeef879707aa9f794296a4f0244f6f69e9bc8574bd"
 dependencies = [
  "fastrand",
- "getrandom 0.3.4",
+ "getrandom 0.4.3",
  "once_cell",
  "rustix 1.1.6",
  "windows-sys 0.61.2",
