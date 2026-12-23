@@ -444,9 +444,10 @@ mod tests {
             .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
                 (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
             });
-        // The labels are in the drawings' standard font, so the picture is its own with each.
+        // The labels are in the drawings' standard font, so the picture is its own with each;
+        // a Mac has another version of Arial, which moves them by a little.
         let pinned = match chembuider_rs::widget::fonts::drawing_font().map(|f| f.as_str()) {
-            Some("Arial") => (2647, 6_187_569_207_412_167_762, [419.0, 234.0]),
+            Some("Arial") if cfg!(windows) => (2647, 6_187_569_207_412_167_762, [419.0, 234.0]),
             None => (2397, 10_636_611_681_101_092_592, [415.0, 234.0]),
             Some(_) => return,
         };
