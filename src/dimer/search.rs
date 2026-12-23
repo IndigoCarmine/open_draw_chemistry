@@ -350,6 +350,15 @@ pub(crate) fn run(
     ctx: JobContext<Snapshot>,
 ) -> molecule_optimizer_rs::Result<Outcome> {
     let stop = || ctx.is_cancelled();
+    // Set up here, on one thread, before the trials share them (see `three_d::field_for_job`).
+    for field in [
+        sys.minimised(),
+        &*sys.field_ab,
+        &*sys.field_a,
+        &*sys.field_b,
+    ] {
+        field.fixed_points();
+    }
     let Some(reference) = sys.reference(settings.mode, &stop) else {
         return Ok(Outcome {
             snapshot: Snapshot::default(),

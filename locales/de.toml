@@ -785,12 +785,16 @@ clashes = { one = "{n} Atomüberlappung (nächste {a}···{b} {distance} Å) �
 force_field = "Kraftfeld"
 # The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
 solvent = "Lösungsmittel"
-solvent_tip = "Die Ladungen durch die Dielektrizitätskonstante ε des Lösungsmittels abschirmen (nur MMFF): eine Kontinuumsabschirmung, ohne Kavitäts- oder Solvatationsenergieterme"
+solvent_tip = "Die Ladungen durch die Dielektrizitätskonstante ε des Lösungsmittels abschirmen (nur MMFF und GAFF): eine Kontinuumsabschirmung, ohne Kavitäts- oder Solvatationsenergieterme"
 # Check box: the dielectric grows with the distance between the charges (ε·r).
 distance_dependent = "Abstandsabhängig (ε·r)"
 distance_dependent_tip = "Eine abstandsabhängige Dielektrizitätskonstante ε·r statt eines konstanten ε verwenden, sodass weit entfernte Ladungen stärker abgeschirmt werden"
 # Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "UFF hat keine Elektrostatik, daher wirkt sich das Lösungsmittel nicht aus; wählen Sie MMFF94 oder MMFF94s"
+solvent_uff_hint = "UFF und MACE haben keine Ladungen zum Abschirmen, daher wirkt sich das Lösungsmittel nicht aus; wählen Sie MMFF94, MMFF94s, GAFF oder GAFF2"
+distance_dependent_mmff_hint = "Eine abstandsabhängige Dielektrizitätskonstante gibt es nur bei MMFF94 und MMFF94s"
+gaff_tip = "Die Ladungen sind AM1-BCC-Ladungen und werden beim ersten Mal je Molekül berechnet: Sekunden bei kleinen, eine Minute oder mehr bei etwa 90 Atomen"
+mace_model = "MACE-Modelldatei…"
+mace_model_tip = "Ein als TorchScript exportiertes MACE-Modell (.pt) wählen. Der App liegt kein Modell bei; jedes hat seine eigene Lizenz"
 regenerate = "Neu aus 2D erzeugen"
 regenerate_tip = "3D-Modell aus der 2D-Struktur neu aufbauen"
 optimize = "Struktur optimieren"
@@ -1010,6 +1014,9 @@ multiple_group = "Mehrfachgruppen-Klammern, die sich nicht ausschreiben lassen (
 unreadable = "Die Struktur konnte nicht gelesen werden"
 generation_failed = "3D-Koordinaten konnten nicht erzeugt werden"
 force_field = "Das Kraftfeld {force_field} ist auf diese Struktur nicht anwendbar"
+mace_no_model = "Es ist keine MACE-Modelldatei gewählt"
+mace_unreadable = "Die MACE-Modelldatei {path} konnte nicht gelesen werden"
+mace_not_built = "Dieser Build enthält MACE nicht"
 export_failed = "Export als {format} fehlgeschlagen"
 texture = "Textur für die 3D-Ansicht konnte nicht vorbereitet werden"
 edit_not_bonded = "Die ausgewählten Atome sind nicht gebunden"

@@ -1194,8 +1194,8 @@ mod tests {
     }
 
     /// Meta written by a later version with values this one does not have still reads: a
-    /// force field or solvent it does not know as the default (the GAFF of earlier versions
-    /// as MMFF94, as always), a restraint or dihedral interaction of a kind it does not know
+    /// force field or solvent it does not know as the default (the GAFF of the versions that
+    /// had it before is GAFF again), a restraint or dihedral interaction of a kind it does not know
     /// left out, the others kept.
     #[test]
     fn the_3d_meta_reads_a_later_versions_values() {
@@ -1223,7 +1223,7 @@ mod tests {
         assert_eq!(back.model.force_field, ForceField::default());
         assert_eq!(
             back.force_field,
-            ForceField::Mmff94,
+            ForceField::Gaff,
             "GAFF, as earlier versions saved it"
         );
         assert_eq!(back.model.solvation.solvent, Solvent::Vacuum);

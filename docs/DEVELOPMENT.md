@@ -41,6 +41,25 @@ cargo run -- path/to/file.cdx     # the file is optional
 The Windows packages carry the Visual C++ runtime (`msvcp140.dll`, `vcruntime140.dll`,
 `vcruntime140_1.dll`) app-local, so they run on a clean Windows without `vc_redist.x64.exe`.
 
+### With MACE
+
+The machine-learned potential MACE is among the force fields only in a build with the cargo
+feature `mace`. The released app does without it: it needs libtorch, several hundred megabytes.
+
+```bash
+cargo run --release --features mace-download   # downloads libtorch 2.15.0 (CPU) into target/
+cargo run --release --features mace            # uses the libtorch LIBTORCH points at
+```
+
+- On Windows, first set `RUSTFLAGS` to `-C target-feature=-crt-static`: the app otherwise links
+  the C runtime in (`.cargo/config.toml`), and libtorch's DLLs use the shared one.
+- Run outside cargo, the app needs libtorch's `lib` folder on `PATH` (`LD_LIBRARY_PATH` on Linux),
+  or its libraries beside the executable.
+- No model comes with the app. Convert one once with molecule_optimizer_rs's
+  `tools/mace/export_torchscript.py` (see its `docs/mace-notes.md`), choose MACE and pick the
+  `.pt` file with the button beside the list; or name it in `OPEN_DRAW_MACE_MODEL`. MACE-OFF's
+  weights are under the Academic Software License: no commercial use, no redistribution.
+
 ## Label abbreviations (fragments)
 
 A label such as `Ph` or `THF` expands into a structure (`x`) when a fragment of that name

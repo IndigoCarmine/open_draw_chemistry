@@ -5,6 +5,20 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ## Unreleased
 
+### Added
+
+- **GAFF and GAFF2 among the force fields**, wherever one is chosen: the 3D panel, the parameter
+  scan, and the conformer and dimer searches. Their charges are AM1-BCC, computed in the
+  background the first time a molecule is met and kept while the app runs: about a second for 30
+  atoms, a minute for 90. A solvent screens them as it does MMFF's, by a constant ε only. A
+  structure they have no parameters for (a metal, or water under GAFF2, whose table has none for
+  it) is relaxed under UFF, as with MMFF94. A
+  soft-core optimization brings the molecules together under MMFF94 and ends under the force
+  field chosen. A file or setting saved with GAFF by an early version, read as MMFF94 since, is
+  GAFF again.
+- **MACE**, in builds made with the cargo feature `mace` (not in the installers: it needs
+  libtorch and a model file; see docs/DEVELOPMENT.md).
+
 ### Fixed
 
 - **Windows: the app no longer fails to appear on machines with a broken Vulkan or OpenGL
