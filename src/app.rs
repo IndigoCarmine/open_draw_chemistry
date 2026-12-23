@@ -5528,10 +5528,15 @@ mod tests {
     #[test]
     fn a_chemdraw_files_labels_are_drawn_as_they_are_formatted() {
         use chembuider_rs::LabelStyle;
-        use chembuider_rs::widget::fonts::FontName;
+        use chembuider_rs::widget::fonts::{FontName, is_installed};
         use chembuider_rs::widget::text_format::FormatChange;
         use egui::{Key, Modifiers};
 
+        // A label is drawn in a font the system has: Linux has Liberation Serif for Times.
+        let serif = ["Times New Roman", "Liberation Serif"]
+            .into_iter()
+            .find(|f| is_installed(f))
+            .expect("a serif font to change to");
         let named = |name| LabelStyle {
             bold: true,
             font: Some(FontName::new(name)),
@@ -5581,11 +5586,11 @@ mod tests {
             let ctx = egui::Context::default();
             let mut apply = |change| app.run(&ctx, ui::Command::TextFormat(change));
             apply(FormatChange::Size(Some(24.0)));
-            apply(FormatChange::Font(Some(FontName::new("Times New Roman"))));
+            apply(FormatChange::Font(Some(FontName::new(serif))));
             let last = now(&app);
             let ratio = 24.0 / style.size.unwrap_or(10.0);
             for (a, b) in last.iter().zip(&first) {
-                assert_eq!(a.font, "Times New Roman", "{name}");
+                assert_eq!(a.font, serif, "{name}");
                 assert!((a.size - b.size * ratio).abs() < 0.01, "{name}: {a:?}");
             }
             let mut undone = 0;
