@@ -5,8 +5,9 @@
 //! The editor widget (chembuider-rs) has its own copy, which writes the formats straight to the
 //! Win32 clipboard. Word pastes that as a picture (it prefers the "PNG" among them to the
 //! object), so the app routes Edit > Copy, the toolbar and Ctrl+C on the canvas through [`copy`],
-//! which publishes the formats the way ChemDraw does (see `clipboard`). Other platforms keep the
-//! widget's copy.
+//! which publishes the formats the way ChemDraw does (see `clipboard`). On macOS the widget's
+//! copy is text only, which Word pastes as JSON, so [`copy`] adds a picture there (see `mac`).
+//! Other platforms keep the widget's copy.
 
 //!
 //! Paste goes the other way through [`paste`]: besides what the widget reads (our own JSON, the
@@ -17,6 +18,8 @@
 pub(crate) mod clipboard;
 #[cfg(any(windows, test))]
 mod insert;
+#[cfg(target_os = "macos")]
+mod mac;
 #[cfg(windows)]
 pub mod paste;
 
@@ -43,6 +46,16 @@ pub fn copy(editor: &ChemStructEditor, ctx: &egui::Context) -> bool {
         }
         // OLE unavailable (e.g. the thread is not an OLE apartment): the widget's own copy still
         // gives ChemDraw, pictures and paste-back.
+    }
+    #[cfg(target_os = "macos")]
+    {
+        let Some(text) = editor.copy_to_string() else {
+            return false;
+        };
+        match mac::set(&editor.molecule, &editor.config.style, &text) {
+            Ok(()) => return true,
+            Err(e) => eprintln!("warn: the copy has no picture: {e}"),
+        }
     }
     editor.copy(ctx)
 }
@@ -90,9 +103,9 @@ pub fn take_view_copy_shortcut(ctx: &egui::Context) -> bool {
 /// Take this frame's copy shortcut (Ctrl+C, and egui's Copy/Cut events) away from the editor
 /// widget, which would otherwise publish its own clipboard over [`copy`]'s. Call it before the
 /// editor is shown; returns whether a copy was requested. Text fields keep their shortcut, and
-/// on platforms other than Windows nothing is taken.
+/// on platforms other than Windows and macOS nothing is taken.
 pub fn take_copy_shortcut(ctx: &egui::Context) -> bool {
-    if !cfg!(windows) || ctx.text_edit_focused() {
+    if !cfg!(any(windows, target_os = "macos")) || ctx.text_edit_focused() {
         return false;
     }
     ctx.input_mut(|input| {

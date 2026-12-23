@@ -2916,6 +2916,7 @@ version = "0.9.1"
 dependencies = [
  "acauda-embed",
  "chembuider-rs",
+ "crc32fast",
  "dirs",
  "ed25519-dalek",
  "eframe",
@@ -2926,6 +2927,9 @@ dependencies = [
  "lin_alg",
  "molecule_optimizer_rs",
  "moleucle_3dview_rs",
+ "objc2-app-kit 0.3.2",
+ "objc2-foundation 0.3.2",
+ "resvg",
  "rfd",
  "semver",
  "serde",

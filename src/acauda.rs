@@ -48,7 +48,7 @@ const POLL: Duration = Duration::from_millis(15);
 /// EMU (Office's unit) per point.
 const EMU_PER_PT: f32 = 12_700.0;
 /// Points per pixel of the drawing: its 1.5-unit bond is ChemDraw's 14.4 pt one.
-const PT_PER_PX: f32 = 14.4 / (1.5 * SCALE_FACTOR);
+pub(crate) const PT_PER_PX: f32 = 14.4 / (1.5 * SCALE_FACTOR);
 /// Empty space around the drawing, in pixels.
 const MARGIN_PX: f32 = 12.0;
 /// The picture of an object with nothing drawn yet, in pixels (an inch by half an inch).
@@ -271,6 +271,11 @@ pub fn preview(mol: &Molecule) -> (Preview, (i64, i64)) {
 /// `chembuider_rs::molecule::image` draws too, except for drop shadows; the host draws the
 /// text with its own sans-serif font unless a span names one.
 fn svg(mol: &Molecule) -> (String, [f32; 2]) {
+    svg_styled(mol, &StyleConfig::chemdraw())
+}
+
+/// [`svg`] in `style` (the editor's own, for a copy), and its size in pixels.
+pub(crate) fn svg_styled(mol: &Molecule, style: &StyleConfig) -> (String, [f32; 2]) {
     let xf = RenderTransform {
         coord_scale: SCALE_FACTOR,
         offset: egui::Vec2::ZERO,
@@ -278,9 +283,7 @@ fn svg(mol: &Molecule) -> (String, [f32; 2]) {
     };
     let mut fonts = standalone_fonts();
     let mut view = fonts.with_pixels_per_point(1.0);
-    let scene = MoleculeScene::build(mol, &StyleConfig::chemdraw(), xf, |job| {
-        view.layout_job(job)
-    });
+    let scene = MoleculeScene::build(mol, style, xf, |job| view.layout_job(job));
     let Some(bounds) = scene.bounds(mol, xf) else {
         let [w, h] = BLANK_PX;
         return (
@@ -304,7 +307,7 @@ fn svg(mol: &Molecule) -> (String, [f32; 2]) {
         r#"<defs><mask id="labels" maskUnits="userSpaceOnUse" x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}"><rect x="{x:.2}" y="{y:.2}" width="{w:.2}" height="{h:.2}" fill="white"/>"#
     ));
     for label in scene.labels.values() {
-        let r = label.rect.expand(scene.label_bg_pad);
+        let r = label.mask.expand(scene.label_bg_pad);
         s.push_str(&format!(
             r#"<rect x="{:.2}" y="{:.2}" width="{:.2}" height="{:.2}" fill="black"/>"#,
             r.min.x,
