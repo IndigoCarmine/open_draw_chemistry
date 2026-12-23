@@ -5427,6 +5427,261 @@ mod tests {
         assert_eq!(open_box(&app), Some("**Typed**"), "the box stays open");
     }
 
+    /// A character of a label as the canvas draws it: whether it is bold and italic, its font
+    /// without those, its size and where it stands (in hundredths of a pixel).
+    #[derive(Debug, Clone, PartialEq)]
+    struct DrawnChar {
+        text: String,
+        bold: bool,
+        italic: bool,
+        font: String,
+        size: f32,
+        at: [i32; 2],
+    }
+
+    fn canvas(
+        mol: &chembuider_rs::Molecule,
+        look: bool,
+    ) -> chembuider_rs::widget::scene::MoleculeScene {
+        use chembuider_rs::widget::{SCALE_FACTOR, fonts, scene};
+        let mut fonts = fonts::standalone_fonts();
+        let mut view = fonts.with_pixels_per_point(1.0);
+        let xf = scene::RenderTransform {
+            coord_scale: SCALE_FACTOR,
+            offset: egui::Vec2::ZERO,
+            visual_scale: 1.0,
+        };
+        let style = chembuider_rs::config::StyleConfig {
+            chemdraw_look: look,
+            ..Default::default()
+        };
+        scene::MoleculeScene::build(mol, &style, xf, |job| view.layout_job(job))
+    }
+
+    fn drawn_label(mol: &chembuider_rs::Molecule, id: u32) -> Vec<DrawnChar> {
+        let scene = canvas(mol, true);
+        let label = &scene.labels[&id];
+        let char_of = |part: &chembuider_rs::widget::rich_text::RichGalleyPart| {
+            let name = part.font.map_or("", |f| f.as_str());
+            let (rest, italic) = name
+                .strip_suffix(" Italic")
+                .map_or((name, false), |r| (r, true));
+            let (font, bold) = rest
+                .strip_suffix(" Bold")
+                .map_or((rest, false), |r| (r, true));
+            let at = label.rect.min + part.offset + egui::vec2(0.0, part.baseline());
+            DrawnChar {
+                text: part.galley.text().to_owned(),
+                bold: bold || part.bold_offset.is_some(),
+                italic: italic || part.italic,
+                font: font.to_owned(),
+                size: part.size,
+                at: [at.x, at.y].map(|v| (v * 100.0).round() as i32),
+            }
+        };
+        label.galley.parts.iter().map(char_of).collect()
+    }
+
+    /// The app with a ChemDraw document open whose labels all have the style `style`, all
+    /// selected, and one of them of several characters.
+    fn chemdraw_labels(name: &str, style: chembuider_rs::LabelStyle) -> (OpenDrawApp, u32) {
+        let file = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/data/chemdraw26_charge_stereo.cdx");
+        let mut loaded = crate::io::load(&file).unwrap();
+        for atom in &mut loaded.molecule.atoms {
+            atom.label_style = style;
+        }
+        let path = std::env::temp_dir().join(format!("odc-look-{}-{name}.cdx", std::process::id()));
+        crate::io::save(&path, Format::Cdx, &loaded.molecule, Some(&loaded.original)).unwrap();
+        let mut app = app_with_one_untitled();
+        app.open_path(&path);
+        std::fs::remove_file(&path).unwrap();
+        let editor = &mut app.docs[app.active].editor;
+        editor.selected_atoms = editor.molecule.atoms.iter().map(|a| a.id).collect();
+        let labels = canvas(&editor.molecule, true).labels;
+        let long = labels.iter().filter(|(_, l)| l.galley.parts.len() > 1);
+        let id = *long
+            .map(|(id, _)| id)
+            .min()
+            .expect("a label of two letters");
+        (app, id)
+    }
+
+    /// The label of the atom that stands where atom `id` does, saved and opened again.
+    fn drawn_after_saving(app: &OpenDrawApp, id: u32, format: Format) -> Vec<DrawnChar> {
+        let doc = &app.docs[app.active];
+        let mol = &doc.editor.molecule;
+        let bytes = crate::io::encode(format, mol, doc.original.as_deref()).unwrap();
+        let again = crate::io::decode(format, &bytes).unwrap().molecule;
+        let p = mol.atom_by_id(id).unwrap().pos;
+        let away = |a: &&chembuider_rs::molecule::Atom| (a.pos[0] - p[0]).hypot(a.pos[1] - p[1]);
+        let near = again
+            .atoms
+            .iter()
+            .min_by(|a, b| away(a).total_cmp(&away(b)));
+        drawn_label(&again, near.unwrap().id)
+    }
+
+    /// The labels of a ChemDraw document follow the format section: bold from its button and
+    /// from Ctrl+B, italic, the size and the font, back again and undone, and saved. ChemDraw
+    /// names a bold label's font "Arial Bold" as often as it sets the bold bit.
+    #[test]
+    fn a_chemdraw_files_labels_are_drawn_as_they_are_formatted() {
+        use chembuider_rs::LabelStyle;
+        use chembuider_rs::widget::fonts::FontName;
+        use chembuider_rs::widget::text_format::FormatChange;
+        use egui::{Key, Modifiers};
+
+        let named = |name| LabelStyle {
+            bold: true,
+            font: Some(FontName::new(name)),
+            size: Some(12.0),
+            ..Default::default()
+        };
+        let cases = [
+            ("plain", LabelStyle::default()),
+            ("arial", named("Arial Bold")),
+            ("helvetica", named("Helvetica Bold")),
+        ];
+        for (name, style) in cases {
+            let (mut app, id) = chemdraw_labels(name, style);
+            let now = |app: &OpenDrawApp| drawn_label(&app.docs[app.active].editor.molecule, id);
+            let first = now(&app);
+            let was = first[0].bold;
+            assert_eq!(was, style.bold, "{name}");
+            let mut h = ui::appearance::tests::Harness::new();
+            let mut bars = Bars {
+                text: Default::default(),
+                appearance: Default::default(),
+            };
+
+            let press_b = |h: &mut _, app: &mut _, bars: &mut _| {
+                on_toolbar(h, app, bars, |h, show| {
+                    h.click(t!("text_format.bold"), show);
+                });
+            };
+            press_b(&mut h, &mut app, &mut bars);
+            let toggled = now(&app);
+            assert!(toggled.iter().all(|c| c.bold != was), "{name}: {toggled:?}");
+            // The label is where it was: the same letters on the same lines.
+            for (a, b) in toggled.iter().zip(&first) {
+                assert_eq!((&a.text, a.at[1], a.size), (&b.text, b.at[1], b.size));
+            }
+            for format in [Format::Cdx, Format::Cdxml] {
+                let saved = drawn_after_saving(&app, id, format);
+                assert!(saved.iter().all(|c| c.bold != was), "{name}: {saved:?}");
+            }
+            press_b(&mut h, &mut app, &mut bars);
+            assert_eq!(now(&app), first, "{name}: back");
+            format_key(&mut app, Key::B, Modifiers::COMMAND);
+            assert_eq!(now(&app), toggled, "{name}: Ctrl+B");
+            format_key(&mut app, Key::I, Modifiers::COMMAND);
+            assert!(now(&app).iter().all(|c| c.italic), "{name}: Ctrl+I");
+
+            let ctx = egui::Context::default();
+            let mut apply = |change| app.run(&ctx, ui::Command::TextFormat(change));
+            apply(FormatChange::Size(Some(24.0)));
+            apply(FormatChange::Font(Some(FontName::new("Times New Roman"))));
+            let last = now(&app);
+            let ratio = 24.0 / style.size.unwrap_or(10.0);
+            for (a, b) in last.iter().zip(&first) {
+                assert_eq!(a.font, "Times New Roman", "{name}");
+                assert!((a.size - b.size * ratio).abs() < 0.01, "{name}: {a:?}");
+            }
+            let mut undone = 0;
+            while !app.docs[app.active].editor.undo_stack.is_empty() {
+                app.run(&ctx, ui::Command::Undo);
+                undone += 1;
+            }
+            assert_eq!(undone, 6, "{name}: a step each");
+            assert_eq!(now(&app), first, "{name}: undone");
+        }
+    }
+
+    /// クリーンアップ on part of a page as large as ChemDraw pages get: the selected structure is
+    /// tidied and drawn so within a moment, nothing else moves, and one undo takes it back.
+    #[test]
+    fn the_toolbar_cleans_up_a_molecule_of_a_large_chemdraw_page() {
+        let (mut app, _) = chemdraw_labels("cleanup", Default::default());
+        let ctx = egui::Context::default();
+        let editor = &mut app.docs[app.active].editor;
+        let own: Vec<_> = (editor.molecule.atoms.iter().map(|a| a.id)).collect();
+        // The rest of the page: thousands of atoms in rows beside it.
+        let mut last = 0;
+        for k in 0..4000 {
+            let at = [40.0 + 1.5 * (k % 80) as f32, 40.0 + 3.0 * (k / 80) as f32];
+            let atom = editor.molecule.add_atom("C".into(), at, 0);
+            if k % 80 > 0 {
+                let single = chembuider_rs::BondOrder::Single;
+                editor.molecule.add_bond(last, atom, single);
+            }
+            last = atom;
+        }
+        for (k, id) in own.iter().enumerate() {
+            let atom = editor.molecule.atom_by_id_mut(*id).unwrap();
+            atom.pos[0] += 0.5 * (k as f32).sin();
+            atom.pos[1] += 0.5 * (2.0 * k as f32).cos();
+        }
+        editor.selected_atoms = own.iter().copied().collect();
+        editor.undo_stack.clear();
+        let before = editor.molecule.clone();
+        let drawn = |mol: &chembuider_rs::Molecule| {
+            let scene = canvas(mol, true);
+            let fills: Vec<_> = scene
+                .bonds
+                .iter()
+                .map(|b| (b.bond_id, b.fills.clone()))
+                .collect();
+            let mut labels: Vec<_> = (scene.labels.iter().map(|(id, l)| (*id, l.rect))).collect();
+            labels.sort_by_key(|(id, _)| *id);
+            (fills, labels)
+        };
+        let was = drawn(&before);
+
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars {
+            text: Default::default(),
+            appearance: Default::default(),
+        };
+        on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+            h.click(t!("toolbar.cleanup"), show);
+        });
+        let editor = &mut app.docs[app.active].editor;
+        assert!(editor.is_cleaning(), "the button starts it");
+        let start = std::time::Instant::now();
+        while editor.poll_cleanup() {
+            assert!(start.elapsed().as_secs() < 20, "still at it");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+
+        let after = &editor.molecule;
+        for (a, b) in after.atoms.iter().zip(&before.atoms) {
+            assert!(own.contains(&a.id) || a.pos == b.pos, "atom {} moved", a.id);
+        }
+        let length = |b: &chembuider_rs::molecule::Bond| {
+            let [p, q] = [b.begin, b.end].map(|id| after.atom_by_id(id).unwrap().pos);
+            (p[0] - q[0]).hypot(p[1] - q[1])
+        };
+        let target = after.bond_length();
+        for bond in after.bonds.iter().filter(|b| own.contains(&b.begin)) {
+            let off = length(bond) / target;
+            assert!((0.8..1.2).contains(&off), "bond {}: {off}", bond.id);
+        }
+        let now = drawn(after);
+        let mut followed = 0;
+        for (a, b) in now.0.iter().zip(&was.0) {
+            let ours = own.contains(&after.bond_by_id(a.0).unwrap().begin);
+            followed += usize::from(ours && a != b);
+            assert!(ours || a == b, "bond {} is drawn elsewhere", a.0);
+        }
+        assert!(followed > 0, "the bonds drawn are the tidied ones");
+        assert_ne!(now.1, was.1, "and so are the labels");
+
+        app.run(&ctx, ui::Command::Undo);
+        assert_eq!(app.docs[app.active].editor.molecule, before);
+        assert!(app.docs[app.active].editor.undo_stack.is_empty());
+    }
+
     /// The format section is part of the drawing: the 3D and assembly views have none.
     #[test]
     fn the_format_section_is_only_in_the_drawing() {
