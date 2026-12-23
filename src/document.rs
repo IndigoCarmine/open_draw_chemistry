@@ -54,6 +54,8 @@ pub struct Document {
     paste_shortcut: crate::ole::PasteShortcut,
     /// Ctrl+V was pressed on the canvas: the app pastes (see [`Document::take_paste_request`]).
     paste_requested: bool,
+    /// Ctrl+C was pressed on the canvas: the app copies (see [`Document::take_copy_request`]).
+    copy_requested: bool,
     /// The palette's ring and chain tools, which the editor widget does not have.
     pub canvas_tools: crate::ui::canvas_tools::CanvasTools,
 }
@@ -127,6 +129,7 @@ impl Document {
             softcore: None,
             paste_shortcut: Default::default(),
             paste_requested: false,
+            copy_requested: false,
             canvas_tools: Default::default(),
         }
     }
@@ -153,6 +156,7 @@ impl Document {
             softcore: None,
             paste_shortcut: Default::default(),
             paste_requested: false,
+            copy_requested: false,
             canvas_tools: Default::default(),
         }
     }
@@ -206,6 +210,7 @@ impl Document {
             softcore: None,
             paste_shortcut: Default::default(),
             paste_requested: false,
+            copy_requested: false,
             canvas_tools: Default::default(),
         }
     }
@@ -306,9 +311,10 @@ impl Document {
                 self.editor.request_fit();
             }
         }
-        // Ctrl+C goes through the app's copy (an OLE object Office embeds), not the widget's.
+        // Ctrl+C goes through the app's copy (an OLE object Office embeds, a picture on macOS),
+        // not the widget's.
         if crate::ole::take_copy_shortcut(ui.ctx()) {
-            crate::ole::copy(&self.editor, ui.ctx());
+            self.copy_requested = true;
         }
         // So does Ctrl+V: the app's paste also takes objects copied in Word/PowerPoint.
         if self.paste_shortcut.take(ui.ctx()) {
@@ -329,6 +335,12 @@ impl Document {
     /// [`crate::ole::paste`] (Edit > Paste), which reports to the status bar.
     pub fn take_paste_request(&mut self) -> bool {
         std::mem::take(&mut self.paste_requested)
+    }
+
+    /// Whether Ctrl+C was pressed on the canvas since last asked; the caller copies with
+    /// [`crate::ole::copy`] (Edit > Copy), which reports to the status bar.
+    pub fn take_copy_request(&mut self) -> bool {
+        std::mem::take(&mut self.copy_requested)
     }
 
     /// Whether the structure differs from what was last opened or saved (and, for an embedded

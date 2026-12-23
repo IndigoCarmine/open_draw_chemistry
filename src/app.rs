@@ -1471,6 +1471,9 @@ fn editor_canvas(
     out: &mut Vec<Command>,
 ) {
     let response = doc.show(ui).response;
+    if doc.take_copy_request() {
+        out.push(Command::Copy);
+    }
     if doc.take_paste_request() {
         out.push(Command::Paste);
     }
@@ -2709,6 +2712,24 @@ mod tests {
         h.click(t!("format.fill"), &mut show);
         let fill = ui::appearance::Appearance::default().ring_fill.rgba;
         assert_eq!(out, [Command::FillRing(fill)]);
+    }
+
+    /// Ctrl+C (Cmd+C) on the canvas copies as Edit > Copy does, so it reports to the status bar
+    /// too.
+    #[cfg(any(windows, target_os = "macos"))]
+    #[test]
+    fn the_copy_shortcut_on_the_canvas_is_the_copy_command() {
+        let mut app = app_with_one_untitled();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut appearance = ui::appearance::Appearance::default();
+        let mut context_atom = None;
+        let mut out = Vec::new();
+        let doc = &mut app.docs[0];
+        let mut show = |ui: &mut egui::Ui| {
+            editor_canvas(ui, doc, &mut context_atom, &mut appearance, &mut out)
+        };
+        h.frame(vec![egui::Event::Copy], &mut show);
+        assert_eq!(out, [Command::Copy]);
     }
 
     /// A right-click with nothing selected fills or clears no ring: the items are greyed out,
