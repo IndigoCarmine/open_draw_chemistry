@@ -19,6 +19,9 @@ graphics = "找不到可用的圖形裝置。本應用程式使用 Direct3D 12�
 # {error} is the technical reason (in English).
 details = "詳細資訊：{error}"
 
+[graphics]
+hang = "{app} 已開始使用 {api} 繪製，但 {seconds} 秒後仍未顯示視窗：圖形驅動程式可能已停止回應。\n\n確定：關閉並改用 {next} 重新啟動。\n取消：繼續等待。"
+
 [language]
 # Keep the English word so the menu can be found by anyone.
 menu = "語言 (Language)"

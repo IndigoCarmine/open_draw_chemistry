@@ -12,6 +12,9 @@ graphics = "Aucun périphérique graphique utilisable n’a été trouvé. L’a
 # {error} is the technical reason (in English).
 details = "Détails : {error}"
 
+[graphics]
+hang = "{app} a commencé à dessiner avec {api}, mais n’a pas affiché sa fenêtre en {seconds} secondes : le pilote graphique a peut-être cessé de répondre.\n\nOK : le fermer et le relancer en dessinant avec {next}.\nAnnuler : continuer d’attendre."
+
 [language]
 menu = "Langue (Language)"
 tooltip = "Langue (Language)"

@@ -12,6 +12,9 @@ graphics = "Es wurde kein verwendbares Grafikgerät gefunden. Die App zeichnet m
 # {error} is the technical reason (in English).
 details = "Details: {error}"
 
+[graphics]
+hang = "{app} hat mit {api} zu zeichnen begonnen, aber sein Fenster nach {seconds} Sekunden noch nicht angezeigt: Der Grafiktreiber reagiert möglicherweise nicht mehr.\n\nOK: Schließen und neu starten, mit {next} gezeichnet.\nAbbrechen: Weiter warten."
+
 [language]
 menu = "Sprache (Language)"
 tooltip = "Sprache (Language)"

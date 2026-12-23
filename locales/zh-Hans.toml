@@ -16,6 +16,9 @@ graphics = "找不到可用的图形设备。本应用使用 Direct3D 12、Vulka
 # {error} is the technical reason (in English).
 details = "详细信息：{error}"
 
+[graphics]
+hang = "{app} 已开始使用 {api} 绘制，但 {seconds} 秒后仍未显示窗口：图形驱动程序可能已停止响应。\n\n确定：关闭并改用 {next} 重新启动。\n取消：继续等待。"
+
 [language]
 # Keep the English word so the menu can be found by anyone.
 menu = "语言 (Language)"

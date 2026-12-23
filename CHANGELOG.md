@@ -3,6 +3,24 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
+## Unreleased
+
+### Fixed
+
+- **Windows: the app no longer fails to appear on machines with a broken Vulkan or OpenGL
+  driver.** The window was drawn after wgpu had set up Vulkan, Direct3D 12 and OpenGL together,
+  so a Vulkan layer (from a screen recorder or an overlay, say) or OpenGL driver that crashed
+  or hung ended the start before the window was shown, without a word. The window is now drawn
+  with Direct3D 12 on a hardware adapter first, then Vulkan, then OpenGL, then any of them
+  (Direct3D 12's software adapter included): an API that fails is followed by the next one in
+  the same start, and one that crashes or hangs by the next one at the next start (kept in
+  `graphics.txt` in the settings folder, with the adapter that drew the window). A start that
+  has shown nothing after 20 seconds offers to start again with the next API. `WGPU_BACKEND`
+  (`dx12`, `vulkan`, `gl`) still chooses the API for a start.
+- **Windows: a crash in native code (a graphics driver, say) leaves a crash report**, with the
+  exception, the module it happened in and the graphics adapter, and says so in a message box,
+  as a panic already did.
+
 ## 0.18.1
 
 A dimer search, as a method of the conformer search, and the parameter scan and the conformer

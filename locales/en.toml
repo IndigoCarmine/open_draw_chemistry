@@ -22,6 +22,10 @@ graphics = "No usable graphics device was found. The app draws with Direct3D 12,
 # {error} is the technical reason (in English).
 details = "Details: {error}"
 
+[graphics]
+# Asked when the window has not appeared some seconds after the start, on Windows. {app} is the app's name, {seconds} a number, {api} and {next} graphics API names (Direct3D 12, Vulkan, OpenGL). Keep OK and Cancel as Windows labels its buttons in your language.
+hang = "{app} has started drawing with {api} but has not shown its window in {seconds} seconds: the graphics driver may have stopped responding.\n\nOK: close it and start again drawing with {next}.\nCancel: keep waiting."
+
 [language]
 # The 表示 (View) menu's language submenu and the tooltip of the toolbar's globe button.
 # Translators: keep the English word too, so the menu can be found by someone who cannot read

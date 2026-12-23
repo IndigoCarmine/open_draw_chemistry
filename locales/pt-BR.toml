@@ -16,6 +16,9 @@ graphics = "Nenhum dispositivo gráfico utilizável foi encontrado. O aplicativo
 # {error} is the technical reason (in English).
 details = "Detalhes: {error}"
 
+[graphics]
+hang = "O {app} começou a desenhar com {api}, mas não exibiu a janela em {seconds} segundos: o driver gráfico pode ter parado de responder.\n\nOK: fechar e iniciar novamente desenhando com {next}.\nCancelar: continuar esperando."
+
 [language]
 menu = "Idioma (Language)"
 tooltip = "Idioma (Language)"
