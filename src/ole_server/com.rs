@@ -900,7 +900,11 @@ fn picture(mol: Option<&Molecule>) -> HENHMETAFILE {
     if let Some(h) =
         mol.and_then(|m| chembuider_rs::molecule::image::molecule_to_emf_styled(m, &style))
     {
-        return HENHMETAFILE(h as *mut core::ffi::c_void);
+        let emf = picture3d::Emf(HENHMETAFILE(h as *mut core::ffi::c_void));
+        return match crate::ole::clipboard::at_drawn_size(emf.0) {
+            Some((_, sized)) => sized,
+            None => emf.into_raw(),
+        };
     }
     // An empty object: a light grey frame, 2.54 × 1.27 cm, so there is something to
     // double-click (and a metafile with no records cannot be converted for CF_METAFILEPICT).

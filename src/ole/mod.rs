@@ -30,21 +30,42 @@ pub fn copied_message() -> &'static str {
         t!("ole.clipboard.copied")
     }
 }
-/// Copy the selection (or the whole drawing when nothing is selected) to the system clipboard.
-/// Returns false when there is nothing to copy.
-pub fn copy(editor: &ChemStructEditor, ctx: &egui::Context) -> bool {
+/// Copy the selection (or the whole drawing when nothing is selected) to the system clipboard:
+/// every format holds that and no more. `original` is the ChemDraw document the drawing was read
+/// from; it goes along with the whole drawing. Returns false when there is nothing to copy.
+pub fn copy(editor: &ChemStructEditor, original: Option<&[u8]>, ctx: &egui::Context) -> bool {
     #[cfg(windows)]
     {
-        let Some(text) = editor.copy_to_string() else {
+        let (Some(part), Some(text)) = (editor.copied_part(), editor.copy_to_string()) else {
             return false;
         };
-        if clipboard::set(&editor.molecule, &editor.config.style, &text).is_ok() {
+        let whole = editor.selected_atoms.is_empty()
+            && editor.selected_bonds.is_empty()
+            && editor.selected_objects.is_empty();
+        let original = original.filter(|_| whole);
+        if clipboard::set(&part, original, &editor.config.style, &text).is_ok() {
             return true;
         }
         // OLE unavailable (e.g. the thread is not an OLE apartment): the widget's own copy still
         // gives ChemDraw, pictures and paste-back.
     }
+    #[cfg(not(windows))]
+    let _ = original;
     editor.copy(ctx)
+}
+
+/// The ChemDraw document on the clipboard, read as an opened file is; `None` when there is none
+/// that can be read, or it draws nothing.
+pub fn clipboard_document() -> Option<crate::io::Loaded> {
+    #[cfg(windows)]
+    {
+        let clipboard = paste::Clipboard::open().ok()?;
+        let cdx = clipboard.cdx().or_else(|| clipboard.embedded_cdx()?.ok())?;
+        let loaded = crate::io::guarded(|| crate::io::decode(crate::io::Format::Cdx, &cdx)).ok()?;
+        (!loaded.molecule.draws_nothing()).then_some(loaded)
+    }
+    #[cfg(not(windows))]
+    None
 }
 
 /// Copy the 3D view, drawn into `object` (the model as MOL2, its look and picture): on Windows

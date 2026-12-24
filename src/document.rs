@@ -25,6 +25,9 @@ pub struct Document {
     pub format: Format,
     /// The opened file's object tree as CDX bytes, so saving keeps what the editor cannot show.
     pub original: Option<Vec<u8>>,
+    /// [`Document::original`] came with a paste into the empty drawing
+    /// ([`Document::paste_into_empty`]) rather than from a file.
+    original_pasted: bool,
     /// Objects in [`Document::original`] other than structures.
     pub other_objects: usize,
     /// The structure as last opened or saved: the document has unsaved changes while the
@@ -193,6 +196,7 @@ impl Document {
             path: None,
             format: Format::Package,
             original: None,
+            original_pasted: false,
             other_objects: 0,
             saved: Molecule::default(),
             auto_fit: None,
@@ -232,6 +236,7 @@ impl Document {
             path: Some(path.to_owned()),
             format,
             original: Some(loaded.original),
+            original_pasted: false,
             other_objects: loaded.other_objects,
             saved: loaded.molecule,
             auto_fit: Some(AutoFit::default()),
@@ -350,7 +355,7 @@ impl Document {
         };
         let saving = package::Saving {
             molecule: &self.editor.molecule,
-            original: self.original.as_deref(),
+            original: self.original(),
             assembly: Some(&self.assembly.design),
             view: Some(package::View {
                 zoom: self.editor.zoom,
@@ -445,6 +450,7 @@ impl Document {
             path: Some(path.to_owned()),
             format: Format::Package,
             original: None,
+            original_pasted: false,
             other_objects: 0,
             saved: opened.drawing,
             auto_fit: Some(AutoFit::default()),
@@ -552,10 +558,44 @@ impl Document {
         Ok(object)
     }
 
+    /// The document to merge the drawing into on saving or copying it. What a paste brought is
+    /// gone again once the paste was undone.
+    pub fn original(&self) -> Option<&[u8]> {
+        let undone = self.original_pasted && self.editor.molecule.draws_nothing();
+        self.original.as_deref().filter(|_| !undone)
+    }
+
+    /// Paste into this drawing while it is empty and of no file: the clipboard's ChemDraw
+    /// document is taken as it is, where it is, with what the editor only shows or keeps
+    /// (boxes, shapes, settings), as if its file had been opened. False when this drawing is not
+    /// empty or there is no such document; an ordinary paste is then the way.
+    pub fn paste_into_empty(&mut self) -> bool {
+        self.takes_document()
+            && crate::ole::clipboard_document().is_some_and(|loaded| self.take_pasted(loaded))
+    }
+
+    fn takes_document(&self) -> bool {
+        self.editor.molecule.draws_nothing() && self.original().is_none()
+    }
+
+    fn take_pasted(&mut self, loaded: io::Loaded) -> bool {
+        self.editor.cancel_cleanup();
+        self.editor.push_undo();
+        self.editor.selected_atoms = loaded.molecule.atoms.iter().map(|a| a.id).collect();
+        self.editor.selected_bonds.clear();
+        self.editor.selected_objects = loaded.molecule.objects.iter().map(|o| o.id()).collect();
+        self.editor.molecule = loaded.molecule;
+        self.editor.request_fit();
+        self.original = Some(loaded.original);
+        self.original_pasted = true;
+        self.other_objects = loaded.other_objects;
+        true
+    }
+
     /// The structure as CDX, for writing back into the embedding document: merged into the
     /// object's original CDX so what the editor cannot show is kept. Marks it saved.
     pub fn commit_embedded(&mut self) -> Result<Vec<u8>, io::Error> {
-        let cdx = io::encode(Format::Cdx, &self.editor.molecule, self.original.as_deref())?;
+        let cdx = io::encode(Format::Cdx, &self.editor.molecule, self.original())?;
         self.saved = self.editor.molecule.clone();
         Ok(cdx)
     }
@@ -845,12 +885,9 @@ impl Document {
                 self.saved_3d = saving.model3d;
                 self.saved_results = self.finished_results();
             }
-            Format::Cdx | Format::Cdxml => io::save(
-                path,
-                format,
-                &self.editor.molecule,
-                self.original.as_deref(),
-            )?,
+            Format::Cdx | Format::Cdxml => {
+                io::save(path, format, &self.editor.molecule, self.original())?
+            }
         }
         // What the package held, the ChemDraw file does not. (One that was a ChemDraw
         // document already keeps the assembly saved to its `.odasm` file.)
@@ -1058,6 +1095,26 @@ pub(crate) mod tests {
         let dir = std::env::temp_dir().join(format!("odc-{name}-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         dir
+    }
+
+    /// A ChemDraw document pasted into a new drawing is taken as it is, with what the editor
+    /// does not show, as one undo step; undone, nothing of it is left. A drawing that has
+    /// something keeps its own.
+    #[test]
+    fn a_document_pasted_into_an_empty_drawing_is_kept_whole() {
+        let mut mol = Molecule::default();
+        mol.add_atom("O".into(), [40.0, 30.0], 0);
+        let cdx = io::encode(Format::Cdx, &mol, None).unwrap();
+        let mut doc = Document::new(&Config::default(), 1);
+        assert!(doc.takes_document());
+        assert!(doc.take_pasted(io::decode(Format::Cdx, &cdx).unwrap()));
+        assert_eq!(doc.editor.molecule.atoms[0].pos, [40.0, 30.0]);
+        assert_eq!(doc.editor.selected_atoms.len(), 1);
+        assert!(doc.original().is_some() && doc.is_dirty());
+        assert!(!doc.takes_document());
+        assert!(doc.editor.undo());
+        assert!(doc.editor.molecule.draws_nothing() && doc.original().is_none());
+        assert!(doc.takes_document(), "ready for another");
     }
 
     /// A ChemDraw file with a hidden object, drawn on, given an assembly and a view, saved as

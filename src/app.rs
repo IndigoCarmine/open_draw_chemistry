@@ -1172,13 +1172,20 @@ impl OpenDrawApp {
                 let Some(doc) = self.active_doc_mut() else {
                     return;
                 };
+                if matches!(command, Command::Paste) && doc.paste_into_empty() {
+                    self.status = t!("app.status.pasted").to_owned();
+                    return;
+                }
+                let original = matches!(command, Command::Copy)
+                    .then(|| doc.original().map(<[u8]>::to_vec))
+                    .flatten();
                 let editor = &mut doc.editor;
                 // A message of the paste's own (an embedded object it cannot read).
                 let mut failure = None;
                 let message = match command {
                     Command::Undo => (!editor.undo()).then_some(t!("app.status.nothing_to_undo")),
                     Command::Redo => (!editor.redo()).then_some(t!("app.status.nothing_to_redo")),
-                    Command::Copy => Some(if crate::ole::copy(editor, ctx) {
+                    Command::Copy => Some(if crate::ole::copy(editor, original.as_deref(), ctx) {
                         crate::ole::copied_message()
                     } else {
                         t!("app.status.nothing_to_copy")
@@ -1191,7 +1198,7 @@ impl OpenDrawApp {
                             && editor.selected_objects.is_empty()
                         {
                             t!("app.status.nothing_to_cut")
-                        } else if crate::ole::copy(editor, ctx) {
+                        } else if crate::ole::copy(editor, original.as_deref(), ctx) {
                             editor.delete_selection();
                             t!("app.status.cut")
                         } else {
@@ -2395,6 +2402,15 @@ impl eframe::App for OpenDrawApp {
     /// Called by eframe on a timer and at shutdown (needs the `persistence` feature).
     fn save(&mut self, storage: &mut dyn eframe::Storage) {
         eframe::set_value(storage, eframe::APP_KEY, self);
+    }
+
+    /// egui is only told of the focus when it changes, and misses the window getting it as it
+    /// opens: until another window was switched to and back, the app would run as if it had none,
+    /// and Ctrl+V (which asks for it) would do nothing. The window itself knows.
+    fn raw_input_hook(&mut self, _ctx: &egui::Context, raw: &mut egui::RawInput) {
+        if raw.viewport().focused == Some(true) {
+            raw.focused = true;
+        }
     }
 
     /// The last thing the app does: the installer needs it gone.
@@ -7290,6 +7306,25 @@ mod tests {
     /// Ctrl+X copy that view (here, without a GPU, they say so), never the hidden drawing, and
     /// Copy is greyed out with nothing shown; Paste, which would change the hidden drawing, is
     /// greyed out there.
+    /// The focus egui missed as the window opened is the window's own.
+    #[test]
+    fn the_window_has_the_focus_it_opened_with() {
+        let mut app = OpenDrawApp::default();
+        let mut focused_with = |window: Option<bool>, egui_says: bool| {
+            let mut raw = egui::RawInput {
+                focused: egui_says,
+                ..Default::default()
+            };
+            raw.viewports.entry(raw.viewport_id).or_default().focused = window;
+            eframe::App::raw_input_hook(&mut app, &egui::Context::default(), &mut raw);
+            raw.focused
+        };
+        assert!(focused_with(Some(true), false));
+        assert!(!focused_with(Some(false), false));
+        assert!(!focused_with(None, false));
+        assert!(focused_with(None, true));
+    }
+
     #[test]
     fn copy_acts_on_the_view_shown_and_paste_only_in_the_drawing() {
         let ctx = egui::Context::default();
