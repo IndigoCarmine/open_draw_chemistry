@@ -54,6 +54,15 @@ pub fn set(mol: &Molecule, style: &StyleConfig, app_text: &str) -> Result<(), St
     Ok(())
 }
 
+/// The text on the general pasteboard, if there is any: what Edit > Paste reads here. Cmd+V
+/// does not need it, as egui hands the widget the text of that key itself.
+pub fn text() -> Option<String> {
+    let board = NSPasteboard::generalPasteboard();
+    // SAFETY: AppKit's constant pasteboard type name, valid for the life of the process.
+    let string = unsafe { NSPasteboardTypeString };
+    board.stringForType(string).map(|s| s.to_string())
+}
+
 /// A transparent PNG of `mol` at [`DPI`], tagged with it, or `None` when nothing is drawn.
 pub(crate) fn png(mol: &Molecule, style: &StyleConfig) -> Option<Vec<u8>> {
     if mol.is_blank() {

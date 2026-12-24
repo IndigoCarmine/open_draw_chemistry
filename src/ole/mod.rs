@@ -169,7 +169,8 @@ pub fn take_clipboard_shortcut(ctx: &egui::Context) -> Option<Clip> {
 /// On Windows, in order: our own "ChemBuilder Molecule" (through the widget), the "ChemDraw
 /// Interchange Format" CDX, an embedded object's `CONTENTS` ("Embed Source", which is all a
 /// copy of a ChemDraw object in Word or PowerPoint carries), and last whatever else the
-/// widget's paste reads (text in our format). A CDX keeps its arrows, text and tables.
+/// widget's paste reads (text in our format). A CDX keeps its arrows, text and tables. On
+/// macOS, the pasteboard's text in our format.
 ///
 /// What is on the clipboard comes from any program, so every reading of it is
 /// [`crate::io::guarded`]: a parser's panic is a paste that failed, not the app ending.
@@ -213,6 +214,12 @@ pub fn paste(editor: &mut ChemStructEditor) -> Result<bool, String> {
             (false, Some(message)) => Err(message),
             (false, None) => Ok(false),
         };
+    }
+    // The widget reads the clipboard itself on Windows only; on macOS its text (our format) is
+    // read here, as egui gives it only to Cmd+V.
+    #[cfg(target_os = "macos")]
+    if let Some(text) = mac::text() {
+        return guarded(&mut || editor.paste_from_string(&text));
     }
     guarded(&mut || editor.paste_clipboard())
 }
