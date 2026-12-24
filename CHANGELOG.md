@@ -39,6 +39,8 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Fixed
 
+- **macOS: a copied drawing pastes into Word, PowerPoint, Pages and Keynote as a picture**, at the
+  size it is drawn at. They got a line of our own text.
 - **A drawing pasted into Word or PowerPoint looks as it does on the canvas** where ChemDraw is
   installed. Office showed ChemDraw's own drawing of it, with ring fills over the bonds, and
   stretched the picture a little.

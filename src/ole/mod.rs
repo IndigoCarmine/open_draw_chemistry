@@ -5,8 +5,9 @@
 //! The editor widget (chembuider-rs) has its own copy, which writes the formats straight to the
 //! Win32 clipboard. Word pastes that as a picture (it prefers the "PNG" among them to the
 //! object), so the app routes Edit > Copy, the toolbar and Ctrl+C on the canvas through [`copy`],
-//! which publishes the formats the way ChemDraw does (see `clipboard`). Other platforms keep the
-//! widget's copy.
+//! which publishes the formats the way ChemDraw does (see `clipboard`). On macOS the widget's
+//! copy is text only, which Word pastes as JSON, so [`copy`] adds a picture there (see `mac`).
+//! Other platforms keep the widget's copy.
 
 //!
 //! Paste goes the other way through [`paste`]: besides what the widget reads (our own JSON, the
@@ -17,6 +18,8 @@
 pub(crate) mod clipboard;
 #[cfg(any(windows, test))]
 mod insert;
+#[cfg(target_os = "macos")]
+mod mac;
 #[cfg(windows)]
 pub mod paste;
 
@@ -51,6 +54,16 @@ pub fn copy(editor: &ChemStructEditor, original: Option<&[u8]>, ctx: &egui::Cont
     }
     #[cfg(not(windows))]
     let _ = original;
+    #[cfg(target_os = "macos")]
+    {
+        let (Some(part), Some(text)) = (editor.copied_part(), editor.copy_to_string()) else {
+            return false;
+        };
+        match mac::set(&part, &editor.config.style, &text) {
+            Ok(()) => return true,
+            Err(e) => eprintln!("warn: the copy has no picture: {e}"),
+        }
+    }
     editor.copy(ctx)
 }
 

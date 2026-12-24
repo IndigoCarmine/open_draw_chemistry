@@ -46,7 +46,7 @@ const POLL: Duration = Duration::from_millis(15);
 /// EMU (Office's unit) per point.
 const EMU_PER_PT: f32 = 12_700.0;
 /// Points per pixel of the drawing: its 1.5-unit bond is ChemDraw's 14.4 pt one.
-const PT_PER_PX: f32 = 14.4 / (1.5 * SCALE_FACTOR);
+pub(crate) const PT_PER_PX: f32 = 14.4 / (1.5 * SCALE_FACTOR);
 /// The picture of an object with nothing drawn yet, in pixels (an inch by half an inch).
 const BLANK_PX: [f32; 2] = [72.0 / PT_PER_PX, 36.0 / PT_PER_PX];
 /// No side of a PNG picture is larger: sharp on a slide, small in the document.
@@ -269,11 +269,16 @@ pub fn preview(mol: &Molecule) -> (Preview, (i64, i64)) {
 /// from the shared scene at ChemDraw's scale (as the Windows PNG is drawn), except that the host
 /// draws the text with its own sans-serif font unless a span names one.
 fn svg(mol: &Molecule) -> (String, [f32; 2]) {
+    svg_styled(mol, &StyleConfig::chemdraw())
+}
+
+/// [`svg`] in `style` (the editor's own, for a copy), and its size in pixels.
+pub(crate) fn svg_styled(mol: &Molecule, style: &StyleConfig) -> (String, [f32; 2]) {
     let options = SvgOptions {
         font: SvgFont::HostSansSerif,
         shadows: true,
     };
-    let picture = molecule_to_svg_with(mol, &StyleConfig::chemdraw(), &options);
+    let picture = molecule_to_svg_with(mol, style, &options);
     match picture.and_then(|svg| Some((svg_size(&svg)?, svg))) {
         Some((px, svg)) => (svg, px),
         None => {

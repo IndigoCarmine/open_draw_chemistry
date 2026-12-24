@@ -129,6 +129,17 @@ windows-core = "0.62.2"
 # `src/app/window_size.rs`). Same version eframe/winit already pull in.
 raw-window-handle = "0.6.2"
 
+# macOS: Copy puts a picture of the structure on the general pasteboard (PNG and TIFF) beside
+# our own text, so Word, PowerPoint, Pages and Keynote paste it as an image (see
+# `src/ole/mac.rs`). The picture is the shared SVG (`src/acauda.rs`) rasterised by resvg, the
+# same renderer chembuider-rs uses for its Windows PNG; the AppKit bindings are the ones
+# arboard already pulls in.
+[target.'cfg(target_os = "macos")'.dependencies]
+resvg = { version = "0.47.0", default-features = false, features = ["text"] }
+crc32fast = "1.5.0"
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData", "NSString"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSPasteboard", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphics"] }
+
 # Upstream winit/egui-winit do not implement native drag-and-drop on Wayland.
 # These forks do; without them DnD silently does nothing under a Wayland session.
 # Pinned to revs, not branches: a branch can be force-pushed or deleted, and a released tag must
