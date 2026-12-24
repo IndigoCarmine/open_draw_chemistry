@@ -39,6 +39,9 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Fixed
 
+- **A ring's fill shows behind the labels on it** (the NH of a filled pyrrolidine, say), on the
+  canvas and in the pictures copied to Word or PowerPoint or exported, on Mac and on Windows. A
+  label used to sit in a white box over the fill; it now stops only the bonds.
 - **macOS: a copied drawing pastes into Word, PowerPoint, Pages and Keynote as a picture**, at the
   size it is drawn at. They got a line of our own text.
 - **A drawing pasted into Word or PowerPoint looks as it does on the canvas** where ChemDraw is
