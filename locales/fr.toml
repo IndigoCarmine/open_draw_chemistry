@@ -235,8 +235,20 @@ add_curly_arrow = "Ajouter une flèche courbe (doublet d'électrons)"
 add_fishhook_arrow = "Ajouter une flèche en hameçon (un électron)"
 flip_curly_arrow = "Inverser la courbure de la flèche"
 reset_curly_arrow = "Revenir à la forme automatique"
+apply_mechanism = "Appliquer les flèches courbes suggérées"
+suggest_mechanism = "Suggérer automatiquement les flèches courbes"
 conditions_text = "Texte des conditions de réaction"
 insert_table = "Insérer un tableau de réaction"
+
+[mechanism]
+applied = { one = "Flèches courbes dessinées pour {n} réaction", other = "Flèches courbes dessinées pour {n} réactions" }
+no_reaction = "Dessinez d'abord les réactifs, la flèche de réaction et les produits"
+already_drawn = "Cette réaction a déjà ses flèches courbes"
+atoms_missing = "Les produits ont des atomes absents des réactifs"
+nothing_changes = "Les réactifs et les produits sont identiques"
+unsupported = "Les radicaux, les liaisons de coordination et les changements sur des métaux ou des étiquettes non développées ne sont pas pris en charge"
+too_large = "Les structures sont trop grandes pour déduire un mécanisme"
+not_found = "Aucun mécanisme trouvé de ces réactifs à ces produits"
 
 [menu.three_d]
 generate = "Générer la 3D à partir de la 2D"

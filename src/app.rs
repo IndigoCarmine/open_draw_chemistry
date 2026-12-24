@@ -128,6 +128,8 @@ pub struct OpenDrawApp {
     language: Option<Lang>,
     /// Look for a newer release at startup.
     check_updates: bool,
+    /// Suggest the curly arrows of the reactions drawn (反応 > 巻き矢印を自動で提案).
+    suggest_mechanism: bool,
     /// The UI scale relative to the OS's scale factor (egui's zoom factor), as the user last
     /// left it.
     ui_zoom: f32,
@@ -224,6 +226,7 @@ impl Default for OpenDrawApp {
             appearance: Default::default(),
             language: None,
             check_updates: true,
+            suggest_mechanism: true,
             ui_zoom: DEFAULT_UI_ZOOM,
             fonts_for: None,
             docs: Vec::new(),
@@ -1035,6 +1038,15 @@ impl OpenDrawApp {
                     self.status = t!("app.status.no_curly_arrow_selected").to_string();
                 }
             }
+            Command::ToggleMechanism => self.suggest_mechanism = !self.suggest_mechanism,
+            Command::ApplyMechanism => {
+                if let Some(doc) = self.active_doc_mut() {
+                    self.status = match doc.mechanism.apply(&mut doc.editor) {
+                        Ok(n) => tn!("mechanism.applied", n),
+                        Err(why) => ui::mechanism_preview::refusal_text(why).to_owned(),
+                    };
+                }
+            }
             Command::Rotate3dTool => {
                 if let Some(doc) = self.active_doc_mut() {
                     crate::ui::palette::select_rotate_3d_tool(&mut doc.editor);
@@ -1564,6 +1576,7 @@ impl OpenDrawApp {
             can_flip: editor.is_some_and(|e| e.can_flip_selection()),
             show_properties: self.show_properties,
             check_updates: self.check_updates,
+            suggest_mechanism: self.suggest_mechanism,
             view: self.view,
             recent: &self.recent,
             can_generate_3d: job.is_some() && !running,
@@ -2205,6 +2218,9 @@ fn editor_canvas(
     if doc.take_paste_request() {
         out.push(Command::Paste);
     }
+    if doc.take_mechanism_request() {
+        out.push(Command::ApplyMechanism);
+    }
     match doc.take_clipboard_request() {
         Some(crate::ole::Clip::Copy) => out.push(Command::Copy),
         Some(crate::ole::Clip::Cut) => out.push(Command::Cut),
@@ -2644,13 +2660,16 @@ impl eframe::App for OpenDrawApp {
                     &self.view3d.display(),
                     render_state,
                 ),
-                Some(doc) => editor_canvas(
-                    ui,
-                    doc,
-                    &mut self.context_atom,
-                    &mut self.appearance,
-                    &mut commands,
-                ),
+                Some(doc) => {
+                    doc.suggest_mechanism = self.suggest_mechanism;
+                    editor_canvas(
+                        ui,
+                        doc,
+                        &mut self.context_atom,
+                        &mut self.appearance,
+                        &mut commands,
+                    )
+                }
                 None => welcome(ui, &mut commands),
             }
         });
@@ -3582,6 +3601,21 @@ mod tests {
             eframe::set_value(&mut storage, eframe::APP_KEY, &app);
             let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
             assert_eq!(back.check_updates, check_updates);
+        }
+    }
+
+    /// Curly arrows are suggested unless the user turned that off in the 反応 menu.
+    #[test]
+    fn the_mechanism_setting_defaults_on_and_round_trips() {
+        let older = SavedState("(show_properties: false)".to_owned());
+        let mut app: OpenDrawApp = eframe::get_value(&older, eframe::APP_KEY).unwrap();
+        assert!(app.suggest_mechanism);
+        for expected in [false, true] {
+            app.run(&egui::Context::default(), Command::ToggleMechanism);
+            let mut storage = SavedState(String::new());
+            eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+            app = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+            assert_eq!(app.suggest_mechanism, expected);
         }
     }
 
@@ -6323,6 +6357,8 @@ mod tests {
                     t!("menu.reaction.add_fishhook_arrow"),
                     t!("menu.reaction.flip_curly_arrow"),
                     t!("menu.reaction.reset_curly_arrow"),
+                    t!("menu.reaction.apply_mechanism"),
+                    t!("menu.reaction.suggest_mechanism"),
                     t!("menu.reaction.insert_table"),
                 ],
             ),

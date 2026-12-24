@@ -238,8 +238,20 @@ add_curly_arrow = "Añadir flecha curva (par de electrones)"
 add_fishhook_arrow = "Añadir flecha de anzuelo (un electrón)"
 flip_curly_arrow = "Invertir la curvatura de la flecha"
 reset_curly_arrow = "Volver a la forma automática"
+apply_mechanism = "Aplicar las flechas curvas sugeridas"
+suggest_mechanism = "Sugerir flechas curvas automáticamente"
 conditions_text = "Texto de condiciones de reacción"
 insert_table = "Insertar tabla de reacción"
+
+[mechanism]
+applied = { one = "Flechas curvas dibujadas para {n} reacción", other = "Flechas curvas dibujadas para {n} reacciones" }
+no_reaction = "Dibuje primero los reactivos, la flecha de reacción y los productos"
+already_drawn = "Esta reacción ya tiene sus flechas curvas"
+atoms_missing = "Los productos tienen átomos que no están en los reactivos"
+nothing_changes = "Los reactivos y los productos son iguales"
+unsupported = "No se admiten radicales, enlaces de coordinación ni cambios en metales o etiquetas sin expandir"
+too_large = "Las estructuras son demasiado grandes para deducir un mecanismo"
+not_found = "No se encontró un mecanismo de estos reactivos a estos productos"
 
 [menu.three_d]
 generate = "Generar 3D desde 2D"

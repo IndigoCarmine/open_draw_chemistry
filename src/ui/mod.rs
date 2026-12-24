@@ -28,6 +28,7 @@ pub mod icons;
 pub mod interactions;
 pub mod live;
 pub mod look_picker;
+pub mod mechanism_preview;
 pub mod menu;
 pub mod palette;
 pub mod panel;
@@ -138,6 +139,8 @@ impl ViewMode {
             | Command::CurlyTool(_)
             | Command::FlipCurlyArrows
             | Command::ResetCurlyArrows
+            | Command::ApplyMechanism
+            | Command::ToggleMechanism
             | Command::InsertReactionTable
             | Command::FillRing(_)
             | Command::ClearRingFill
@@ -287,6 +290,11 @@ pub enum Command {
     FlipCurlyArrows,
     /// 自動の形に戻す: give the selected curly arrows back their automatic shape.
     ResetCurlyArrows,
+    /// 巻き矢印の提案を適用: put the suggested mechanism of the selected reaction arrows (or of
+    /// every reaction) in the drawing.
+    ApplyMechanism,
+    /// 巻き矢印を自動で提案: show such suggestions while drawing, or stop.
+    ToggleMechanism,
     /// 分子集合体を作成: start the active document's assembly from its 3D model (when it has
     /// no monomer yet) and show the assembly view.
     CreateAssembly,

@@ -238,8 +238,20 @@ add_curly_arrow = "Aggiungi freccia curva (coppia di elettroni)"
 add_fishhook_arrow = "Aggiungi freccia ad amo (un elettrone)"
 flip_curly_arrow = "Inverti la curvatura della freccia"
 reset_curly_arrow = "Torna alla forma automatica"
+apply_mechanism = "Applica le frecce curve suggerite"
+suggest_mechanism = "Suggerisci automaticamente le frecce curve"
 conditions_text = "Testo delle condizioni di reazione"
 insert_table = "Inserisci tabella di reazione"
+
+[mechanism]
+applied = { one = "Frecce curve disegnate per {n} reazione", other = "Frecce curve disegnate per {n} reazioni" }
+no_reaction = "Disegna prima i reagenti, la freccia di reazione e i prodotti"
+already_drawn = "Questa reazione ha già le sue frecce curve"
+atoms_missing = "I prodotti hanno atomi che i reagenti non hanno"
+nothing_changes = "Reagenti e prodotti sono uguali"
+unsupported = "Radicali, legami di coordinazione e cambiamenti su metalli o etichette non espanse non sono supportati"
+too_large = "Le strutture sono troppo grandi per ricavare un meccanismo"
+not_found = "Nessun meccanismo trovato da questi reagenti a questi prodotti"
 
 [menu.three_d]
 generate = "Genera 3D da 2D"

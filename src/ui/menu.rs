@@ -35,6 +35,8 @@ pub struct MenuState<'a> {
     pub show_properties: bool,
     /// The update check at startup is on.
     pub check_updates: bool,
+    /// Curly arrows are suggested for the reactions drawn.
+    pub suggest_mechanism: bool,
     pub view: ViewMode,
     pub recent: &'a [PathBuf],
     /// A 3D model can be generated now: there is a document and no 3D work is running.
@@ -449,6 +451,28 @@ pub fn menu_bar(
                 ] {
                     item(ui, state.view, label, "", state.has_document, command, out);
                 }
+            }
+            ui.separator();
+            item(
+                ui,
+                state.view,
+                t!("menu.reaction.apply_mechanism"),
+                "Ctrl+Enter",
+                state.has_document,
+                Command::ApplyMechanism,
+                out,
+            );
+            let mut suggest = state.suggest_mechanism;
+            let applies = state.view.applies(&Command::ToggleMechanism);
+            if ui
+                .add_enabled(
+                    applies,
+                    egui::Checkbox::new(&mut suggest, t!("menu.reaction.suggest_mechanism")),
+                )
+                .clicked()
+            {
+                out.push(Command::ToggleMechanism);
+                ui.close();
             }
             ui.separator();
             item(
@@ -985,6 +1009,8 @@ pub(crate) mod tests {
             Command::CurlyTool(CurlyKind::Single),
             Command::FlipCurlyArrows,
             Command::ResetCurlyArrows,
+            Command::ApplyMechanism,
+            Command::ToggleMechanism,
             Command::InsertReactionTable,
             Command::FillRing([1, 2, 3, 255]),
             Command::ClearRingFill,
