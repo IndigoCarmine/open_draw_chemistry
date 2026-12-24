@@ -66,7 +66,7 @@ enum Message {
 pub struct Run {
     pub target: Target,
     pub force_field: ForceField,
-    /// The solvent MMFF's charges are screened by (ignored under UFF).
+    /// The solvent the charges are screened by (ignored under UFF and MACE).
     pub solvation: Solvation,
     receiver: Option<Receiver<Message>>,
     cancel: Arc<AtomicBool>,
@@ -167,7 +167,7 @@ impl Run {
             return Err(t!("softcore.one_molecule").to_owned());
         }
         // Typed once here, so an atom the force field has no type for is said at once.
-        three_d::field(&mol, force_field, solvation, &[], &terms).map_err(|e| e.to_string())?;
+        three_d::check(&mol, force_field).map_err(|e| e.to_string())?;
         let cancel = Arc::new(AtomicBool::new(false));
         let (sender, receiver) = mpsc::channel();
         let flag = cancel.clone();

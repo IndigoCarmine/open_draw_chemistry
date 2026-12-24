@@ -788,12 +788,16 @@ clashes = { one = "{n} collisione tra atomi (la più vicina {a}···{b} {distan
 force_field = "Campo di forza"
 # The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
 solvent = "Solvente"
-solvent_tip = "Scherma le cariche con la costante dielettrica ε del solvente (solo MMFF): uno schermo di continuo, senza termini di energia di cavità o di solvatazione"
+solvent_tip = "Scherma le cariche con la costante dielettrica ε del solvente (solo MMFF e GAFF): uno schermo di continuo, senza termini di energia di cavità o di solvatazione"
 # Check box: the dielectric grows with the distance between the charges (ε·r).
 distance_dependent = "Dipendente dalla distanza (ε·r)"
 distance_dependent_tip = "Usa una costante dielettrica dipendente dalla distanza ε·r invece di una ε costante, così le cariche lontane sono schermate di più"
 # Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "UFF non ha termini elettrostatici, quindi il solvente non ha effetto; scegli MMFF94 o MMFF94s"
+solvent_uff_hint = "UFF e MACE non hanno cariche da schermare, quindi il solvente non ha effetto; scegli MMFF94, MMFF94s, GAFF o GAFF2"
+distance_dependent_mmff_hint = "Solo MMFF94 e MMFF94s accettano una costante dielettrica dipendente dalla distanza"
+gaff_tip = "Le cariche sono AM1-BCC, calcolate la prima volta per ogni molecola: secondi per una piccola, un minuto o più per circa 90 atomi"
+mace_model = "File del modello MACE…"
+mace_model_tip = "Scegli un modello MACE esportato come TorchScript (.pt). L’app non ne include; ognuno ha la propria licenza"
 regenerate = "Rigenera da 2D"
 regenerate_tip = "Ricostruisce il modello 3D dalla struttura 2D"
 optimize = "Ottimizza struttura"
@@ -1013,6 +1017,9 @@ multiple_group = "Le parentesi di gruppo multiplo che non possono essere esplici
 unreadable = "Impossibile leggere la struttura"
 generation_failed = "Impossibile generare le coordinate 3D"
 force_field = "Impossibile applicare il campo di forza {force_field} a questa struttura"
+mace_no_model = "Nessun file del modello MACE scelto"
+mace_unreadable = "Impossibile leggere il file del modello MACE {path}"
+mace_not_built = "Questa build non include MACE"
 export_failed = "Impossibile esportare come {format}"
 texture = "Impossibile preparare la texture per la vista 3D"
 edit_not_bonded = "Gli atomi selezionati non sono legati"

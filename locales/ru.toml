@@ -785,12 +785,16 @@ clashes = { one = "{n} перекрывание атомов (ближайшее
 force_field = "Силовое поле"
 # The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
 solvent = "Растворитель"
-solvent_tip = "Экранировать заряды диэлектрической проницаемостью ε растворителя (только MMFF): экранирование сплошной средой, без членов для полости и энергии сольватации"
+solvent_tip = "Экранировать заряды диэлектрической проницаемостью ε растворителя (только MMFF и GAFF): экранирование сплошной средой, без членов для полости и энергии сольватации"
 # Check box: the dielectric grows with the distance between the charges (ε·r).
 distance_dependent = "Зависит от расстояния (ε·r)"
 distance_dependent_tip = "Использовать зависящую от расстояния диэлектрическую проницаемость ε·r вместо постоянной ε: чем дальше заряды друг от друга, тем сильнее экранирование"
 # Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "В UFF нет электростатики, поэтому растворитель не действует; выберите MMFF94 или MMFF94s"
+solvent_uff_hint = "В UFF и MACE нет зарядов для экранирования, поэтому растворитель не действует; выберите MMFF94, MMFF94s, GAFF или GAFF2"
+distance_dependent_mmff_hint = "Диэлектрическая проницаемость, зависящая от расстояния, есть только в MMFF94 и MMFF94s"
+gaff_tip = "Заряды AM1-BCC вычисляются при первой встрече с молекулой: секунды для небольшой, минута и более примерно для 90 атомов"
+mace_model = "Файл модели MACE…"
+mace_model_tip = "Выберите модель MACE, экспортированную в TorchScript (.pt). В приложении моделей нет; у каждой своя лицензия"
 regenerate = "Пересоздать из 2D"
 regenerate_tip = "Заново построить 3D-модель по 2D-структуре"
 optimize = "Оптимизировать структуру"
@@ -1009,6 +1013,9 @@ multiple_group = "Скобки кратной группы, которые не�
 unreadable = "Не удалось прочитать структуру"
 generation_failed = "Не удалось построить 3D-координаты"
 force_field = "Не удалось применить силовое поле {force_field} к этой структуре"
+mace_no_model = "Файл модели MACE не выбран"
+mace_unreadable = "Не удалось прочитать файл модели MACE {path}"
+mace_not_built = "Эта сборка не включает MACE"
 export_failed = "Не удалось экспортировать в {format}"
 texture = "Не удалось подготовить текстуру для 3D-вида"
 edit_not_bonded = "Выбранные атомы не связаны"

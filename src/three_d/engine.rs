@@ -1,17 +1,19 @@
 //! The molecular mechanics behind [`super`]: building, minimising and writing models with
-//! molecule_optimizer_rs (UFF and MMFF94/94s ported from RDKit, ETKDG for the 3D build).
+//! molecule_optimizer_rs (UFF and MMFF94/94s ported from RDKit, GAFF and GAFF2 with AM1-BCC
+//! charges, MACE in builds that have it, ETKDG for the 3D build).
 //!
 //! Every call here takes a while on a large structure, so it belongs on a background thread
 //! (see [`super::job`]).
 
 use std::ops::ControlFlow;
 use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, OnceLock};
 
 use molecule_optimizer_rs::calc::assembly::geometric_schedule;
 use molecule_optimizer_rs::calc::{self, OptimizeOptions};
 use molecule_optimizer_rs::distgeom::EmbedParams;
 use molecule_optimizer_rs::ff::custom::{CustomTorsion, Globals, PreparedTerm, WithCustomTerms};
+use molecule_optimizer_rs::ff::gaff::{GaffBuilder, GaffVariant};
 use molecule_optimizer_rs::ff::mmff::{DielectricModel, MmffBuilder, MmffVariant};
 use molecule_optimizer_rs::ff::softcore::{SoftCoreBuilder, SoftCoreParams};
 use molecule_optimizer_rs::ff::uff::UffBuilder;
@@ -23,10 +25,11 @@ use molecule_optimizer_rs::{BondOrder, Molecule};
 use super::push::{Params as PushParams, Targets};
 use super::{
     Atom3d, Bond3d, Constraint, Error, Export3d, ForceField, Model3d, PeriodicTorsion, Solvation,
+    charges, mace,
 };
 
 /// The embedding seeds tried in turn until one gives a usable model.
-const SEEDS: [i32; 3] = [42, 7, 1234];
+pub(super) const SEEDS: [i32; 3] = [42, 7, 1234];
 
 /// Two atoms closer than this (Å) mean the build failed; the shortest real bond, H–H, is 0.74.
 const MIN_DISTANCE: f64 = 0.5;
@@ -80,20 +83,192 @@ fn uff_builder() -> UffBuilder {
     }
 }
 
-/// The MMFF variant `force_field` is, or `None` for UFF.
+/// The MMFF variant `force_field` is, or `None` for another.
 fn mmff_variant(force_field: ForceField) -> Option<MmffVariant> {
     match force_field {
         ForceField::Mmff94 => Some(MmffVariant::Mmff94),
         ForceField::Mmff94s => Some(MmffVariant::Mmff94s),
-        ForceField::Uff => None,
+        ForceField::Uff | ForceField::Gaff | ForceField::Gaff2 | ForceField::Mace => None,
     }
 }
 
-/// The library's builder for `force_field` in `solvation` (which UFF ignores).
+/// The GAFF parameter set `force_field` is, or `None` for another.
+fn gaff_variant(force_field: ForceField) -> Option<GaffVariant> {
+    match force_field {
+        ForceField::Gaff => Some(GaffVariant::Gaff),
+        ForceField::Gaff2 => Some(GaffVariant::Gaff2),
+        ForceField::Mmff94 | ForceField::Mmff94s | ForceField::Uff | ForceField::Mace => None,
+    }
+}
+
+/// GAFF or GAFF2 with AM1-BCC charges ([`charges`]), the charges screened by `dielectric`. It
+/// refuses a structure it lacks a type or parameter for, rather than leave the term out.
+struct ChargedGaff {
+    variant: GaffVariant,
+    dielectric: f64,
+}
+
+impl ChargedGaff {
+    fn uncharged(&self) -> GaffBuilder {
+        GaffBuilder {
+            dielectric_constant: self.dielectric,
+            strict: true,
+            ..GaffBuilder::new(self.variant)
+        }
+    }
+}
+
+impl ForceFieldBuilder for ChargedGaff {
+    fn name(&self) -> &str {
+        self.variant.name()
+    }
+
+    fn build(
+        &self,
+        mol: &Molecule,
+        constraints: &[ff::Constraint],
+    ) -> molecule_optimizer_rs::Result<ff::ContribForceField> {
+        let charges = charges::of(mol, None).ok().flatten().ok_or_else(|| {
+            molecule_optimizer_rs::Error::MissingParameters("no AM1-BCC charges".into())
+        })?;
+        self.uncharged()
+            .with_charges(charges)
+            .build(mol, constraints)
+    }
+}
+
+/// Have what `force_field` needs beyond its tables ready for `mol`: GAFF's charges (slow the
+/// first time a molecule is met), MACE's model. `false` when `cancel` was raised meanwhile.
+fn prepare(
+    mol: &Molecule,
+    force_field: ForceField,
+    cancel: Option<&AtomicBool>,
+) -> Result<bool, Error> {
+    if gaff_variant(force_field).is_some() {
+        check(mol, force_field)?;
+        return charges::of(mol, cancel)
+            .map(|charges| charges.is_some())
+            .map_err(|_| Error::ForceField(force_field));
+    }
+    if force_field == ForceField::Mace {
+        mace::load()?;
+    }
+    Ok(true)
+}
+
+/// Whether `force_field` can be set up for `mol`, told quickly enough for the UI thread: a
+/// GAFF's charges are not computed and MACE's model is not read, so either may still fail.
+pub(crate) fn check(mol: &Molecule, force_field: ForceField) -> Result<(), Error> {
+    let failed = Error::ForceField(force_field);
+    match (gaff_variant(force_field), force_field) {
+        (Some(variant), _) => {
+            let complete = ChargedGaff {
+                variant,
+                dielectric: 1.0,
+            }
+            .uncharged()
+            .assign(mol)
+            .is_ok_and(|a| a.is_complete());
+            if complete && charges::check(mol).is_ok() {
+                Ok(())
+            } else {
+                Err(failed)
+            }
+        }
+        (None, ForceField::Mace) => mace::check(),
+        (None, _) => field(mol, force_field, Solvation::default(), &[], &[]).map(|_| ()),
+    }
+}
+
+/// [`field`] for a job set up on the UI thread: [`check`]ed now, and set up at its first use
+/// when that is slow. It is to be used once (see [`Field::num_points`]) before several threads
+/// share it, or each sets it up; one that fails then gives NaN energies.
+pub(crate) fn field_for_job(
+    mol: &Molecule,
+    force_field: ForceField,
+    solvation: Solvation,
+    constraints: &[Constraint],
+    terms: &[PeriodicTorsion],
+) -> Result<Box<dyn Field>, Error> {
+    if gaff_variant(force_field).is_none() && force_field != ForceField::Mace {
+        return field(mol, force_field, solvation, constraints, terms);
+    }
+    check(mol, force_field)?;
+    let (atoms, constraints, terms) = (mol.num_atoms(), constraints.to_vec(), terms.to_vec());
+    let mol = mol.clone();
+    Ok(Box::new(Deferred {
+        atoms,
+        set_up: Box::new(move || field(&mol, force_field, solvation, &constraints, &terms).ok()),
+        field: OnceLock::new(),
+    }))
+}
+
+/// A force field set up at its first use (see [`field_for_job`]).
+struct Deferred {
+    atoms: usize,
+    set_up: Box<dyn Fn() -> Option<Box<dyn Field>> + Send + Sync>,
+    field: OnceLock<Option<Box<dyn Field>>>,
+}
+
+impl Deferred {
+    fn get(&self) -> Option<&dyn Field> {
+        if self.field.get().is_none() {
+            // Not `get_or_init`: the set-up runs on rayon's threads, and one waiting for it
+            // there could be asked for this very field.
+            let _ = self.field.set((self.set_up)());
+        }
+        self.field.get()?.as_deref()
+    }
+}
+
+impl Field for Deferred {
+    fn num_points(&self) -> usize {
+        self.atoms
+    }
+
+    fn energy(&self, pos: &[f64]) -> f64 {
+        self.get().map_or(f64::NAN, |f| f.energy(pos))
+    }
+
+    fn energy_grad(&self, pos: &[f64], grad: &mut [f64]) -> f64 {
+        match self.get() {
+            Some(f) => f.energy_grad(pos, grad),
+            None => {
+                grad.fill(0.0);
+                f64::NAN
+            }
+        }
+    }
+
+    fn fixed_points(&self) -> &[usize] {
+        self.get().map_or(&[], |f| f.fixed_points())
+    }
+
+    fn on_accepted_step(&self, pos: &[f64]) {
+        if let Some(f) = self.get() {
+            f.on_accepted_step(pos);
+        }
+    }
+
+    fn max_point_step(&self) -> Option<f64> {
+        self.get().and_then(|f| f.max_point_step())
+    }
+}
+
+/// The library's builder for `force_field` in `solvation`, as far as it applies to it (see
+/// [`Solvation::under`]).
 fn builder(force_field: ForceField, solvation: Solvation) -> Box<dyn ForceFieldBuilder> {
-    match mmff_variant(force_field) {
-        Some(variant) => Box::new(mmff_builder(variant, solvation)),
-        None => Box::new(TypedUff(uff_builder())),
+    if let Some(variant) = mmff_variant(force_field) {
+        Box::new(mmff_builder(variant, solvation))
+    } else if let Some(variant) = gaff_variant(force_field) {
+        Box::new(ChargedGaff {
+            variant,
+            dielectric: solvation.solvent.dielectric(),
+        })
+    } else if force_field == ForceField::Mace {
+        Box::new(mace::Mace)
+    } else {
+        Box::new(TypedUff(uff_builder()))
     }
 }
 
@@ -304,6 +479,7 @@ pub(crate) fn field(
     constraints: &[Constraint],
     terms: &[PeriodicTorsion],
 ) -> Result<Box<dyn Field>, Error> {
+    prepare(mol, force_field, None)?;
     model_builder(force_field, solvation, terms, mol.num_atoms())
         .build_dyn(mol, &restraints(constraints, mol.num_atoms()))
         .map_err(|_| Error::ForceField(force_field))
@@ -402,6 +578,9 @@ pub(crate) fn relax(
     steps: u32,
     cancel: Option<&AtomicBool>,
 ) -> Result<Relaxed, Error> {
+    if !prepare(mol, force_field, cancel)? {
+        return Ok(Relaxed::Cancelled);
+    }
     let builder = model_builder(force_field, solvation, terms, mol.num_atoms());
     let constraints = restraints(constraints, mol.num_atoms());
     let failed = || Error::ForceField(force_field);
@@ -480,7 +659,8 @@ pub(crate) fn fragment_count(mol: &Molecule) -> usize {
 /// `steps` more. Each molecule stays flexible; `constraints` hold and the dihedral interactions
 /// `terms` act throughout (at full strength: they are not between molecules only). `stage`
 /// hears of each step as it starts. The energy is the plain force field's with `terms`, in
-/// `solvation` (whose dielectric the soft-core electrostatics share).
+/// `solvation` (whose dielectric the soft-core electrostatics share). Under GAFF and MACE, which
+/// the library has no soft core for, the steps are MMFF94's (or UFF's).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn soft_core(
     mol: &Molecule,
@@ -500,13 +680,22 @@ pub(crate) fn soft_core(
     let held = restraints(constraints, mol.num_atoms());
     let mut placed = mol.clone();
     placed.coords = coords.to_vec();
-    let built = match mmff_variant(force_field) {
-        Some(variant) => SoftCoreBuilder::new(mmff_builder(variant, solvation))
+    let mmff = |variant| {
+        SoftCoreBuilder::new(mmff_builder(variant, solvation))
             .with_params(params)
-            .build_with_handle(&placed, &held),
-        None => SoftCoreBuilder::new(uff_builder())
+            .build_with_handle(&placed, &held)
+    };
+    let uff = || {
+        SoftCoreBuilder::new(uff_builder())
             .with_params(params)
-            .build_with_handle(&placed, &held),
+            .build_with_handle(&placed, &held)
+    };
+    let built = match (mmff_variant(force_field), force_field) {
+        (Some(variant), _) => mmff(variant),
+        (None, ForceField::Uff) => uff(),
+        // The library has no soft core for GAFF and MACE. The steps only bring the molecules
+        // together: MMFF94 does that for them, and the last minimisation is their own.
+        (None, _) => mmff(MmffVariant::Mmff94).or_else(|_| uff()),
     };
     let (mut field, handle) = built.map_err(|_| Error::ForceField(force_field))?;
     let globals = Globals::new();
@@ -663,6 +852,9 @@ pub(crate) fn push_live(
     cancel: &AtomicBool,
     frame: &mut dyn FnMut(&[[f64; 3]]),
 ) -> Result<Vec<[f64; 3]>, Error> {
+    if !prepare(mol, force_field, Some(cancel))? {
+        return Ok(mol.coords.clone());
+    }
     let inner = field(mol, force_field, solvation, constraints, terms)?;
     let targets = Targets::new(
         &(0..mol.num_atoms())
@@ -749,7 +941,7 @@ pub fn generate(
 /// `drawing` embedded in 3D with `seed`. ETKDG starts from the distance matrix's
 /// eigenvectors, which fails on a long flexible structure (a C166 chain, say); then it starts
 /// from random coordinates, as RDKit advises for large molecules.
-fn embed(drawing: &Molecule, seed: i32) -> Option<Molecule> {
+pub(super) fn embed(drawing: &Molecule, seed: i32) -> Option<Molecule> {
     [false, true].into_iter().find_map(|use_random_coords| {
         let params = EmbedParams {
             random_seed: seed,
@@ -883,7 +1075,7 @@ pub(crate) fn model(
 }
 
 /// The model of `mol` at `coords`, as it is (a file opened keeps its geometry, usable or not).
-/// It records `solvation` only under MMFF: under UFF the solvent had no effect.
+/// It records `solvation` as far as it had an effect (none under UFF, say).
 pub(crate) fn assemble(
     mol: &Molecule,
     coords: &[[f64; 3]],
@@ -1419,7 +1611,16 @@ pub(super) mod tests {
             120.0,
         )];
         assert_eq!(terms[0].minima(), vec![120.0]);
+        // GAFF2's published table has no van der Waals parameters for water (GAFF's has).
+        let mol = read(&m.molfile).unwrap();
+        assert_eq!(
+            check(&mol, ForceField::Gaff2),
+            Err(Error::ForceField(ForceField::Gaff2))
+        );
         for force_field in ForceField::ALL {
+            if force_field == ForceField::Gaff2 {
+                continue;
+            }
             let out = optimize(
                 &m.molfile,
                 force_field,

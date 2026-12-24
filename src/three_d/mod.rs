@@ -15,11 +15,13 @@ use std::fmt;
 use chembuider_rs::{Config, Molecule};
 
 mod carry;
+mod charges;
 pub mod edit;
 mod engine;
 pub mod geom;
 pub mod interactions;
 pub mod job;
+mod mace;
 pub mod molfile;
 pub mod part;
 pub mod push;
@@ -44,17 +46,47 @@ pub const OPTIMIZE_STEPS: u32 = 2500;
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 #[serde(remote = "Self")]
 pub enum ForceField {
-    /// Also what a setting saved while GAFF was offered comes back as.
     #[default]
-    #[serde(alias = "Gaff")]
     Mmff94,
     Mmff94s,
     Uff,
+    /// GAFF 1.81 with AM1-BCC charges.
+    Gaff,
+    /// GAFF 2.2.30 with AM1-BCC charges.
+    Gaff2,
+    /// The machine-learned potential, usable only in a build with the feature `mace`.
+    Mace,
 }
 crate::serde_compat::lenient_unit_enum!(ForceField);
 
 impl ForceField {
-    pub const ALL: [ForceField; 3] = [ForceField::Mmff94, ForceField::Mmff94s, ForceField::Uff];
+    /// The force fields that need nothing but the app.
+    pub const ALL: [ForceField; 5] = [
+        ForceField::Mmff94,
+        ForceField::Mmff94s,
+        ForceField::Uff,
+        ForceField::Gaff,
+        ForceField::Gaff2,
+    ];
+
+    /// The force fields this build offers: [`ForceField::ALL`], and MACE when built with it.
+    pub fn offered() -> impl Iterator<Item = ForceField> {
+        let mace = cfg!(feature = "mace").then_some(ForceField::Mace);
+        ForceField::ALL.into_iter().chain(mace)
+    }
+
+    /// Whether it has charges for a solvent to screen.
+    pub fn has_charges(self) -> bool {
+        match self {
+            ForceField::Mmff94 | ForceField::Mmff94s | ForceField::Gaff | ForceField::Gaff2 => true,
+            ForceField::Uff | ForceField::Mace => false,
+        }
+    }
+
+    /// Whether its charges can be screened by a distance-dependent dielectric (ε·r).
+    pub fn has_distance_dielectric(self) -> bool {
+        matches!(self, ForceField::Mmff94 | ForceField::Mmff94s)
+    }
 
     /// The force field's name, which is also how it is shown.
     pub fn id(self) -> &'static str {
@@ -62,6 +94,9 @@ impl ForceField {
             ForceField::Mmff94 => "MMFF94",
             ForceField::Mmff94s => "MMFF94s",
             ForceField::Uff => "UFF",
+            ForceField::Gaff => "GAFF",
+            ForceField::Gaff2 => "GAFF2",
+            ForceField::Mace => "MACE",
         }
     }
 }
@@ -72,9 +107,9 @@ impl fmt::Display for ForceField {
     }
 }
 
-/// The medium MMFF's electrostatics are computed in: its relative permittivity ε divides every
-/// charge–charge term, as RDKit's `setMMFFDielectricConstant` does. Only MMFF94/94s has such
-/// terms; UFF has no electrostatics, so a solvent changes nothing under it. It is the
+/// The medium the electrostatics are computed in: its relative permittivity ε divides every
+/// charge–charge term, as RDKit's `setMMFFDielectricConstant` does. MMFF94/94s and GAFF/GAFF2
+/// have such terms; UFF and MACE have none, so a solvent changes nothing under them. It is the
 /// continuum's screening of the charges and nothing more: no cavity, no solvation free energy.
 /// One a later version added reads as a vacuum (see [`crate::serde_compat`]).
 #[derive(
@@ -186,10 +221,10 @@ impl Solvent {
     }
 }
 
-/// How MMFF screens its charges: by the solvent's ε, and whether that also grows with the
+/// How the charges are screened: by the solvent's ε, and whether that also grows with the
 /// distance (ε·r, RDKit's distance-dependent dielectric, a common stand-in for the solvent
 /// that gets between charges far apart). The default — a vacuum, ε a constant 1 — is MMFF as
-/// it was parametrised. Ignored under UFF, which has no electrostatics.
+/// it was parametrised. GAFF takes the constant ε only; UFF and MACE, without charges, ignore it.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
 )]
@@ -205,13 +240,16 @@ impl Solvation {
         self == Solvation::default()
     }
 
-    /// The setting as it applies under `force_field`: itself under MMFF, a vacuum under UFF
-    /// (which has no electrostatics for a solvent to screen), so what was computed in effect
-    /// is what is recorded and shown.
+    /// The setting as it applies under `force_field`: itself under MMFF, the solvent's constant
+    /// ε under GAFF, a vacuum under UFF and MACE (which have no charges for a solvent to
+    /// screen), so what was computed in effect is what is recorded and shown.
     pub fn under(self, force_field: ForceField) -> Solvation {
-        match force_field {
-            ForceField::Mmff94 | ForceField::Mmff94s => self,
-            ForceField::Uff => Solvation::default(),
+        if !force_field.has_charges() {
+            return Solvation::default();
+        }
+        Solvation {
+            distance_dependent: self.distance_dependent && force_field.has_distance_dielectric(),
+            ..self
         }
     }
 
@@ -292,8 +330,8 @@ pub struct Model3d {
     pub energy: f64,
     /// The energy's unit (kcal/mol).
     pub energy_unit: String,
-    /// The solvent MMFF's charges were screened by, for the geometry and the energy (always a
-    /// vacuum under UFF, which has no electrostatics).
+    /// The solvent the charges were screened by, for the geometry and the energy (always a
+    /// vacuum under UFF and MACE, which have no charges).
     pub solvation: Solvation,
     /// The molecular formula, hydrogens included (Hill order).
     pub formula: String,
@@ -333,6 +371,8 @@ pub enum Error {
     GenerationFailed,
     /// The force field cannot be set up for this structure (an atom it has no type for).
     ForceField(ForceField),
+    /// MACE cannot be used, and why (no model file, say).
+    Mace(String),
     /// The model could not be written in this format.
     ExportFailed(Export3d),
 }
@@ -356,6 +396,7 @@ impl fmt::Display for Error {
             Error::ForceField(ff) => {
                 f.write_str(&t!("three_d.error.force_field", force_field = ff))
             }
+            Error::Mace(why) => f.write_str(why),
             Error::ExportFailed(export) => f.write_str(&t!(
                 "three_d.error.export_failed",
                 format = export.description()
@@ -437,10 +478,13 @@ pub fn optimize_with(
 /// The minimiser behind [`optimize_with`]: a relaxed scan minimises each point with it (see
 /// `scan::energy`).
 pub(crate) use engine::{
-    ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, descend, field, formula, fragment_count,
-    model as checked_model, molblock, push_live, read as read_molfile, relax, restrained_builder,
-    restraint_energy, sdf_record, soft_core,
+    ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, check, descend, field, field_for_job, formula,
+    fragment_count, model as checked_model, molblock, push_live, read as read_molfile, relax,
+    restrained_builder, restraint_energy, sdf_record, soft_core,
 };
+
+#[cfg(feature = "mace")]
+pub use mace::{model_path as mace_model_path, set_model_path as set_mace_model_path};
 
 #[cfg(test)]
 pub(crate) use engine::tests::model_from_molfile;
@@ -494,4 +538,70 @@ pub fn export_with(
         }
         Export3d::Mol | Export3d::Sdf | Export3d::Xyz => text,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_solvent_applies_as_far_as_the_force_field_has_charges() {
+        let set = Solvation {
+            solvent: Solvent::Water,
+            distance_dependent: true,
+        };
+        assert_eq!(set.under(ForceField::Mmff94), set);
+        let constant = Solvation {
+            distance_dependent: false,
+            ..set
+        };
+        assert_eq!(set.under(ForceField::Gaff), constant);
+        assert_eq!(set.under(ForceField::Gaff2), constant);
+        assert!(set.under(ForceField::Uff).is_vacuum());
+        assert!(set.under(ForceField::Mace).is_vacuum());
+    }
+
+    /// With a model file (named in `OPEN_DRAW_MACE_MODEL`; skipped without one), MACE makes a
+    /// model whose energy a single point gives again, and an element it lacks gives way to UFF.
+    #[cfg(feature = "mace")]
+    #[test]
+    fn mace_generates_and_optimises() {
+        if std::env::var_os("OPEN_DRAW_MACE_MODEL").is_none() {
+            eprintln!("no MACE model: skipped");
+            return;
+        }
+        assert!(ForceField::offered().any(|ff| ff == ForceField::Mace));
+        let vacuum = Solvation::default();
+        let butane = include_str!("../../tests/data/drawn/butane.mol");
+        let made = generate_from_molfile(butane, ForceField::Mace, vacuum).expect("generated");
+        assert_eq!(made.force_field, ForceField::Mace);
+        let again = energy(&made, ForceField::Mace, vacuum).expect("energy");
+        // The molfile rounds the coordinates.
+        assert!(
+            (again - made.energy).abs() < 0.1,
+            "{again} vs {}",
+            made.energy
+        );
+        let better = optimize(&made, ForceField::Mace, vacuum).expect("optimised");
+        assert!(better.energy <= made.energy + 0.1);
+
+        let salt = include_str!("../../tests/data/optimize/sodium_acetate_uff.mol");
+        let salt = model_from_molfile(salt, ForceField::Uff);
+        let relaxed = optimize(&salt, ForceField::Mace, vacuum).expect("optimised");
+        assert_eq!(relaxed.force_field, ForceField::Uff);
+    }
+
+    /// A model saved under MACE opens in a build without it, which says why it cannot go on
+    /// rather than quietly using another force field.
+    #[cfg(not(feature = "mace"))]
+    #[test]
+    fn mace_says_so_where_it_is_not_built_in() {
+        assert!(!ForceField::offered().any(|ff| ff == ForceField::Mace));
+        let generated = generate_from_molfile(
+            include_str!("../../tests/data/drawn/ethanol.mol"),
+            ForceField::Mace,
+            Solvation::default(),
+        );
+        assert!(matches!(generated, Err(Error::Mace(_))), "{generated:?}");
+    }
 }

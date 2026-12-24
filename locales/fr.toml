@@ -785,12 +785,16 @@ clashes = { one = "{n} conflit stérique (le plus proche {a}···{b} {distance}
 force_field = "Champ de force"
 # The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
 solvent = "Solvant"
-solvent_tip = "Écranter les charges par la constante diélectrique ε du solvant (MMFF uniquement) : un écrantage de continuum, sans termes d’énergie de cavité ni de solvatation"
+solvent_tip = "Écranter les charges par la constante diélectrique ε du solvant (MMFF et GAFF uniquement) : un écrantage de continuum, sans termes d’énergie de cavité ni de solvatation"
 # Check box: the dielectric grows with the distance between the charges (ε·r).
 distance_dependent = "Dépendant de la distance (ε·r)"
 distance_dependent_tip = "Utiliser une constante diélectrique dépendant de la distance ε·r au lieu d’un ε constant, pour que les charges éloignées soient davantage écrantées"
 # Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "UFF n’a pas d’électrostatique, le solvant n’a donc aucun effet ; choisissez MMFF94 ou MMFF94s"
+solvent_uff_hint = "UFF et MACE n’ont pas de charges à écranter, le solvant n’a donc aucun effet ; choisissez MMFF94, MMFF94s, GAFF ou GAFF2"
+distance_dependent_mmff_hint = "Seuls MMFF94 et MMFF94s acceptent une constante diélectrique dépendant de la distance"
+gaff_tip = "Les charges sont de type AM1-BCC, calculées la première fois pour chaque molécule : quelques secondes pour une petite, une minute ou plus pour environ 90 atomes"
+mace_model = "Fichier de modèle MACE…"
+mace_model_tip = "Choisir un modèle MACE exporté en TorchScript (.pt). Aucun modèle n’est fourni avec l’application ; chacun a sa propre licence"
 regenerate = "Régénérer depuis la 2D"
 regenerate_tip = "Reconstruire le modèle 3D à partir de la structure 2D"
 optimize = "Optimiser la structure"
@@ -1010,6 +1014,9 @@ multiple_group = "Les crochets de groupe multiple qui ne peuvent pas être déve
 unreadable = "Impossible de lire la structure"
 generation_failed = "Impossible de générer les coordonnées 3D"
 force_field = "Impossible d'appliquer le champ de force {force_field} à cette structure"
+mace_no_model = "Aucun fichier de modèle MACE n’est choisi"
+mace_unreadable = "Impossible de lire le fichier de modèle MACE {path}"
+mace_not_built = "Cette version compilée n’inclut pas MACE"
 export_failed = "Impossible d'exporter en {format}"
 texture = "Impossible de préparer la texture de la vue 3D"
 edit_not_bonded = "Les atomes sélectionnés ne sont pas liés"

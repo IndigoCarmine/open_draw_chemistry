@@ -2128,13 +2128,18 @@ mod tests {
         // The open valences are left as they are: an optimisation keeps the same atoms, so it
         // stays one step of the same history.
         for ff in ForceField::ALL {
-            assert!(
+            // There are no AM1-BCC charges for open shells, so GAFF gives way to UFF.
+            let gaff = matches!(ff, ForceField::Gaff | ForceField::Gaff2);
+            assert_eq!(
                 crate::three_d::energy(&m, ff, crate::three_d::Solvation::default()).is_ok(),
+                !gaff,
                 "{ff}"
             );
             let relaxed = crate::three_d::optimize(&m, ff, crate::three_d::Solvation::default())
                 .expect("optimises");
             assert_eq!(relaxed.formula, "C2H6O2", "{ff}");
+            let used = if gaff { ForceField::Uff } else { ff };
+            assert_eq!(relaxed.force_field, used);
         }
     }
 

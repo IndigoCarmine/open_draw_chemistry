@@ -10,6 +10,13 @@ license = "AGPL-3.0-or-later"
 repository = "https://github.com/IndigoCarmine/open_draw_chemistry"
 readme = "README.md"
 
+[features]
+# MACE, the machine-learned potential, among the force fields. Not in the released app: it needs
+# libtorch 2.15.0 (LIBTORCH) to build and to run, and a model file (see docs/DEVELOPMENT.md).
+mace = ["molecule_optimizer_rs/mace"]
+# The same, with libtorch (CPU) downloaded into target/ by the build.
+mace-download = ["mace", "molecule_optimizer_rs/mace-download"]
+
 [dependencies]
 # `wgpu` because the 3D viewer (moleucle_3dview_rs) renders through it; main.rs selects it.
 eframe = { version = "0.37.0", features = ["persistence", "wgpu"] }
@@ -51,12 +58,13 @@ lin_alg = { version = "1.4.3", features = ["computer_graphics"] }
 # manifests.
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80", default-features = false }
 
-# Molecular mechanics (see `src/three_d/engine.rs` and `src/scan/energy.rs`): UFF and
-# MMFF94/94s energies and minimisation, and the ETKDG embedding that builds 3D models from the
+# Molecular mechanics (see `src/three_d/engine.rs` and `src/scan/energy.rs`): UFF, MMFF94/94s
+# and GAFF/GAFF2 (with AM1-BCC charges) energies and minimisation, and the ETKDG embedding that builds 3D models from the
 # drawing; also reading 3D files and laying a read structure out in 2D (`src/three_d/read.rs`).
-# Pure Rust (ports of RDKit's, BSD-3-Clause). Not on crates.io. Pinned to the commit of its tag
-# `v0.4.0` rather than the tag itself, like the forks in [patch.crates-io]: a tag can be moved.
-molecule_optimizer_rs = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", rev = "d5ed8784f09897f9aac6beace9faa5967f963570" }
+# Pure Rust (ports of RDKit's, BSD-3-Clause; the AM1 part from OpenMOPAC, Apache-2.0, and
+# openff-recharge, MIT). Not on crates.io. Pinned to a commit of its master after v0.4.0 (which
+# has no GAFF charges), like the forks in [patch.crates-io].
+molecule_optimizer_rs = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", rev = "30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e" }
 
 # The 解析 panel's physical-property estimates (see `src/thermo/`): homosegmented
 # group-contribution PC-SAFT (Sauer et al. 2014) through feos. MIT OR Apache-2.0. Only the
@@ -127,6 +135,9 @@ raw-window-handle = "0.6.2"
 # still build from source. The revs are the heads of the branches named after them; to take a
 # newer commit, change the rev here.
 [patch.crates-io]
+# Only for the feature `mace`: molecule_optimizer_rs's copy of torch-sys, fixed for MSVC. A
+# dependency's own [patch] does not count here. Same rev as molecule_optimizer_rs above.
+torch-sys = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", rev = "30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e" }
 # Branch `wayland-native-dnd`.
 winit = { git = "https://github.com/IndigoCarmine/winit", rev = "988f0b8a5e2690e49d0ae109b1a7438254b94703" }
 # Branch `main`.

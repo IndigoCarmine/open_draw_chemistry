@@ -805,12 +805,16 @@ clashes = "{n} 處原子碰撞（最近 {a}···{b} {distance} Å）— 結構�
 force_field = "力場"
 # The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
 solvent = "溶劑"
-solvent_tip = "以溶劑的介電常數 ε 屏蔽電荷（僅限 MMFF）：僅為連續介質的屏蔽，不含空穴項與溶劑化能項"
+solvent_tip = "以溶劑的介電常數 ε 屏蔽電荷（僅限 MMFF 和 GAFF）：僅為連續介質的屏蔽，不含空穴項與溶劑化能項"
 # Check box: the dielectric grows with the distance between the charges (ε·r).
 distance_dependent = "距離相依（ε·r）"
 distance_dependent_tip = "以距離相依的介電常數 ε·r 取代固定的 ε，使相距越遠的電荷屏蔽越強"
 # Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "UFF 沒有靜電項，因此溶劑沒有作用；請選擇 MMFF94 或 MMFF94s"
+solvent_uff_hint = "UFF 和 MACE 沒有可屏蔽的電荷，因此溶劑沒有作用；請選擇 MMFF94、MMFF94s、GAFF 或 GAFF2"
+distance_dependent_mmff_hint = "只有 MMFF94 和 MMFF94s 支援距離相依的介電常數"
+gaff_tip = "電荷為 AM1-BCC，每個分子首次使用時計算：小分子需數秒，約 90 個原子需一分鐘以上"
+mace_model = "MACE 模型檔案…"
+mace_model_tip = "選擇匯出為 TorchScript 的 MACE 模型（.pt）。應用程式不附帶模型，各模型有各自的授權條款"
 regenerate = "從 2D 重新產生"
 regenerate_tip = "從 2D 結構重新建立 3D 模型"
 optimize = "結構最佳化"
@@ -1029,6 +1033,9 @@ multiple_group = "無法展開的多重基團括號（重複次數不是數字�
 unreadable = "無法讀取此結構"
 generation_failed = "無法產生 3D 座標"
 force_field = "無法對此結構套用 {force_field} 力場"
+mace_no_model = "尚未選擇 MACE 模型檔案"
+mace_unreadable = "無法讀取 MACE 模型檔案 {path}"
+mace_not_built = "此組建不包含 MACE"
 export_failed = "無法匯出為 {format}"
 texture = "無法準備 3D 檢視的紋理"
 edit_not_bonded = "所選原子之間沒有鍵結"

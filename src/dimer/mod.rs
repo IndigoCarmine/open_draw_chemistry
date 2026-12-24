@@ -563,7 +563,7 @@ impl Run {
         let setup = Setup::of(molfile, terms, constraints, settings.move_first)?;
         let kind = setup.kind;
         let field = |mol: &Molecule, terms: &[PeriodicTorsion], constraints: &[Constraint]| {
-            three_d::field(
+            three_d::field_for_job(
                 mol,
                 settings.force_field,
                 settings.solvation,
@@ -892,13 +892,16 @@ pub(crate) mod tests {
     /// the model's shape).
     #[test]
     fn energies_match_the_force_field() {
-        let model = molecule("acetic_acid", ForceField::Uff);
-        for mode in [Mode::Rigid, Mode::Alternating] {
-            let run = search(&model, quick(mode, ForceField::Uff));
+        for (ff, mode) in [
+            (ForceField::Uff, Mode::Rigid),
+            (ForceField::Uff, Mode::Alternating),
+            (ForceField::Gaff2, Mode::Rigid),
+        ] {
+            let model = molecule("acetic_acid", ff);
+            let run = search(&model, quick(mode, ff));
             let best = &run.dimers[0];
             let dimer = run.model_of(best);
-            let energy =
-                three_d::energy(&dimer, ForceField::Uff, Solvation::default()).expect("energy");
+            let energy = three_d::energy(&dimer, ff, Solvation::default()).expect("energy");
             assert!(
                 (energy - best.energy).abs() < 1e-2,
                 "{mode:?}: {energy} vs {}",

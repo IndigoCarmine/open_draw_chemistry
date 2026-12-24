@@ -1025,14 +1025,18 @@ no_clashes = "No atom clashes"
 # {a} and {b} are atom names such as "C3", {distance} a number in Å.
 clashes = { one = "{n} atom clash (closest {a}···{b} {distance} Å) — structure optimization can resolve it", other = "{n} atom clashes (closest {a}···{b} {distance} Å) — structure optimization can resolve them" }
 force_field = "Force field"
-# The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
+# The medium the electrostatics are computed in (a list of solvents, each with its ε).
 solvent = "Solvent"
-solvent_tip = "Screen the charges by the solvent's dielectric constant ε (MMFF only): a continuum's screening, without cavity or solvation energy terms"
+solvent_tip = "Screen the charges by the solvent's dielectric constant ε (MMFF and GAFF only): a continuum's screening, without cavity or solvation energy terms"
 # Check box: the dielectric grows with the distance between the charges (ε·r).
 distance_dependent = "Distance-dependent (ε·r)"
 distance_dependent_tip = "Use a distance-dependent dielectric ε·r instead of a constant ε, so charges far apart are screened more"
-# Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "UFF has no electrostatics, so the solvent has no effect; choose MMFF94 or MMFF94s"
+# Shown on the greyed-out solvent controls while UFF or MACE is chosen.
+solvent_uff_hint = "UFF and MACE have no charges to screen, so the solvent has no effect; choose MMFF94, MMFF94s, GAFF or GAFF2"
+distance_dependent_mmff_hint = "Only MMFF94 and MMFF94s take a distance-dependent dielectric"
+gaff_tip = "The charges are AM1-BCC, computed the first time a molecule is met: seconds for a small one, a minute or more for about 90 atoms"
+mace_model = "MACE model file…"
+mace_model_tip = "Pick a MACE model exported as TorchScript (.pt). No model comes with the app; each has its own license"
 # Button: build the 3D model again from the 2D drawing.
 regenerate = "Regenerate from 2D"
 regenerate_tip = "Rebuild the 3D model from the 2D structure"
@@ -1066,7 +1070,7 @@ no_wgpu = "The 3D view needs the wgpu renderer (not available here)"
 # Tooltip of the ".png" picture button (the toolbar's Save image and the assembly panel's export).
 export_image_tip = "Save the view as a PNG image with a transparent background"
 
-# The solvents MMFF's charges can be screened by (shown with their dielectric constant ε).
+# The solvents the charges can be screened by (shown with their dielectric constant ε).
 [three_d.look]
 # Label of the list that picks how the 3D model or the assembly is rendered (its look)
 label = "Look"
@@ -1324,6 +1328,10 @@ unreadable = "Couldn't read the structure"
 generation_failed = "Couldn't generate 3D coordinates"
 # {force_field} is a force field name such as MMFF94.
 force_field = "Couldn't apply the {force_field} force field to this structure"
+mace_no_model = "No MACE model file is chosen"
+# {path} is the file's path.
+mace_unreadable = "Couldn't read the MACE model file {path}"
+mace_not_built = "This build does not include MACE"
 # {format} is a file format name such as "MDL Molfile".
 export_failed = "Couldn't export as {format}"
 texture = "Couldn't prepare the texture for the 3D view"

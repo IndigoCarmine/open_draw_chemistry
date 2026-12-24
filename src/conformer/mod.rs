@@ -94,7 +94,8 @@ pub struct Settings {
     #[serde(deserialize_with = "saved::infinite_for_null")]
     pub energy_window: f64,
     pub force_field: ForceField,
-    /// The solvent MMFF's charges are screened by while minimising (ignored under UFF).
+    /// The solvent the charges are screened by while minimising (as far as it applies: see
+    /// [`Solvation::under`]).
     pub solvation: Solvation,
     /// The random stream's seed: the same seed, the same search.
     pub seed: u64,
@@ -212,20 +213,13 @@ impl Run {
         if mol.num_atoms() != model.atoms.len() {
             return Err(three_d::Error::Unreadable.to_string());
         }
-        // Set up once here, so an atom the force field cannot type is said at once.
+        // Checked once here, so an atom the force field cannot type is said at once.
         let constraints: Vec<Constraint> = constraints
             .iter()
             .filter(|c| c.is_valid_for(mol.num_atoms()))
             .copied()
             .collect();
-        three_d::field(
-            &mol,
-            settings.force_field,
-            settings.solvation,
-            &constraints,
-            terms,
-        )
-        .map_err(|e| e.to_string())?;
+        three_d::check(&mol, settings.force_field).map_err(|e| e.to_string())?;
         let mut options = settings.options();
         if !constraints.is_empty() {
             options.generator = match settings.method {
@@ -729,6 +723,49 @@ pub(crate) mod tests {
             "{energy} vs {}",
             run.conformers[0].energy
         );
+    }
+
+    /// Under GAFF2 too, whose charges are worked out once the search runs: its energies are the
+    /// app's, and in a solvent they are screened.
+    #[test]
+    fn gaff2_energies_match_the_force_field() {
+        let ff = ForceField::Gaff2;
+        let model = three_d::generate_from_molfile(
+            include_str!("../../tests/data/drawn/ethanol.mol"),
+            ff,
+            Solvation::default(),
+        )
+        .expect("ethanol");
+        assert_eq!(model.force_field, ff);
+        let water = Solvation {
+            solvent: three_d::Solvent::Water,
+            distance_dependent: false,
+        };
+        for solvation in [Solvation::default(), water] {
+            let settings = Settings {
+                starts: 6,
+                force_field: ff,
+                solvation,
+                ..Settings::default()
+            };
+            let run = search(&model, settings);
+            let best = &run.conformers[0];
+            let mut placed = model.clone();
+            crate::three_d::edit::set_coords(&mut placed, &best.coords);
+            let energy = three_d::energy(&placed, ff, solvation).expect("energy");
+            assert!(
+                (energy - best.energy).abs() < 1e-2,
+                "{energy} vs {}",
+                best.energy
+            );
+            let other = if solvation.is_vacuum() {
+                water
+            } else {
+                Solvation::default()
+            };
+            let screened = three_d::energy(&placed, ff, other).expect("energy");
+            assert!((energy - screened).abs() > 0.1, "{energy} vs {screened}");
+        }
     }
 
     /// A search in water minimises under MMFF with the charges screened by water's ε: its

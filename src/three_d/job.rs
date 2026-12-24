@@ -61,7 +61,7 @@ pub struct Job {
     pub state: JobState,
     /// The force field the next generation or optimisation uses.
     pub force_field: ForceField,
-    /// The solvent the next generation or optimisation screens MMFF's charges by.
+    /// The solvent the next generation or optimisation screens the charges by.
     pub solvation: Solvation,
     /// Hand edits of the model: selection, restraints and the undo history, and where the
     /// model came from ([`Origin`]).
