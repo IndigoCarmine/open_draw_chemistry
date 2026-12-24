@@ -53,11 +53,11 @@ fn a_reaction_opens_with_its_arrow_and_texts_editable() {
         let objects = page_objects(&loaded.molecule);
         let kinds: Vec<&str> = objects.iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(kinds, ["(I)", "(I)", "Reaction"], "{name}");
-        // The reaction scheme and the two chemical properties stay unshown.
-        assert_eq!(loaded.other_objects, 3, "{name}");
+        // The reaction scheme and the two chemical properties have no appearance of their own.
+        assert_eq!(loaded.other_objects, 0, "{name}");
         assert_eq!(
             loaded.summary(),
-            "矢印 1 本・テキスト 2 個を編集できます。表示されないオブジェクト 3 個は保存時に保持されます",
+            "矢印 1 本・テキスト 2 個を編集できます",
             "{name}"
         );
     }
