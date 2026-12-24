@@ -788,12 +788,16 @@ clashes = { one = "{n} choque entre átomos (más cercano {a}···{b} {distance
 force_field = "Campo de fuerza"
 # The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
 solvent = "Disolvente"
-solvent_tip = "Apantalla las cargas con la constante dieléctrica ε del disolvente (solo MMFF): el apantallamiento de un medio continuo, sin términos de cavidad ni de energía de solvatación"
+solvent_tip = "Apantalla las cargas con la constante dieléctrica ε del disolvente (solo MMFF y GAFF): el apantallamiento de un medio continuo, sin términos de cavidad ni de energía de solvatación"
 # Check box: the dielectric grows with the distance between the charges (ε·r).
 distance_dependent = "Dependiente de la distancia (ε·r)"
 distance_dependent_tip = "Usa una constante dieléctrica dependiente de la distancia ε·r en lugar de una ε constante, de modo que las cargas alejadas se apantallan más"
 # Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "UFF no tiene término electrostático, así que el disolvente no tiene efecto; elige MMFF94 o MMFF94s"
+solvent_uff_hint = "UFF y MACE no tienen cargas que apantallar, así que el disolvente no tiene efecto; elige MMFF94, MMFF94s, GAFF o GAFF2"
+distance_dependent_mmff_hint = "Solo MMFF94 y MMFF94s admiten una constante dieléctrica dependiente de la distancia"
+gaff_tip = "Las cargas son AM1-BCC y se calculan la primera vez para cada molécula: segundos si es pequeña, un minuto o más con unos 90 átomos"
+mace_model = "Archivo de modelo MACE…"
+mace_model_tip = "Elige un modelo MACE exportado como TorchScript (.pt). La aplicación no incluye ninguno; cada uno tiene su propia licencia"
 regenerate = "Regenerar desde 2D"
 regenerate_tip = "Reconstruye el modelo 3D a partir de la estructura 2D"
 optimize = "Optimizar estructura"
@@ -1012,6 +1016,9 @@ multiple_group = "Los corchetes de grupo múltiple que no se pueden desarrollar 
 unreadable = "No se pudo leer la estructura"
 generation_failed = "No se pudieron generar las coordenadas 3D"
 force_field = "No se pudo aplicar el campo de fuerza {force_field} a esta estructura"
+mace_no_model = "No se ha elegido ningún archivo de modelo MACE"
+mace_unreadable = "No se pudo leer el archivo de modelo MACE {path}"
+mace_not_built = "Esta compilación no incluye MACE"
 export_failed = "No se pudo exportar como {format}"
 texture = "No se pudo preparar la textura de la vista 3D"
 edit_not_bonded = "Los átomos seleccionados no están enlazados"

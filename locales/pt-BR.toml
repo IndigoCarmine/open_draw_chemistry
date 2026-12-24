@@ -789,12 +789,16 @@ clashes = { one = "{n} colisão entre átomos (mais próxima {a}···{b} {dista
 force_field = "Campo de força"
 # The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
 solvent = "Solvente"
-solvent_tip = "Blinda as cargas pela constante dielétrica ε do solvente (apenas MMFF): a blindagem de um meio contínuo, sem termos de cavidade nem de energia de solvatação"
+solvent_tip = "Blinda as cargas pela constante dielétrica ε do solvente (apenas MMFF e GAFF): a blindagem de um meio contínuo, sem termos de cavidade nem de energia de solvatação"
 # Check box: the dielectric grows with the distance between the charges (ε·r).
 distance_dependent = "Dependente da distância (ε·r)"
 distance_dependent_tip = "Usa uma constante dielétrica dependente da distância ε·r em vez de um ε constante, de modo que cargas mais distantes são mais blindadas"
 # Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "O UFF não tem termo eletrostático, então o solvente não tem efeito; escolha MMFF94 ou MMFF94s"
+solvent_uff_hint = "O UFF e o MACE não têm cargas para blindar, então o solvente não tem efeito; escolha MMFF94, MMFF94s, GAFF ou GAFF2"
+distance_dependent_mmff_hint = "Só o MMFF94 e o MMFF94s aceitam uma constante dielétrica dependente da distância"
+gaff_tip = "As cargas são AM1-BCC, calculadas na primeira vez para cada molécula: segundos para uma pequena, um minuto ou mais para cerca de 90 átomos"
+mace_model = "Arquivo de modelo MACE…"
+mace_model_tip = "Escolha um modelo MACE exportado como TorchScript (.pt). O aplicativo não inclui nenhum; cada um tem sua própria licença"
 regenerate = "Regenerar a partir do 2D"
 regenerate_tip = "Reconstrói o modelo 3D a partir da estrutura 2D"
 optimize = "Otimizar estrutura"
@@ -1013,6 +1017,9 @@ multiple_group = "Colchetes de grupo múltiplo que não podem ser expandidos (n�
 unreadable = "Não foi possível ler a estrutura"
 generation_failed = "Não foi possível gerar as coordenadas 3D"
 force_field = "Não foi possível aplicar o campo de força {force_field} a esta estrutura"
+mace_no_model = "Nenhum arquivo de modelo MACE foi escolhido"
+mace_unreadable = "Não foi possível ler o arquivo de modelo MACE {path}"
+mace_not_built = "Esta compilação não inclui o MACE"
 export_failed = "Não foi possível exportar como {format}"
 texture = "Não foi possível preparar a textura da visualização 3D"
 edit_not_bonded = "Os átomos selecionados não estão ligados"

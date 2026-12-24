@@ -2295,14 +2295,7 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
             );
             let current = job.map(|j| j.force_field).unwrap_or_default();
             let mut chosen = current;
-            egui::ComboBox::from_id_salt("force_field")
-                .selected_text(chosen.id())
-                .show_ui(ui, |ui| {
-                    for ff in ForceField::ALL {
-                        ui.selectable_value(&mut chosen, ff, ff.id());
-                    }
-                });
-            if chosen != current {
+            if force_field_picker(ui, "force_field", &mut chosen) {
                 out.push(Command::SetForceField(chosen));
             }
         });
@@ -2312,9 +2305,9 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
                     .size(11.0)
                     .color(ink.muted),
             );
-            let mmff = job.is_none_or(|j| j.force_field != ForceField::Uff);
+            let force_field = job.map(|j| j.force_field).unwrap_or_default();
             let mut solvation = job.map(|j| j.solvation).unwrap_or_default();
-            if solvation_picker(ui, "solvent", &mut solvation, mmff) {
+            if solvation_picker(ui, "solvent", &mut solvation, force_field) {
                 out.push(Command::SetSolvation(solvation));
             }
         });
@@ -2406,18 +2399,65 @@ fn solvation_text(solvation: Solvation) -> String {
     )
 }
 
+/// The force field picker the 3D panel, the scan window and the conformer and dimer searches
+/// share (`id_salt` tells this one apart). With MACE chosen, a button beside it picks MACE's
+/// model file. Whether `force_field` was changed.
+pub(crate) fn force_field_picker(
+    ui: &mut egui::Ui,
+    id_salt: &str,
+    force_field: &mut ForceField,
+) -> bool {
+    let before = *force_field;
+    let shown = egui::ComboBox::from_id_salt(id_salt)
+        .selected_text(force_field.id())
+        .show_ui(ui, |ui| {
+            for ff in ForceField::offered() {
+                ui.selectable_value(force_field, ff, ff.id());
+            }
+        })
+        .response;
+    if matches!(force_field, ForceField::Gaff | ForceField::Gaff2) {
+        shown.on_hover_text(t!("three_d.view.gaff_tip"));
+    }
+    #[cfg(feature = "mace")]
+    if *force_field == ForceField::Mace {
+        mace_model_button(ui);
+    }
+    *force_field != before
+}
+
+/// The button that picks MACE's model file.
+#[cfg(feature = "mace")]
+fn mace_model_button(ui: &mut egui::Ui) {
+    let button = ui.button(t!("three_d.view.mace_model")).on_hover_ui(|ui| {
+        ui.label(t!("three_d.view.mace_model_tip"));
+        if let Some(path) = crate::three_d::mace_model_path() {
+            ui.label(path.display().to_string());
+        }
+    });
+    if button.clicked()
+        && let Some(path) = rfd::FileDialog::new()
+            .add_filter("TorchScript", &["pt"])
+            .pick_file()
+        && let Err(e) = crate::three_d::set_mace_model_path(&path)
+    {
+        eprintln!("MACE model path not saved: {e}");
+    }
+}
+
 /// The solvent picker the 3D panel, the scan window and the conformer search share: a list of
 /// the solvents (`id_salt` tells this one apart) and the distance-dependent (ε·r) box, laid
-/// out in `ui` as it lays out. Greyed out, saying why, when `enabled` is false: under UFF,
-/// which has no electrostatics for a solvent to screen. Whether `solvation` was changed.
+/// out in `ui` as it lays out. Greyed out, saying why, where `force_field` has no use for it:
+/// all of it without charges to screen (UFF, MACE), the box under GAFF. Whether `solvation` was
+/// changed.
 pub(crate) fn solvation_picker(
     ui: &mut egui::Ui,
     id_salt: &str,
     solvation: &mut Solvation,
-    enabled: bool,
+    force_field: ForceField,
 ) -> bool {
     let before = *solvation;
-    ui.add_enabled_ui(enabled, |ui| {
+    ui.add_enabled_ui(force_field.has_charges(), |ui| {
         egui::ComboBox::from_id_salt(id_salt)
             .selected_text(solvent_text(solvation.solvent))
             .show_ui(ui, |ui| {
@@ -2428,12 +2468,28 @@ pub(crate) fn solvation_picker(
             .response
             .on_hover_text(t!("three_d.view.solvent_tip"))
             .on_disabled_hover_text(t!("three_d.view.solvent_uff_hint"));
-        ui.checkbox(
-            &mut solvation.distance_dependent,
-            t!("three_d.view.distance_dependent"),
-        )
-        .on_hover_text(t!("three_d.view.distance_dependent_tip"))
-        .on_disabled_hover_text(t!("three_d.view.solvent_uff_hint"));
+        let usable = force_field.has_distance_dielectric();
+        // Shown as it applies; the choice itself is kept for a force field that has it.
+        let mut distance_dependent = solvation.distance_dependent && usable;
+        let hint = if force_field.has_charges() {
+            t!("three_d.view.distance_dependent_mmff_hint")
+        } else {
+            t!("three_d.view.solvent_uff_hint")
+        };
+        let changed = ui
+            .add_enabled(
+                usable,
+                egui::Checkbox::new(
+                    &mut distance_dependent,
+                    t!("three_d.view.distance_dependent"),
+                ),
+            )
+            .on_hover_text(t!("three_d.view.distance_dependent_tip"))
+            .on_disabled_hover_text(hint)
+            .changed();
+        if changed {
+            solvation.distance_dependent = distance_dependent;
+        }
     });
     *solvation != before
 }

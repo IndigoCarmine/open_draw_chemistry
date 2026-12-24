@@ -805,12 +805,16 @@ clashes = "원자 충돌 {n}건(가장 가까운 {a}···{b} {distance} Å) —
 force_field = "역장"
 # The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
 solvent = "용매"
-solvent_tip = "용매의 유전 상수 ε로 전하를 차폐합니다(MMFF 전용). 연속체에 의한 차폐만 적용하며 공동이나 용매화 에너지 항은 포함하지 않습니다"
+solvent_tip = "용매의 유전 상수 ε로 전하를 차폐합니다(MMFF와 GAFF 전용). 연속체에 의한 차폐만 적용하며 공동이나 용매화 에너지 항은 포함하지 않습니다"
 # Check box: the dielectric grows with the distance between the charges (ε·r).
 distance_dependent = "거리 의존 (ε·r)"
 distance_dependent_tip = "일정한 ε 대신 거리 의존 유전율 ε·r을 사용하여 멀리 떨어진 전하일수록 더 많이 차폐합니다"
 # Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "UFF에는 정전기 항이 없으므로 용매가 영향을 주지 않습니다. MMFF94 또는 MMFF94s를 선택하세요"
+solvent_uff_hint = "UFF와 MACE에는 차폐할 전하가 없으므로 용매가 영향을 주지 않습니다. MMFF94, MMFF94s, GAFF 또는 GAFF2를 선택하세요"
+distance_dependent_mmff_hint = "거리 의존 유전율은 MMFF94와 MMFF94s에서만 사용할 수 있습니다"
+gaff_tip = "전하는 AM1-BCC이며 분자마다 처음 한 번 계산합니다. 작은 분자는 몇 초, 약 90개 원자는 1분 이상 걸립니다"
+mace_model = "MACE 모델 파일…"
+mace_model_tip = "TorchScript로 내보낸 MACE 모델(.pt)을 선택합니다. 앱에는 모델이 포함되어 있지 않으며 각 모델에는 자체 라이선스가 있습니다"
 regenerate = "2D에서 다시 생성"
 regenerate_tip = "2D 구조로부터 3D 모델을 다시 만듭니다"
 optimize = "구조 최적화"
@@ -1029,6 +1033,9 @@ multiple_group = "풀어 쓸 수 없는 다중 그룹 괄호(반복 횟수가 �
 unreadable = "구조를 읽지 못했습니다"
 generation_failed = "3D 좌표를 생성할 수 없습니다"
 force_field = "이 구조에 {force_field} 역장을 적용할 수 없습니다"
+mace_no_model = "선택된 MACE 모델 파일이 없습니다"
+mace_unreadable = "MACE 모델 파일 {path}을(를) 읽을 수 없습니다"
+mace_not_built = "이 빌드에는 MACE가 포함되어 있지 않습니다"
 export_failed = "{format}(으)로 내보낼 수 없습니다"
 texture = "3D 보기의 텍스처를 준비할 수 없습니다"
 edit_not_bonded = "선택한 원자가 결합되어 있지 않습니다"

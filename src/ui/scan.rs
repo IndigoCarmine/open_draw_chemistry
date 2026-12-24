@@ -557,20 +557,14 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanPanel, doc: &mut Document, target: Tar
         }
         ui.add_space(8.0);
         ui.label(t!("scan.window.force_field"));
-        egui::ComboBox::from_id_salt("scan_force_field")
-            .selected_text(force_field.id())
-            .show_ui(ui, |ui| {
-                for ff in ForceField::ALL {
-                    if ui.selectable_label(ff == force_field, ff.id()).clicked() {
-                        win.force_field = Some(ff);
-                    }
-                }
-            });
+        let mut chosen = force_field;
+        if super::view3d::force_field_picker(ui, "scan_force_field", &mut chosen) {
+            win.force_field = Some(chosen);
+        }
     });
     ui.horizontal_wrapped(|ui| {
         ui.label(t!("scan.window.solvent"));
-        let mmff = force_field != ForceField::Uff;
-        if super::view3d::solvation_picker(ui, "scan_solvent", &mut solvation, mmff) {
+        if super::view3d::solvation_picker(ui, "scan_solvent", &mut solvation, force_field) {
             win.solvation = Some(solvation);
         }
     });

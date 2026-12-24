@@ -14,7 +14,7 @@ use crate::conformer::{Method, Run, Settings};
 use crate::document::Document;
 use crate::scan::run::format_duration;
 use crate::theme;
-use crate::three_d::{ENERGY_UNIT, ForceField};
+use crate::three_d::ENERGY_UNIT;
 
 /// The panel's state (not saved).
 #[derive(Debug, Default)]
@@ -217,27 +217,24 @@ fn setup(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) {
                 ui.end_row();
 
                 ui.label(t!("conformer.window.force_field"));
-                let before = s.force_field;
-                egui::ComboBox::from_id_salt("conformer_force_field")
-                    .selected_text(s.force_field.id())
-                    .show_ui(ui, |ui| {
-                        for ff in ForceField::ALL {
-                            ui.selectable_value(&mut s.force_field, ff, ff.id());
-                        }
-                    });
-                if s.force_field != before {
-                    win.force_field_chosen = true;
-                }
+                ui.horizontal(|ui| {
+                    if crate::ui::view3d::force_field_picker(
+                        ui,
+                        "conformer_force_field",
+                        &mut s.force_field,
+                    ) {
+                        win.force_field_chosen = true;
+                    }
+                });
                 ui.end_row();
 
                 ui.label(t!("conformer.window.solvent"));
-                let mmff = s.force_field != ForceField::Uff;
                 ui.horizontal(|ui| {
                     if crate::ui::view3d::solvation_picker(
                         ui,
                         "conformer_solvent",
                         &mut s.solvation,
-                        mmff,
+                        s.force_field,
                     ) {
                         win.solvation_chosen = true;
                     }
@@ -487,6 +484,7 @@ fn save_sdf(run: &Run) -> (String, bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::three_d::ForceField;
     use crate::three_d::Job;
     use chembuider_rs::Config;
 
@@ -524,7 +522,6 @@ mod tests {
     /// two molecules says it leaves their pose alone.
     #[test]
     fn the_dimer_search_is_a_method_chosen_for_two_molecules() {
-        use crate::three_d::ForceField;
         let mode = t!("dimer.window.mode");
         let starts = t!("conformer.window.starts");
         let several = t!("conformer.window.several_molecules", count = 2);

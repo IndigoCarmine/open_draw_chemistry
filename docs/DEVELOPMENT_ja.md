@@ -39,6 +39,25 @@ cargo run -- path/to/file.cdx     # ファイルの指定は省略可
 Windows 版は Visual C++ ランタイム（`msvcp140.dll`・`vcruntime140.dll`・`vcruntime140_1.dll`）を
 アプリと同じフォルダに同梱しているので、`vc_redist.x64.exe` を入れていないまっさらな Windows でも動きます。
 
+### MACE を使う
+
+機械学習ポテンシャル MACE は、cargo feature `mace` を付けたビルドでだけ力場の一覧に出ます。
+libtorch（数百 MB）が必要なため、配布版には入れていません。
+
+```bash
+cargo run --release --features mace-download   # libtorch 2.15.0（CPU 版）を target/ にダウンロードする
+cargo run --release --features mace            # LIBTORCH が指す libtorch を使う
+```
+
+- Windows では、先に `RUSTFLAGS` を `-C target-feature=-crt-static` に設定します。アプリは C
+  ランタイムを静的にリンクしますが（`.cargo/config.toml`）、libtorch の DLL は共有版を使うためです。
+- cargo を通さずに起動するときは、libtorch の `lib` フォルダを `PATH`（Linux では
+  `LD_LIBRARY_PATH`）に入れるか、ライブラリを実行ファイルと同じフォルダに置きます。
+- モデルは付属しません。molecule_optimizer_rs の `tools/mace/export_torchscript.py` で一度だけ
+  変換し（同リポジトリの `docs/mace-notes.md` を参照）、力場で MACE を選んで隣のボタンから `.pt`
+  ファイルを指定します。環境変数 `OPEN_DRAW_MACE_MODEL` でも指定できます。MACE-OFF の重みは
+  Academic Software License で、商用利用と再配布はできません。
+
 ## ラベルの略号（フラグメント）
 
 `Ph` や `THF` のようなラベルは、同じ名前のフラグメントがあれば `x` で構造に展開されます。

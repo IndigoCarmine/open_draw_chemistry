@@ -192,7 +192,7 @@ pub struct Scan {
     /// One per grid point, in [`grid`] order: `None` not computed (yet), `Some(NaN)` failed.
     pub energies: Vec<Option<f64>>,
     pub force_field: ForceField,
-    /// The solvent MMFF's charges were screened by (a vacuum under UFF).
+    /// The solvent the charges were screened by (a vacuum under UFF and MACE).
     pub solvation: Solvation,
     /// The energy unit (kcal/mol).
     pub unit: String,
