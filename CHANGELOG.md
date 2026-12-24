@@ -25,6 +25,16 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Fixed
 
+- **A drawing pasted into Word or PowerPoint looks as it does on the canvas** where ChemDraw is
+  installed. Office showed ChemDraw's own drawing of it, with ring fills over the bonds, and
+  stretched the picture a little.
+- **With something selected, only that is copied**, in every format. ChemDraw, Word and
+  PowerPoint got the whole drawing.
+- **Ctrl+V works from the start.** Until another window had been switched to and back, it did
+  nothing.
+- **Pasting keeps everything**: line styles, brackets, arrows, tables and the ChemDraw look, in
+  a new drawing too. What is pasted out of view is brought into view.
+- The text set beside a bracket in ChemDraw (`n`) is saved, not replaced by the repeat count.
 - **ChemDraw reads a CDX file with a dipole arrow, a closed curve or a TLC plate to its end.**
   When such a drawing came from CDXML, ChemDraw left out everything after that object, without
   a word.
