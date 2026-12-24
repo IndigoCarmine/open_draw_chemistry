@@ -110,6 +110,7 @@ The drawing canvas. Some mouse operations mean different things depending on the
 | Right-click | Elsewhere | Menu: Make 3D and format. It acts on the selected molecules if any, else the molecule clicked, else the whole drawing |
 | Double-click | Empty space, in the Select, Eraser, Curly arrow and 3D rotate tools | Fit the whole drawing (as `Ctrl`+`0`). In the Bond, Arrow and Text tools it is two clicks, since a click there draws |
 | `Ctrl`+drag | Start anywhere (on an atom, a bond or empty space) | Draw a rectangle and add what it encloses to the selection |
+| `Ctrl`+`A` | Any tool, no text box open | Select everything on the page |
 | `Shift`+drag | Atoms or objects selected; any tool but the Arrow and Curly arrow tools (start anywhere) | Move the whole selection. One undo step. With nothing selected it is a plain drag |
 | `Alt`+drag | One or more atoms selected (start anywhere) | Rotate the selection freely about its centre |
 | Drag the rotation handle | Two or more atoms selected (a round handle appears above the selection) | Rotate the selection in 15° steps |
@@ -525,7 +526,7 @@ In the code, which key stands for `Ctrl` depends on the operation.
 | Undo / Redo in the 3D view and the assembly view | `Cmd` |
 | The delete selection in the 3D view and the selection in the assembly view (click, drag), and the wheel that turns a bond by 15° | `Cmd` |
 | Copy in every view, paste in the 2D editor, the Symbol font in the text box (`G`) | `Cmd` |
-| The rectangle selection (drag) in the 2D editor | `Cmd` |
+| The rectangle selection (drag) and Select all (`A`) in the 2D editor | `Cmd` |
 | In the 2D editor: Undo / Redo, fit (`0`), tool switching (`1` / `2` / `3` / `4`), Clean Up (`K`), rotate (`R`), flip (`Shift`+`F`), moving the selection (arrow keys) | `Control` |
 
 So on macOS, fitting the drawing is `Control`+`0`, while fitting the 3D model or the assembly is `Cmd`+`0`.
