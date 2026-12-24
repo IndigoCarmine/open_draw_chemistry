@@ -193,8 +193,9 @@ pub struct Loaded {
     pub molecule: Molecule,
     /// The file's object tree as CDX bytes, to merge the edited structures back into.
     pub original: Vec<u8>,
-    /// Objects other than structures and the arrows and texts the editor shows (shapes,
-    /// brackets, curved arrows, reaction schemes, …): kept but not shown.
+    /// The objects ChemDraw shows and the editor does not (a table, a spectrum, an embedded
+    /// picture, …): kept but not shown. What has no appearance of its own (a reaction scheme,
+    /// an annotation, …) is kept as well, and not counted.
     pub other_objects: usize,
     /// Whether the file carried the document as this app holds it, and whether that was used
     /// (see `io/cdx_ext.rs`): [`Loaded::note`] tells the user when it was there and was not.
@@ -337,8 +338,16 @@ pub fn decode(format: Format, bytes: &[u8]) -> Result<Loaded, Error> {
     }
     .ok_or_else(unreadable)?;
     let (tagged, extended) = cdx_ext::tagged_molecule(&tree, &import.molecule);
+    let molecule = match tagged {
+        // The tag does not hold the page's shapes (rectangles, ovals, …): the file does.
+        Some(mut molecule) => {
+            molecule.take_shapes_of(&import.molecule);
+            molecule
+        }
+        None => import.molecule,
+    };
     Ok(Loaded {
-        molecule: tagged.unwrap_or(import.molecule),
+        molecule,
         original,
         other_objects: import.other_objects,
         extended,
@@ -436,7 +445,7 @@ pub fn export(export: Export, mol: &Molecule, style: &StyleConfig) -> Result<Vec
     // A picture of arrows and text alone is still a picture; the chemical formats need atoms.
     let empty = match export {
         #[cfg(windows)]
-        Export::Png => mol.is_blank(),
+        Export::Png => mol.draws_nothing(),
         _ => mol.atoms.is_empty(),
     };
     if empty {
@@ -581,7 +590,8 @@ mod tests {
     }
 
     /// ChemDraw's own reaction table (its 「Reaction Analysis」 grid) opens as an editable
-    /// table, not as a hidden object, and both formats keep it.
+    /// table, not as a hidden object, and both formats keep it. The reaction scheme beside it
+    /// has no appearance, so it is no hidden object either.
     #[test]
     fn a_chemdraw_reaction_table_is_editable_and_kept() {
         let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -589,14 +599,11 @@ mod tests {
         let loaded = load(&path).unwrap();
         assert_eq!(
             loaded.summary(),
-            "1 arrow and 1 reaction table can be edited. 1 hidden object will be kept when saving"
+            "1 arrow and 1 reaction table can be edited"
         );
         {
             let _lang = crate::i18n::ScopedLanguage::new(crate::i18n::Lang::Ja);
-            assert_eq!(
-                loaded.summary(),
-                "矢印 1 本・反応表 1 個を編集できます。表示されないオブジェクト 1 個は保存時に保持されます"
-            );
+            assert_eq!(loaded.summary(), "矢印 1 本・反応表 1 個を編集できます");
         }
         for format in Format::ALL {
             let bytes = encode(format, &loaded.molecule, Some(&loaded.original)).unwrap();
@@ -609,8 +616,46 @@ mod tests {
                 .collect();
             assert_eq!(tables.len(), 1, "{format:?}");
             assert!(tables[0].reactants[0].limiting, "{format:?}");
-            assert_eq!(back.other_objects, 1, "{format:?}");
+            assert_eq!(back.other_objects, 0, "{format:?}");
         }
+    }
+
+    /// A rectangle and an oval drawn in ChemDraw show, are kept by every format (also beside
+    /// this app's own form of the drawing), and are a picture of their own; a table cannot be
+    /// drawn, and is said to be hidden.
+    #[test]
+    fn shapes_show_and_are_kept_and_only_what_cannot_be_drawn_is_hidden() {
+        let xml = |rest: &str| {
+            format!(
+                r#"<?xml version="1.0" encoding="UTF-8" ?><CDXML><page id="1">
+<graphic id="2" BoundingBox="40 40 90 70" Z="1" GraphicType="Rectangle" RectangleType="Plain"/>
+<graphic id="3" BoundingBox="130 55 110 55" Z="2" GraphicType="Oval" OvalType="Circle Filled"/>
+{rest}</page></CDXML>"#
+            )
+        };
+        let loaded = decode(Format::Cdxml, xml("").as_bytes()).unwrap();
+        assert_eq!(loaded.summary(), "");
+        assert!(loaded.molecule.is_blank() && !loaded.molecule.draws_nothing());
+        #[cfg(windows)]
+        assert!(export(Export::Png, &loaded.molecule, &StyleConfig::default()).is_ok());
+
+        // With something drawn beside them, so the app's own form of the drawing is there too.
+        let mut mol = loaded.molecule.clone();
+        mol.add_atom("N".to_owned(), [20.0, 6.0], 0);
+        for format in Format::ALL {
+            let bytes = encode(format, &mol, Some(&loaded.original)).unwrap();
+            let back = decode(format, &bytes).unwrap();
+            assert_eq!(back.molecule.atoms.len(), 1, "{format:?}");
+            assert_eq!(back.other_objects, 0, "{format:?}");
+            let mut alone = back.molecule.clone();
+            let ids: Vec<u32> = alone.atoms.iter().map(|a| a.id).collect();
+            ids.into_iter().for_each(|id| alone.remove_atom(id));
+            assert!(!alone.draws_nothing(), "{format:?}: the shapes are there");
+        }
+
+        let table = xml(r#"<table id="4" BoundingBox="150 40 200 90"/>"#);
+        let loaded = decode(Format::Cdxml, table.as_bytes()).unwrap();
+        assert_eq!(loaded.summary(), "1 hidden object will be kept when saving");
     }
 
     #[test]

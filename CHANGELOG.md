@@ -16,9 +16,18 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **Bold text uses the font's own bold face** where it has one, instead of being drawn twice.
 - Saving a ChemDraw file keeps which bonds are on top, the side of double bonds and where the
   labels stand.
+- **The shapes on a ChemDraw page are shown**: rectangles, ovals, lines, arcs, orbitals, loose
+  brackets, symbols, curves, TLC plates and more kinds of arrow. They cannot be edited, and are
+  saved as they were.
+- "Hidden objects" counts only what ChemDraw shows and this app does not, no longer reaction
+  schemes, annotations and other records without an appearance.
+- Dashed and bold reaction, equilibrium and curly arrows from ChemDraw are shown dashed and bold.
 
 ### Fixed
 
+- **ChemDraw reads a CDX file with a dipole arrow, a closed curve or a TLC plate to its end.**
+  When such a drawing came from CDXML, ChemDraw left out everything after that object, without
+  a word.
 - **Clean-up works on large pages.** On a page of some 4,800 atoms even a small selection did
   not move for minutes; it now takes milliseconds, and the whole page a few seconds. It keeps
   the document's own bond length.

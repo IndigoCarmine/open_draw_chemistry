@@ -807,7 +807,9 @@ impl Document {
 
     /// An untitled document nobody has drawn in: opening a file replaces it.
     pub fn is_pristine(&self) -> bool {
-        self.path.is_none() && self.editor.molecule.is_blank() && self.editor.undo_stack.is_empty()
+        self.path.is_none()
+            && self.editor.molecule.draws_nothing()
+            && self.editor.undo_stack.is_empty()
     }
 
     /// The tab's title: the file name, or "Untitled N".
@@ -1062,9 +1064,22 @@ pub(crate) mod tests {
     /// a package: opening it brings all of it back as it was, unedited.
     #[test]
     fn a_package_brings_back_the_drawing_the_hidden_objects_the_assembly_and_the_view() {
-        let source = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/ReactionAnalysis.cdx");
+        use chembuider_rs::molecule::cdx_codec::{self, CdxObject};
+        let dir = temp_dir("package-round-trip");
+        let sample = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/ReactionAnalysis.cdx");
+        // The sample's own unread object, a reaction scheme, has no appearance to hide: a table
+        // does.
+        let mut tree = cdx_codec::parse(&std::fs::read(sample).unwrap()).unwrap();
+        const OBJ_PAGE: u16 = 0x8001;
+        const OBJ_TABLE: u16 = 0x8016;
+        let page = tree.children.iter_mut().find(|c| c.tag == OBJ_PAGE);
+        page.unwrap()
+            .children
+            .push(CdxObject::new(OBJ_TABLE, 90_000));
+        let source = dir.join("source.cdx");
+        std::fs::write(&source, cdx_codec::write(&tree)).unwrap();
         let loaded = io::load(&source).unwrap();
-        assert!(loaded.other_objects > 0, "the sample has a hidden object");
+        assert_eq!(loaded.other_objects, 1, "the table is a hidden object");
         let mut doc = Document::from_loaded(&Config::default(), &source, Format::Cdx, loaded);
         let mol = &mut doc.editor.molecule;
         let c1 = mol.add_atom("C".to_owned(), [30.0, 0.0], 0);
@@ -1082,7 +1097,6 @@ pub(crate) mod tests {
         doc.view = ViewMode::Assembly;
         let before = doc.editor.molecule.clone();
 
-        let dir = temp_dir("package-round-trip");
         let path = dir.join("scheme.odchem");
         doc.save_as(&path, Format::Package).unwrap();
         assert!(!doc.is_dirty());
