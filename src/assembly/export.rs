@@ -4,6 +4,15 @@
 //! Every molecule is a residue: PDB residue numbers count molecules (wrapping after 9999) and
 //! chain IDs cycle A–Z per molecule; MOL2 has one SUBSTRUCTURE per molecule. Bonds are the
 //! monomers' own, written as CONECT records and MOL2 bonds.
+//!
+//! A molecule whose monomer has segments ([`super::Component::segments`]) is several residues
+//! instead ([`residues`]): one for each of its segments, named by the segment (resName), and
+//! one for its atoms in no segment, named by the monomer, in the order their first atoms come.
+//! The residue numbers then count residues rather than molecules (they are the same where no
+//! monomer has segments), so every residue of the file has a number of its own (wrapping after
+//! 9999 as before), and the chain stays the molecule's: a molecule's residues share its chain.
+//! The segments' own numbers and chains belong to one monomer and are not written, as the
+//! copies would repeat them. Without segments the files are what they were.
 
 use std::fmt::Write as _;
 
@@ -192,6 +201,52 @@ pub fn cif(built: &Built, design: &Design, title: &str) -> Option<String> {
 /// PDB's serial numbers have five columns; beyond them CONECT records cannot name atoms.
 const MAX_PDB_SERIAL: usize = 99_999;
 
+/// One residue of an exported file: some atoms of one molecule.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Residue {
+    /// Its name (resName, MOL2's `sub_type`).
+    name: String,
+    molecule: usize,
+    /// Its first atom.
+    first: usize,
+}
+
+/// The residues `built` is written as, in order, and the residue (by index into them) of each
+/// atom: one per molecule, or per segment of a molecule whose monomer has segments, with its
+/// atoms in no segment one more (see the module's documentation).
+fn residues(built: &Built, design: &Design) -> (Vec<Residue>, Vec<usize>) {
+    let mut list = Vec::with_capacity(built.molecule_count());
+    let mut of_atom = Vec::with_capacity(built.atoms.len());
+    let segments = (!built.segments.is_empty() && built.segments.fits(built.atoms.len()))
+        .then_some(&built.segments);
+    for m in 0..built.molecule_count() {
+        let atoms = built.molecule_atoms(m);
+        // This molecule's residues so far, by segment (`None`: the atoms in none).
+        let mut seen: Vec<(Option<u32>, usize)> = Vec::new();
+        for a in atoms {
+            let segment = segments.and_then(|s| s.of_atom[a]);
+            let r = match seen.iter().find(|(s, _)| *s == segment) {
+                Some(&(_, r)) => r,
+                None => {
+                    let name = match segment.and_then(|id| built.segments.segment(id)) {
+                        Some(s) => s.name.clone(),
+                        None => residue_name(built, design, m),
+                    };
+                    list.push(Residue {
+                        name,
+                        molecule: m,
+                        first: a,
+                    });
+                    seen.push((segment, list.len() - 1));
+                    list.len() - 1
+                }
+            };
+            of_atom.push(r);
+        }
+    }
+    (list, of_atom)
+}
+
 /// The residue name of molecule `m`.
 fn residue_name(built: &Built, design: &Design, m: usize) -> String {
     design
@@ -205,9 +260,9 @@ fn chain_id(m: usize) -> char {
     (b'A' + (m % 26) as u8) as char
 }
 
-/// The residue number of molecule `m`: 1–9999, wrapping.
-fn residue_number(m: usize) -> usize {
-    m % 9999 + 1
+/// The residue number of residue `r` (a molecule's, without segments): 1–9999, wrapping.
+fn residue_number(r: usize) -> usize {
+    r % 9999 + 1
 }
 
 /// An atom name: the element and its number within the molecule, aligned as PDB wants (a
@@ -242,10 +297,12 @@ pub fn pdb(built: &Built, design: &Design, title: &str) -> String {
             c.a, c.b, c.c, c.alpha, c.beta, c.gamma
         );
     }
+    let (residues, residue_of) = residues(built, design);
     for m in 0..built.molecule_count() {
-        let resname = residue_name(built, design, m);
-        let (chain, resseq) = (chain_id(m), residue_number(m));
+        let chain = chain_id(m);
         for (k, a) in built.molecule_atoms(m).enumerate() {
+            let r = residue_of[a];
+            let (resname, resseq) = (&residues[r].name, residue_number(r));
             let atom = &built.atoms[a];
             // Serials wrap after 99999 (CONECT is then left out).
             let serial = a % MAX_PDB_SERIAL + 1;
@@ -326,10 +383,11 @@ fn sybyl_type(element: &str, orders: &[u8]) -> String {
     }
 }
 
-/// The MOL2 text: one MOLECULE with every atom and bond, and a SUBSTRUCTURE per molecule.
+/// The MOL2 text: one MOLECULE with every atom and bond, and a SUBSTRUCTURE per residue (per
+/// molecule without segments).
 pub fn mol2(built: &Built, design: &Design, title: &str) -> String {
     let mut out = String::with_capacity(built.atoms.len() * 80 + built.bonds.len() * 30 + 256);
-    let molecules = built.molecule_count();
+    let (residues, residue_of) = residues(built, design);
     let _ = writeln!(out, "@<TRIPOS>MOLECULE");
     let _ = writeln!(out, "{}", title.replace(['\n', '\r'], " "));
     let _ = writeln!(
@@ -337,7 +395,7 @@ pub fn mol2(built: &Built, design: &Design, title: &str) -> String {
         "{:>6} {:>6} {:>6} 0 0",
         built.atoms.len(),
         built.bonds.len(),
-        molecules
+        residues.len()
     );
     let _ = writeln!(out, "SMALL");
     let _ = writeln!(out, "NO_CHARGES");
@@ -349,21 +407,24 @@ pub fn mol2(built: &Built, design: &Design, title: &str) -> String {
         orders[b.end].push(b.order);
     }
     let _ = writeln!(out, "@<TRIPOS>ATOM");
-    let subst_names: Vec<String> = (0..molecules)
-        .map(|m| format!("{}{}", residue_name(built, design, m), m + 1))
+    let subst_names: Vec<String> = residues
+        .iter()
+        .enumerate()
+        .map(|(r, residue)| format!("{}{}", residue.name, r + 1))
         .collect();
-    for (m, subst_name) in subst_names.iter().enumerate() {
+    for m in 0..built.molecule_count() {
         for (k, a) in built.molecule_atoms(m).enumerate() {
             let atom = &built.atoms[a];
             let [x, y, z] = atom.pos;
+            let r = residue_of[a];
             let _ = writeln!(
                 out,
                 "{:>7} {:<8} {x:>10.4} {y:>10.4} {z:>10.4} {:<6} {:>5} {:<8} {:>7.4}",
                 a + 1,
                 format!("{}{}", atom.element, k + 1),
                 sybyl_type(&atom.element, &orders[a]),
-                m + 1,
-                subst_name,
+                r + 1,
+                subst_names[r],
                 0.0,
             );
         }
@@ -383,15 +444,15 @@ pub fn mol2(built: &Built, design: &Design, title: &str) -> String {
         );
     }
     let _ = writeln!(out, "@<TRIPOS>SUBSTRUCTURE");
-    for (m, name) in subst_names.iter().enumerate() {
+    for (r, (residue, name)) in residues.iter().zip(&subst_names).enumerate() {
         let _ = writeln!(
             out,
             "{:>6} {:<8} {:>7} RESIDUE           1 {}     {:<3}  0 ROOT",
-            m + 1,
+            r + 1,
             name,
-            built.molecule_start[m] + 1,
-            chain_id(m),
-            residue_name(built, design, m),
+            residue.first + 1,
+            chain_id(residue.molecule),
+            residue.name,
         );
     }
     out
@@ -432,6 +493,7 @@ mod tests {
                     },
                 ],
                 orient: None,
+                ..Default::default()
             }],
             steps: vec![Step::new_array()],
             ..Default::default()
@@ -544,5 +606,97 @@ mod tests {
             subst[1].split_whitespace().take(3).collect::<Vec<_>>(),
             ["2", "CO22", "5"]
         );
+    }
+    /// Without segments the files are byte for byte what they were before there were segments
+    /// (as the version before them wrote this assembly).
+    #[test]
+    fn without_segments_the_files_are_as_they_were() {
+        let (built, design) = small();
+        assert!(built.segments.is_empty());
+        assert_eq!(
+            pdb(&built, &design, "golden"),
+            include_str!("../../tests/data/assembly/no_segments.pdb")
+        );
+        assert_eq!(
+            mol2(&built, &design, "golden"),
+            include_str!("../../tests/data/assembly/no_segments.mol2")
+        );
+    }
+
+    /// Within each molecule a segment's atoms are a residue named by the segment, the atoms in
+    /// none a residue named by the monomer; residues are numbered one after another over the
+    /// file (unique), each molecule's sharing its chain. MOL2 has a substructure per residue.
+    #[test]
+    fn segments_are_residues_of_each_molecule() {
+        use crate::three_d::Segments;
+        let (_, mut design) = small();
+        // The oxygens one segment (LIG), the Cl another (HAL); the carbon in none.
+        let (segments, lig) = Segments::default().with_new(&[1, 2], 4).unwrap();
+        let (mut segments, hal) = segments.with_new(&[3], 4).unwrap();
+        segments.segment_mut(lig).unwrap().name = "LIG".into();
+        segments.segment_mut(hal).unwrap().name = "HAL".into();
+        design.components[0].segments = segments;
+        let built = build(&design, 2).unwrap();
+        assert_eq!(built.segments.list.len(), 2);
+
+        let text = pdb(&built, &design, "test");
+        let atoms: Vec<&str> = text.lines().filter(|l| l.starts_with("HETATM")).collect();
+        assert_eq!(atoms.len(), 16);
+        let residue = |l: &str| {
+            (
+                l[17..20].to_owned(),
+                l[21..22].to_owned(),
+                l[22..26].to_owned(),
+            )
+        };
+        let r = |name: &str, chain: &str, n: usize| {
+            (name.to_owned(), chain.to_owned(), format!("{n:>4}"))
+        };
+        // Molecule 1: C (CO2, 1), O O (LIG, 2), Cl (HAL, 3), all chain A.
+        assert_eq!(residue(atoms[0]), r("CO2", "A", 1));
+        assert_eq!(residue(atoms[1]), r("LIG", "A", 2));
+        assert_eq!(residue(atoms[2]), r("LIG", "A", 2));
+        assert_eq!(residue(atoms[3]), r("HAL", "A", 3));
+        // Molecule 2 goes on numbering, in its own chain.
+        assert_eq!(residue(atoms[4]), r("CO2", "B", 4));
+        assert_eq!(residue(atoms[6]), r("LIG", "B", 5));
+        assert_eq!(residue(atoms[15]), r("HAL", "D", 12));
+        // The rest of each line is as without segments.
+        let plain = pdb(&build(&small().1, 2).unwrap(), &small().1, "test");
+        let plain: Vec<&str> = plain.lines().filter(|l| l.starts_with("HETATM")).collect();
+        for (a, b) in atoms.iter().zip(&plain) {
+            assert_eq!((&a[..17], &a[26..]), (&b[..17], &b[26..]));
+        }
+
+        let text = mol2(&built, &design, "asm");
+        let section = |name: &str| -> Vec<String> {
+            text.split(&format!("@<TRIPOS>{name}\n"))
+                .nth(1)
+                .unwrap()
+                .lines()
+                .take_while(|l| !l.starts_with("@<TRIPOS>"))
+                .filter(|l| !l.trim().is_empty())
+                .map(str::to_owned)
+                .collect()
+        };
+        let counts: Vec<usize> = section("MOLECULE")[1]
+            .split_whitespace()
+            .map(|t| t.parse().unwrap())
+            .collect();
+        assert_eq!(&counts[..3], &[16, 8, 12], "a substructure per residue");
+        let atoms = section("ATOM");
+        let subst = |l: &str| -> (String, String) {
+            let f: Vec<&str> = l.split_whitespace().collect();
+            (f[6].to_owned(), f[7].to_owned())
+        };
+        assert_eq!(subst(&atoms[1]), ("2".to_owned(), "LIG2".to_owned()));
+        assert_eq!(subst(&atoms[7]), ("6".to_owned(), "HAL6".to_owned()));
+        let subs = section("SUBSTRUCTURE");
+        assert_eq!(subs.len(), 12);
+        let fields: Vec<&str> = subs[4].split_whitespace().collect();
+        // Residue 5: molecule 2's oxygens, from atom 6, chain B, named LIG.
+        assert_eq!(&fields[..3], ["5", "LIG5", "6"]);
+        assert_eq!(fields[5], "B");
+        assert_eq!(fields[6], "LIG");
     }
 }

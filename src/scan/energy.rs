@@ -9,7 +9,9 @@ use molecule_optimizer_rs::Molecule;
 use molecule_optimizer_rs::ff::ForceField as Field;
 
 use crate::three_d::geom::Vec3;
-use crate::three_d::{self, Atom3d, Bond3d, Constraint, ForceField, Relaxed, Solvation};
+use crate::three_d::{
+    self, Atom3d, Bond3d, Constraint, ForceField, PeriodicTorsion, Relaxed, Solvation,
+};
 
 /// A V2000 count field is three digits wide; beyond it the molfile is written as V3000.
 const V2000_MAX: usize = 999;
@@ -86,6 +88,8 @@ pub struct Evaluator {
     force_field: ForceField,
     /// The solvent the field screens its charges by (and every relaxation's field too).
     solvation: Solvation,
+    /// The dihedral interactions in the field (and in every relaxation's field too).
+    terms: Vec<PeriodicTorsion>,
     /// Where the structure's atoms are now (flat): the last energy's coordinates, or where a
     /// segment of [`Evaluator::relax_held`] left them.
     at: Vec<f64>,
@@ -100,8 +104,20 @@ impl Evaluator {
         force_field: ForceField,
         solvation: Solvation,
     ) -> Result<Self, String> {
+        Self::with_torsion_terms(molfile, force_field, solvation, Vec::new())
+    }
+
+    /// [`Evaluator::new`] with the dihedral interactions `terms` (those that fit the structure)
+    /// in every energy and relaxation.
+    pub fn with_torsion_terms(
+        molfile: &str,
+        force_field: ForceField,
+        solvation: Solvation,
+        terms: Vec<PeriodicTorsion>,
+    ) -> Result<Self, String> {
         let mol = three_d::read_molfile(molfile).map_err(|e| e.to_string())?;
-        let field = three_d::field(&mol, force_field, solvation, &[]).map_err(|e| e.to_string())?;
+        let field =
+            three_d::field(&mol, force_field, solvation, &[], &terms).map_err(|e| e.to_string())?;
         let at = mol.flat_coords();
         if !field.energy(&at).is_finite() {
             return Err(three_d::Error::ForceField(force_field).to_string());
@@ -111,6 +127,7 @@ impl Evaluator {
             field,
             force_field,
             solvation,
+            terms,
             at,
         })
     }
@@ -196,6 +213,7 @@ impl Evaluator {
             self.force_field,
             self.solvation,
             constraints,
+            &self.terms,
             steps,
             Some(cancel),
         );
@@ -417,6 +435,45 @@ mod tests {
         // The 3D editor's coordinate rewriter understands it, as it does the force field's own.
         let moved: Vec<Vec3> = big_atoms.iter().map(|a| [a.pos[0], 1.0, 2.0]).collect();
         assert!(crate::three_d::edit::molfile_with_coords(&text, &moved).is_some());
+    }
+
+    /// A scan of the model has the 3D view's dihedral interactions in every energy: a single
+    /// point is the plain one plus the interactions', and a relaxation lowers that sum.
+    #[test]
+    fn the_dihedral_interactions_are_in_a_scan_s_energies() {
+        let (mut atoms, mut bonds) = water(0.0);
+        let (more, more_bonds) = water(3.2);
+        atoms.extend(more);
+        bonds.extend(more_bonds.into_iter().map(|b| Bond3d {
+            begin: b.begin + 3,
+            end: b.end + 3,
+            order: b.order,
+        }));
+        let text = molfile(&atoms, &bonds);
+        let terms = vec![PeriodicTorsion::with_minimum_at(
+            [2, 0, 3, 5],
+            20.0,
+            1,
+            90.0,
+        )];
+        let coords: Vec<Vec3> = atoms.iter().map(|a| a.pos).collect();
+        let mut plain = Evaluator::new(&text, ForceField::Uff, Solvation::default()).unwrap();
+        let mut with = Evaluator::with_torsion_terms(
+            &text,
+            ForceField::Uff,
+            Solvation::default(),
+            terms.clone(),
+        )
+        .unwrap();
+        let own = terms[0].energy(&coords).unwrap();
+        assert!(own > 1.0, "{own}");
+        assert!((with.energy(&coords) - plain.energy(&coords) - own).abs() < 1e-9);
+        let never = AtomicBool::new(false);
+        let Relaxation::Done { coords, energy, .. } = with.relax(&coords, &[], 500, &never) else {
+            panic!("not relaxed");
+        };
+        assert!(terms[0].energy(&coords).unwrap() < 0.5, "{coords:?}");
+        assert!((energy - plain.energy(&coords) - terms[0].energy(&coords).unwrap()).abs() < 1e-9);
     }
 
     #[test]

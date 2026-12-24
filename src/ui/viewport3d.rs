@@ -9,23 +9,36 @@
 //! as chem_3d_builder_rs's viewport does, and the input half is this app's own. Picking is
 //! its own too ([`pick`]): the library's tests every atom as a ball-and-stick ball, whatever
 //! radius the style draws it at.
+//!
+//! The renderer is the standard `OffscreenRenderer` unless another look is chosen ([`look`]):
+//! the presentation, schematic and sketch renderers take the same frames.
 
 use eframe::egui_wgpu;
 use egui::{PointerButton, Pos2, Rect, Sense};
 use lin_alg::f32::{Vec2, Vec3};
 use moleucle_3dview_rs::{
-    AdditionalRender, Atom, AtomGroup, AtomGroupRender, AtomGroupState, AtomPairRender,
-    AtomPairState, Bond, Element, GpuPipeline, LodSettings, Molecule, MoleculeViewer,
-    OffscreenRenderer, PeriodicImages, RenderFrameState, RenderStyle, SharedRenderStates,
+    AdditionalRender, Atom, AtomGroup, AtomGroupRender, AtomGroupState, AtomMode, AtomPairRender,
+    AtomPairState, AtomStyle, Bond, Element, GpuPipeline, Molecule, MoleculeRenderer,
+    MoleculeViewer, Outline, PeriodicImages, RenderFrameState, RenderStyle, SharedRenderStates,
     SimulationCellRender, SimulationCellState,
     camera::{Camera, OrbitalCamera},
+    look::Theme,
     new_shared_states, set_state_by_type, vdw_radius,
 };
 use serde::{Deserialize, Serialize};
 
-use crate::three_d::{Atom3d, Bond3d, Model3d};
+use crate::ole_server::model3d::Look3d;
+use crate::three_d::segments::{SegmentColor, SegmentStyle};
+use crate::three_d::{Atom3d, Bond3d, Model3d, Segments};
 
+mod look;
 mod pick;
+
+use look::{ActiveRenderer, theme_for};
+pub use look::{
+    LookKind, OutlineMode, Outlines, Paint, RingStyle, SchematicColors, SketchMedium, ViewLook,
+    deserialize_saved,
+};
 
 /// Å → nm, the viewer's unit.
 const NM_PER_ANGSTROM: f32 = 0.1;
@@ -62,14 +75,23 @@ impl Style3d {
 
     fn render_style(self) -> RenderStyle {
         match self {
-            // Ball-and-stick geometry with the atoms shrunk (`BALL_AND_STICK_ATOM_SCALE`) at a
-            // coarse sphere mesh.
+            // Ball-and-stick with the atoms shrunk (`BALL_AND_STICK_ATOM_SCALE`). Balls and
+            // sticks are ray-traced impostors: exact spheres and cylinders at any zoom, a few
+            // bytes of instance data each, so large assemblies stay light.
             Style3d::BallAndStick => RenderStyle::BallStick,
-            // Ray-traced sphere impostors: a few bytes of instance data an atom instead of a
-            // mesh, so the cost does not grow with the sphere resolution and large assemblies
-            // stay as light as in ball-and-stick (the mesh `BallOnly` would not).
+            // The same sphere impostors at the van der Waals radius, without the sticks.
             Style3d::Spheres => RenderStyle::Circles,
             Style3d::Wireframe => RenderStyle::Wireframe,
+        }
+    }
+
+    /// The style a segment set to `style` is drawn in, in a view drawn in `self`.
+    pub fn of_segment(self, style: SegmentStyle) -> Style3d {
+        match style {
+            SegmentStyle::FollowView => self,
+            SegmentStyle::BallAndStick => Style3d::BallAndStick,
+            SegmentStyle::Spheres => Style3d::Spheres,
+            SegmentStyle::Wireframe => Style3d::Wireframe,
         }
     }
 
@@ -83,9 +105,59 @@ impl Style3d {
     }
 }
 
+/// How the 3D view and the assembly view draw what they show: the style, the look, each look's
+/// 輪郭線 checkbox and the background picked. One set for both views (kept, and remembered, in
+/// [`super::view3d::View3d`]): changing it in either changes both.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct Display3d {
+    pub style: Style3d,
+    /// Which renderer and preset draws (the standard one unless chosen).
+    pub look: ViewLook,
+    /// The 輪郭線 checkbox of each look: lines on or off (none in the standard renderer's
+    /// wireframe, which draws no atoms).
+    pub outlines: Outlines,
+    /// The background colour the user picked (straight RGB), shown in any look; `None` shows
+    /// the look's own ([`ViewLook::screen_background`]).
+    pub background: Option<[u8; 3]>,
+}
+
+impl Display3d {
+    /// The 輪郭線 checkbox of the look shown.
+    pub fn outline(&self) -> bool {
+        self.outlines.get(self.look.kind)
+    }
+
+    /// Set the 輪郭線 checkbox of the look shown.
+    pub fn set_outline(&mut self, on: bool) {
+        self.outlines.set(self.look.kind, on);
+    }
+
+    /// The background shown (straight RGB): the colour picked, or the look's own.
+    pub fn screen_background(&self) -> [u8; 3] {
+        self.look.screen_background(self.background)
+    }
+
+    /// Whether the look shown can draw lines in the style shown.
+    pub fn takes_outline(&self) -> bool {
+        self.look.takes_outline(self.style == Style3d::Wireframe)
+    }
+}
+
+/// The rim drawn around each atom when the outline is on ([`Viewport3d::set_outline`]):
+/// 1.5 logical points (egui points on screen) of near-black. It parts touching atoms and edges
+/// light atoms (hydrogen, carbon) on a light background as well as on the dark default
+/// (0.08, 0.10, 0.14), where it reads as the edge of the lit sphere it bounds.
+/// [`Viewport3d::set_outline_scale`] turns the width into pixels of the target drawn into.
+const OUTLINE: Outline = Outline {
+    width_px: 1.5,
+    color: [0.05, 0.05, 0.05],
+};
+
 /// Atom radius in ball-and-stick, as a fraction of the van der Waals radius: carbon 0.43 Å,
-/// hydrogen 0.30 Å, against the library ball-and-stick's 0.3 (0.51 Å for carbon). The sticks
-/// are the library's fixed 0.18 Å, so this keeps the atoms clearly wider than the bonds.
+/// hydrogen 0.30 Å, against the library ball-and-stick's 0.3 (0.51 Å for carbon). A single
+/// bond is the library's 0.18 Å stick (`default_ball_stick_bond_radius`; a double or triple
+/// bond is two or three sticks of half that), so this keeps the atoms clearly wider than the
+/// bonds.
 const BALL_AND_STICK_ATOM_SCALE: f32 = 0.25;
 
 /// The radius (nm) of the sphere a highlighted atom is wrapped in. It has to clear the atom:
@@ -105,10 +177,13 @@ fn highlight_radius(style: RenderStyle) -> f32 {
 struct Highlights {
     ball_and_stick: AtomGroupRender,
     spheres: AtomGroupRender,
+    /// Always the small spheres: for the schematic, which draws no atoms (and asks overlays
+    /// for the spheres style), so a van der Waals-sized highlight would bury its strokes.
+    small_only: bool,
 }
 
 impl Highlights {
-    fn new() -> Self {
+    fn new(small_only: bool) -> Self {
         let sized = |style| {
             let mut groups = AtomGroupRender::new();
             groups.set_radius(highlight_radius(style));
@@ -117,6 +192,7 @@ impl Highlights {
         Self {
             ball_and_stick: sized(RenderStyle::BallStick),
             spheres: sized(RenderStyle::Circles),
+            small_only,
         }
     }
 }
@@ -124,7 +200,7 @@ impl Highlights {
 impl AdditionalRender for Highlights {
     fn update_scene(&self, scene: &mut moleucle_3dview_rs::Scene, frame: &RenderFrameState<'_>) {
         match frame.render_style {
-            RenderStyle::Circles => self.spheres.update_scene(scene, frame),
+            RenderStyle::Circles if !self.small_only => self.spheres.update_scene(scene, frame),
             _ => self.ball_and_stick.update_scene(scene, frame),
         }
     }
@@ -138,26 +214,6 @@ impl AdditionalRender for Highlights {
     }
 }
 
-/// Sphere mesh resolution (latitude bands; twice as many longitudes). The library's default
-/// and minimum, 3, turns atoms this small into hexagons; 6 is still coarse (72 triangles a
-/// sphere), and the library halves it on its own when a large model would overflow.
-const SPHERE_RESOLUTION: usize = 6;
-
-/// From this many atoms the sphere mesh follows the camera distance (level of detail), so a
-/// large assembly stays smooth to turn.
-const LOD_FROM_ATOMS: usize = 5_000;
-
-/// The sphere meshes used with level of detail: near, middle and far.
-const LOD_SETTINGS: LodSettings = LodSettings {
-    enabled: true,
-    distance_check_fps: 12.0,
-    high_detail_max_distance: 4.0,
-    medium_detail_max_distance: 12.0,
-    high_detail_mesh_resolution: SPHERE_RESOLUTION,
-    medium_detail_mesh_resolution: 4,
-    low_detail_mesh_resolution: 3,
-};
-
 /// Generic display data, for anything other than the 3D model: atoms and bonds with a
 /// source and revision that say when they changed. The assembly viewer shows its build
 /// through this (molecule membership and colouring are the caller's).
@@ -169,6 +225,9 @@ pub struct Scene<'a> {
     pub revision: u64,
     pub atoms: &'a [Atom3d],
     pub bonds: &'a [Bond3d],
+    /// The atoms' segments (none: every atom as the view draws it). Like the atoms, read only
+    /// when the source or revision changes.
+    pub segments: &'a Segments,
 }
 
 /// What a ray through the pointer hit.
@@ -193,6 +252,14 @@ pub struct Frame3d {
     /// This frame's primary drag in points, when the caller claimed the drag (see
     /// [`Viewport3d::claim_drag`]; the camera did not move).
     pub drag: Option<egui::Vec2>,
+}
+
+/// Whether a left drag with `modifiers` held is one that moves (Shift) or turns (Alt) what is
+/// selected, as in every view: one the caller does not take ([`Viewport3d::claim_drag`]),
+/// having nothing to move, then does nothing — it neither orbits nor pans the camera (the
+/// right and middle buttons pan).
+pub fn moves_or_turns(modifiers: egui::Modifiers) -> bool {
+    modifiers.shift || modifiers.alt
 }
 
 /// Everything a hover pick depends on, so a still pointer over a still scene reuses the last
@@ -242,7 +309,19 @@ impl CameraState {
 pub struct Viewport3d {
     viewer: MoleculeViewer,
     camera: OrbitalCamera,
-    offscreen: OffscreenRenderer,
+    /// What draws the view: the standard renderer, or the one of the look chosen.
+    renderer: ActiveRenderer,
+    look: ViewLook,
+    /// Renderers replaced by another look, whose egui textures go at the next
+    /// [`Viewport3d::show`] (or [`Viewport3d::free`]), where the GPU is at hand.
+    retired: Vec<ActiveRenderer>,
+    /// What each shown atom is coloured by, and the theme the standard renderer colours it
+    /// for (from the background).
+    paints: Vec<Paint>,
+    /// What each shown atom is coloured by when its segment does not say (it has none, or one
+    /// that follows the view): by element for a model, as the caller says for a [`Scene`].
+    base_paints: Vec<Paint>,
+    theme: Theme,
     shared: SharedRenderStates,
     last_hover: Option<(HoverKey, Hit)>,
     /// The atoms bucketed for picking at the radii they are drawn at, rebuilt when the
@@ -252,7 +331,16 @@ pub struct Viewport3d {
     /// Frame the model on the next draw, once the view's aspect ratio is known.
     reframe: bool,
     style: Style3d,
+    /// The 輪郭線 checkbox of the look shown: lines on ([`OUTLINE`] for the standard renderer)
+    /// or off. The standard renderer's wireframe, which draws no atoms, never has any.
+    outline: bool,
+    /// The display scale of the last [`Viewport3d::show`]: the view renders at physical
+    /// pixels, so a rim given in points is this many pixels wide on screen.
+    pixels_per_point: f32,
     clear_color: [f32; 4],
+    /// The clear colour is one the user picked, shown in any look; otherwise each look shows
+    /// its own background on screen.
+    picked_background: bool,
     /// The [`Scene`] shown (source, revision) and the key of its colours.
     scene: Option<(u64, u64)>,
     scene_colors: Option<u64>,
@@ -265,6 +353,50 @@ pub struct Viewport3d {
     preferred_camera: Option<CameraState>,
     /// The size the view was last shown at, in points.
     shown_points: Option<egui::Vec2>,
+    /// How many overlays the renderer was given ([`add_overlays`]).
+    overlays: usize,
+    /// The segments of the atoms shown, as last given ([`Viewport3d::set_segments`] for a
+    /// model, [`Scene::segments`] for a scene): their colours, sizes, visibility, styles and
+    /// opacity are in the paints, the radii, the visible atoms and the viewer's atom styles.
+    segments: Segments,
+}
+
+/// The renderer's mode for an atom drawn in `style`.
+fn atom_mode(style: Style3d) -> AtomMode {
+    match style {
+        Style3d::BallAndStick => AtomMode::BallStick,
+        Style3d::Spheres => AtomMode::Spheres,
+        Style3d::Wireframe => AtomMode::Wireframe,
+    }
+}
+
+/// Each atom's style and opacity from `segments` (of a model of `atoms` atoms) in a view drawn
+/// in `view`, for the renderers (moleucle_3dview_rs's per-atom styles): an atom in a segment
+/// set to its own style or an opacity below 1 takes them, any other the view's style, opaque.
+/// `None` when no atom has either (or the segments are of another model), so the view draws
+/// every atom in its one style as it did before there were segments.
+pub fn segment_atom_styles(
+    segments: &Segments,
+    atoms: usize,
+    view: Style3d,
+) -> Option<Vec<AtomStyle>> {
+    if segments.is_empty()
+        || !segments.fits(atoms)
+        || segments
+            .list
+            .iter()
+            .all(|s| s.style == SegmentStyle::FollowView && s.opacity >= 1.0)
+    {
+        return None;
+    }
+    Some(
+        (0..atoms)
+            .map(|i| match segments.of(i) {
+                Some(s) => AtomStyle::new(atom_mode(view.of_segment(s.style)), s.opacity),
+                None => AtomStyle::opaque(atom_mode(view)),
+            })
+            .collect(),
+    )
 }
 
 /// Periodic images: the repeated cell's vectors in Å and the copies per axis.
@@ -274,47 +406,76 @@ pub type CellImages = ([[f64; 3]; 3], [u32; 3]);
 /// with the atoms.
 const CELL_COLOR: (f32, f32, f32) = (0.86, 0.78, 0.52);
 
+/// The radius (nm) of the unit cell's edges.
+const CELL_EDGE_RADIUS: f32 = 0.006;
+
 impl Default for Viewport3d {
     fn default() -> Self {
         Self::new()
     }
 }
 
+/// The overlays every renderer draws: the highlights (selection, fixed atom, the side that
+/// moves, clashes), the bond axis and a crystal's unit cell. Their state is the viewport's
+/// shared state, so a renderer given them afresh (another look) draws what the last one did.
+/// Returns how many it added. `look` is the look the renderer draws.
+fn add_overlays(renderer: &mut impl MoleculeRenderer, look: ViewLook) -> usize {
+    let small = look.kind == LookKind::Schematic;
+    renderer.add_additional_render(Box::new(Highlights::new(small)));
+    let mut pairs = AtomPairRender::new();
+    pairs.set_color((0.95, 0.55, 0.20));
+    pairs.set_radius(0.028);
+    renderer.add_additional_render(Box::new(pairs));
+    // A crystal's unit cell (draws nothing until `set_cell` gives it one). Its edges are solid
+    // ray-traced rods; 0.006 nm (0.06 Å) is the radius the mesh drawn as lines had before, so
+    // they cover as much of the screen as its lines did: a thin line around the cell at any
+    // zoom, well under the 0.18 Å bond sticks.
+    let mut cell = SimulationCellRender::new();
+    cell.set_color(CELL_COLOR);
+    cell.set_edge_radius(CELL_EDGE_RADIUS);
+    renderer.add_additional_render(Box::new(cell));
+    3
+}
+
+/// The view's background until [`Viewport3d::set_background`] gives it one, as the renderer
+/// takes it (the dark blue of moleucle_3dview_rs).
+const DEFAULT_BACKGROUND: [f32; 4] = [0.08, 0.10, 0.14, 1.0];
+
 impl Viewport3d {
     pub fn new() -> Self {
-        let mut offscreen = OffscreenRenderer::new();
-        // Highlights (selection, fixed atom, the side that moves, clashes) and the bond axis.
-        offscreen.add_additional_render(Box::new(Highlights::new()));
-        let mut pairs = AtomPairRender::new();
-        pairs.set_color((0.95, 0.55, 0.20));
-        pairs.set_radius(0.028);
-        offscreen.add_additional_render(Box::new(pairs));
-        // A crystal's unit cell (draws nothing until `set_cell` gives it one).
-        let mut cell = SimulationCellRender::new();
-        cell.set_color(CELL_COLOR);
-        cell.set_edge_radius(0.006);
-        offscreen.add_additional_render(Box::new(cell));
-        offscreen.set_render_style(Style3d::default().render_style());
-        offscreen.set_mesh_resolution(SPHERE_RESOLUTION);
+        let look = ViewLook::default();
+        let mut renderer = ActiveRenderer::new(look);
+        let overlays = add_overlays(&mut renderer, look);
+        renderer.set_render_style(Style3d::default().render_style());
         let mut camera = OrbitalCamera::default();
         camera.set_aspect(1.0);
         Self {
             viewer: MoleculeViewer::new(),
             camera,
-            offscreen,
+            renderer,
+            look,
+            retired: Vec::new(),
+            paints: Vec::new(),
+            base_paints: Vec::new(),
+            theme: Theme::Stage,
+            overlays,
             shared: new_shared_states(),
             last_hover: None,
             pick_grid: None,
             shown: None,
             reframe: false,
             style: Style3d::default(),
-            clear_color: [0.08, 0.10, 0.14, 1.0],
+            outline: false,
+            pixels_per_point: 1.0,
+            clear_color: DEFAULT_BACKGROUND,
+            picked_background: false,
             scene: None,
             scene_colors: None,
             cell: None,
             drag_claimed: false,
             preferred_camera: None,
             shown_points: None,
+            segments: Segments::default(),
         }
     }
 
@@ -344,6 +505,12 @@ impl Viewport3d {
     /// embedded object opens as it was shown). `None` frames it as usual.
     pub fn prefer_camera(&mut self, state: Option<CameraState>) {
         self.preferred_camera = state.filter(CameraState::is_usable);
+    }
+
+    /// Frame the model again on the next [`Viewport3d::show`], once the view's aspect ratio is
+    /// known: where [`Viewport3d::prefer_camera`] asked, or framing the whole model.
+    pub fn frame_on_next_show(&mut self) {
+        self.reframe = true;
     }
 
     /// The size the view was last shown at, in points; `None` before it has been shown.
@@ -387,22 +554,141 @@ impl Viewport3d {
         }
     }
 
-    pub fn set_style(&mut self, style: Style3d) {
-        if style != self.style {
-            self.style = style;
-            self.offscreen.set_render_style(style.render_style());
-            self.size_atoms();
+    /// The screen's directions in the scene as the camera now looks at it: what 配座を保ったまま
+    /// 2Dへ draws the model as seen through.
+    pub fn view_axes(&self) -> crate::three_d::to_2d::ViewAxes {
+        let rotation = self.camera.camera_rotation();
+        let axis = |v: Vec3| {
+            let w = rotation.rotate_vec(v);
+            [f64::from(w.x), f64::from(w.y), f64::from(w.z)]
+        };
+        // Camera space: +x right, +y up (see `project`).
+        crate::three_d::to_2d::ViewAxes {
+            right: axis(Vec3::new(1.0, 0.0, 0.0)),
+            up: axis(Vec3::new(0.0, 1.0, 0.0)),
         }
     }
 
-    /// Give the shown atoms the radii of the current style.
+    /// Draw as `display` says, on `ground` (its background as egui paints it).
+    pub fn set_display(&mut self, display: &Display3d, ground: egui::Color32) {
+        self.set_style(display.style);
+        self.set_look(display.look);
+        self.set_outline(display.outline());
+        self.set_background(ground, display.background.is_some());
+    }
+
+    pub fn set_style(&mut self, style: Style3d) {
+        if style != self.style {
+            self.style = style;
+            self.renderer.set_render_style(style.render_style());
+            self.set_outline_scale(self.pixels_per_point);
+            self.size_atoms();
+            self.style_atoms();
+        }
+    }
+
+    /// Draw the view in `look`: its renderer is set up (a new one, given the overlays, when
+    /// the look needs another renderer) and the atoms recoloured from its palette.
+    pub fn set_look(&mut self, look: ViewLook) {
+        if look == self.look {
+            return;
+        }
+        self.look = look;
+        if !self.renderer.draws(look) {
+            let mut renderer = ActiveRenderer::new(look);
+            self.overlays = add_overlays(&mut renderer, look);
+            renderer.set_render_style(self.style.render_style());
+            let old = std::mem::replace(&mut self.renderer, renderer);
+            self.retired.push(old);
+        }
+        // The new renderer at the screen's scale, with its colours.
+        self.set_outline_scale(self.pixels_per_point);
+        self.recolor();
+    }
+
+    /// The look the view is drawn in.
+    pub fn look(&self) -> ViewLook {
+        self.look
+    }
+
+    /// Whether the atoms are coloured by unit (molecule or monomer) or some in colours of
+    /// their own (a segment's) rather than all by element.
+    fn by_unit(&self) -> bool {
+        self.paints.iter().any(|p| p.is_own_color())
+    }
+
+    /// Colour the shown atoms as their paints say, from the palette of the look (the
+    /// standard renderer's for the background's theme).
+    fn recolor(&mut self) {
+        let Some(molecule) = self.viewer.molecule() else {
+            return;
+        };
+        let elements: Vec<&str> = molecule.atoms.iter().map(|a| a.element.as_str()).collect();
+        let colors = self
+            .renderer
+            .atom_colors(self.theme, &elements, &self.paints);
+        // The schematic takes unit hues from the colours only when told to.
+        let units = self.by_unit();
+        self.renderer.configure(
+            self.look,
+            units,
+            self.pixels_per_point,
+            !self.picked_background,
+        );
+        if self.viewer.atom_colors != colors {
+            self.viewer.set_atom_colors(colors);
+        }
+    }
+
+    /// Draw lines (`outline` on) or none, in any look: a thin dark rim ([`OUTLINE`]) around
+    /// every atom of the standard renderer, the schematic's capsules rimmed in its ink, a
+    /// presentation look's ink line, the sketch's pen ([`ActiveRenderer::scaled_outline`]).
+    /// The standard renderer's wireframe draws no atoms and so has none; the setting is kept
+    /// for the next style that does.
+    pub fn set_outline(&mut self, outline: bool) {
+        if outline != self.outline {
+            self.outline = outline;
+            self.set_outline_scale(self.pixels_per_point);
+        }
+    }
+
+    /// Whether the current style, look and setting draw lines.
+    fn outline(&self) -> bool {
+        self.outline && self.look.takes_outline(self.style == Style3d::Wireframe)
+    }
+
+    /// Hand the renderer its lines at `pixels_per_point` pixels of the render target a logical
+    /// point, so they keep their width in points whatever the display scale or the export's
+    /// magnification: the rim (the schematic's in its ink), or the look's lines (the sketch's
+    /// marks follow the same scale). The schematic's halo is in pixels too.
+    fn set_outline_scale(&mut self, pixels_per_point: f32) {
+        let units = self.by_unit();
+        self.renderer
+            .configure(self.look, units, pixels_per_point, !self.picked_background);
+        let outline = self
+            .renderer
+            .scaled_outline(self.outline(), OUTLINE, pixels_per_point);
+        self.renderer.set_outline(outline);
+    }
+
+    /// Give the shown atoms the radii of the current style; an atom of a segment the radius of
+    /// its segment's style, times its segment's size.
     fn size_atoms(&mut self) {
         let scale = self.style.atom_scale();
+        let segments = self.model_segments();
         let radii = self.viewer.molecule().map(|molecule| {
             molecule
                 .atoms
                 .iter()
-                .map(|a| vdw_radius(&a.element) * scale)
+                .enumerate()
+                .map(|(i, a)| match segments.and_then(|s| s.of(i)) {
+                    Some(s) => {
+                        vdw_radius(&a.element)
+                            * self.style.of_segment(s.style).atom_scale()
+                            * s.scale
+                    }
+                    None => vdw_radius(&a.element) * scale,
+                })
                 .collect()
         });
         if radii.is_some() {
@@ -411,8 +697,21 @@ impl Viewport3d {
         }
     }
 
-    /// The colour behind the model, as egui paints it (the renderer wants linear values).
-    pub fn set_background(&mut self, color: egui::Color32) {
+    /// The colour behind the model, as egui paints it (the renderer wants linear values), and
+    /// whether the user `picked` it: a picked colour is shown in any look, otherwise each look
+    /// shows its own background (the colour given is then that one). The standard renderer's
+    /// atom colours follow it: the light background's palette on a light one, the dark one's
+    /// on a dark one. The other looks keep their own palettes.
+    pub fn set_background(&mut self, color: egui::Color32, picked: bool) {
+        if picked != self.picked_background {
+            self.picked_background = picked;
+            self.set_outline_scale(self.pixels_per_point);
+        }
+        let theme = theme_for(color);
+        if theme != self.theme {
+            self.theme = theme;
+            self.recolor();
+        }
         // The colour target is not sRGB, so the gamma-encoded values go in as they are.
         let [r, g, b, _] = color.to_array();
         self.clear_color = [
@@ -421,6 +720,102 @@ impl Viewport3d {
             f32::from(b) / 255.0,
             1.0,
         ];
+    }
+
+    /// How many atoms are shown (a model's or a [`Scene`]'s), when there are any.
+    fn atom_count(&self) -> Option<usize> {
+        self.viewer.molecule().map(|m| m.atoms.len())
+    }
+
+    /// The segments of the atoms shown, when they are of them.
+    fn model_segments(&self) -> Option<&Segments> {
+        let atoms = self.atom_count()?;
+        (!self.segments.is_empty() && self.segments.fits(atoms)).then_some(&self.segments)
+    }
+
+    /// Show the model's `segments` (see [`crate::three_d::segments`]): each atom of a segment
+    /// coloured, sized and shown or hidden as it says, the others as the view draws them. Call
+    /// it after [`Viewport3d::sync`] each frame; it does nothing while they are the same.
+    /// Segments of another model, and none, leave every atom as the view draws it.
+    pub fn set_segments(&mut self, segments: &Segments) {
+        if *segments != self.segments {
+            self.segments = segments.clone();
+            self.apply_segments();
+        }
+    }
+
+    /// Each atom's style and opacity from its segment, as [`segment_atom_styles`] gives them;
+    /// `None` while every atom is drawn as the view draws it.
+    pub fn atom_styles(&self) -> Option<&[AtomStyle]> {
+        self.viewer.atom_styles()
+    }
+
+    /// What the viewer was given for each atom: its colour, its radius, whether it is shown
+    /// (`None`: every one) and its style (`None`: the view's, opaque).
+    #[cfg(test)]
+    #[allow(clippy::type_complexity)]
+    pub(crate) fn drawn_atoms(
+        &self,
+    ) -> (
+        Option<Vec<[f32; 4]>>,
+        Option<Vec<f32>>,
+        Option<Vec<bool>>,
+        Option<Vec<AtomStyle>>,
+    ) {
+        (
+            self.viewer.atom_colors.clone(),
+            self.viewer.atom_radii.clone(),
+            self.viewer.visible_atoms().map(<[bool]>::to_vec),
+            self.atom_styles().map(<[AtomStyle]>::to_vec),
+        )
+    }
+
+    /// Give the viewer the atoms' styles from their segments.
+    fn style_atoms(&mut self) {
+        let styles = self
+            .atom_count()
+            .and_then(|atoms| segment_atom_styles(self.model_segments()?, atoms, self.style));
+        if self.viewer.atom_styles() != styles.as_deref() {
+            self.viewer.set_atom_styles(styles);
+            self.last_hover = None;
+        }
+    }
+
+    /// Bring the paints, radii, visible atoms and atom styles of the atoms shown to
+    /// [`Self::segments`]: an atom of a segment with a colour rule of its own is painted by
+    /// it, any other as [`Self::base_paints`] say (the view's colouring).
+    fn apply_segments(&mut self) {
+        let Some(atoms) = self.atom_count() else {
+            return;
+        };
+        let segments = self.model_segments();
+        let base = |i: usize| self.base_paints.get(i).copied().unwrap_or(Paint::Element);
+        let paints: Vec<Paint> = (0..atoms)
+            .map(|i| match segments.and_then(|s| s.of(i)) {
+                Some(s) => match s.color {
+                    SegmentColor::FollowView => base(i),
+                    SegmentColor::Element => Paint::Element,
+                    SegmentColor::Uniform => Paint::Color(s.rgb),
+                    SegmentColor::Carbon => Paint::Carbon(s.rgb),
+                },
+                None => base(i),
+            })
+            .collect();
+        // A hidden segment, or one quite clear, is not drawn and cannot be clicked.
+        let shown = |s: &crate::three_d::Segment| s.visible && s.opacity > 0.0;
+        let visible = segments
+            .filter(|s| s.list.iter().any(|s| !shown(s)))
+            .map(|s| (0..atoms).map(|i| s.of(i).is_none_or(shown)).collect());
+        if paints != self.paints {
+            self.paints = paints;
+            self.recolor();
+        }
+        if self.viewer.visible_atoms() != visible.as_deref() {
+            self.viewer.set_visible_atoms(visible);
+            self.last_hover = None;
+        }
+        self.size_atoms();
+        self.style_atoms();
     }
 
     /// Show `model`: a new structure is loaded and framed; the same structure with atoms moved
@@ -474,14 +869,6 @@ impl Viewport3d {
             .collect();
         self.viewer
             .set_molecule(Molecule::from_atoms_bonds(atoms, bonds));
-        self.viewer.set_atom_colors(Some(
-            model
-                .atoms
-                .iter()
-                .map(|a| element_color(&a.element))
-                .collect(),
-        ));
-        self.size_atoms();
         self.shown = Some(Shown {
             elements: model.atoms.iter().map(|a| a.element.clone()).collect(),
             bonds: model
@@ -491,18 +878,28 @@ impl Viewport3d {
                 .collect(),
             coords,
         });
+        self.base_paints = vec![Paint::Element; model.atoms.len()];
+        self.paints = self.base_paints.clone();
+        self.recolor();
+        if self.viewer.visible_atoms().is_some() {
+            self.viewer.set_visible_atoms(None);
+        }
+        // The segments given for the last model, when they are of this one too.
+        self.apply_segments();
         self.last_hover = None;
         self.reframe = true;
     }
 
     /// Show `scene`, reloading only when its source or revision changed: comparing every atom
-    /// each frame would cost more than drawing a large assembly. `colors` is called for new
-    /// atoms or a new `colors_key` (the colouring changed).
+    /// each frame would cost more than drawing a large assembly. `paints` (what each atom is
+    /// coloured by) is called for new atoms or a new `colors_key` (the colouring changed); the
+    /// colours come from the look's palette. The scene's segments are drawn as a model's are
+    /// ([`Viewport3d::set_segments`]), a segment that follows the view in `paints`' colours.
     pub fn sync_scene(
         &mut self,
         scene: Option<Scene<'_>>,
         colors_key: u64,
-        colors: impl FnOnce() -> Vec<[f32; 4]>,
+        paints: impl FnOnce() -> Vec<Paint>,
     ) {
         self.shown = None;
         let Some(scene) = scene else {
@@ -515,7 +912,8 @@ impl Viewport3d {
         let key = (scene.source, scene.revision);
         if self.scene == Some(key) {
             if self.scene_colors != Some(colors_key) {
-                self.viewer.set_atom_colors(Some(colors()));
+                self.base_paints = paints();
+                self.apply_segments();
                 self.scene_colors = Some(colors_key);
             }
             return;
@@ -539,19 +937,16 @@ impl Viewport3d {
             .collect();
         self.viewer
             .set_molecule(Molecule::from_atoms_bonds(atoms, bonds));
-        self.viewer.set_atom_colors(Some(colors()));
-        self.size_atoms();
-        let lod = if scene.atoms.len() >= LOD_FROM_ATOMS {
-            LOD_SETTINGS
-        } else {
-            LodSettings::default()
-        };
-        if self.offscreen.lod_settings() != lod {
-            self.offscreen.set_lod_settings(lod);
-            if !lod.enabled {
-                self.offscreen.set_mesh_resolution(SPHERE_RESOLUTION);
-            }
+        self.base_paints = paints();
+        self.paints = self.base_paints.clone();
+        self.recolor();
+        if self.viewer.visible_atoms().is_some() {
+            self.viewer.set_visible_atoms(None);
         }
+        if self.segments != *scene.segments {
+            self.segments = scene.segments.clone();
+        }
+        self.apply_segments();
         self.scene = Some(key);
         self.scene_colors = Some(colors_key);
         self.last_hover = None;
@@ -629,8 +1024,13 @@ impl Viewport3d {
         render_state: &egui_wgpu::RenderState,
         claim_wheel: bool,
     ) -> Result<Frame3d, String> {
+        self.free_retired(render_state);
         let available = ui.available_size_before_wrap();
         let ppp = ui.ctx().pixels_per_point();
+        if ppp != self.pixels_per_point {
+            self.pixels_per_point = ppp;
+            self.set_outline_scale(ppp);
+        }
         // Rendered at physical resolution so the model is sharp on a scaled display.
         let width = (available.x * ppp).max(1.0) as u32;
         let height = (available.y * ppp).max(1.0) as u32;
@@ -639,18 +1039,15 @@ impl Viewport3d {
         if std::mem::take(&mut self.reframe) {
             self.frame_new_model();
         }
-
-        if self.offscreen.lod_enabled()
-            && let Some(molecule) = self.viewer.molecule()
-        {
-            let distance = (self.camera.position() - molecule.center()).magnitude();
-            self.offscreen.submit_lod_distance(distance);
+        self.render(render_state, width, height, false)?;
+        // A look that drew a quicker frame while the camera moved draws the full one next,
+        // though nothing else asks for a repaint.
+        if self.renderer.wants_refinement() {
+            ui.ctx().request_repaint();
         }
-        let low = self.offscreen.is_low_mode();
-        self.render(render_state, width, height, low, self.clear_color)?;
 
         let texture = self
-            .offscreen
+            .renderer
             .texture_id()
             .ok_or_else(|| t!("three_d.error.texture").to_owned())?;
         let response = ui.add(
@@ -660,19 +1057,24 @@ impl Viewport3d {
         Ok(self.interact(ui.ctx(), &response, claim_wheel))
     }
 
-    /// Draw the scene as the camera sees it into the off-screen target at `width` × `height`.
+    /// Draw the scene as the camera sees it at `width` × `height`: into the on-screen target,
+    /// or with `export` for a picture — on a transparent background, at full quality, and read
+    /// back.
     fn render(
         &mut self,
         render_state: &egui_wgpu::RenderState,
         width: u32,
         height: u32,
-        low_mode: bool,
-        clear_color: [f32; 4],
-    ) -> Result<(), String> {
-        self.offscreen
-            .ensure_resources(render_state, width, height)?;
+        export: bool,
+    ) -> Result<Drawn, String> {
         let view_proj = self.camera.view_projection().data;
         let rotation = self.camera.camera_rotation();
+        // The presentation renderer sizes the atoms from their van der Waals radii itself.
+        let radii = if self.renderer.sizes_atoms_itself() {
+            None
+        } else {
+            self.viewer.atom_radii.as_deref()
+        };
         let frame = RenderFrameState::new(
             self.viewer.molecule(),
             view_proj,
@@ -683,65 +1085,113 @@ impl Viewport3d {
             rotation.rotate_vec(Vec3::new(0.0, 0.0, 1.0)),
             self.viewer.color_fn,
             Some(&self.shared),
-            self.offscreen.render_style(),
-            self.offscreen.mesh_resolution(),
-            low_mode,
+            // The app's style, as the overlays size the highlights by it (the presentation
+            // renderer reports its own presets' names for it).
+            self.style.render_style(),
+            self.renderer.mesh_resolution(),
+            // A look's quicker frame while the camera moves; never in a picture.
+            !export && self.renderer.is_low_mode(),
             self.viewer.molecule_opacity,
         )
         .with_geometry_revision(self.viewer.revision())
         .with_periodic_images(self.viewer.periodic_images())
         .with_visible_atoms(self.viewer.visible_atoms())
-        .with_atom_attrs(
-            self.viewer.atom_radii.as_deref(),
-            self.viewer.atom_colors.as_deref(),
-        )
-        .with_clear_color(clear_color);
-        self.offscreen.render_frame_with_state(render_state, &frame)
+        .with_atom_styles(self.viewer.atom_styles())
+        .with_atom_attrs(radii, self.viewer.atom_colors.as_deref())
+        .with_clear_color(if export { [0.0; 4] } else { self.clear_color });
+        if !export {
+            self.renderer
+                .ensure_resources(render_state, width, height)?;
+            self.renderer
+                .render_frame_with_state(render_state, &frame)?;
+            return Ok(Drawn::Shown);
+        }
+        self.renderer.set_exporting(true);
+        let drawn = match self
+            .renderer
+            .export_straight(render_state, &frame, width, height)
+        {
+            Some(straight) => straight.map(Drawn::Straight),
+            None => self
+                .renderer
+                .ensure_resources(render_state, width, height)
+                .and_then(|()| self.renderer.render_frame_with_state(render_state, &frame))
+                .and_then(|()| self.renderer.read_rgba(render_state))
+                .map(Drawn::Premultiplied),
+        };
+        self.renderer.set_exporting(false);
+        drawn
     }
 
-    /// The view as last shown, as a PNG with a transparent background: [`IMAGE_SCALE`] times
-    /// the on-screen size, drawn at full detail and supersampled. The highlights (picked,
-    /// fixed, clashing atoms) are left out; the next [`Viewport3d::show`] puts them and the
-    /// on-screen size back. `Err` before the view has been shown.
+    /// Samples a side the app draws a picture's pixel with: [`IMAGE_SUPERSAMPLE`] (or fewer,
+    /// down to what `fits`), or one for a renderer that supersamples on its own.
+    fn supersample(&self, fits: impl Fn(u32) -> bool) -> u32 {
+        if self.renderer.supersamples_itself() {
+            return 1;
+        }
+        (1..=IMAGE_SUPERSAMPLE)
+            .rev()
+            .find(|&s| fits(s))
+            .unwrap_or(1)
+    }
+
+    /// The view as last shown, as a PNG with a transparent background, whatever the look:
+    /// [`IMAGE_SCALE`] times the on-screen size, supersampled. The highlights (picked, fixed,
+    /// clashing atoms) are left out; the next [`Viewport3d::show`] puts them and the on-screen
+    /// size back. `Err` before the view has been shown.
     pub fn render_png(&mut self, render_state: &egui_wgpu::RenderState) -> Result<Vec<u8>, String> {
-        let (shown_w, shown_h) = self.offscreen.size();
+        let (shown_w, shown_h) = self.renderer.size();
         if shown_w == 0 || shown_h == 0 || self.viewer.molecule().is_none() {
             return Err(t!("three_d.error.not_shown").to_owned());
         }
         let max_dim = render_state.device.limits().max_texture_dimension_2d;
         let fit = |factor: u32| shown_w * factor <= max_dim && shown_h * factor <= max_dim;
         let scale = (1..=IMAGE_SCALE).rev().find(|&s| fit(s)).unwrap_or(1);
-        let supersample = (1..=IMAGE_SUPERSAMPLE)
-            .rev()
-            .find(|&s| fit(scale * s))
-            .unwrap_or(1);
+        let supersample = self.supersample(|s| fit(scale * s));
         let (render_w, render_h) = (shown_w * scale * supersample, shown_h * scale * supersample);
 
         self.set_highlights(Vec::new(), Vec::new());
-        let rendered = self
-            .render(render_state, render_w, render_h, false, [0.0; 4])
-            .and_then(|()| self.offscreen.read_rgba(render_state));
-        // Back to the on-screen size whatever happened; the next frame redraws it.
+        // The view is shown at physical pixels; the export draws `scale * supersample` pixels
+        // for each, so the rim widens by as much to match the screen once the supersampling is
+        // filtered down (2 × 2 at a display scale of 1.5: 1.5 pt → 9 px drawn, 4.5 px in the
+        // picture, which is twice the size of the 2.25 px rim on screen). A look's own lines,
+        // marks and halo follow the same scale.
+        self.set_outline_scale(self.pixels_per_point * (scale * supersample) as f32);
+        let rendered = self.render(render_state, render_w, render_h, true);
+        // Back to the on-screen size and rim whatever happened; the next frame redraws it.
+        self.set_outline_scale(self.pixels_per_point);
         let _ = self
-            .offscreen
+            .renderer
             .ensure_resources(render_state, shown_w, shown_h);
-        let rgba = downsample_premultiplied(&rendered?, render_w, render_h, supersample);
-        encode_png(rgba, shown_w * scale, shown_h * scale)
+        let (width, height) = (shown_w * scale, shown_h * scale);
+        match rendered? {
+            // Exact straight alpha already (and not supersampled here).
+            Drawn::Straight(rgba) if supersample == 1 => encode_straight_png(rgba, width, height),
+            drawn => {
+                let rgba = drawn.premultiplied();
+                encode_png(
+                    downsample_premultiplied(&rgba, render_w, render_h, supersample),
+                    width,
+                    height,
+                )
+            }
+        }
     }
 
-    /// Draw `model` in `style` from `camera` (framed as a newly loaded model is when `None`)
-    /// into a picture of the size of a view `points` large at `px_per_point` pixels a point,
-    /// with a transparent background, at full detail and supersampled. A viewer of its own
-    /// draws it, so the view on screen is left as it is and nothing needs to have been shown.
-    /// The resolution is lowered when the GPU cannot hold the picture.
+    /// Draw `model` as `look` shows it — its style, outline, look and colours, from its camera
+    /// (framed as a newly loaded model is when `None`) — into a picture of the size of the view
+    /// it was taken from ([`Look3d::view_points`]) at [`Look3d::picture_px_per_point`] pixels a
+    /// point, with a transparent background, supersampled. The rim keeps its width in points,
+    /// as on screen. A viewer of its own draws it, so the view on screen is left as it is and
+    /// nothing needs to have been shown. The resolution is lowered when the GPU cannot hold the
+    /// picture.
     pub fn render_picture(
         render_state: &egui_wgpu::RenderState,
         model: &Model3d,
-        style: Style3d,
-        camera: Option<&CameraState>,
-        points: egui::Vec2,
-        px_per_point: f32,
+        look: &Look3d,
     ) -> Result<Picture, String> {
+        let points = egui::vec2(look.view_points[0], look.view_points[1]);
+        let px_per_point = look.picture_px_per_point();
         if model.atoms.is_empty() || !(points.x >= 1.0 && points.y >= 1.0) {
             return Err(t!("three_d.error.not_shown").to_owned());
         }
@@ -758,26 +1208,36 @@ impl Viewport3d {
             ppp *= 0.5;
             (width, height) = size(ppp);
         }
-        let fits = |s: u32| width * s <= max_dim && height * s <= max_dim;
-        let supersample = (1..=IMAGE_SUPERSAMPLE)
-            .rev()
-            .find(|&s| fits(s))
-            .unwrap_or(1);
 
         let mut view = Viewport3d::new();
-        view.set_style(style);
+        view.set_style(look.style);
+        view.set_outline(look.outline);
+        view.set_look(look.look);
+        view.theme = if look.light_background {
+            Theme::Paper
+        } else {
+            Theme::Stage
+        };
+        let supersample = view.supersample(|s| width * s <= max_dim && height * s <= max_dim);
+        // `ppp` pixels a point, each drawn as `supersample` × `supersample`.
+        view.pixels_per_point = ppp;
+        view.set_outline_scale(ppp * supersample as f32);
         view.sync(Some(model));
+        view.set_segments(&look.segments);
         view.camera.set_aspect(width as f32 / height as f32);
-        view.prefer_camera(camera.copied());
+        view.prefer_camera(look.camera);
         view.frame_new_model();
         view.reframe = false;
         let (render_w, render_h) = (width * supersample, height * supersample);
-        let rendered = view
-            .render(render_state, render_w, render_h, false, [0.0; 4])
-            .and_then(|()| view.offscreen.read_rgba(render_state));
+        let rendered = view.render(render_state, render_w, render_h, true);
         view.free(render_state);
         Ok(Picture {
-            rgba: downsample_premultiplied(&rendered?, render_w, render_h, supersample),
+            rgba: downsample_premultiplied(
+                &rendered?.premultiplied(),
+                render_w,
+                render_h,
+                supersample,
+            ),
             width,
             height,
             px_per_point: ppp,
@@ -833,12 +1293,10 @@ impl Viewport3d {
         let delta = response.drag_delta();
         if response.dragged_by(PointerButton::Primary) && self.drag_claimed {
             out.drag = Some(delta);
-        } else if response.dragged_by(PointerButton::Primary) {
-            if ctx.input(|i| i.modifiers.shift) {
-                self.camera.pan(Vec2::new(delta.x * 0.01, delta.y * 0.01));
-            } else {
-                self.camera.orbit(delta.x * 0.006, delta.y * 0.006);
-            }
+        } else if response.dragged_by(PointerButton::Primary)
+            && !moves_or_turns(ctx.input(|i| i.modifiers))
+        {
+            self.camera.orbit(delta.x * 0.006, delta.y * 0.006);
         }
         if response.dragged_by(PointerButton::Secondary)
             || response.dragged_by(PointerButton::Middle)
@@ -907,7 +1365,15 @@ impl Viewport3d {
     }
 
     pub fn free(&mut self, render_state: &egui_wgpu::RenderState) {
-        self.offscreen.free_egui_texture(render_state);
+        self.free_retired(render_state);
+        self.renderer.free_egui_texture(render_state);
+    }
+
+    /// Let the textures of the renderers earlier looks used go.
+    fn free_retired(&mut self, render_state: &egui_wgpu::RenderState) {
+        for mut renderer in self.retired.drain(..) {
+            renderer.free_egui_texture(render_state);
+        }
     }
 }
 
@@ -920,6 +1386,35 @@ pub struct Picture {
     pub height: u32,
     /// The pixels a point of the view spans in it.
     pub px_per_point: f32,
+}
+
+/// What [`Viewport3d::render`] drew.
+enum Drawn {
+    /// The on-screen target, left on the GPU.
+    Shown,
+    /// A picture read back: RGBA8 rows from the top, premultiplied alpha…
+    Premultiplied(Vec<u8>),
+    /// …or straight alpha (the schematic's export).
+    Straight(Vec<u8>),
+}
+
+impl Drawn {
+    /// The picture's pixels with premultiplied alpha (none for [`Drawn::Shown`]).
+    fn premultiplied(self) -> Vec<u8> {
+        match self {
+            Drawn::Shown => Vec::new(),
+            Drawn::Premultiplied(rgba) => rgba,
+            Drawn::Straight(mut rgba) => {
+                for px in rgba.as_chunks_mut::<4>().0 {
+                    let a = u32::from(px[3]);
+                    for c in &mut px[..3] {
+                        *c = ((u32::from(*c) * a + 127) / 255) as u8;
+                    }
+                }
+                rgba
+            }
+        }
+    }
 }
 
 /// An exported picture is this many times the on-screen size of the view…
@@ -968,6 +1463,11 @@ pub(crate) fn encode_png(mut rgba: Vec<u8>, width: u32, height: u32) -> Result<V
             }
         }
     }
+    encode_straight_png(rgba, width, height)
+}
+
+/// PNG bytes of straight-alpha RGBA8 pixels.
+fn encode_straight_png(rgba: Vec<u8>, width: u32, height: u32) -> Result<Vec<u8>, String> {
     let image = image::RgbaImage::from_raw(width, height, rgba)
         .ok_or_else(|| "pixel buffer does not match the image size".to_owned())?;
     let mut png = Vec::new();
@@ -1022,25 +1522,6 @@ fn wheel_notches(ctx: &egui::Context) -> f32 {
     })
 }
 
-/// Atom colours for a dark background (the library's carbon is near black and vanishes).
-pub fn element_color(element: &str) -> [f32; 4] {
-    let (r, g, b) = match element {
-        "H" => (0.92, 0.92, 0.92),
-        "C" => (0.56, 0.56, 0.58),
-        "N" => (0.25, 0.42, 0.98),
-        "O" => (0.95, 0.20, 0.17),
-        "F" | "Cl" => (0.35, 0.88, 0.35),
-        "Br" => (0.70, 0.25, 0.18),
-        "I" => (0.60, 0.25, 0.75),
-        "S" => (0.95, 0.85, 0.20),
-        "P" => (1.00, 0.55, 0.10),
-        "B" => (1.00, 0.70, 0.70),
-        "Si" => (0.85, 0.75, 0.60),
-        _ => (0.85, 0.45, 0.85),
-    };
-    [r, g, b, 1.0]
-}
-
 /// Group `roles` (each a set of atoms and a colour, most important first) so every atom is in
 /// one group only: overlapping groups would stack translucent spheres.
 pub fn exclusive_groups(roles: &[Role<'_>]) -> Vec<AtomGroup> {
@@ -1061,7 +1542,7 @@ pub fn exclusive_groups(roles: &[Role<'_>]) -> Vec<AtomGroup> {
 pub type Role<'a> = (&'a [usize], (f32, f32, f32));
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
 
     #[test]
@@ -1161,6 +1642,39 @@ mod tests {
         }
     }
 
+    /// The rim is given in points: the renderer gets it in pixels of its target, at the display
+    /// scale on screen and widened by an export's magnification, and only while the outline is
+    /// on and the style draws atoms.
+    #[test]
+    fn the_outline_follows_the_setting_the_style_and_the_pixel_scale() {
+        let rim = |view: &Viewport3d| view.renderer.outline();
+        let mut view = Viewport3d::new();
+        assert_eq!(rim(&view), None);
+        view.pixels_per_point = 2.0;
+        view.set_outline(true);
+        let shown = Outline {
+            width_px: OUTLINE.width_px * 2.0,
+            ..OUTLINE
+        };
+        assert_eq!(rim(&view), Some(shown));
+        view.set_style(Style3d::Spheres);
+        assert_eq!(rim(&view), Some(shown));
+        // An export at 4 render pixels a screen pixel.
+        view.set_outline_scale(2.0 * 4.0);
+        assert_eq!(rim(&view).unwrap().width_px, OUTLINE.width_px * 8.0);
+        view.set_outline_scale(view.pixels_per_point);
+        assert_eq!(rim(&view), Some(shown));
+        // Wireframe draws no atoms to rim, and the setting comes back with the next style.
+        view.set_style(Style3d::Wireframe);
+        assert_eq!(rim(&view), None);
+        view.set_style(Style3d::BallAndStick);
+        assert_eq!(rim(&view), Some(shown));
+        view.set_outline(false);
+        assert_eq!(rim(&view), None);
+        view.set_style(Style3d::Spheres);
+        assert_eq!(rim(&view), None);
+    }
+
     /// Spheres draws each atom at its van der Waals radius and ball-and-stick at the small
     /// one, whichever is chosen first and whether a model or a scene is shown.
     #[test]
@@ -1185,9 +1699,10 @@ mod tests {
                 revision: 1,
                 atoms: &atoms,
                 bonds: &[],
+                segments: Segments::none(),
             }),
             0,
-            || vec![[1.0; 4]; 2],
+            || vec![Paint::Element; 2],
         );
         assert_eq!(radii(&view), expected(BALL_AND_STICK_ATOM_SCALE));
         view.set_style(Style3d::Spheres);
@@ -1294,13 +1809,14 @@ mod tests {
                 revision,
                 atoms,
                 bonds: &[],
+                segments: Segments::none(),
             }
         }
         let mut view = Viewport3d::new();
         let mut calls = 0;
         view.sync_scene(Some(scene(1, 1, &atoms)), 0, || {
             calls += 1;
-            vec![[1.0; 4]; 2]
+            vec![Paint::Element; 2]
         });
         assert!(std::mem::take(&mut view.reframe));
         view.camera.radius = 42.0;
@@ -1312,34 +1828,28 @@ mod tests {
         // A new colour key recolours only.
         view.sync_scene(Some(scene(1, 1, &atoms)), 5, || {
             calls += 1;
-            vec![[0.5; 4]; 2]
+            vec![Paint::Unit(1); 2]
         });
-        assert_eq!(view.viewer.atom_colors.as_deref().unwrap()[0], [0.5; 4]);
+        assert_eq!(
+            view.viewer.atom_colors.as_deref().unwrap()[0],
+            moleucle_3dview_rs::look::unit_atom_color(Theme::Stage, 1, "C")
+        );
         // A new revision reloads, keeping the camera.
         view.sync_scene(Some(scene(1, 2, &atoms)), 5, || {
             calls += 1;
-            vec![[0.5; 4]; 2]
+            vec![Paint::Unit(1); 2]
         });
         let x = view.viewer.molecule().unwrap().atoms[1].position.x;
         assert!((x - 2.0).abs() < 1e-6);
         assert!(!view.reframe && view.camera.radius == 42.0);
         assert_eq!(calls, 3);
         // Another source is framed, and so is another atom count.
-        view.sync_scene(Some(scene(2, 2, &atoms)), 5, || vec![[0.5; 4]; 2]);
+        view.sync_scene(Some(scene(2, 2, &atoms)), 5, || vec![Paint::Unit(1); 2]);
         assert!(std::mem::take(&mut view.reframe));
-        view.sync_scene(Some(scene(2, 3, &atoms[..1])), 5, || vec![[0.5; 4]; 1]);
-        assert!(view.reframe);
-        // Large scenes get level of detail.
-        let many: Vec<Atom3d> = (0..LOD_FROM_ATOMS)
-            .map(|i| Atom3d {
-                element: "C".into(),
-                pos: [i as f64, 0.0, 0.0],
-            })
-            .collect();
-        view.sync_scene(Some(scene(2, 4, &many)), 5, || {
-            vec![[0.5; 4]; LOD_FROM_ATOMS]
+        view.sync_scene(Some(scene(2, 3, &atoms[..1])), 5, || {
+            vec![Paint::Unit(1); 1]
         });
-        assert!(view.offscreen.lod_settings().enabled);
+        assert!(view.reframe);
         view.sync_scene(None, 0, Vec::new);
         assert!(view.viewer.molecule().is_none());
     }
@@ -1461,5 +1971,852 @@ mod tests {
         assert!((atoms[1].position.x - 0.16).abs() < 1e-6);
         view.sync(None);
         assert!(view.viewer.molecule().is_none());
+    }
+
+    /// A GPU device of its own, with no window; `None` on a machine without one.
+    pub(crate) fn headless_render_state() -> Option<egui_wgpu::RenderState> {
+        fn block_on<F: std::future::Future>(future: F) -> F::Output {
+            let mut future = std::pin::pin!(future);
+            let mut context = std::task::Context::from_waker(std::task::Waker::noop());
+            loop {
+                if let std::task::Poll::Ready(out) = future.as_mut().poll(&mut context) {
+                    return out;
+                }
+                std::thread::yield_now();
+            }
+        }
+        block_on(egui_wgpu::RenderState::create(
+            &egui_wgpu::WgpuConfiguration::default(),
+            &eframe::wgpu::Instance::default(),
+            None,
+            egui_wgpu::RendererOptions::default(),
+        ))
+        .ok()
+    }
+
+    /// The pixels of [`OUTLINE`]'s near-black rim in RGBA8 rows (straight or premultiplied:
+    /// they are opaque): nothing the model's atom colours, their shading or the dark
+    /// background is drawn in comes this dark.
+    pub(crate) fn rim_pixels(rgba: &[u8]) -> usize {
+        rgba.as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[3] >= 250 && p[0].max(p[1]).max(p[2]) < 20)
+            .count()
+    }
+
+    /// The view on screen at a display scale of 2, drawn by [`Viewport3d::show`] as the 3D view
+    /// draws it (dark background), read back with the size it was shown at in points.
+    fn shown_on_screen(
+        render_state: &egui_wgpu::RenderState,
+        model: &Model3d,
+        style: Style3d,
+        outline: bool,
+    ) -> (Viewport3d, Vec<u8>) {
+        let mut view = Viewport3d::new();
+        view.set_style(style);
+        view.set_outline(outline);
+        view.sync(Some(model));
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(240.0, 180.0))),
+            ..Default::default()
+        };
+        ctx.set_pixels_per_point(2.0);
+        let mut output = ctx.run_ui(raw, |ui| {
+            let area = Rect::from_min_size(Pos2::ZERO, egui::vec2(240.0, 180.0));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                view.show(ui, render_state, false).expect("drawn");
+            });
+        });
+        output.textures_delta.clear();
+        let rgba = view.renderer.read_rgba(render_state).expect("read back");
+        (view, rgba)
+    }
+
+    /// How a premultiplied picture the size of the `screen` compares with it, laid over the
+    /// screen's `background` (the target is not sRGB, so the blend is in the stored values, as
+    /// the GPU's): the mean difference of the channels, and the rim pixels on screen and in it.
+    fn against_screen(screen: &[u8], picture: &[u8], background: [f32; 4]) -> (f64, usize, usize) {
+        let background = background.map(|c| (c * 255.0).round() as u32);
+        let over: Vec<u8> = picture
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| {
+                let a = u32::from(p[3]);
+                let mut out = [255u8; 4];
+                for k in 0..3 {
+                    out[k] =
+                        (u32::from(p[k]) + (background[k] * (255 - a) + 127) / 255).min(255) as u8;
+                }
+                out
+            })
+            .collect();
+        assert_eq!(screen.len(), over.len(), "the same size");
+        let differ: u64 = screen
+            .iter()
+            .zip(&over)
+            .map(|(a, b)| u64::from(a.abs_diff(*b)))
+            .sum();
+        let mean = differ as f64 / screen.len() as f64;
+        (mean, rim_pixels(screen), rim_pixels(&over))
+    }
+
+    /// Every picture drawn off screen shows the model as the screen does: the same framing,
+    /// colours, radii and sticks, and the rim when the outline is on, as wide on the model.
+    /// Laid over the screen's background they differ from it only by their smoother edges.
+    /// The copy's picture (an embedded object's is drawn the same way, from its look) also
+    /// keeps its rim through the object's PNG and the pictures Office is given; the PNG export
+    /// of the view, at twice the size, is compared once brought down to it.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn pictures_are_drawn_as_the_screen_shows_the_model() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        for style in [Style3d::BallAndStick, Style3d::Spheres, Style3d::Wireframe] {
+            for outline in [true, false] {
+                let rimmed = outline && style != Style3d::Wireframe;
+                let (mut view, screen) = shown_on_screen(&render_state, &model, style, outline);
+                let points = view.shown_points().expect("shown");
+                let (width, height) = view.renderer.size();
+                assert_eq!((width, height), (480, 360), "physical pixels");
+                let check = |what: &str, (mean, on_screen, in_picture): (f64, usize, usize)| {
+                    eprintln!(
+                        "{style:?}, outline {outline}, {what}: rim {on_screen} px on screen, \
+                         {in_picture} px in the picture; mean difference {mean:.2}"
+                    );
+                    assert!(mean < 3.0, "{style:?} {outline} {what}: {mean}");
+                    if rimmed {
+                        assert!(on_screen > 500, "{style:?} {what}: {on_screen}");
+                        let ratio = in_picture as f64 / on_screen as f64;
+                        assert!((0.75..1.33).contains(&ratio), "{style:?} {what}: {ratio}");
+                    } else {
+                        assert!(on_screen < 20 && in_picture < 20, "{style:?} {what}");
+                    }
+                    in_picture
+                };
+
+                // The copy's picture, from the look of the view.
+                let look = Look3d::of_view(
+                    style,
+                    view.outline,
+                    Some(view.camera_state()),
+                    [points.x, points.y],
+                );
+                assert_eq!(look.picture_px_per_point(), 2.0, "the screen's scale");
+                let picture = Viewport3d::render_picture(&render_state, &model, &look).unwrap();
+                assert_eq!((picture.width, picture.height), (width, height));
+                let in_picture = check(
+                    "copy",
+                    against_screen(&screen, &picture.rgba, view.clear_color),
+                );
+
+                // The rim survives the object's PNG and the pictures Office is given: the
+                // alpha-blended bitmap of the EMF and the opaque one of the metafile and DIB.
+                let object =
+                    crate::ole_server::model3d::Object3d::new(&model, look, Some(&picture))
+                        .unwrap();
+                let pixels = object.pixels().unwrap();
+                let alpha = pixels.premultiplied_bgra_bottom_up();
+                let opaque = pixels.over_white_bgra_bottom_up();
+                for (name, rgba) in [
+                    ("png", &pixels.rgba),
+                    ("alpha", &alpha),
+                    ("opaque", &opaque),
+                ] {
+                    let rim = rim_pixels(rgba);
+                    if rimmed {
+                        assert!(rim * 10 >= in_picture * 9, "{style:?} {name}: {rim}");
+                    } else {
+                        assert!(rim < 20, "{style:?} {name}: {rim}");
+                    }
+                }
+
+                // The PNG export: twice the size, premultiplied again and brought down.
+                let png = view.render_png(&render_state).unwrap();
+                let image = image::load_from_memory(&png).unwrap().to_rgba8();
+                assert_eq!(image.dimensions(), (2 * width, 2 * height));
+                let mut rgba = image.into_raw();
+                for px in rgba.as_chunks_mut::<4>().0 {
+                    let a = u32::from(px[3]);
+                    for c in &mut px[..3] {
+                        *c = ((u32::from(*c) * a + 127) / 255) as u8;
+                    }
+                }
+                let exported = downsample_premultiplied(&rgba, 2 * width, 2 * height, 2);
+                check(
+                    "PNG export",
+                    against_screen(&screen, &exported, view.clear_color),
+                );
+            }
+        }
+    }
+
+    /// The highlights, the bond axis and the unit cell.
+    const OVERLAYS: usize = 3;
+
+    fn look(kind: LookKind) -> ViewLook {
+        ViewLook {
+            kind,
+            ..ViewLook::STANDARD
+        }
+    }
+
+    /// Choosing a look that needs another renderer replaces the renderer, gives the new one
+    /// the overlays (highlights, bond axis, cell) and the style, and lets the old one's texture
+    /// go at the next show; a look the renderer can draw keeps it. The atoms are recoloured
+    /// from the new look's palette, and back again.
+    #[test]
+    fn a_new_look_brings_its_renderer_with_the_overlays_and_colours() {
+        let mut view = Viewport3d::new();
+        view.set_style(Style3d::Spheres);
+        view.sync(Some(&crate::ole_server::model3d::tests::ethanol()));
+        let standard = view.viewer.atom_colors.clone().unwrap();
+        assert_eq!(
+            standard[0],
+            moleucle_3dview_rs::look::element_color(Theme::Stage, "C"),
+            "the dark background's colours"
+        );
+        assert_eq!(view.overlays, OVERLAYS);
+
+        view.set_look(look(LookKind::Paper));
+        assert!(matches!(view.renderer, ActiveRenderer::Presentation(_)));
+        assert_eq!(view.overlays, OVERLAYS, "the overlays again");
+        assert_eq!(
+            view.retired.len(),
+            1,
+            "the old texture goes at the next show"
+        );
+        assert_eq!(view.renderer.render_style(), {
+            #[allow(deprecated)]
+            let spheres = RenderStyle::BallOnly;
+            spheres
+        });
+        let paper = view.viewer.atom_colors.clone().unwrap();
+        assert_eq!(
+            paper[0],
+            moleucle_3dview_rs::Look::paper().element_color("C")
+        );
+        // Another presentation look: the same renderer.
+        view.set_look(look(LookKind::Titanium));
+        assert_eq!(view.retired.len(), 1);
+        assert_ne!(view.viewer.atom_colors.clone().unwrap(), paper);
+
+        view.set_look(look(LookKind::Schematic));
+        assert!(matches!(view.renderer, ActiveRenderer::Schematic(_)));
+        assert_eq!(view.overlays, OVERLAYS);
+        assert_eq!(view.viewer.atom_colors, None, "its own palette");
+        view.set_look(look(LookKind::Sketch));
+        assert!(matches!(view.renderer, ActiveRenderer::Sketch(_)));
+        assert_eq!(view.overlays, OVERLAYS);
+
+        view.set_look(ViewLook::STANDARD);
+        assert!(matches!(view.renderer, ActiveRenderer::Standard(_)));
+        assert_eq!(view.renderer.render_style(), RenderStyle::Circles);
+        assert_eq!(view.viewer.atom_colors.clone().unwrap(), standard);
+        assert_eq!(view.retired.len(), 4);
+        // On a light background the light background's colours.
+        view.set_background(egui::Color32::WHITE, true);
+        assert_eq!(
+            view.viewer.atom_colors.clone().unwrap()[0],
+            moleucle_3dview_rs::look::element_color(Theme::Paper, "C")
+        );
+    }
+
+    /// The schematic colours by unit only when the atoms are: its style follows the paints.
+    #[test]
+    fn the_schematic_takes_units_from_the_colours() {
+        use moleucle_3dview_rs::schematic::UnitColoring;
+        let atoms = [
+            Atom3d {
+                element: "C".into(),
+                pos: [0.0, 0.0, 0.0],
+            },
+            Atom3d {
+                element: "C".into(),
+                pos: [1.5, 0.0, 0.0],
+            },
+        ];
+        let scene = |revision| Scene {
+            source: 1,
+            revision,
+            atoms: &atoms,
+            bonds: &[],
+            segments: Segments::none(),
+        };
+        let coloring = |view: &Viewport3d| match &view.renderer {
+            ActiveRenderer::Schematic(r) => r.style().unit_coloring,
+            _ => unreachable!(),
+        };
+        let mut view = Viewport3d::new();
+        view.set_look(look(LookKind::Schematic));
+        view.sync_scene(Some(scene(1)), 0, || vec![Paint::Element; 2]);
+        assert_eq!(coloring(&view), UnitColoring::Off);
+        view.sync_scene(Some(scene(1)), 1, || vec![Paint::Unit(0), Paint::Unit(1)]);
+        assert_eq!(coloring(&view), UnitColoring::AtomColors);
+        let colors = view.viewer.atom_colors.clone().unwrap();
+        assert_ne!(colors[0], colors[1], "two units");
+    }
+
+    /// The view drawn in `look` on screen (dark background, a display scale of 2).
+    fn shown_in(
+        render_state: &egui_wgpu::RenderState,
+        view: &mut Viewport3d,
+        groups: Vec<AtomGroup>,
+    ) -> Vec<u8> {
+        view.set_highlights(groups, Vec::new());
+        let ctx = egui::Context::default();
+        let raw = egui::RawInput {
+            screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(240.0, 180.0))),
+            ..Default::default()
+        };
+        ctx.set_pixels_per_point(2.0);
+        let mut output = ctx.run_ui(raw, |ui| {
+            let area = Rect::from_min_size(Pos2::ZERO, egui::vec2(240.0, 180.0));
+            ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                view.show(ui, render_state, false).expect("drawn");
+            });
+        });
+        output.textures_delta.clear();
+        view.renderer.read_rgba(render_state).expect("read back")
+    }
+
+    /// Every look draws the overlays its renderer was given (a highlight changes the picture),
+    /// and its saved and copied pictures have no background: transparent corners around an
+    /// opaque model, in the PNG export and in the copy's picture alike.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn every_look_draws_the_overlays_and_exports_without_a_background() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        let highlight = vec![AtomGroup {
+            atom_indices: (0..model.atoms.len()).collect(),
+            color: (1.0, 0.2, 0.8),
+        }];
+        let mut view = Viewport3d::new();
+        view.sync(Some(&model));
+        for kind in LookKind::ALL {
+            let chosen = ViewLook {
+                kind,
+                rings: RingStyle::Plate,
+                palette: SchematicColors::Nordic,
+                sketch: SketchMedium::Crosshatch,
+            };
+            // Switched to from the last look, as the user would.
+            view.set_look(chosen);
+            let plain = shown_in(&render_state, &mut view, Vec::new());
+            let marked = shown_in(&render_state, &mut view, highlight.clone());
+            let changed = plain
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(marked.as_chunks::<4>().0)
+                .filter(|(a, b)| a.iter().zip(*b).any(|(x, y)| x.abs_diff(*y) > 24))
+                .count();
+            eprintln!("{kind:?}: the highlight changes {changed} px");
+            assert!(changed > 300, "{kind:?}: {changed}");
+
+            let png = view.render_png(&render_state).unwrap();
+            let image = image::load_from_memory(&png).unwrap().to_rgba8();
+            let (w, h) = image.dimensions();
+            assert_eq!((w, h), (960, 720), "{kind:?}: twice the screen");
+            for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)] {
+                assert_eq!(image.get_pixel(x, y).0[3], 0, "{kind:?}: corner {x} {y}");
+            }
+            // Frosted glass is translucent: the model counts where it is a quarter opaque.
+            let drawn = image.pixels().filter(|p| p.0[3] >= 64).count();
+            let clear = image.pixels().filter(|p| p.0[3] == 0).count();
+            eprintln!("{kind:?}: PNG {drawn} drawn px, {clear} clear px");
+            assert!(drawn > 2_000, "{kind:?}: the model is drawn ({drawn})");
+            assert!(
+                clear > (w * h) as usize / 2,
+                "{kind:?}: no background ({clear})"
+            );
+
+            let points = view.shown_points().unwrap();
+            let copied = Look3d {
+                look: chosen,
+                ..Look3d::of_view(
+                    Style3d::BallAndStick,
+                    chosen.kind.designed_outline(),
+                    Some(view.camera_state()),
+                    [points.x, points.y],
+                )
+            };
+            let picture = Viewport3d::render_picture(&render_state, &model, &copied).unwrap();
+            let alpha = |x: u32, y: u32| picture.rgba[((y * picture.width + x) * 4 + 3) as usize];
+            assert_eq!(alpha(0, 0), 0, "{kind:?}: the copy has no background");
+            assert_eq!(alpha(picture.width - 1, picture.height - 1), 0, "{kind:?}");
+            let drawn = picture
+                .rgba
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|p| p[3] >= 64);
+            assert!(drawn.count() > 500, "{kind:?}: the copy shows the model");
+        }
+        view.free(&render_state);
+    }
+
+    /// A background colour none of the looks has, to pick.
+    const PICKED: [u8; 3] = [0x30, 0x90, 0x60];
+
+    /// Every look with the options [`every_look_draws_the_overlays_and_exports_without_a_background`]
+    /// uses.
+    fn every_look() -> impl Iterator<Item = ViewLook> {
+        LookKind::ALL.into_iter().map(|kind| ViewLook {
+            kind,
+            rings: RingStyle::Plate,
+            palette: SchematicColors::Nordic,
+            sketch: SketchMedium::Crosshatch,
+        })
+    }
+
+    /// `view` in `look` on `background` (the look's own with `None`, as the 3D view gives it)
+    /// with its 輪郭線 checkbox `outline`, drawn on screen as the last of three frames (the looks that
+    /// refine a frame have then refined it).
+    fn shown_as(
+        render_state: &egui_wgpu::RenderState,
+        view: &mut Viewport3d,
+        look: ViewLook,
+        background: Option<[u8; 3]>,
+        outline: bool,
+    ) -> Vec<u8> {
+        view.set_look(look);
+        view.set_outline(outline);
+        let ground = look.screen_background(background);
+        view.set_background(
+            super::super::background::color(ground),
+            background.is_some(),
+        );
+        let mut rgba = Vec::new();
+        for _ in 0..3 {
+            rgba = shown_in(render_state, view, Vec::new());
+        }
+        rgba
+    }
+
+    /// How many pixels of two pictures of one size differ by more than a little.
+    fn differing(a: &[u8], b: &[u8]) -> usize {
+        a.as_chunks::<4>()
+            .0
+            .iter()
+            .zip(b.as_chunks::<4>().0)
+            .filter(|(p, q)| p.iter().zip(*q).any(|(x, y)| x.abs_diff(*y) > 8))
+            .count()
+    }
+
+    /// The pixel at (`x`, `y`) of the 480 × 360 view.
+    fn pixel(rgba: &[u8], x: usize, y: usize) -> [u8; 3] {
+        let i = (y * 480 + x) * 4;
+        [rgba[i], rgba[i + 1], rgba[i + 2]]
+    }
+
+    /// Every look shows a picked background on screen, flat in the corners, around the model
+    /// (drawn as before); without one it shows its own, exactly as a view never given one does
+    /// (with every choice of lines tried in between).
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn every_look_shows_a_picked_background_and_otherwise_its_own() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        for look in every_look() {
+            let kind = look.kind;
+            // A view as the look always drew it, with its lines as designed.
+            let designed = kind.designed_outline();
+            let mut fresh = Viewport3d::new();
+            fresh.sync(Some(&model));
+            let before = shown_as(&render_state, &mut fresh, look, None, designed);
+            fresh.free(&render_state);
+
+            let mut view = Viewport3d::new();
+            view.sync(Some(&model));
+            let picked = shown_as(&render_state, &mut view, look, Some(PICKED), designed);
+            let corners = [(1, 1), (478, 1), (1, 358), (478, 358)];
+            for (x, y) in corners {
+                let p = pixel(&picked, x, y);
+                let off = p.iter().zip(PICKED).map(|(a, b)| a.abs_diff(b)).max();
+                eprintln!("{kind:?}: picked corner {x} {y} {p:?}");
+                assert!(off <= Some(6), "{kind:?}: corner {x} {y} is {p:?}");
+            }
+            let changed = differing(&before, &picked);
+            eprintln!("{kind:?}: the picked background changes {changed} px");
+            assert!(changed > 480 * 360 / 2, "{kind:?}: {changed}");
+            // The model is still there, on it.
+            let model_px = picked
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .filter(|p| p[..3].iter().zip(PICKED).any(|(a, b)| a.abs_diff(b) > 30))
+                .count();
+            assert!(model_px > 2_000, "{kind:?}: {model_px}");
+
+            // The checkbox on and off, then back to the look's own background and lines.
+            for outline in [true, false] {
+                shown_as(&render_state, &mut view, look, Some(PICKED), outline);
+                shown_as(&render_state, &mut view, look, None, outline);
+            }
+            let back = shown_as(&render_state, &mut view, look, None, designed);
+            assert_eq!(
+                differing(&before, &back),
+                0,
+                "{kind:?}: the look's own background and lines, as before"
+            );
+            let own = look.own_background();
+            for (x, y) in corners {
+                let p = pixel(&back, x, y);
+                let off = p.iter().zip(own).map(|(a, b)| a.abs_diff(b)).max();
+                eprintln!("{kind:?}: own corner {x} {y} {p:?}, the look's {own:?}");
+                assert!(
+                    off <= Some(16),
+                    "{kind:?}: corner {x} {y} is {p:?}, not {own:?}"
+                );
+            }
+            view.free(&render_state);
+        }
+    }
+
+    /// The 輪郭線 checkbox in every look, on any background: on and off draw differently, each
+    /// the lines [`ActiveRenderer::scaled_outline`] gives (the same lines as the list of the
+    /// version before drew with on and off, see `look::tests`); the look's designed value
+    /// draws exactly what on or off draws, whichever it is, and a fresh view of the look with
+    /// it draws the same.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn every_look_draws_its_lines_on_or_off() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        for look in every_look() {
+            let kind = look.kind;
+            let designed = kind.designed_outline();
+            for background in [None, Some(PICKED)] {
+                let mut view = Viewport3d::new();
+                view.set_style(Style3d::Spheres);
+                view.sync(Some(&model));
+                let on = shown_as(&render_state, &mut view, look, background, true);
+                let lines_on = view.renderer.outline();
+                let off = shown_as(&render_state, &mut view, look, background, false);
+                let lines_off = view.renderer.outline();
+                assert_eq!(lines_on, view.renderer.scaled_outline(true, OUTLINE, 2.0));
+                assert_eq!(lines_off, view.renderer.scaled_outline(false, OUTLINE, 2.0));
+                let as_designed = shown_as(&render_state, &mut view, look, background, designed);
+                let mut fresh = Viewport3d::new();
+                fresh.set_style(Style3d::Spheres);
+                fresh.sync(Some(&model));
+                let fresh_designed =
+                    shown_as(&render_state, &mut fresh, look, background, designed);
+                let on_off = differing(&on, &off);
+                eprintln!("{kind:?} on {background:?}: on/off {on_off} px");
+                assert!(on_off > 100, "{kind:?} {background:?}: {on_off}");
+                let same = if designed { &on } else { &off };
+                assert_eq!(differing(&as_designed, same), 0, "{kind:?} {background:?}");
+                assert_eq!(
+                    differing(&fresh_designed, same),
+                    0,
+                    "{kind:?} {background:?}"
+                );
+                fresh.free(&render_state);
+                view.free(&render_state);
+            }
+        }
+    }
+
+    /// Whatever the look, the background picked and the lines, the PNG export and the copy's
+    /// picture have no background: transparent corners around an opaque model.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn exports_stay_transparent_with_any_background_and_lines() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        for look in every_look() {
+            let kind = look.kind;
+            let mut view = Viewport3d::new();
+            view.sync(Some(&model));
+            for background in [None, Some(PICKED), Some([255; 3]), Some([0; 3])] {
+                for outline in [false, true] {
+                    shown_as(&render_state, &mut view, look, background, outline);
+                    let what = format!("{kind:?} on {background:?}, {outline:?}");
+                    let png = view.render_png(&render_state).unwrap();
+                    let image = image::load_from_memory(&png).unwrap().to_rgba8();
+                    let (w, h) = image.dimensions();
+                    for (x, y) in [(0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)] {
+                        assert_eq!(image.get_pixel(x, y).0[3], 0, "{what}: corner {x} {y}");
+                    }
+                    let drawn = image.pixels().filter(|p| p.0[3] >= 64).count();
+                    let clear = image.pixels().filter(|p| p.0[3] == 0).count();
+                    assert!(drawn > 2_000, "{what}: the model is drawn ({drawn})");
+                    assert!(
+                        clear > (w * h) as usize / 2,
+                        "{what}: no background ({clear})"
+                    );
+
+                    let points = view.shown_points().unwrap();
+                    let copied = Look3d {
+                        look,
+                        light_background: background == Some([255; 3]),
+                        ..Look3d::of_view(
+                            Style3d::BallAndStick,
+                            outline,
+                            Some(view.camera_state()),
+                            [points.x, points.y],
+                        )
+                    };
+                    let picture =
+                        Viewport3d::render_picture(&render_state, &model, &copied).unwrap();
+                    let alpha =
+                        |x: u32, y: u32| picture.rgba[((y * picture.width + x) * 4 + 3) as usize];
+                    assert_eq!(alpha(0, 0), 0, "{what}: the copy has no background");
+                    assert_eq!(alpha(picture.width - 1, picture.height - 1), 0, "{what}");
+                }
+            }
+            // The screen shows the picked background again after the exports.
+            let shown = shown_as(
+                &render_state,
+                &mut view,
+                look,
+                Some(PICKED),
+                kind.designed_outline(),
+            );
+            let corner = pixel(&shown, 1, 1);
+            assert!(
+                corner.iter().zip(PICKED).all(|(a, b)| a.abs_diff(b) <= 6),
+                "{kind:?}: {corner:?}"
+            );
+            view.free(&render_state);
+        }
+    }
+
+    /// Ethanol's first three atoms (its heavy atoms) as one segment, set by `set`.
+    fn heavy_segment(model: &Model3d, set: impl FnOnce(&mut crate::three_d::Segment)) -> Segments {
+        let (mut segments, id) = Segments::default()
+            .with_new(&[0, 1, 2], model.atoms.len())
+            .unwrap();
+        set(segments.segment_mut(id).unwrap());
+        segments
+    }
+
+    /// A segment's settings reach the viewer as its atoms' colours, radii, visibility and
+    /// styles, and nothing else changes: without segments, or with one that follows the view,
+    /// every atom is as it was. Segments of another model are not applied.
+    #[test]
+    fn segments_set_their_atoms_colours_sizes_visibility_and_styles() {
+        let model = crate::ole_server::model3d::tests::ethanol();
+        let mut view = Viewport3d::new();
+        view.sync(Some(&model));
+        let state = |v: &Viewport3d| {
+            (
+                v.viewer.atom_colors.clone(),
+                v.viewer.atom_radii.clone(),
+                v.viewer.visible_atoms().map(<[bool]>::to_vec),
+                v.atom_styles().map(<[AtomStyle]>::to_vec),
+            )
+        };
+        let before = state(&view);
+        assert_eq!((before.2.clone(), before.3.clone()), (None, None));
+        view.set_segments(&Segments::default());
+        assert_eq!(state(&view), before);
+        view.set_segments(&heavy_segment(&model, |_| {}));
+        assert_eq!(state(&view), before, "a new segment changes nothing");
+
+        let red = [220, 20, 20];
+        view.set_segments(&heavy_segment(&model, |s| {
+            s.color = SegmentColor::Uniform;
+            s.rgb = red;
+            s.scale = 2.0;
+        }));
+        let (colors, radii, _, styles) = state(&view);
+        let (colors, radii) = (colors.unwrap(), radii.unwrap());
+        let (old_colors, old_radii) = (before.0.clone().unwrap(), before.1.clone().unwrap());
+        assert_eq!(colors[0], [220.0 / 255.0, 20.0 / 255.0, 20.0 / 255.0, 1.0]);
+        assert_eq!(colors[3..], old_colors[3..], "the other atoms as they were");
+        assert_eq!(radii[0], old_radii[0] * 2.0);
+        assert_eq!(radii[3..], old_radii[3..]);
+        assert!(styles.is_none(), "drawn in the view's style, opaque");
+
+        view.set_segments(&heavy_segment(&model, |s| s.visible = false));
+        let visible = view.viewer.visible_atoms().unwrap().to_vec();
+        assert_eq!(visible[..3], [false; 3]);
+        assert!(visible[3..].iter().all(|v| *v));
+
+        view.set_segments(&heavy_segment(&model, |s| {
+            s.style = SegmentStyle::Spheres;
+            s.opacity = 0.5;
+        }));
+        let styles = view.atom_styles().unwrap().to_vec();
+        assert_eq!(styles[0], AtomStyle::new(AtomMode::Spheres, 0.5));
+        assert_eq!(styles[5], AtomStyle::opaque(AtomMode::BallStick));
+        let radii = view.viewer.atom_radii.clone().unwrap();
+        assert_eq!(
+            radii[0],
+            vdw_radius(&model.atoms[0].element),
+            "a sphere's radius"
+        );
+        assert_eq!(radii[5], old_radii[5]);
+        // The view's style changes the atoms that follow it.
+        view.set_style(Style3d::Wireframe);
+        assert_eq!(
+            view.atom_styles().unwrap()[5],
+            AtomStyle::opaque(AtomMode::Wireframe)
+        );
+        assert_eq!(view.atom_styles().unwrap()[0].mode, AtomMode::Spheres);
+        view.set_style(Style3d::BallAndStick);
+
+        // Another model: the segments do not fit it, and it is drawn as the view draws it.
+        let acetate = crate::three_d::model_from_molfile(
+            include_str!("../../tests/data/optimize/sodium_acetate_mmff94.mol"),
+            crate::three_d::ForceField::Mmff94,
+        );
+        view.sync(Some(&acetate));
+        assert!(view.viewer.visible_atoms().is_none());
+        assert!(view.atom_styles().is_none());
+        // And back.
+        view.sync(Some(&model));
+        assert_eq!(view.atom_styles().unwrap()[0].opacity, 0.5);
+        view.set_segments(&Segments::default());
+        assert_eq!(state(&view), before);
+    }
+
+    /// In every look a segment drawn its own way (as spheres, half clear, or hidden) changes
+    /// the picture, while one that follows the view draws it pixel for pixel as a model without
+    /// segments; a picture drawn from a look with segments draws them too.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn every_look_draws_a_segment_its_own_way() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        let styled = [
+            (
+                "spheres",
+                heavy_segment(&model, |s| s.style = SegmentStyle::Spheres),
+            ),
+            (
+                "wireframe",
+                heavy_segment(&model, |s| s.style = SegmentStyle::Wireframe),
+            ),
+            ("translucent", heavy_segment(&model, |s| s.opacity = 0.3)),
+            ("hidden", heavy_segment(&model, |s| s.visible = false)),
+            (
+                "coloured",
+                heavy_segment(&model, |s| {
+                    s.color = SegmentColor::Uniform;
+                    s.rgb = [30, 200, 60];
+                }),
+            ),
+        ];
+        for look in every_look() {
+            let kind = look.kind;
+            let mut view = Viewport3d::new();
+            view.sync(Some(&model));
+            let plain = shown_as(&render_state, &mut view, look, None, false);
+            view.set_segments(&heavy_segment(&model, |_| {}));
+            let following = shown_as(&render_state, &mut view, look, None, false);
+            assert_eq!(differing(&plain, &following), 0, "{kind:?}");
+            for (name, segments) in &styled {
+                view.set_segments(segments);
+                let drawn = shown_as(&render_state, &mut view, look, None, false);
+                let changed = differing(&plain, &drawn);
+                eprintln!("{kind:?} {name}: {changed} px");
+                assert!(changed > 50, "{kind:?} {name}: {changed}");
+            }
+            view.set_segments(&Segments::default());
+            let back = shown_as(&render_state, &mut view, look, None, false);
+            assert_eq!(differing(&plain, &back), 0, "{kind:?}");
+            view.free(&render_state);
+
+            let picture = |segments: Segments| {
+                let look = Look3d {
+                    look,
+                    segments,
+                    ..Look3d::of_view(Style3d::BallAndStick, false, None, [240.0, 180.0])
+                };
+                Viewport3d::render_picture(&render_state, &model, &look)
+                    .unwrap()
+                    .rgba
+            };
+            let plain = picture(Segments::default());
+            assert_eq!(
+                differing(&plain, &picture(heavy_segment(&model, |_| {}))),
+                0
+            );
+            let spheres = picture(styled[0].1.clone());
+            assert!(differing(&plain, &spheres) > 50, "{kind:?} picture");
+        }
+    }
+    /// An assembly's molecules are drawn with their monomer's segments on the GPU, in every
+    /// look, by molecule as by element: a segment drawn its own way changes every copy, one
+    /// that follows the view changes nothing.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn every_look_draws_an_assemblys_segments() {
+        use crate::assembly::{AssemblyState, Component, Design, Step};
+        use crate::ui::assembly::{ColorMode, atom_paints};
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        let built = |segments: Segments| {
+            let mut state = AssemblyState::with_design(Design {
+                components: vec![Component {
+                    segments,
+                    ..Component::from_model("ethanol", &model)
+                }],
+                steps: vec![Step::new_ring()],
+                ..Default::default()
+            });
+            state.built().unwrap()
+        };
+        let plain = built(Segments::default());
+        let following = built(heavy_segment(&model, |_| {}));
+        let hidden = built(heavy_segment(&model, |s| s.visible = false));
+        let spheres = built(heavy_segment(&model, |s| s.style = SegmentStyle::Spheres));
+        for look in every_look() {
+            for mode in [ColorMode::Element, ColorMode::Molecule] {
+                let mut view = Viewport3d::new();
+                let mut draw = |source: u64, built: &crate::assembly::Built| {
+                    view.sync_scene(
+                        Some(Scene {
+                            source,
+                            revision: 1,
+                            atoms: &built.atoms,
+                            bonds: &built.bonds,
+                            segments: &built.segments,
+                        }),
+                        mode as u64,
+                        || atom_paints(built, mode),
+                    );
+                    // The same camera for every one: framed on the plain assembly.
+                    shown_as(&render_state, &mut view, look, None, false)
+                };
+                let before = draw(1, &plain);
+                let kind = look.kind;
+                assert_eq!(differing(&before, &draw(2, &following)), 0, "{kind:?}");
+                for (name, source, assembly) in [("hidden", 3, &hidden), ("spheres", 4, &spheres)] {
+                    let changed = differing(&before, &draw(source, assembly));
+                    eprintln!("{kind:?} {mode:?} {name}: {changed} px");
+                    assert!(changed > 50, "{kind:?} {mode:?} {name}: {changed}");
+                }
+                view.free(&render_state);
+            }
+        }
     }
 }

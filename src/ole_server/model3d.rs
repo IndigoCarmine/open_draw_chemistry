@@ -7,9 +7,10 @@
 //!
 //! - [`CONTENTS`]: the model as Tripos MOL2 (UTF-8): coordinates, atom types, bonds. The
 //!   native data, written and read by molecule_optimizer_rs as the 3D export and open do.
-//! - [`VIEW_STREAM`]: how the model was shown, as JSON ([`Look3d`]): the style, the camera,
-//!   the view's size and the picture's size on the page. Kept apart from the MOL2 so the
-//!   MOL2 stays a plain file any program reads.
+//! - [`VIEW_STREAM`]: how the model was shown, as JSON ([`Look3d`]): the style, the outline,
+//!   the camera, the view's size and the picture's size on the page, and the model's segments
+//!   with how each is shown. Kept apart from the MOL2 so the MOL2 stays a plain file any
+//!   program reads (it has the segments as substructures).
 //! - [`PICTURE_STREAM`]: the picture as a PNG with a transparent background. The server hands
 //!   out the container's presentation from it (an EMF with an alpha-blended bitmap, see
 //!   `super::picture`) without having to draw the model, which only the app's window can.
@@ -17,8 +18,8 @@
 use serde::{Deserialize, Serialize};
 
 use crate::three_d::read::{self, Format3d, Opened3d};
-use crate::three_d::{self, Export3d, Model3d};
-use crate::ui::viewport3d::{CameraState, Picture, Style3d, encode_png};
+use crate::three_d::{self, Export3d, Model3d, Segments};
+use crate::ui::viewport3d::{CameraState, OutlineMode, Picture, Style3d, ViewLook, encode_png};
 
 /// The stream holding the MOL2.
 pub const CONTENTS: &str = "CONTENTS";
@@ -45,18 +46,44 @@ const HIMETRIC_PER_POINT: f32 = 2540.0 / 96.0;
 const CROP_MARGIN_PX: u32 = 8;
 
 /// How the model was shown: enough to draw it again as it was.
+///
+/// Its JSON is read leniently ([`Look3d`]'s `Deserialize`): what is missing takes its default,
+/// and the 輪郭線 of earlier versions is read as the checkbox that draws what it drew (see
+/// [`Look3d::outline`]).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, remote = "Self")]
 pub struct Look3d {
     /// The layout of this record; raised when it changes incompatibly.
     pub version: u32,
     pub style: Style3d,
+    /// The 3D view's 輪郭線 checkbox: lines on or off, in the look drawn. Written as
+    /// `outline_mode` (`On` or `Off`, the list of the version before the checkbox) and as
+    /// `outline` (the checkbox of the versions before that), so each of them draws the object
+    /// as it can. Read from `outline_mode` (its `LookDefault` as the look's designed lines,
+    /// [`crate::ui::viewport3d::LookKind::designed_outline`]), or else from the first
+    /// checkbox as the list read it ([`OutlineMode::from_checkbox`]); objects written before
+    /// either have the look's designed lines, as their pictures were drawn.
+    #[serde(skip)]
+    pub outline: bool,
     /// `None` frames the model as a newly loaded one is.
     pub camera: Option<CameraState>,
     /// The view's size in points when the picture was taken (its aspect is the camera's).
     pub view_points: [f32; 2],
+    /// The look it was drawn in (renderer and preset). Objects written before looks existed
+    /// have none and draw with the standard renderer, as they were.
+    pub look: ViewLook,
+    /// The view's background was light, so the standard renderer took the light
+    /// background's atom colours. Absent (false) from older objects, drawn on the dark default.
+    pub light_background: bool,
     /// The picture's size on the page, in HIMETRIC.
     pub extent: [i32; 2],
+    /// The model's segments and how each is shown (see [`crate::three_d::segments`]): the MOL2
+    /// has them as substructures, but not their colours, styles and sizes. Left out when there
+    /// are none, so an object without segments is written as before there were any. One that
+    /// cannot be read (a later version's) is left out, not the look with it (see
+    /// [`Segments::from_json`]).
+    #[serde(skip_serializing_if = "Segments::is_empty")]
+    pub segments: Segments,
 }
 
 impl Default for Look3d {
@@ -64,18 +91,63 @@ impl Default for Look3d {
         Self {
             version: 1,
             style: Style3d::default(),
+            outline: false,
             camera: None,
             view_points: [480.0, 360.0],
+            look: ViewLook::STANDARD,
+            light_background: false,
             extent: [5080, 3810],
+            segments: Segments::default(),
         }
     }
 }
 
+/// The key the list of the version before the checkbox kept the 輪郭線 under.
+const MODE_KEY: &str = "outline_mode";
+/// The key the first 輪郭線 checkbox was kept under.
+const CHECKBOX_KEY: &str = "outline";
+
+impl Serialize for Look3d {
+    fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
+        let mut value = Look3d::serialize(self, serde_json::value::Serializer)
+            .map_err(serde::ser::Error::custom)?;
+        if let Some(map) = value.as_object_mut() {
+            let mode = serde_json::to_value(OutlineMode::of(self.outline))
+                .map_err(serde::ser::Error::custom)?;
+            map.insert(MODE_KEY.to_owned(), mode);
+            map.insert(CHECKBOX_KEY.to_owned(), self.outline.into());
+        }
+        value.serialize(serializer)
+    }
+}
+
+impl<'de> Deserialize<'de> for Look3d {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = serde_json::Value::deserialize(deserializer)?;
+        let mode = value
+            .get(MODE_KEY)
+            .and_then(|mode| OutlineMode::deserialize(mode).ok());
+        let checkbox = value.get(CHECKBOX_KEY).and_then(serde_json::Value::as_bool);
+        let mut look = Look3d::deserialize(value).map_err(serde::de::Error::custom)?;
+        let kind = look.look.kind;
+        look.outline = crate::ui::viewport3d::Outlines::saved(mode, checkbox, kind)
+            .map_or_else(|| kind.designed_outline(), |outlines| outlines.get(kind));
+        Ok(look)
+    }
+}
+
 impl Look3d {
-    /// The look of a view showing `style` from `camera`, `points` large.
-    pub fn of_view(style: Style3d, camera: Option<CameraState>, points: [f32; 2]) -> Self {
+    /// The look of a view showing `style` (with its 輪郭線 checkbox `outline`) from `camera`,
+    /// `points` large.
+    pub fn of_view(
+        style: Style3d,
+        outline: bool,
+        camera: Option<CameraState>,
+        points: [f32; 2],
+    ) -> Self {
         let mut look = Self {
             style,
+            outline,
             camera,
             ..Self::default()
         };
@@ -85,9 +157,9 @@ impl Look3d {
         look
     }
 
-    /// Whether `other` shows the model differently: another style, or the camera elsewhere
-    /// by more than rounding. The view's size and the picture's do not count (they follow the
-    /// window).
+    /// Whether `other` shows the model differently: another style, outline or segments, or the
+    /// camera elsewhere by more than rounding. The view's size and the picture's do not count (they
+    /// follow the window).
     pub fn differs_visibly(&self, other: &Look3d) -> bool {
         let near = |a: f32, b: f32| (a - b).abs() <= 1e-4 * (1.0 + a.abs().max(b.abs()));
         let same_camera = match (&self.camera, &other.camera) {
@@ -105,7 +177,12 @@ impl Look3d {
             }
             _ => false,
         };
-        self.style != other.style || !same_camera
+        self.style != other.style
+            || self.segments != other.segments
+            || self.outline != other.outline
+            || self.look != other.look
+            || self.light_background != other.light_background
+            || !same_camera
     }
 
     /// The pixels a point spans when the view is drawn for a picture: [`PX_PER_POINT`], less
@@ -128,14 +205,15 @@ pub struct Object3d {
 }
 
 impl Object3d {
-    /// `model` shown as `look`, with `picture` (drawn from that look) cropped to the model.
+    /// `model` shown as `look`, with `picture` (drawn from that look) cropped to the model. The
+    /// MOL2 has the look's segments as substructures.
     pub fn new(
         model: &Model3d,
         look: Look3d,
         picture: Option<&Picture>,
     ) -> Result<Self, three_d::Error> {
         let mut object = Self {
-            mol2: three_d::export(model, Export3d::Mol2)?,
+            mol2: three_d::export_with(model, Export3d::Mol2, &look.segments)?,
             look,
             png: Vec::new(),
         };
@@ -473,6 +551,7 @@ pub(crate) mod tests {
     fn the_streams_round_trip_the_look_and_the_picture() {
         let look = Look3d {
             style: Style3d::Spheres,
+            outline: true,
             camera: Some(CameraState {
                 center: [0.1, -0.2, 0.3],
                 rotation: [0.9, 0.1, 0.3, -0.2],
@@ -495,12 +574,157 @@ pub(crate) mod tests {
         let back = Object3d::from_streams(read).unwrap();
         assert_eq!(back, object);
         assert_eq!(back.look.style, Style3d::Spheres);
+        assert!(back.look.outline, "the outline is kept");
         assert_eq!(back.look.camera, look.camera);
 
         // The JSON is readable as such (a version and the style by name).
         let json = String::from_utf8(read(VIEW_STREAM).unwrap()).unwrap();
         assert!(json.contains("\"style\": \"Spheres\""), "{json}");
+        assert!(json.contains("\"outline_mode\": \"On\""), "{json}");
+        // And, for earlier versions, as their checkbox.
+        assert!(json.contains("\"outline\": true"), "{json}");
         assert!(json.contains("\"version\": 1"), "{json}");
+        // Off, as off for both.
+        let off = Look3d {
+            outline: false,
+            ..look
+        };
+        let json = serde_json::to_string(&off).unwrap();
+        assert!(json.contains("\"outline_mode\":\"Off\""), "{json}");
+        assert!(json.contains("\"outline\":false"), "{json}");
+        assert_eq!(serde_json::from_str::<Look3d>(&json).unwrap(), off);
+    }
+
+    /// An object written before the outline was kept loads with its look whole and the look's
+    /// designed lines: none in the standard look (its picture has none), its own in another.
+    #[test]
+    fn a_look_written_without_the_outline_loads_without_one() {
+        let mol2 = Object3d::new(&ethanol(), Look3d::default(), None)
+            .unwrap()
+            .mol2;
+        let old = br#"{"version": 1, "style": "Spheres", "camera": null,
+            "view_points": [640.0, 400.0], "extent": [4000, 3000]}"#;
+        let read = |name: &str| match name {
+            CONTENTS => Some(mol2.clone().into_bytes()),
+            VIEW_STREAM => Some(old.to_vec()),
+            _ => None,
+        };
+        let look = Object3d::from_streams(read).unwrap().look;
+        assert_eq!(look.style, Style3d::Spheres);
+        assert_eq!(look.view_points, [640.0, 400.0]);
+        assert_eq!(look.extent, [4000, 3000]);
+        assert!(!look.outline);
+        // Nor did it keep a look or its background: the standard renderer, on the dark
+        // default, as it was drawn.
+        assert_eq!(look.look, ViewLook::STANDARD);
+        assert!(!look.light_background);
+        for kind in crate::ui::viewport3d::LookKind::ALL {
+            let json = format!(r#"{{"version": 1, "look": {{"kind": "{kind:?}"}}}}"#);
+            let look: Look3d = serde_json::from_str(&json).unwrap();
+            assert_eq!(look.outline, kind.designed_outline(), "{kind:?}");
+        }
+    }
+
+    /// A segment a later version writes in a shape this one cannot read is left out, the
+    /// look's other segments and the rest of it kept; segments that cannot be read at all are
+    /// none, the look kept.
+    #[test]
+    fn a_look_keeps_itself_and_its_other_segments_past_one_it_cannot_read() {
+        let (segments, first) = Segments::default().with_new(&[0, 1], 9).unwrap();
+        let (segments, second) = segments.with_new(&[2], 9).unwrap();
+        let look = Look3d {
+            style: Style3d::Spheres,
+            segments: segments.clone(),
+            ..Look3d::default()
+        };
+        let mut json = serde_json::to_value(&look).unwrap();
+        assert_eq!(json["segments"]["list"][0]["id"], first);
+        json["segments"]["list"][0]["chain"] = serde_json::json!("AB");
+        let back: Look3d = serde_json::from_value(json.clone()).unwrap();
+        assert_eq!(back.style, Style3d::Spheres);
+        assert_eq!(
+            back.segments.list,
+            [segments.segment(second).unwrap().clone()]
+        );
+        json["segments"] = serde_json::json!(["later"]);
+        let back: Look3d = serde_json::from_value(json).unwrap();
+        assert_eq!(back.style, Style3d::Spheres);
+        assert!(back.segments.is_empty());
+    }
+
+    /// An object written by a version with the first 輪郭線 checkbox (`outline`), or with the
+    /// list after it (`outline_mode`: on, off or the look's own), loads as the checkbox that
+    /// draws its lines in its look (see `look::tests` for the lines): the first checkbox as
+    /// the list read it (`OutlineMode::from_checkbox`), the list's on and off as on and off,
+    /// the look's own as its designed lines. Written again, the checkbox is kept, with the
+    /// list's on or off and the first checkbox written for those versions.
+    #[test]
+    fn a_look_written_by_earlier_versions_loads_as_it_was_drawn() {
+        use crate::ui::viewport3d::LookKind;
+        for kind in LookKind::ALL {
+            let mut written = Vec::new();
+            for on in [false, true] {
+                written.push((
+                    format!(r#""outline": {on}"#),
+                    OutlineMode::from_checkbox(on, kind).draws(kind),
+                ));
+            }
+            for (mode, expected) in [
+                ("On", true),
+                ("Off", false),
+                ("LookDefault", kind.designed_outline()),
+                ("Dashed", kind.designed_outline()),
+            ] {
+                written.push((format!(r#""outline_mode": "{mode}""#), expected));
+                // The list wins over the first checkbox written beside it.
+                for on in [false, true] {
+                    written.push((
+                        format!(r#""outline_mode": "{mode}", "outline": {on}"#),
+                        expected,
+                    ));
+                }
+            }
+            for (outline, expected) in written {
+                let json = format!(
+                    r#"{{"version": 1, "style": "BallAndStick", {outline},
+                        "look": {{"kind": "{kind:?}"}}, "light_background": false}}"#
+                );
+                let look: Look3d = serde_json::from_str(&json).unwrap();
+                assert_eq!(look.look.kind, kind);
+                assert_eq!(look.outline, expected, "{json}");
+                let again = serde_json::to_string(&look).unwrap();
+                let back: Look3d = serde_json::from_str(&again).unwrap();
+                assert_eq!(back, look, "{again}");
+            }
+        }
+        // Unreadable JSON is no look.
+        assert!(serde_json::from_str::<Look3d>("[1, 2]").is_err());
+    }
+
+    /// The look and the light background are kept with the object, and count as a visible
+    /// change.
+    #[test]
+    fn the_look_round_trips_and_changes_the_picture() {
+        use crate::ui::viewport3d::{LookKind, SketchMedium};
+        let look = Look3d {
+            look: ViewLook {
+                kind: LookKind::Sketch,
+                sketch: SketchMedium::Marker,
+                ..ViewLook::STANDARD
+            },
+            light_background: true,
+            ..Look3d::default()
+        };
+        let json = serde_json::to_string(&look).unwrap();
+        assert_eq!(serde_json::from_str::<Look3d>(&json).unwrap(), look);
+        assert!(look.differs_visibly(&Look3d {
+            look: ViewLook::STANDARD,
+            ..look.clone()
+        }));
+        assert!(look.differs_visibly(&Look3d {
+            light_background: false,
+            ..look.clone()
+        }));
     }
 
     #[test]
@@ -591,13 +815,13 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn only_the_style_and_a_moved_camera_change_the_look() {
+    fn only_the_style_the_outline_and_a_moved_camera_change_the_look() {
         let camera = CameraState {
             center: [0.1, 0.2, 0.3],
             rotation: [0.6, 0.0, 0.8, 0.0],
             radius: 3.0,
         };
-        let look = Look3d::of_view(Style3d::BallAndStick, Some(camera), [400.0, 300.0]);
+        let look = Look3d::of_view(Style3d::BallAndStick, true, Some(camera), [400.0, 300.0]);
         let mut other = look.clone();
         other.view_points = [800.0, 600.0];
         other.extent = [1, 1];
@@ -617,6 +841,9 @@ pub(crate) mod tests {
         let mut styled = look.clone();
         styled.style = Style3d::Spheres;
         assert!(look.differs_visibly(&styled));
+        let mut plain = look.clone();
+        plain.outline = false;
+        assert!(look.differs_visibly(&plain), "the outline shows");
     }
 
     #[test]
@@ -643,12 +870,12 @@ pub(crate) mod tests {
 
     #[test]
     fn a_view_too_large_is_drawn_at_fewer_pixels_a_point() {
-        let small = Look3d::of_view(Style3d::Wireframe, None, [400.0, 300.0]);
+        let small = Look3d::of_view(Style3d::Wireframe, false, None, [400.0, 300.0]);
         assert_eq!(small.picture_px_per_point(), PX_PER_POINT);
-        let large = Look3d::of_view(Style3d::Wireframe, None, [1600.0, 900.0]);
+        let large = Look3d::of_view(Style3d::Wireframe, false, None, [1600.0, 900.0]);
         assert_eq!(large.picture_px_per_point(), 1.0);
         // A size that is no size keeps the default.
-        let odd = Look3d::of_view(Style3d::Wireframe, None, [f32::NAN, 0.0]);
+        let odd = Look3d::of_view(Style3d::Wireframe, false, None, [f32::NAN, 0.0]);
         assert_eq!(odd.view_points, Look3d::default().view_points);
     }
 }

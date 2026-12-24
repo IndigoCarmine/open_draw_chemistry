@@ -5,8 +5,18 @@
 //! as a [`Command::TextFormat`](super::Command::TextFormat) for [`apply`] to carry out. What a
 //! change applies to is the editor's business (`chembuider_rs::widget::text_format`): the
 //! selected characters of the open text box (or its whole text), else the selected texts, and
-//! in any case new texts. The controls show the format of that text ([`TextSummary`]), mixed
-//! where it differs.
+//! new texts (not with only atoms' labels selected: then the change is the labels' alone). The
+//! font, size, bold and italic also go to the whole labels of the selected atoms (OH, NH₂, Ph,
+//! with their hydrogens and charge); a label with no font or size of its own is in the
+//! document's, and the bar's default puts it back there. Sub- and superscript and Symbol do not
+//! go to labels: their scripts are their formula's, and Symbol would make their letters Greek.
+//! The controls show the format of that text ([`TextSummary`]), mixed where it differs; the
+//! font, size, bold and italic of the labels' too.
+//!
+//! Bold and italic toggle as in a word processor, from the buttons and from Ctrl+B and Ctrl+I
+//! alike ([`toggle_bold`], [`toggle_italic`], [`shortcut`]): off when all of the text is in
+//! the style, else on for all of it. Off keeps the style an abbreviation's own markup gives
+//! part of it (the italic t of tBu), which then shows mixed again.
 
 use chembuider_rs::widget::fonts::{self, FontName};
 use chembuider_rs::widget::text_format::{FormatChange, FormatTarget, text_range};
@@ -59,17 +69,33 @@ pub struct TextSummary {
     pub sup: Value<bool>,
     /// In Symbol; for the open text box with nothing selected, whether Symbol typing is on.
     pub symbol: Value<bool>,
+    /// How many selected atoms' labels the font, size, bold and italic go to as well.
+    pub labels: usize,
 }
 
 impl TextSummary {
     pub fn of(editor: &ChemStructEditor) -> Self {
         let format = editor.text_format();
         let mut styles = styles(editor);
+        let labels = editor.selected_label_styles();
+        // The font, size, bold and italic are over the labels too; with only labels selected,
+        // over them alone.
+        let only_labels = styles.is_empty() && !labels.is_empty();
         if styles.is_empty() {
             styles.push(format.style);
         }
-        let font = Value::of(styles.iter().filter(|s| !s.is_symbol()).map(|s| s.font))
-            .unwrap_or(Value::Same(Some(FontName::symbol())));
+        let with_labels: Vec<SpanStyle> = if only_labels {
+            labels
+        } else {
+            styles.iter().copied().chain(labels).collect()
+        };
+        let font = Value::of(
+            with_labels
+                .iter()
+                .filter(|s| !s.is_symbol())
+                .map(|s| s.font),
+        )
+        .unwrap_or(Value::Same(Some(FontName::symbol())));
         let symbol = match format.target {
             FormatTarget::Editing { selection: false } => Value::Same(format.symbol_typing),
             _ => over(&styles, |s| s.is_symbol()),
@@ -77,13 +103,54 @@ impl TextSummary {
         Self {
             target: format.target,
             font,
-            size: over(&styles, |s| s.size),
-            bold: over(&styles, |s| s.bold),
-            italic: over(&styles, |s| s.italic),
+            size: over(&with_labels, |s| s.size),
+            bold: over(&with_labels, |s| s.bold),
+            italic: over(&with_labels, |s| s.italic),
             sub: over(&styles, |s| s.script == Script::Sub),
             sup: over(&styles, |s| s.script == Script::Super),
             symbol,
+            labels: format.labels,
         }
+    }
+
+    /// Only atoms' labels are selected: nothing sub- and superscript or Symbol could change.
+    pub fn only_labels(&self) -> bool {
+        self.labels > 0 && self.target == FormatTarget::NewText
+    }
+}
+
+/// What the bold toggle does (its button or Ctrl+B): bold off when all of the text and labels
+/// it applies to are bold, else bold on for all of them.
+pub fn toggle_bold(summary: &TextSummary) -> FormatChange {
+    FormatChange::Bold(summary.bold != Value::Same(true))
+}
+
+/// What the italic toggle does (its button or Ctrl+I); see [`toggle_bold`].
+pub fn toggle_italic(summary: &TextSummary) -> FormatChange {
+    FormatChange::Italic(summary.italic != Value::Same(true))
+}
+
+/// This frame's Ctrl+B or Ctrl+I in the drawing of `editor`, taken, as the toggle's change.
+/// Not while an atom label is typed or another field than the text box has the keyboard (where
+/// it is that field's).
+pub fn shortcut(ctx: &egui::Context, editor: &ChemStructEditor) -> Option<FormatChange> {
+    use egui::{Key, KeyboardShortcut, Modifiers};
+    if editor.label_edit.is_some() || (editor.text_edit.is_none() && ctx.text_edit_focused()) {
+        return None;
+    }
+    let (bold, italic) = ctx.input_mut(|i| {
+        (
+            i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::B)),
+            i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::I)),
+        )
+    });
+    let summary = || TextSummary::of(editor);
+    if bold {
+        Some(toggle_bold(&summary()))
+    } else if italic {
+        Some(toggle_italic(&summary()))
+    } else {
+        None
     }
 }
 
@@ -150,9 +217,22 @@ pub fn target_label(target: FormatTarget) -> String {
     }
 }
 
+/// What the font, size, bold and italic apply to: [`target_label`], with the selected atoms'
+/// labels (alone, with only labels selected).
+fn target_text(summary: &TextSummary) -> String {
+    let labels = || tn!("text_format.target.selected_labels", summary.labels);
+    match summary.target {
+        FormatTarget::NewText if summary.labels > 0 => labels(),
+        FormatTarget::Selected(_) if summary.labels > 0 => {
+            format!("{}, {}", target_label(summary.target), labels())
+        }
+        target => target_label(target),
+    }
+}
+
 /// A control's tooltip, followed by what it applies to.
-fn tip(text: &str, target: FormatTarget) -> String {
-    let target = target_label(target);
+fn tip(text: &str, summary: &TextSummary) -> String {
+    let target = target_text(summary);
     format!("{text}\n{}", t!("format_bar.applies_to", target = target))
 }
 
@@ -222,7 +302,7 @@ pub fn size_menu(
         .show_ui(ui, list);
     combo
         .response
-        .on_hover_text(tip(t!("text_format.size_tip"), summary.target));
+        .on_hover_text(tip(t!("text_format.size_tip"), summary));
 }
 
 fn size_list(
@@ -256,16 +336,23 @@ fn size_list(
 }
 
 /// A toggle for `value`: pressed when all of the text has it, half-lit when some has, and
-/// named (for screen readers and the tests) `name`, with its state. Returns whether it was
-/// clicked.
-fn toggle(ui: &mut egui::Ui, value: Value<bool>, text: egui::RichText, name: &str) -> bool {
+/// named (for screen readers and the tests) `name`, with its state; its tooltip adds its
+/// `shortcut`. Greyed out with the reason `unavailable`. Returns whether it was clicked.
+fn toggle(
+    ui: &mut egui::Ui,
+    value: Value<bool>,
+    text: egui::RichText,
+    name: &str,
+    shortcut: Option<&str>,
+    unavailable: Option<&str>,
+) -> bool {
     let on = value == Value::Same(true);
     let mut button = egui::Button::selectable(on, text).min_size(egui::vec2(24.0, 0.0));
     if value == Value::Mixed {
         button = button.fill(ui.visuals().selection.bg_fill.gamma_multiply(0.4));
     }
-    let response = ui.add(button);
-    let enabled = ui.is_enabled();
+    let response = ui.add_enabled(unavailable.is_none(), button);
+    let enabled = response.enabled();
     response.widget_info(|| {
         let mut info = egui::WidgetInfo::new(egui::Role::CheckBox);
         info.enabled = enabled;
@@ -277,31 +364,47 @@ fn toggle(ui: &mut egui::Ui, value: Value<bool>, text: egui::RichText, name: &st
         };
         info
     });
-    let hover = match value {
+    let mut hover = match value {
         Value::Mixed => format!("{name} — {}", t!("format_bar.mixed")),
         Value::Same(_) => name.to_owned(),
     };
-    response.on_hover_text(hover).clicked()
+    if let Some(keys) = shortcut {
+        hover = format!("{hover} ({keys})");
+    }
+    let response = response.on_hover_text(hover);
+    match unavailable {
+        Some(reason) => response.on_disabled_hover_text(format!("{name}\n{reason}")),
+        None => response,
+    }
+    .clicked()
 }
 
-/// Bold, italic, sub- and superscript, and Symbol.
+/// Bold, italic, sub- and superscript, and Symbol. The last three are greyed out with only
+/// atoms' labels selected: they never change a label.
 pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec<FormatChange>) {
     if toggle(
         ui,
         summary.bold,
         egui::RichText::new("B").strong(),
         t!("text_format.bold"),
+        Some("Ctrl+B"),
+        None,
     ) {
-        changes.push(FormatChange::Bold(summary.bold != Value::Same(true)));
+        changes.push(toggle_bold(summary));
     }
     if toggle(
         ui,
         summary.italic,
         egui::RichText::new("I").italics(),
         t!("text_format.italic"),
+        Some("Ctrl+I"),
+        None,
     ) {
-        changes.push(FormatChange::Italic(summary.italic != Value::Same(true)));
+        changes.push(toggle_italic(summary));
     }
+    let unavailable = summary
+        .only_labels()
+        .then(|| t!("text_format.not_for_labels"));
     for (script, value, text, name) in [
         (Script::Sub, summary.sub, "x₂", t!("text_format.subscript")),
         (
@@ -311,7 +414,14 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
             t!("text_format.superscript"),
         ),
     ] {
-        if toggle(ui, value, egui::RichText::new(text), name) {
+        if toggle(
+            ui,
+            value,
+            egui::RichText::new(text),
+            name,
+            None,
+            unavailable,
+        ) {
             let on = value == Value::Same(true);
             changes.push(FormatChange::Script(if on {
                 Script::Normal
@@ -325,6 +435,8 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
         summary.symbol,
         egui::RichText::new("Σ"),
         t!("text_format.symbol_tip"),
+        None,
+        unavailable,
     ) {
         changes.push(FormatChange::Symbol(summary.symbol != Value::Same(true)));
     }
@@ -356,7 +468,7 @@ pub fn font_menu(
         .show_ui(ui, list);
     combo
         .response
-        .on_hover_text(tip(t!("text_format.font.tip"), summary.target));
+        .on_hover_text(tip(t!("text_format.font.tip"), summary));
 }
 
 fn font_list(
@@ -531,5 +643,54 @@ mod tests {
         let summary = TextSummary::of(&editor);
         assert_eq!(summary.sub, Value::Same(false));
         assert_eq!(summary.sup, Value::Same(true));
+    }
+
+    /// The font and size go to the selected atoms' labels, alone (new texts keep theirs) or
+    /// with the selected texts, and the summary shows the labels' font and size, mixed where
+    /// they differ.
+    #[test]
+    fn the_font_and_size_go_to_labels_and_the_summary_shows_theirs() {
+        let mut editor = ChemStructEditor::default();
+        let (_, o, text) = crate::ui::appearance::tests::phenol(&mut editor);
+        let mut bar = TextFormatBar::default();
+        let georgia = FontName::new("Georgia");
+        editor.selected_atoms = [o].into();
+        assert!(apply(&mut editor, &mut bar, FormatChange::Size(Some(14.0))));
+        assert!(apply(
+            &mut editor,
+            &mut bar,
+            FormatChange::Font(Some(georgia))
+        ));
+        let label = editor.molecule.atom_by_id(o).unwrap().label_style;
+        assert_eq!((label.font, label.size), (Some(georgia), Some(14.0)));
+        assert_eq!(
+            editor.new_text_style,
+            SpanStyle::default(),
+            "new texts keep their style"
+        );
+        let summary = TextSummary::of(&editor);
+        assert!(summary.only_labels());
+        assert_eq!(summary.size, Value::Same(Some(14.0)));
+        assert_eq!(summary.font, Value::Same(Some(georgia)));
+
+        // With the caption (in the default font and size) as well: mixed.
+        editor.selected_objects = [text].into();
+        let summary = TextSummary::of(&editor);
+        assert_eq!(summary.size, Value::Mixed);
+        assert_eq!(summary.font, Value::Mixed);
+        assert!(apply(&mut editor, &mut bar, FormatChange::Size(Some(12.0))));
+        let summary = TextSummary::of(&editor);
+        assert_eq!(summary.size, Value::Same(Some(12.0)));
+        assert_eq!(
+            editor.molecule.atom_by_id(o).unwrap().label_style.size,
+            Some(12.0)
+        );
+        assert_eq!(editor.undo_stack.len(), 3, "one step a change");
+        assert!(target_text(&summary).contains(&tn!("text_format.target.selected_labels", 1)));
+        editor.selected_objects.clear();
+        assert_eq!(
+            target_text(&TextSummary::of(&editor)),
+            tn!("text_format.target.selected_labels", 1)
+        );
     }
 }

@@ -1,0 +1,282 @@
+# Changelog
+
+What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
+their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
+
+## Unreleased
+
+### Changed
+
+- **Drawings from ChemDraw (CDX, CDXML) look as they do in ChemDraw**: how bonds join, where
+  they stop at a label, the gaps where they cross, wedges and hashes, ring fills, rounded boxes
+  with shadows, brackets and arrows. Edits show in the same look.
+- **The standard font of a drawing is Arial** (Liberation Sans, Arimo or Helvetica where it is
+  missing), not Ubuntu Light. Older drawings that name no font are shown in it too; their files
+  are not changed.
+- **Bold text uses the font's own bold face** where it has one, instead of being drawn twice.
+- Saving a ChemDraw file keeps which bonds are on top, the side of double bonds and where the
+  labels stand.
+- **The shapes on a ChemDraw page are shown**: rectangles, ovals, lines, arcs, orbitals, loose
+  brackets, symbols, curves, TLC plates and more kinds of arrow. They cannot be edited, and are
+  saved as they were.
+- "Hidden objects" counts only what ChemDraw shows and this app does not, no longer reaction
+  schemes, annotations and other records without an appearance.
+- Dashed and bold reaction, equilibrium and curly arrows from ChemDraw are shown dashed and bold.
+
+### Fixed
+
+- **macOS: a copied drawing pastes into Word, PowerPoint, Pages and Keynote as a picture**, at the
+  size it is drawn at. They got a line of our own text.
+- **A drawing pasted into Word or PowerPoint looks as it does on the canvas** where ChemDraw is
+  installed. Office showed ChemDraw's own drawing of it, with ring fills over the bonds, and
+  stretched the picture a little.
+- **With something selected, only that is copied**, in every format. ChemDraw, Word and
+  PowerPoint got the whole drawing.
+- **Ctrl+V works from the start.** Until another window had been switched to and back, it did
+  nothing.
+- **Pasting keeps everything**: line styles, brackets, arrows, tables and the ChemDraw look, in
+  a new drawing too. What is pasted out of view is brought into view.
+- The text set beside a bracket in ChemDraw (`n`) is saved, not replaced by the repeat count.
+- **ChemDraw reads a CDX file with a dipole arrow, a closed curve or a TLC plate to its end.**
+  When such a drawing came from CDXML, ChemDraw left out everything after that object, without
+  a word.
+- **Clean-up works on large pages.** On a page of some 4,800 atoms even a small selection did
+  not move for minutes; it now takes milliseconds, and the whole page a few seconds. It keeps
+  the document's own bond length.
+- **Windows: the app no longer fails to appear on machines with a broken Vulkan or OpenGL
+  driver.** The window was drawn after wgpu had set up Vulkan, Direct3D 12 and OpenGL together,
+  so a Vulkan layer (from a screen recorder or an overlay, say) or OpenGL driver that crashed
+  or hung ended the start before the window was shown, without a word. The window is now drawn
+  with Direct3D 12 on a hardware adapter first, then Vulkan, then OpenGL, then any of them
+  (Direct3D 12's software adapter included): an API that fails is followed by the next one in
+  the same start, and one that crashes or hangs by the next one at the next start (kept in
+  `graphics.txt` in the settings folder, with the adapter that drew the window). A start that
+  has shown nothing after 20 seconds offers to start again with the next API. `WGPU_BACKEND`
+  (`dx12`, `vulkan`, `gl`) still chooses the API for a start.
+- **Windows: a crash in native code (a graphics driver, say) leaves a crash report**, with the
+  exception, the module it happened in and the graphics adapter, and says so in a message box,
+  as a panic already did.
+
+## 0.18.1
+
+A dimer search, as a method of the conformer search, and the parameter scan and the conformer
+search as tabs of the right panel.
+
+0.18.0 was not released: what it was to bring is here, with the fixes found before release.
+
+### Dimer search
+
+A new method of the conformer search, **Dimer**, searches how two molecules sit against each
+other: the 3D model's one molecule against a copy of itself (a homodimer), or its two molecules
+(a heterodimer, e.g. an ion pair or a host and guest). It is the method chosen at first for a
+model of two molecules; on such a model the other methods say that they keep the molecules
+where they are against each other.
+
+- **Basin hopping**: molecule B is put against A at random many times, and from each placement
+  hops from minimum to minimum, each hop kept or not by the Metropolis criterion. Three modes:
+  **Rigid** (the molecules keep the model's shape; only B's position and orientation are
+  optimised: fast), **Flexible** (every atom minimised after each hop) and **Alternating**
+  (hops of B's pose alternate with turns of the molecules' own rotatable bonds, so the pose and
+  the conformations are searched together).
+- **The list** gives each dimer's binding energy (against A and B alone at their lowest), its
+  interaction energy (against A and B alone in the shapes they have in the dimer). Dimers that
+  are the same whichever way their atoms are numbered count as one. All can be saved as SDF,
+  and the search is saved in `.odchem` packages (beside a CDX/CDXML file, which cannot hold
+  it, closing asks and the autosave keeps it, as for a conformer search).
+- **Clusters**: the list groups the dimers by structure, by k-means over the sorted distances
+  between A's and B's heavy atoms. The number of clusters is yours, or chosen automatically
+  (2–10, by the mean silhouette, which is shown), once the search has ended. Each row is
+  coloured by its cluster, and the list can show only each cluster's lowest dimer.
+- **Compare side by side**: once the search has ended, Shift+click a number in the dimer or
+  conformer list to show that
+  structure beside the 3D model in a split 3D view; Shift+click more to add them (dimers and
+  conformers together), again to take one out. The panes are laid out by their number: two side
+  by side, then 2 × 2, then 3 × 2, up to six with the model; one more takes the place of the
+  oldest. The cameras turn together (or each alone); "Use" puts a pane's structure into the
+  model, × takes it out, Esc or Close goes back to the model. "Compare clusters" shows each
+  cluster's lowest dimer the same way.
+- **Two molecules: you choose which one moves** (by default: never one with fixed atoms, else
+  the one selected in the 3D view, else the one without the anchor); the other stays where the model has it. The first placement is the model as it is, so a
+  molecule put in place by hand (Shift+drag in the 3D view, Alt+drag to turn) is searched from
+  there.
+- **The 3D view's constraints hold** through the search: distances, angles and dihedrals within
+  a molecule or between the two (a hydrogen bond, say), and fixed atoms in the molecule that
+  stays. For two copies, the molecule's constraints hold in both. The energies listed are the
+  molecules' own, the constraints' penalty in a column beside them.
+- **A click puts a dimer into the 3D model** (one undo step). A model of one molecule becomes the
+  two copies, with the molecule's constraints (but fixed atoms) and dihedral terms on both, as
+  the search held them, and stops following the drawing until that step is undone.
+
+### Fixes and changes
+
+- **The parameter scan and the conformer search are tabs of the right panel** (Scan and
+  Conformers in the 3D view; the scan also in the assembly view) rather than floating windows. The menu and toolbar items show their tab, and the panel widens
+  while one is shown.
+- **A distance between two molecules can be Set** in the 3D panel: the molecule without the
+  anchor or fixed atoms slides along the line between the two atoms (it used to be refused as
+  "not in the same molecule"); with both held it is refused. The farthest and closest buttons
+  are not offered there.
+- **Parameter scan heatmaps** keep their colours for the low-energy region: with an automatic
+  range, colours stop 50 kcal/mol above the lowest point, and points above (atoms overlapping in
+  a rigid scan) take the top colour.
+
+## 0.17.0
+
+The last 0.x before 1.0.0: fixes to how files and settings are read and kept, released to be
+tried before 1.0.0 promises them.
+
+### Fixed
+
+- **Work beside a CDX/CDXML file is no longer lost on closing.** A ChemDraw file holds only the
+  drawing, so its 3D model, assembly (unless saved to its `.odasm` file) and conformer search
+  and scan results did not count as unsaved: closing the tab or the app did not ask, and
+  autosave did not keep them. Now they do: the tab and the window title mark them, closing
+  offers to save the document as a package (.odchem) — or only the drawing, when that has
+  changes too — and autosave keeps them for crash recovery, restored with the document.
+- **The data the app keeps in a CDX/CDXML file is checked against a frozen outline.** It was
+  used only while a hash of how the structure editor reads the file still matched, so a later
+  version of the editor could have made every file saved before it open as changed in ChemDraw,
+  losing the app's own data (ids, fonts, transparency). Files now also hold an outline of the
+  drawing (atoms, bonds, arrows, texts, tables and brackets, positions to 1/1000) defined for
+  all of 1.x, which is checked first; 0.15 and 0.16 still read the files as before. A file
+  changed in ChemDraw only in its look (a colour, a line width, a font) keeps the app's data.
+- **Settings survive a later version's new kind of push.** The push's strength of each kind was
+  read as exactly three numbers, so a later version with a fourth kind would have reset every
+  setting when this version ran again. A kind this version does not know is now left out.
+- **A later 1.x file's 3D model opens short of what this version cannot use.** A restraint,
+  dihedral term or fixed atom this version cannot use (an atom past the model's, a periodicity
+  above 6) is left out with a note in the status bar, as one of an unknown kind already was,
+  instead of the file failing to open. A segment that cannot be read is left out alone, its
+  atoms in no segment, in a package, an `.odasm` monomer or an embedded 3D object; what the
+  model was generated from that cannot be read leaves the model as it is, not regenerated.
+
+## 0.16.0
+
+### Segments of a 3D model
+
+A 3D model can be divided into segments, like the residues of a PDB file, each drawn its own
+way. Nothing changes until a segment is made, and a new segment follows the view in
+everything, so it looks the same until one of its settings is changed.
+
+- **Make segments** from the selected atoms (Display tab → Segments, or right-click empty space),
+  by splitting at a bond (right-click it → Split segment here; not in a ring), one per molecule,
+  or one per label of the drawing that was written out into atoms (Ph, OMe, OC₁₂H₂₅…).
+- **Each segment has** its own colour (follow the view, by element, one colour, or its carbons
+  coloured), style (ball and stick, spheres or wireframe), size (not in the presentation looks,
+  which size their atoms themselves), opacity and visibility, in every look, on screen, in
+  pictures and in copies to Word and PowerPoint.
+- **PDB and MOL2** carry the segments as residues (name, number, chain) and substructures, when
+  they are saved or exported and when they are opened.
+- Making, splitting, releasing and changing segments are undone like any edit. Regenerating the
+  model from the drawing keeps them, atom by atom of the drawing (as it keeps the fixed atom,
+  restraints and dihedral terms); what no longer matches is dropped, and the panel says so.
+
+### The 3D model follows the drawing
+
+- Showing the 3D view regenerates the model when the drawing has changed since it was made, as
+  the regenerate button does (one undo step; undone, it is not redone until the drawing changes
+  again). There is no first model until you make one, and a model read from a 3D file is left
+  alone.
+
+### The assembly takes after the 3D view
+
+- The 3D and assembly views share their style, look, outlines and background.
+- An assembly's monomers keep their 3D model's segments: every molecule is drawn with them, and
+  PDB and MOL2 exports write them as residues of each molecule.
+- The monomer made from the document's 3D model ("Follows 3D" on its card) takes in the model's
+  later changes (edits, optimisation, regeneration, segments) as one undoable step, keeping the
+  assembly's steps; orientation atoms that cannot be found again are reset, and the status bar
+  says so.
+
+## 0.15.0
+
+The candidate for 1.0.0: what follows is what 1.0.0 is to be, to be tried before it is
+promised.
+
+### What 1.0.0 will promise
+
+From 1.0.0 on, the files the app saves and where it keeps its settings are a promise kept
+through 1.x. 0.15.0 already works this way.
+
+- **Files saved by 1.0 open in every later 1.x**: `.odchem`, `.odasm`, and the CDX and CDXML
+  files the app writes, with the data the app keeps beside ChemDraw's. Files saved by 1.0 are
+  kept in the test suite, so a later version that could not open them fails its tests.
+- **Files saved by a later 1.x open in 1.0**, short of what 1.0 does not know:
+  - a part of an `.odchem` file that 1.0 does not know is kept as it is and written back when
+    the file is saved again;
+  - a setting, force field, solvent or other choice that 1.0 does not know reads as its default,
+    and a restraint or dihedral term of a kind 1.0 does not know is left out, instead of the
+    whole file failing to open;
+  - a shortcut a later version added is left out instead of every shortcut going back to the
+    default;
+  - a line style or other drawing choice that 1.0 does not know is drawn plainly.
+  A new kind of bond, arrow or assembly step that 1.0 cannot represent still stops the file from
+  opening rather than being read wrongly, and a file whose format has changed in a way 1.0 would
+  misread says it is from a newer version.
+- **Settings** are kept in the user's configuration folder. The keyboard shortcut file,
+  `chembuilder_config.json`, is read from there too; one in the folder the app is started from
+  is still read when the configuration folder has none.
+
+### The 2D, 3D and assembly views work alike
+
+The same gesture now means the same thing in every view (see the [keyboard and mouse
+reference](docs/KEYS.md)):
+
+- **Right or middle drag** moves the view; 2D gains the right drag (a right click still opens
+  the menu). **Shift+drag no longer pans** the 3D and assembly views.
+- **Ctrl+0 or a double-click on empty space** fits everything in the view. Ctrl+0 no longer puts
+  the UI scale back to 100%: View → Larger UI / Smaller UI / UI at 100% do that, and Ctrl+= and
+  Ctrl+- still change it.
+- **Esc** clears the selection in every view; an Esc that closes a menu or a text box closes only
+  that.
+- **Delete** removes what is selected, now in the assembly view too.
+- **Undo, Redo and Copy**, from the keys, the menu or the toolbar, act on the view shown: Copy in
+  the assembly view copies a picture of it.
+- **Shift+drag moves and Alt+drag turns what is selected**: in 2D the selection, from anywhere;
+  in 3D the molecule dragged or the one holding the selected atoms; in the assembly the selected
+  molecules.
+- **Ctrl+drag a rectangle** (⌘+drag on macOS) adds to the selection, in 2D (in every tool, from
+  anywhere) and in the assembly view (molecules; Ctrl+click adds or removes one), as in 3D.
+- **The right panel** reads the same in every view: its title, then what is going on, then tabs.
+  The 3D panel's sections are now tabs (Display, Model, Edit, Push).
+
+### New
+
+- **Updates install themselves.** Release assets are signed, and the app checks the signature
+  before it installs an update (on 0.x the app only pointed to the Release page).
+- **Double-click an `.odchem` file** to open it, on Windows (the installer's "associate" option,
+  on by default) and on Linux (.deb). Not yet on macOS.
+- **Save in the 3D and assembly views** offers MOL2, XYZ and PDB besides `.odchem`, writing the 3D
+  model or the built assembly (a document already saved as `.odchem` is simply saved). The
+  assembly alone is saved as `.odasm` from the assembly panel.
+- **Format → Design stays open** after a pick, to try one design after another on the drawing.
+- **The 3D view's clashes can be hidden**: Display tab → Clashes turns off the red atoms and
+  dashed lines (the panel still counts them).
+- **Tools → Periodic table** opens the periodic table, as the palette's button does.
+- **Every language is complete**: the texts that showed in English in German, French, Italian,
+  Spanish, Brazilian Portuguese, Russian, Korean and Chinese are translated. These are machine
+  translations that no native speaker has reviewed yet; corrections are welcome.
+- `--register-ole` and `--unregister-ole` report in the system's language.
+
+### Fixed
+
+- A ring double bond whose ends both carry something outside the ring (a substituent, a fused
+  ring) is drawn with its inner line inside the ring, as a Kekulé structure, rather than
+  centred; a bond shared by two rings goes into the one with more double bonds.
+- **Ctrl+V in the drawing** pastes every time on Windows. It missed the key when what was
+  copied had a large picture and no text (as this app's own copies do).
+- **Ctrl+C and Ctrl+X in the drawing**: Ctrl+C now says in the status bar that it copied, as Edit →
+  Copy does, and Ctrl+X cuts (copies the selection, then deletes it; Edit → Cut is new) instead
+  of only copying.
+- Expanding TDP draws its arms OC₁₂H₂₅, the counts as subscripts as in a typed label; they were
+  drawn OC12H25 on the baseline.
+- Opening a CDX or CDXML file (or an `.odchem` file, or an embedded object) whose drawing was
+  changed outside the app, in ChemDraw say, no longer drops the app's extra data without a word:
+  the status bar says that the extra data (atom ids, fonts, transparency) was not used.
+- Uninstalling on Windows also removes the Word/PowerPoint registration of the user who
+  installed the app when the installer was run with another administrator's rights, and the app
+  removes a registration left pointing at an executable that is gone.
+
+### Known limitations
+
+See [Known limitations](README.md#️-known-limitations) in the README.

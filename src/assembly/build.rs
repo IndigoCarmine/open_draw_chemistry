@@ -10,8 +10,8 @@ use std::ops::Range;
 use std::sync::Arc;
 
 use super::math::Cell;
-use super::model::{AssemblyState, Crystal, Design, OrientError};
-use crate::three_d::{Atom3d, Bond3d};
+use super::model::{AssemblyState, Crystal, Design, MAX_ATOMS, MAX_BONDS, OrientError, SizeBound};
+use crate::three_d::{Atom3d, Bond3d, Segments};
 
 /// A built assembly. Molecules are contiguous runs of atoms, in the order the design places
 /// them (see [`Design::instances`]).
@@ -32,6 +32,12 @@ pub struct Built {
     pub cell: Option<Cell>,
     /// The crystal a lattice step made: unit cell, operations, asymmetric unit, Z.
     pub crystal: Option<Crystal>,
+    /// The segments of every molecule's atoms, as the monomer it is a copy of has them
+    /// ([`super::Component::segments`]): each segment of a monomer is one segment here, with
+    /// an id of its own ([`component_segment_ids`]), which all the monomer's copies share. Empty
+    /// when no monomer has segments, so an assembly without them is drawn and written as
+    /// before there were any.
+    pub segments: Segments,
     /// The state's revision this was built at.
     pub revision: u64,
 }
@@ -83,6 +89,8 @@ pub enum BuildError {
     },
     /// A lattice step cannot be built (the reason, in the UI language).
     Lattice(String),
+    /// The steps make more than can be built ([`SizeBound::fits`]); the most they make.
+    TooLarge(SizeBound),
 }
 
 impl fmt::Display for BuildError {
@@ -94,14 +102,26 @@ impl fmt::Display for BuildError {
                 error = error
             )),
             BuildError::Lattice(e) => f.write_str(&t!("assembly.error.lattice", error = e)),
+            BuildError::TooLarge(bound) => f.write_str(&t!(
+                "assembly.error.too_large",
+                atoms = bound.atoms,
+                bonds = bound.bonds,
+                max_atoms = MAX_ATOMS,
+                max_bonds = MAX_BONDS
+            )),
         }
     }
 }
 
 impl std::error::Error for BuildError {}
 
-/// Build `design`, tagging the result with `revision`.
+/// Build `design`, tagging the result with `revision`. A design too large to build is refused
+/// before anything is placed or allocated.
 pub fn build(design: &Design, revision: u64) -> Result<Built, BuildError> {
+    let bound = design.size_bound();
+    if !bound.fits() {
+        return Err(BuildError::TooLarge(bound));
+    }
     let atom_count = design.atom_count();
     // Each component's oriented coordinates, once.
     let oriented = design
@@ -132,6 +152,7 @@ pub fn build(design: &Design, revision: u64) -> Result<Built, BuildError> {
         component_of_molecule: Vec::with_capacity(instances.len()),
         cell: crystal.as_ref().map(|c| c.cell.scaled(c.reps)),
         crystal,
+        segments: Segments::default(),
         revision,
     };
     for instance in &instances {
@@ -163,7 +184,77 @@ pub fn build(design: &Design, revision: u64) -> Result<Built, BuildError> {
         );
     }
     built.molecule_start.push(built.atoms.len());
+    built.segments = built_segments(design, &built);
     Ok(built)
+}
+
+/// The id each monomer's segments have in a build of `design`, by monomer and then by the
+/// segment's place in its list: one after another, from 1, over the monomers in order. None
+/// for a monomer without segments (or with some that do not fit it).
+pub fn component_segment_ids(design: &Design) -> Vec<Vec<u32>> {
+    let mut next = 1;
+    design
+        .components
+        .iter()
+        .map(|c| {
+            let count = c.atom_segments().map_or(0, |s| s.list.len());
+            let ids = (next..).take(count).collect();
+            next += count as u32;
+            ids
+        })
+        .collect()
+}
+
+/// The segments of `built`'s atoms (see [`Built::segments`]); empty when no monomer has any.
+fn built_segments(design: &Design, built: &Built) -> Segments {
+    let ids = component_segment_ids(design);
+    if ids.iter().all(Vec::is_empty) {
+        return Segments::default();
+    }
+    // Each monomer's segment ids, from its own to the build's.
+    let maps: Vec<std::collections::HashMap<u32, u32>> = design
+        .components
+        .iter()
+        .zip(&ids)
+        .map(|(c, ids)| {
+            c.atom_segments()
+                .map(|s| {
+                    s.list
+                        .iter()
+                        .map(|seg| seg.id)
+                        .zip(ids.iter().copied())
+                        .collect()
+                })
+                .unwrap_or_default()
+        })
+        .collect();
+    let mut of_atom = Vec::with_capacity(built.atoms.len());
+    for (m, &c) in built.component_of_molecule.iter().enumerate() {
+        let atoms = built.molecule_atoms(m).len();
+        match design.components[c].atom_segments() {
+            Some(segments) => of_atom.extend(
+                segments
+                    .of_atom
+                    .iter()
+                    .map(|id| id.and_then(|id| maps[c].get(&id).copied())),
+            ),
+            None => of_atom.extend(std::iter::repeat_n(None, atoms)),
+        }
+    }
+    let list = design
+        .components
+        .iter()
+        .zip(&ids)
+        .filter_map(|(c, ids)| Some((c.atom_segments()?, ids)))
+        .flat_map(|(segments, ids)| {
+            segments
+                .list
+                .iter()
+                .zip(ids)
+                .map(|(s, &id)| crate::three_d::Segment { id, ..s.clone() })
+        })
+        .collect();
+    Segments { of_atom, list }
 }
 
 /// The last build and the revision it was made at.
@@ -177,10 +268,8 @@ impl AssemblyState {
             Some((at, result)) if *at == revision => result.clone(),
             _ => {
                 let result = build(&self.design, revision).map(Arc::new);
-                if let (Ok(built), Some(m)) = (&result, self.selected)
-                    && m >= built.molecule_count()
-                {
-                    self.selected = None;
+                if let Ok(built) = &result {
+                    self.keep_selection_below(built.molecule_count());
                 }
                 self.cache = Some((revision, result.clone()));
                 result
@@ -220,6 +309,7 @@ mod tests {
                 },
             ],
             orient: None,
+            ..Default::default()
         }
     }
 
@@ -281,10 +371,111 @@ mod tests {
         let a = state.built().unwrap();
         let b = state.built().unwrap();
         assert!(Arc::ptr_eq(&a, &b), "unchanged: the same build");
-        state.selected = Some(5);
+        state.select(Some(5));
         state.edit(|d| d.steps.clear());
         let c = state.built().unwrap();
         assert_eq!(c.molecule_count(), 1);
-        assert_eq!(state.selected, None, "the selection went with its molecule");
+        assert_eq!(
+            state.selected(),
+            None,
+            "the selection went with its molecule"
+        );
+    }
+
+    /// A stack of `n` copies of [`methanol_like`].
+    fn stack_of(n: u32) -> Step {
+        let mut step = Step::new_stack();
+        if let Step::Stack(s) = &mut step {
+            s.n = n;
+        }
+        step
+    }
+
+    #[test]
+    fn a_design_too_large_is_refused_before_anything_is_placed() {
+        use crate::assembly::model::{MAX_ATOMS, MAX_STEP_COPIES};
+        // Three steps within their own limit multiply to 10¹² copies: placing them would
+        // exhaust memory long before the build could fail, so the test finishing at all shows
+        // nothing was placed.
+        let n = MAX_STEP_COPIES;
+        let mut state = AssemblyState::with_design(Design {
+            components: vec![methanol_like()],
+            steps: vec![stack_of(n), stack_of(n), stack_of(n)],
+            ..Default::default()
+        });
+        let copies = (n as usize).pow(3);
+        let Err(BuildError::TooLarge(bound)) = state.built() else {
+            panic!("a design of {copies} molecules was built");
+        };
+        assert_eq!(bound.molecules, copies);
+        assert_eq!(bound.atoms, 3 * copies);
+        assert_eq!(bound.bonds, 2 * copies);
+        let _lang = crate::i18n::ScopedLanguage::new(crate::i18n::Lang::En);
+        let message = BuildError::TooLarge(bound).to_string();
+        assert!(message.contains(&MAX_ATOMS.to_string()), "{message}");
+        // What the panel and the footer ask of a design that is not built stays cheap.
+        assert_eq!(state.design.atom_count(), 3 * copies);
+        assert_eq!(state.design.running_counts().last(), Some(&copies));
+
+        // One fewer step builds.
+        state.edit(|d| d.steps.truncate(1));
+        assert_eq!(state.built().unwrap().molecule_count(), n as usize);
+    }
+
+    #[test]
+    fn a_crystal_too_large_is_counted_without_making_its_copies() {
+        use crate::assembly::model::MAX_REPEATS;
+        // A crystal's counts are found by making its copies (some may coincide); one this
+        // large is counted from its numbers instead, and never made.
+        let mut lattice = Step::new_lattice();
+        if let Step::Lattice(l) = &mut lattice {
+            l.reps = [MAX_REPEATS; 3];
+        }
+        let design = Design {
+            components: vec![methanol_like()],
+            steps: vec![stack_of(10_000), lattice],
+            ..Default::default()
+        };
+        let cells = (MAX_REPEATS as usize).pow(3);
+        let ops = match &design.steps[1] {
+            Step::Lattice(l) => l.symops.len(),
+            _ => unreachable!(),
+        };
+        assert_eq!(design.running_counts(), vec![10_000, 10_000 * cells * ops]);
+        assert!(design.instances().is_empty(), "no copies are made");
+        assert!(matches!(build(&design, 1), Err(BuildError::TooLarge(_))));
+    }
+
+    #[test]
+    fn the_limit_counts_atoms_bonds_and_molecules() {
+        use crate::assembly::model::{MAX_ATOMS, SizeBound};
+        let at = |molecules, atoms, bonds| SizeBound {
+            molecules,
+            atoms,
+            bonds,
+        };
+        assert!(at(MAX_ATOMS, MAX_ATOMS, 2 * MAX_ATOMS).fits());
+        assert!(!at(MAX_ATOMS, MAX_ATOMS + 1, 0).fits());
+        assert!(
+            !at(1, 1, 2 * MAX_ATOMS + 1).fits(),
+            "a monomer of many bonds"
+        );
+        assert!(
+            !at(MAX_ATOMS + 1, 0, 0).fits(),
+            "copies of a monomer without atoms"
+        );
+        // Hand-placed molecules count too.
+        let design = Design {
+            components: vec![methanol_like()],
+            manual: vec![
+                Instance {
+                    component: 0,
+                    transform: Rigid::IDENTITY,
+                };
+                2
+            ],
+            ..Default::default()
+        };
+        assert_eq!(design.size_bound(), at(3, 9, 6));
     }
 }

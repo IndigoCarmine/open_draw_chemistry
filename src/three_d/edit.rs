@@ -5,15 +5,18 @@
 //! into both [`Model3d::atoms`] and [`Model3d::molfile`] (see [`set_coords`]), so optimising
 //! and exporting start from what is on screen. The arithmetic is in [`super::geom`].
 //!
-//! Deleting atoms ([`delete_atoms`]) is the one edit that changes the structure: its history
-//! step holds the whole model, and what named atoms by index (the picks, the fixed atom, the
-//! restraints) is renumbered or let go.
+//! Deleting atoms ([`delete_atoms`]) changes the structure: its history step holds the whole
+//! model, and what named atoms by index (the picks, the fixed atom, the restraints) is
+//! renumbered or let go. Generating the model again from the drawing ([`Edit3d::replace`])
+//! does too, and its step also holds where the model it replaced came from ([`Origin`]).
 
 use std::collections::BTreeSet;
 use std::fmt;
 
 use super::Model3d;
 use super::geom::{self, Graph, Vec3};
+use super::job::Origin;
+use super::segments::Segments;
 
 /// The most atoms any edit needs: four, for a dihedral.
 pub const MAX_PICKED: usize = 4;
@@ -21,7 +24,8 @@ pub const MAX_PICKED: usize = 4;
 const HISTORY: usize = 100;
 
 /// A restraint the next optimisation keeps (atom indices into [`Model3d::atoms`], 0-based).
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// Serialised as a package saves it (see [`super::saved`]).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub enum Constraint {
     /// The atom does not move.
     Fix(usize),
@@ -122,13 +126,117 @@ impl Constraint {
     }
 }
 
-/// One history entry: the geometry (and energy) before or after an edit.
+/// The most-fold periodicity a [`PeriodicTorsion`] may have.
+pub const MAX_PERIODICITY: u8 = 6;
+
+/// An extra dihedral interaction the user adds to the model's energy: a periodic torsion term
+///
+/// E = ½·V·(1 + cos(n·φ − δ))
+///
+/// over any four atoms i–j–k–l (atom indices into [`Model3d::atoms`], 0-based), bonded to each
+/// other or not, φ their dihedral as [`geom::dihedral`] measures it. It has the form of the
+/// torsion terms of AMBER and OPLS (V their Vₙ; the barrier `k` of CHARMM's or GAFF's form is
+/// V/2): `n` minima a full turn, the maxima V above them, the minima where n·φ − δ = 180°
+/// (mod 360°) for a positive V.
+///
+/// Unlike a [`Constraint`], which only holds a value for the next optimisation, it is part of the
+/// model's energy: every minimisation of the model (Optimize, a relaxed scan, a conformer search,
+/// a soft-core build, a push) and every energy reported of it include it. Serialised as a package
+/// saves it (see [`super::saved`]).
+#[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
+pub struct PeriodicTorsion {
+    pub atoms: [usize; 4],
+    /// V, kcal/mol: how far the maxima lie above the minima. Negative turns the term upside
+    /// down.
+    pub barrier: f64,
+    /// n, the number of minima a full turn: 1 to [`MAX_PERIODICITY`].
+    pub periodicity: u8,
+    /// δ, degrees.
+    pub phase: f64,
+}
+
+impl PeriodicTorsion {
+    /// The term over `atoms` with barrier `barrier` and `periodicity` minima a turn whose phase
+    /// puts a minimum at the dihedral `minimum` (degrees): δ = n·φ − 180° (δ = n·φ for a
+    /// negative V, which turns the term upside down), wrapped into (−180°, 180°].
+    pub fn with_minimum_at(atoms: [usize; 4], barrier: f64, periodicity: u8, minimum: f64) -> Self {
+        let periodicity = periodicity.clamp(1, MAX_PERIODICITY);
+        let shift = if barrier < 0.0 { 0.0 } else { 180.0 };
+        Self {
+            atoms,
+            barrier,
+            periodicity,
+            phase: geom::wrap_degrees(f64::from(periodicity) * minimum - shift),
+        }
+    }
+
+    /// Every index names one of `atoms` atoms, none twice, and V, n and δ are usable (V and δ
+    /// finite, n from 1 to [`MAX_PERIODICITY`]).
+    pub fn is_valid_for(&self, atoms: usize) -> bool {
+        let list = &self.atoms;
+        list.iter().all(|&i| i < atoms)
+            && list.iter().enumerate().all(|(n, a)| !list[..n].contains(a))
+            && self.barrier.is_finite()
+            && self.phase.is_finite()
+            && (1..=MAX_PERIODICITY).contains(&self.periodicity)
+    }
+
+    /// The term after the atoms are renumbered by `map` (old index → new, `None` for an atom
+    /// that is gone), or `None` when one of its atoms is gone.
+    pub fn remapped(&self, map: &[Option<usize>]) -> Option<PeriodicTorsion> {
+        let at = |i: usize| map.get(i).copied().flatten();
+        let [a, b, c, d] = self.atoms;
+        Some(Self {
+            atoms: [at(a)?, at(b)?, at(c)?, at(d)?],
+            ..*self
+        })
+    }
+
+    /// The dihedral φ (degrees) in `coords`, or `None` when the term does not fit them.
+    pub fn measure(&self, coords: &[Vec3]) -> Option<f64> {
+        if !self.is_valid_for(coords.len()) {
+            return None;
+        }
+        let [a, b, c, d] = self.atoms;
+        Some(geom::dihedral(coords[a], coords[b], coords[c], coords[d]))
+    }
+
+    /// The term's energy (kcal/mol) at the dihedral `phi` (degrees).
+    pub fn energy_at(&self, phi: f64) -> f64 {
+        let angle = (f64::from(self.periodicity) * phi - self.phase).to_radians();
+        0.5 * self.barrier * (1.0 + angle.cos())
+    }
+
+    /// The term's energy (kcal/mol) in `coords`, or `None` when it does not fit them.
+    pub fn energy(&self, coords: &[Vec3]) -> Option<f64> {
+        self.measure(coords).map(|phi| self.energy_at(phi))
+    }
+
+    /// The dihedrals (degrees, in (−180°, 180°], ascending) where the term is lowest:
+    /// φ = (δ + 180° + k·360°)/n — or, for a negative V, which turns the term upside down,
+    /// φ = (δ + k·360°)/n.
+    pub fn minima(&self) -> Vec<f64> {
+        let n = f64::from(self.periodicity.max(1));
+        let shift = if self.barrier < 0.0 { 0.0 } else { 180.0 };
+        let mut at: Vec<f64> = (0..self.periodicity.max(1))
+            .map(|k| geom::wrap_degrees((self.phase + shift + 360.0 * f64::from(k)) / n))
+            .collect();
+        at.sort_by(f64::total_cmp);
+        at
+    }
+}
+
+/// One history entry: the geometry (and energy) before or after an edit, and the model's
+/// segments then.
 #[derive(Debug, Clone, PartialEq)]
 struct Snapshot {
     label: String,
     coords: Vec<Vec3>,
     energy: f64,
     energy_stale: bool,
+    /// Kept by every step, so undoing one that changed only the segments brings them back as
+    /// one that moved atoms brings back the geometry. Empty (no allocation) without segments.
+    segments: Segments,
     /// For a step that changed the atoms themselves: everything it replaced.
     structure: Option<Box<Structure>>,
 }
@@ -141,6 +249,11 @@ struct Structure {
     selected: BTreeSet<usize>,
     anchor: Option<usize>,
     constraints: Vec<Constraint>,
+    torsion_terms: Vec<PeriodicTorsion>,
+    /// Where the model came from, for a step that replaced it by one generated again (see
+    /// [`Edit3d::replace`]); `None` for a step that kept it (deleting atoms), so undoing that
+    /// leaves the origin as it is now.
+    origin: Option<Origin>,
 }
 
 /// The editing state of one document's 3D model.
@@ -158,14 +271,34 @@ pub struct Edit3d {
     pub use_constraints: bool,
     /// Whether setting a value also restrains it, so a following optimisation keeps it.
     pub lock_on_set: bool,
+    /// Extra dihedral interactions in the model's energy. Change them through
+    /// [`Edit3d::set_torsion_terms`] (or call [`Edit3d::torsion_terms_changed`] after), so the
+    /// energy shown is computed again.
+    pub torsion_terms: Vec<PeriodicTorsion>,
+    /// Whether the model's energy (and so every minimisation) includes
+    /// [`Edit3d::torsion_terms`]. Apart from [`Edit3d::use_constraints`]: those only restrain
+    /// an optimisation, these are interactions of the model.
+    pub use_torsion_terms: bool,
+    /// The model's segments (see [`super::segments`]). Change them through
+    /// [`Edit3d::set_segments`] or [`Edit3d::edit_segment`], so the change is a step of the
+    /// history.
+    pub segments: Segments,
     undo: Vec<Snapshot>,
     redo: Vec<Snapshot>,
     /// Bumped on every change of geometry, for caches keyed on it (clashes, the viewer).
     revision: u64,
+    /// Bumped on every step taken, undone or redone: a run of settings of one segment joins
+    /// the step it began while this has not moved since.
+    history_mark: u64,
+    /// The segment whose settings the last step changed, with the mark it left.
+    segment_step: Option<(u64, u32)>,
     /// The model's energy is that of an earlier geometry.
     pub energy_stale: bool,
     /// The outcome of the last edit for the panel: the message, and whether it is a problem.
     pub report: Option<(String, bool)>,
+    /// Where the model came from: kept here, beside the history, so undoing a regeneration
+    /// brings back the old model's origin with it.
+    pub(super) origin: Origin,
 }
 
 impl Default for Edit3d {
@@ -177,24 +310,35 @@ impl Default for Edit3d {
             constraints: Vec::new(),
             use_constraints: true,
             lock_on_set: true,
+            torsion_terms: Vec::new(),
+            use_torsion_terms: true,
+            segments: Segments::default(),
             undo: Vec::new(),
             redo: Vec::new(),
             revision: 0,
+            history_mark: 0,
+            segment_step: None,
             energy_stale: false,
             report: None,
+            origin: Origin::default(),
         }
     }
 }
 
 impl Edit3d {
     /// Forget everything tied to the old model (indices would point into a different
-    /// structure), keeping the user's preferences.
+    /// structure), keeping the user's preferences and where the model came from (the job sets
+    /// that, see [`Origin`]).
     pub fn reset(&mut self) {
         let (use_constraints, lock_on_set) = (self.use_constraints, self.lock_on_set);
+        let use_torsion_terms = self.use_torsion_terms;
+        let origin = std::mem::take(&mut self.origin);
         *self = Self {
             use_constraints,
             lock_on_set,
+            use_torsion_terms,
             revision: self.revision + 1,
+            origin,
             ..Self::default()
         };
     }
@@ -283,7 +427,7 @@ impl Edit3d {
         if coords.len() != model.atoms.len() {
             return;
         }
-        self.push_undo(snapshot(model, label, self.energy_stale));
+        self.push_undo(self.snapshot(model, label));
         self.redo.clear();
         set_coords(model, &coords);
         self.energy_stale = true;
@@ -312,9 +456,35 @@ impl Edit3d {
         map: &[Option<usize>],
         label: &str,
     ) {
-        let step = self.structural_snapshot(model, label);
+        self.restructure_with(model, next, map, label, false);
+    }
+
+    /// [`Edit3d::restructure`] into a structure the drawing does not show (two copies of the
+    /// molecule, say): the model no longer follows the drawing (see [`Origin::detach`]), and
+    /// undoing the step makes it follow it again.
+    pub fn restructure_apart(
+        &mut self,
+        model: &mut Model3d,
+        next: Model3d,
+        map: &[Option<usize>],
+        label: &str,
+    ) {
+        self.restructure_with(model, next, map, label, true);
+        self.origin.detach();
+    }
+
+    fn restructure_with(
+        &mut self,
+        model: &mut Model3d,
+        next: Model3d,
+        map: &[Option<usize>],
+        label: &str,
+        with_origin: bool,
+    ) {
+        let step = self.structural_snapshot(model, label, with_origin);
         self.push_undo(step);
         self.redo.clear();
+        self.segments = self.segments.remapped(map, &graph(&next));
         *model = next;
         let at = |i: usize| map.get(i).copied().flatten();
         self.picked = self.picked.iter().filter_map(|&i| at(i)).collect();
@@ -325,21 +495,65 @@ impl Edit3d {
             .iter()
             .filter_map(|c| c.remapped(map))
             .collect();
+        self.torsion_terms = self
+            .torsion_terms
+            .iter()
+            .filter_map(|t| t.remapped(map))
+            .collect();
         self.energy_stale = true;
         self.revision += 1;
     }
 
+    /// Replace `model` by `next`, a model generated again from the drawing (its atoms need
+    /// not be the old ones), as one undoable step called `label`: undoing it brings back the
+    /// old model as it was, with its picks, fixed atom, restraints, dihedral interactions,
+    /// segments and [`Origin`]. Those name the old model's atoms by index, so the new model
+    /// starts without them (the job then gives it those it can carry over, see
+    /// [`super::carry`]); `origin` is where it came from.
+    pub(super) fn replace(
+        &mut self,
+        model: &mut Model3d,
+        next: Model3d,
+        origin: Origin,
+        label: &str,
+    ) {
+        let step = self.structural_snapshot(model, label, true);
+        self.push_undo(step);
+        self.redo.clear();
+        *model = next;
+        self.picked.clear();
+        self.selected.clear();
+        self.anchor = None;
+        self.constraints.clear();
+        self.torsion_terms.clear();
+        self.segments = Segments::default();
+        self.origin = origin;
+        self.energy_stale = false;
+        self.report = None;
+        self.revision += 1;
+    }
+
     /// The state now, as the other side of `step` in the history: with the whole structure
-    /// when `step` replaces it.
+    /// when `step` replaces it, and the model's origin when `step` brings back another.
     fn counterpart(&self, model: &Model3d, step: &Snapshot) -> Snapshot {
-        if step.structure.is_some() {
-            self.structural_snapshot(model, &step.label)
-        } else {
-            snapshot(model, &step.label, self.energy_stale)
+        match &step.structure {
+            Some(structure) => {
+                self.structural_snapshot(model, &step.label, structure.origin.is_some())
+            }
+            None => self.snapshot(model, &step.label),
         }
     }
 
-    fn structural_snapshot(&self, model: &Model3d, label: &str) -> Snapshot {
+    /// The state now as a history entry called `label`: the geometry and the segments.
+    fn snapshot(&self, model: &Model3d, label: &str) -> Snapshot {
+        Snapshot {
+            segments: self.segments.clone(),
+            ..snapshot(model, label, self.energy_stale)
+        }
+    }
+
+    /// The state now with the whole structure, and the model's origin when `with_origin`.
+    fn structural_snapshot(&self, model: &Model3d, label: &str, with_origin: bool) -> Snapshot {
         Snapshot {
             structure: Some(Box::new(Structure {
                 model: model.clone(),
@@ -347,8 +561,10 @@ impl Edit3d {
                 selected: self.selected.clone(),
                 anchor: self.anchor,
                 constraints: self.constraints.clone(),
+                torsion_terms: self.torsion_terms.clone(),
+                origin: with_origin.then(|| self.origin.clone()),
             })),
-            ..snapshot(model, label, self.energy_stale)
+            ..self.snapshot(model, label)
         }
     }
 
@@ -363,7 +579,7 @@ impl Edit3d {
                 .zip(&next.atoms)
                 .all(|(x, y)| x.element == y.element);
         if same_atoms {
-            self.push_undo(snapshot(before, label, self.energy_stale));
+            self.push_undo(self.snapshot(before, label));
             self.redo.clear();
             self.energy_stale = false;
             self.revision += 1;
@@ -400,9 +616,15 @@ impl Edit3d {
                 self.selected = structure.selected;
                 self.anchor = structure.anchor;
                 self.constraints = structure.constraints;
+                self.torsion_terms = structure.torsion_terms;
+                if let Some(origin) = structure.origin {
+                    self.origin = origin;
+                }
             }
             None => set_coords(model, &step.coords),
         }
+        self.segments = step.segments;
+        self.history_mark += 1;
         model.energy = step.energy;
         self.energy_stale = step.energy_stale;
         self.revision += 1;
@@ -413,6 +635,44 @@ impl Edit3d {
             self.undo.remove(0);
         }
         self.undo.push(step);
+        self.history_mark += 1;
+    }
+
+    /// Replace the model's segments by `next` as one undoable step called `label` (nothing
+    /// when they are the same). Returns whether they changed.
+    pub fn set_segments(&mut self, model: &Model3d, next: Segments, label: &str) -> bool {
+        let next = next.normalized(model.atoms.len());
+        if next == self.segments {
+            return false;
+        }
+        self.push_undo(self.snapshot(model, label));
+        self.redo.clear();
+        self.segments = next;
+        self.segment_step = None;
+        true
+    }
+
+    /// Change the settings of segment `id` to those of `edited` (its atoms stay), as an
+    /// undoable step called `label`. Changes of one segment's settings made one after another
+    /// (a name typed, a slider dragged) are one step, until anything else is done or undone.
+    pub fn edit_segment(&mut self, model: &Model3d, edited: super::segments::Segment, label: &str) {
+        let id = edited.id;
+        let Some(current) = self.segments.segment(id) else {
+            return;
+        };
+        if *current == edited {
+            return;
+        }
+        if self.segment_step != Some((self.history_mark, id)) {
+            self.push_undo(self.snapshot(model, label));
+            self.redo.clear();
+            self.segment_step = Some((self.history_mark, id));
+        }
+        if let Some(segment) = self.segments.segment_mut(id) {
+            *segment = edited;
+        }
+        let atoms = model.atoms.len();
+        self.segments = std::mem::take(&mut self.segments).normalized(atoms);
     }
 
     /// The energy computed for revision `revision` arrived.
@@ -444,6 +704,39 @@ impl Edit3d {
             .filter(|c| c.is_valid_for(atoms))
             .collect()
     }
+
+    /// The dihedral interactions in the model's energy: none when switched off, and only those
+    /// that still fit a model of `atoms` atoms.
+    pub fn active_torsion_terms(&self, atoms: usize) -> Vec<PeriodicTorsion> {
+        if !self.use_torsion_terms {
+            return Vec::new();
+        }
+        self.torsion_terms
+            .iter()
+            .copied()
+            .filter(|t| t.is_valid_for(atoms))
+            .collect()
+    }
+
+    /// Replace [`Edit3d::torsion_terms`] by `terms` (see [`Edit3d::torsion_terms_changed`]).
+    pub fn set_torsion_terms(&mut self, terms: Vec<PeriodicTorsion>) {
+        if terms != self.torsion_terms {
+            self.torsion_terms = terms;
+            self.torsion_terms_changed();
+        }
+    }
+
+    /// [`Edit3d::torsion_terms`] or [`Edit3d::use_torsion_terms`] changed: the model's energy
+    /// is now another function of its geometry. The energy shown is computed again (a new
+    /// revision, so one being computed under the old terms is dropped), and so is that of every
+    /// geometry undo or redo goes back to.
+    pub fn torsion_terms_changed(&mut self) {
+        self.energy_stale = true;
+        self.revision += 1;
+        for step in self.undo.iter_mut().chain(self.redo.iter_mut()) {
+            step.energy_stale = true;
+        }
+    }
 }
 
 /// What the picked atoms allow: which value can be typed in, and whether a bond can be turned.
@@ -453,7 +746,8 @@ pub enum Target {
     None,
     /// Two bonded atoms: the bond length (the smaller side slides along the bond).
     BondLength([usize; 2]),
-    /// Two atoms not bonded to each other: their distance, by turning the bonds between.
+    /// Two atoms not bonded to each other: their distance, by turning the bonds between (or,
+    /// in two molecules, by sliding one of them whole).
     Distance([usize; 2]),
     /// Three atoms in a chain: the angle at the middle one.
     Angle([usize; 3]),
@@ -507,6 +801,9 @@ pub fn set_value(model: &mut Model3d, edit: &mut Edit3d, value: f64) -> bool {
         Target::BondLength([a, b]) => geom::set_bond_length(&coords, &graph, a, b, value, anchor),
         Target::Angle(atoms) => geom::set_angle(&coords, &graph, atoms, value, anchor),
         Target::Dihedral(atoms) => geom::set_dihedral(&coords, &graph, atoms, value, anchor),
+        Target::Distance([a, b]) if apart(model, a, b) => {
+            return set_apart(model, edit, a, b, value);
+        }
         Target::Distance([a, b]) => {
             return solve(model, edit, a, b, geom::Goal::Distance(value));
         }
@@ -603,6 +900,67 @@ pub fn solve(model: &mut Model3d, edit: &mut Edit3d, a: usize, b: usize, goal: g
             false
         }
     }
+}
+
+/// Whether atoms `a` and `b` lie in different molecules of `model` (no bonds join them).
+pub fn apart(model: &Model3d, a: usize, b: usize) -> bool {
+    a != b && !molecules_of(model, [a]).contains(&b)
+}
+
+/// Bring `a` and `b`, atoms of two molecules, `value` (Å) apart by sliding one molecule whole
+/// along the line between them: the one that holds neither the anchor nor a fixed atom, `b`'s
+/// when neither does. Refused when both do: neither may move. Restrains the distance when
+/// [`Edit3d::lock_on_set`].
+fn set_apart(model: &mut Model3d, edit: &mut Edit3d, a: usize, b: usize, value: f64) -> bool {
+    if !(value.is_finite() && value > 0.0) {
+        edit.report = Some((geom::EditError::BadTarget.to_string(), true));
+        return false;
+    }
+    let held = |molecule: &BTreeSet<usize>| {
+        edit.anchor.is_some_and(|i| molecule.contains(&i))
+            || edit
+                .constraints
+                .iter()
+                .any(|c| matches!(c, Constraint::Fix(i) if molecule.contains(i)))
+    };
+    let (of_a, of_b) = (molecules_of(model, [a]), molecules_of(model, [b]));
+    let (moving, sign) = match (held(&of_a), held(&of_b)) {
+        (true, true) => {
+            edit.report = Some((geom::EditError::AnchorBlocks.to_string(), true));
+            return false;
+        }
+        (false, true) => (of_a, -1.0),
+        _ => (of_b, 1.0),
+    };
+    let mut next = coords(model);
+    let (pa, pb) = (next[a], next[b]);
+    let now = geom::distance(pa, pb);
+    if (now - value).abs() < 1e-6 {
+        edit.report = Some((
+            t!(
+                "three_d.edit.distance_already",
+                distance = format!("{now:.2}")
+            )
+            .to_owned(),
+            false,
+        ));
+        return false;
+    }
+    let along = geom::unit(geom::sub(pb, pa)).unwrap_or([1.0, 0.0, 0.0]);
+    let shift = geom::scale(along, sign * (value - now));
+    for i in moving {
+        next[i] = geom::add(next[i], shift);
+    }
+    edit.apply(model, next, t!("three_d.edit.undo_distance"));
+    if edit.lock_on_set {
+        edit.constrain(&[a, b], value);
+    }
+    let text = t!(
+        "three_d.edit.distance_set",
+        distance = format!("{value:.2}")
+    );
+    edit.report = Some((clash_note(model, &text), false));
+    true
 }
 
 /// What deleting some atoms takes out of a model, and the hydrogens it puts in.
@@ -733,20 +1091,57 @@ pub enum Motion {
     Turn([Vec3; 3]),
 }
 
+/// A run of moves that makes one undoable step: a drag in the viewer, or a push
+/// ([`crate::push`]) showing the structure as it goes.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct LiveStep {
+    /// The edit revision the last move left. While it is still the current one the next move
+    /// joins the same history step; after anything else (an undo, say) it begins a new one.
+    step: Option<u64>,
+}
+
+impl LiveStep {
+    /// Move `model`'s atoms to `coords`, as the step called `label` this run began or as a new
+    /// one. Returns whether anything moved (the coordinates fit the model).
+    pub fn apply(
+        &mut self,
+        model: &mut Model3d,
+        edit: &mut Edit3d,
+        coords: Vec<Vec3>,
+        label: &str,
+    ) -> bool {
+        if coords.len() != model.atoms.len() {
+            return false;
+        }
+        if self.step == Some(edit.revision) {
+            edit.adjust(model, &coords);
+        } else {
+            edit.apply(model, coords, label);
+        }
+        self.step = Some(edit.revision);
+        true
+    }
+
+    /// Whether any move was made.
+    pub fn is_begun(&self) -> bool {
+        self.step.is_some()
+    }
+}
+
 /// One drag of a molecule in the viewer: the atoms it moves, and its place in the history.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MoleculeDrag {
     atoms: Vec<usize>,
-    /// The edit revision this drag's last move left. While it is still the current one the
-    /// next move joins the same history step; after anything else (an undo, say) it begins
-    /// a new one.
-    step: Option<u64>,
+    step: LiveStep,
 }
 
 impl MoleculeDrag {
     /// A drag of `atoms` (a molecule of the model, see [`separate_molecule`]).
     pub fn new(atoms: Vec<usize>) -> Self {
-        Self { atoms, step: None }
+        Self {
+            atoms,
+            step: LiveStep::default(),
+        }
     }
 
     pub fn atoms(&self) -> &[usize] {
@@ -784,19 +1179,15 @@ pub fn drag_molecule(
             }
         }
     }
-    if drag.step == Some(edit.revision) {
-        edit.adjust(model, &next);
-    } else {
-        edit.apply(model, next, t!("three_d.edit.undo_move_molecule"));
-    }
-    drag.step = Some(edit.revision);
+    drag.step
+        .apply(model, edit, next, t!("three_d.edit.undo_move_molecule"));
     edit.report = None;
     true
 }
 
 /// The drag `drag` ended: report it, with the clashes the molecule's new place makes.
 pub fn finish_molecule_drag(model: &Model3d, edit: &mut Edit3d, drag: &MoleculeDrag) {
-    if drag.step.is_some() {
+    if drag.step.is_begun() {
         let text = clash_note(model, t!("three_d.edit.molecule_moved"));
         edit.report = Some((text, false));
     }
@@ -864,6 +1255,7 @@ fn snapshot(model: &Model3d, label: &str, energy_stale: bool) -> Snapshot {
         coords: coords(model),
         energy: model.energy,
         energy_stale,
+        segments: Segments::default(),
         structure: None,
     }
 }
@@ -1062,6 +1454,50 @@ mod tests {
     }
 
     #[test]
+    fn a_distance_between_two_molecules_slides_one_of_them() {
+        // Two molecules: C0–H2 and C1–H3.
+        let mut two = model();
+        two.bonds.remove(0);
+        two.molfile = two
+            .molfile
+            .replace(
+                "  3  0  0  0  0  0  0  0  0999",
+                "  2  0  0  0  0  0  0  0  0999",
+            )
+            .replace("  1  2  1  0  0  0  0\n", "");
+        assert!(apart(&two, 2, 3) && !apart(&two, 0, 2));
+        let before = coords(&two);
+        let mut edit = Edit3d {
+            lock_on_set: true,
+            ..Edit3d::default()
+        };
+        edit.picked = vec![2, 3];
+        assert!(set_value(&mut two, &mut edit, 4.0));
+        let after = coords(&two);
+        assert!((geom::distance(after[2], after[3]) - 4.0).abs() < 1e-9);
+        assert_eq!(
+            (after[0], after[2]),
+            (before[0], before[2]),
+            "3's molecule slid"
+        );
+        let shift = geom::sub(after[1], before[1]);
+        assert!(geom::distance(geom::sub(after[3], before[3]), shift) < 1e-9);
+        assert_eq!(edit.constraints, vec![Constraint::Distance([2, 3], 4.0)]);
+        // The anchor's molecule stays.
+        edit.anchor = Some(3);
+        assert!(set_value(&mut two, &mut edit, 5.0));
+        let then = coords(&two);
+        assert!((geom::distance(then[2], then[3]) - 5.0).abs() < 1e-9);
+        assert_eq!((then[1], then[3]), (after[1], after[3]));
+        assert!(edit.can_undo());
+        // With a fixed atom in the other molecule too, neither may move: refused.
+        edit.constraints.push(Constraint::Fix(0));
+        assert!(!set_value(&mut two, &mut edit, 6.0));
+        assert_eq!(coords(&two), then, "nothing moved");
+        assert!(edit.report.as_ref().is_some_and(|(_, error)| *error));
+    }
+
+    #[test]
     fn coordinates_are_rewritten_in_a_v2000_molfile() {
         let m = model();
         let mut coords = coords(&m);
@@ -1181,6 +1617,118 @@ mod tests {
         assert_eq!(edit.active_constraints(3).len(), 1, "atom 3 does not exist");
         edit.use_constraints = false;
         assert!(edit.active_constraints(4).is_empty());
+    }
+
+    /// A dihedral interaction's phase puts a minimum where asked, its `n` minima are spread
+    /// evenly over the turn with ½·V·(1 + cos(n·φ − δ)) zero there and V halfway between.
+    #[test]
+    fn a_dihedral_interaction_has_its_minima_where_its_phase_puts_them() {
+        for (n, minimum) in [(1, 75.0), (2, -40.0), (3, 180.0), (6, 10.0)] {
+            let term = PeriodicTorsion::with_minimum_at([0, 1, 2, 3], 4.0, n, minimum);
+            let minima = term.minima();
+            assert_eq!(minima.len(), usize::from(n));
+            assert!(
+                minima
+                    .iter()
+                    .any(|&m| geom::wrap_degrees(m - minimum).abs() < 1e-9),
+                "n {n}: {minima:?}"
+            );
+            for &m in &minima {
+                assert!(term.energy_at(m).abs() < 1e-9, "n {n}: E({m})");
+                let between = m + 180.0 / f64::from(n);
+                assert!((term.energy_at(between) - 4.0).abs() < 1e-9, "n {n}");
+            }
+            assert!(term.phase > -180.0 && term.phase <= 180.0);
+        }
+        // A negative V turns the term upside down: its minima are the maxima of the positive.
+        let upside_down = PeriodicTorsion {
+            barrier: -4.0,
+            ..PeriodicTorsion::with_minimum_at([0, 1, 2, 3], 4.0, 2, 30.0)
+        };
+        for m in upside_down.minima() {
+            assert!((upside_down.energy_at(m) + 4.0).abs() < 1e-9, "E({m})");
+        }
+        let held = PeriodicTorsion::with_minimum_at([0, 1, 2, 3], -4.0, 3, 50.0);
+        assert!(held.minima().iter().any(|&m| (m - 50.0).abs() < 1e-9));
+        assert!((held.energy_at(50.0) + 4.0).abs() < 1e-9);
+        // Out of range, n is brought into it.
+        assert_eq!(
+            PeriodicTorsion::with_minimum_at([0, 1, 2, 3], 1.0, 9, 0.0).periodicity,
+            MAX_PERIODICITY
+        );
+        let term = PeriodicTorsion::with_minimum_at([0, 1, 2, 3], 1.0, 1, 0.0);
+        assert!(term.is_valid_for(4));
+        assert!(!term.is_valid_for(3));
+        assert!(
+            !PeriodicTorsion {
+                atoms: [0, 1, 1, 3],
+                ..term
+            }
+            .is_valid_for(4)
+        );
+        assert!(
+            !PeriodicTorsion {
+                periodicity: 0,
+                ..term
+            }
+            .is_valid_for(4)
+        );
+        assert!(
+            !PeriodicTorsion {
+                barrier: f64::NAN,
+                ..term
+            }
+            .is_valid_for(4)
+        );
+    }
+
+    /// The dihedral interactions are in the energy when switched on (whatever the restraints'
+    /// switch says), and changing them has the energy shown — and that of every step undo and
+    /// redo go back to — computed again.
+    #[test]
+    fn changing_the_dihedral_interactions_has_the_energy_computed_again() {
+        let mut m = model();
+        let mut edit = Edit3d::default();
+        let term = PeriodicTorsion::with_minimum_at([2, 0, 1, 3], 5.0, 1, 0.0);
+        let c = coords(&m);
+        let mut moved = c.clone();
+        moved[3][2] += 0.2;
+        edit.apply(&mut m, moved, "move");
+        edit.energy_updated(&mut m, edit.revision(), -1.0);
+        assert!(!edit.energy_stale);
+        let revision = edit.revision();
+
+        edit.set_torsion_terms(vec![
+            term,
+            PeriodicTorsion {
+                atoms: [0, 1, 2, 9],
+                ..term
+            },
+        ]);
+        assert!(edit.energy_stale);
+        assert!(
+            edit.revision() > revision,
+            "an energy under the old terms is dropped"
+        );
+        edit.use_constraints = false;
+        assert_eq!(
+            edit.active_torsion_terms(4),
+            vec![term],
+            "atom 9 does not exist"
+        );
+        edit.use_torsion_terms = false;
+        assert!(edit.active_torsion_terms(4).is_empty());
+
+        // The geometry undo goes back to was evaluated under no terms.
+        edit.energy_updated(&mut m, edit.revision(), -2.0);
+        assert!(edit.undo(&mut m).is_some());
+        assert!(edit.energy_stale);
+
+        // The same terms again change nothing.
+        edit.energy_updated(&mut m, edit.revision(), -3.0);
+        let revision = edit.revision();
+        edit.set_torsion_terms(edit.torsion_terms.clone());
+        assert!(!edit.energy_stale && edit.revision() == revision);
     }
 
     #[test]
@@ -1341,6 +1889,116 @@ mod tests {
         assert_eq!(m.formula, crate::three_d::engine::formula(&m.atoms));
     }
 
+    /// Making, changing and letting go of segments are steps of the history, between the
+    /// moves: undo and redo bring them back as they were. Settings of one segment changed one
+    /// after another are one step; another segment's, or anything done in between, a new one.
+    #[test]
+    fn segment_changes_are_steps_of_the_history() {
+        let mut m = ethanol_and_water();
+        let n = m.atoms.len();
+        let mut edit = Edit3d::default();
+        let (one, ethanol) = Segments::default().with_new(&[0, 1, 2], n).unwrap();
+        assert!(edit.set_segments(&m, one.clone(), "new"));
+        assert!(
+            !edit.set_segments(&m, one.clone(), "again"),
+            "no change, no step"
+        );
+        let (two, water) = one.with_new(&[9, 10, 11], n).unwrap();
+        assert!(edit.set_segments(&m, two.clone(), "new"));
+
+        let mut settings = two.segment(ethanol).unwrap().clone();
+        settings.scale = 2.0;
+        edit.edit_segment(&m, settings.clone(), "settings");
+        settings.name = "ETH".into();
+        edit.edit_segment(&m, settings.clone(), "settings");
+        let mut other = two.segment(water).unwrap().clone();
+        other.visible = false;
+        edit.edit_segment(&m, other, "settings");
+        let edited = edit.segments.clone();
+        assert_eq!(edited.segment(ethanol).unwrap().name, "ETH");
+
+        let mut coords = coords(&m);
+        coords[9][0] += 1.0;
+        edit.apply(&mut m, coords, "move");
+        settings.scale = 3.0;
+        edit.edit_segment(&m, settings, "settings");
+
+        // Back step by step: the size after the move, the move, the water's eye, both changes
+        // of the ethanol's settings at once, the water's segment, the ethanol's.
+        edit.undo(&mut m);
+        assert_eq!(edit.segments, edited);
+        assert_eq!(edit.undo(&mut m).as_deref(), Some("move"));
+        assert_eq!(edit.segments, edited, "a move keeps the segments");
+        edit.undo(&mut m);
+        assert!(edit.segments.segment(water).unwrap().visible);
+        edit.undo(&mut m);
+        assert_eq!(edit.segments, two);
+        edit.undo(&mut m);
+        assert_eq!(edit.segments, one);
+        edit.undo(&mut m);
+        assert!(edit.segments.is_empty());
+        assert!(!edit.can_undo());
+        for _ in 0..6 {
+            edit.redo(&mut m);
+        }
+        assert_eq!(edit.segments.segment(ethanol).unwrap().scale, 3.0);
+        assert_eq!(edit.segments.segment(ethanol).unwrap().name, "ETH");
+    }
+
+    /// Deleting atoms takes them out of their segments, puts the hydrogen closing a cut bond
+    /// in the segment of the atom it is on, and lets go of a segment left without atoms; undo
+    /// brings the segments back with the atoms.
+    #[test]
+    fn segments_follow_a_deletion_and_its_undo() {
+        let mut m = ethanol_and_water();
+        let n = m.atoms.len();
+        let mut edit = Edit3d::default();
+        // The CH2–OH end of ethanol, and the water.
+        let (one, end) = Segments::default().with_new(&[1, 2, 6, 7, 8], n).unwrap();
+        let (two, water) = one.with_new(&[9, 10, 11], n).unwrap();
+        edit.set_segments(&m, two.clone(), "segments");
+
+        // The OH goes: C1 is capped by a hydrogen, the last atom.
+        assert!(delete_atoms(&mut m, &mut edit, &[2]));
+        assert_eq!(m.atoms.len(), n - 1);
+        let cap = m.atoms.len() - 1;
+        assert_eq!(m.atoms[cap].element, "H");
+        assert_eq!(edit.segments.atoms_of(end), [1, 5, 6, cap]);
+        assert_eq!(edit.segments.atoms_of(water), [7, 8, 9]);
+        assert!(edit.segments.fits(m.atoms.len()));
+
+        // The water goes, and its segment with it.
+        assert!(delete_atoms(&mut m, &mut edit, &[7]));
+        assert!(edit.segments.segment(water).is_none());
+        assert_eq!(edit.segments.list.len(), 1);
+
+        edit.undo(&mut m);
+        edit.undo(&mut m);
+        assert_eq!(m.atoms.len(), n);
+        assert_eq!(edit.segments, two);
+    }
+
+    /// Generating the model again lets go of its segments (they named the old atoms); undoing
+    /// it brings them back with the old model.
+    #[test]
+    fn a_regeneration_lets_the_segments_go_and_its_undo_brings_them_back() {
+        let mut m = ethanol_and_water();
+        let mut edit = Edit3d::default();
+        let segments = Segments::by_molecule(&graph(&m));
+        edit.set_segments(&m, segments.clone(), "segments");
+        let next = model();
+        edit.replace(&mut m, next, Origin::default(), "generate");
+        assert!(edit.segments.is_empty());
+        edit.undo(&mut m);
+        assert_eq!(edit.segments, segments);
+        edit.redo(&mut m);
+        assert!(edit.segments.is_empty());
+        // Starting afresh (a model of other atoms) forgets them too.
+        edit.undo(&mut m);
+        edit.reset();
+        assert!(edit.segments.is_empty());
+    }
+
     #[test]
     fn deleting_an_atom_takes_its_hydrogens_and_caps_the_cut_bond() {
         let mut m = ethanol_and_water();
@@ -1354,6 +2012,10 @@ mod tests {
                 Constraint::Distance([0, 9], 6.0),
                 Constraint::Fix(10),
                 Constraint::Fix(2),
+            ],
+            torsion_terms: vec![
+                PeriodicTorsion::with_minimum_at([8, 2, 1, 0], 2.0, 3, 60.0),
+                PeriodicTorsion::with_minimum_at([0, 1, 9, 10], 5.0, 1, 180.0),
             ],
             ..Edit3d::default()
         };
@@ -1389,6 +2051,15 @@ mod tests {
                 .iter()
                 .all(|c| c.is_valid_for(m.atoms.len()))
         );
+        assert_eq!(
+            edit.torsion_terms,
+            vec![PeriodicTorsion::with_minimum_at(
+                [0, 1, 7, 8],
+                5.0,
+                1,
+                180.0
+            )]
+        );
         assert!(edit.energy_stale);
         assert_eq!(edit.undo_label(), Some(t!("three_d.edit.undo_delete")));
         assert!(edit.report.as_ref().is_some_and(|(_, problem)| !*problem));
@@ -1411,6 +2082,7 @@ mod tests {
         assert_eq!(edit.selected, state.selected);
         assert_eq!(edit.anchor, state.anchor);
         assert_eq!(edit.constraints, state.constraints);
+        assert_eq!(edit.torsion_terms, state.torsion_terms);
         assert!(!edit.energy_stale && !edit.can_undo());
         assert!(edit.redo(&mut m).is_some());
         assert_eq!(m, after);

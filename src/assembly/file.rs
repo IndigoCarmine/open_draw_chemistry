@@ -6,7 +6,7 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 
-use super::model::{Design, Step};
+use super::model::{Design, MAX_REPEATS, MAX_STEP_COPIES, Step};
 
 /// The file extension.
 pub const EXTENSION: &str = "odasm";
@@ -17,6 +17,22 @@ pub const EXTENSION: &str = "odasm";
 /// read unchanged; an older app opening a version 2 file says it is newer instead of calling
 /// it damaged. 3 added the move/rotate step (`Transform`) the same way, and 4 the arc step
 /// (`Bend`).
+///
+/// A monomer's segments and its link to the document's 3D model
+/// ([`super::Component::segments`], [`super::Component::from_document_model`]) need no version:
+/// they are written only when a monomer has them, an older app ignores them (fields it does
+/// not know are skipped), and a file without them reads as none. They are read leniently: a
+/// segment's colour rule or style it does not know as following the view, a segment it cannot
+/// read (of a later version's shape) left out, segments it cannot read at all as none (see
+/// [`crate::three_d::Segments::from_json`]), so a later version's segments never keep the file
+/// from opening.
+///
+/// A design's enums are read strictly: a step, a pivot or a bend's orientation this version
+/// does not have cannot stand in for one it does without building another assembly. So a new
+/// variant of any of them ([`Step`], [`super::model::Pivot`], [`super::model::BendOrient`])
+/// needs a new version here, and [`version_for`] to give it only to the designs that use it,
+/// so that an older app says the file is newer rather than damaged (see
+/// [`crate::serde_compat`] for the values that are read leniently instead).
 pub const VERSION: u32 = 4;
 
 /// The version a file of `design` needs: the oldest one that holds every step it uses, so
@@ -91,11 +107,57 @@ pub fn from_str(text: &str) -> Result<Design, Error> {
     }
     let contents: FileContents =
         serde_json::from_str(text).map_err(|e| Error::Invalid(e.to_string()))?;
-    Ok(contents.design)
+    let mut design = contents.design;
+    check_counts(&design)?;
+    // The build looks excluded copies up by binary search and counts them once each.
+    design.excluded.sort_unstable();
+    design.excluded.dedup();
+    // Segments that do not fit their monomer's atoms (a damaged file) are left out, and only
+    // the last monomer taken from the document's model follows it.
+    for c in &mut design.components {
+        c.segments = std::mem::take(&mut c.segments).normalized(c.atoms.len());
+    }
+    let linked = design
+        .components
+        .iter()
+        .rposition(|c| c.from_document_model);
+    for (i, c) in design.components.iter_mut().enumerate() {
+        c.from_document_model = Some(i) == linked;
+    }
+    Ok(design)
 }
 
+/// Refuse a design that no copy of the app saves: a step asking for more copies, or a crystal
+/// for more repeats, than its field goes up to. Such a file is damaged or made by hand, and
+/// opening it would only lead to a build too large to make; refused here, it says so as a
+/// damaged file does. (Steps within their limits can still multiply past what can be built:
+/// that design opens, and the build says it is too large, so it can be made smaller.)
+fn check_counts(design: &Design) -> Result<(), Error> {
+    for (k, step) in design.steps.iter().enumerate() {
+        let (count, max) = match step {
+            Step::Ring(s) => (s.n, MAX_STEP_COPIES),
+            Step::Stack(s) => (s.n, MAX_STEP_COPIES),
+            Step::Array(s) => (s.n, MAX_STEP_COPIES),
+            Step::Lattice(l) => (l.reps.into_iter().max().unwrap_or(1), MAX_REPEATS),
+            Step::Transform(_) | Step::Bend(_) => continue,
+        };
+        if count > max {
+            return Err(Error::Invalid(t!(
+                "assembly.error.file_too_many",
+                index = k + 1,
+                step = step.label(),
+                count = count,
+                max = max
+            )));
+        }
+    }
+    Ok(())
+}
+
+/// Write `design` to `path`, replacing the file whole or not at all (see
+/// [`crate::io::write_atomically`]).
 pub fn save(path: &Path, design: &Design) -> Result<(), Error> {
-    std::fs::write(path, to_string(design)).map_err(Error::Io)
+    crate::io::write_atomically(path, to_string(design).as_bytes()).map_err(Error::Io)
 }
 
 pub fn open(path: &Path) -> Result<Design, Error> {
@@ -138,6 +200,7 @@ mod tests {
                     order: 2,
                 }],
                 orient: Some([0, 1, 2]),
+                ..Default::default()
             }],
             base: 0,
             steps: vec![Step::new_ring(), stack, off],
@@ -177,6 +240,7 @@ mod tests {
             atoms: vec![atom],
             bonds: Vec::new(),
             orient: None,
+            ..Default::default()
         };
         let placed = |x| Instance {
             component: 0,
@@ -199,6 +263,126 @@ mod tests {
         let back = from_str(&to_string(&design)).unwrap();
         assert_eq!(back, design);
         assert_eq!(back.molecule_of(third), Some(2));
+    }
+
+    /// A monomer's segments and its link to the document's model are saved and read back; a
+    /// design without them is written as before (no new keys, the same version), and a file
+    /// of an earlier version, without them, opens with none. Segments that do not fit their
+    /// monomer are left out, and only the last linked monomer stays linked.
+    #[test]
+    fn segments_and_the_model_link_are_saved_and_older_files_open_without_them() {
+        use crate::three_d::Segments;
+        use crate::three_d::segments::{SegmentColor, SegmentStyle};
+        let atom = |e: &str, x| Atom3d {
+            element: e.into(),
+            pos: [x, 0.0, 0.0],
+        };
+        let plain = Component {
+            name: "c".into(),
+            atoms: vec![atom("C", 0.0), atom("O", 1.2), atom("H", 2.0)],
+            ..Default::default()
+        };
+        let design = Design {
+            components: vec![plain.clone()],
+            steps: vec![Step::new_ring()],
+            ..Default::default()
+        };
+        let text = to_string(&design);
+        assert!(!text.contains("segments") && !text.contains("from_document_model"));
+        assert!(text.contains("\"version\": 2"));
+
+        let (mut segments, id) = Segments::default().with_new(&[1, 2], 3).unwrap();
+        let segment = segments.segment_mut(id).unwrap();
+        segment.name = "OH".into();
+        segment.color = SegmentColor::Uniform;
+        segment.style = SegmentStyle::Spheres;
+        segment.opacity = 0.5;
+        segment.visible = false;
+        let mut with = design.clone();
+        with.components[0].segments = segments;
+        with.components[0].from_document_model = true;
+        let text = to_string(&with);
+        assert!(text.contains("\"version\": 2"), "no new version");
+        let back = from_str(&text).unwrap();
+        assert_eq!(back, with);
+        assert_eq!(build(&back, 1).unwrap().segments.list.len(), 1);
+
+        // A file of an earlier version: none.
+        let old = r#"{"version": 4, "components": [{"name": "c", "atoms": [{"element": "C", "pos": [0, 0, 0]}], "bonds": [], "orient": null}]}"#;
+        let back = from_str(old).unwrap();
+        assert!(back.components[0].segments.is_empty());
+        assert!(!back.components[0].from_document_model);
+
+        // Damaged: segments of another atom count, two monomers linked.
+        let mut damaged = with.clone();
+        damaged.components[0].segments.of_atom.push(None);
+        damaged.components.push(Component {
+            from_document_model: true,
+            ..plain
+        });
+        let back = from_str(&to_string(&damaged)).unwrap();
+        assert!(back.components[0].segments.is_empty());
+        assert_eq!(
+            back.components
+                .iter()
+                .map(|c| c.from_document_model)
+                .collect::<Vec<_>>(),
+            [false, true]
+        );
+    }
+
+    /// A segment a later version writes in a shape this one cannot read (a chain of two
+    /// letters, a colour of four values, a colour rule carrying data) is left out, its atoms in
+    /// none, the monomer's other segments and the rest of the design kept; segments that cannot
+    /// be read at all are none. The file opens either way.
+    #[test]
+    fn a_segment_this_version_cannot_read_is_left_out() {
+        use crate::three_d::Segments;
+        let atoms: Vec<Atom3d> = (0..4)
+            .map(|i| Atom3d {
+                element: "C".into(),
+                pos: [f64::from(i), 0.0, 0.0],
+            })
+            .collect();
+        let (segments, first) = Segments::default().with_new(&[0, 1], 4).unwrap();
+        let (segments, second) = segments.with_new(&[2, 3], 4).unwrap();
+        let design = Design {
+            components: vec![Component {
+                name: "c".into(),
+                atoms,
+                segments: segments.clone(),
+                ..Default::default()
+            }],
+            steps: vec![Step::new_ring()],
+            ..Default::default()
+        };
+        let text = to_string(&design);
+        for later in [
+            serde_json::json!("AB"),
+            serde_json::json!({"Gradient": [1, 2]}),
+        ] {
+            let mut json: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let segment = &mut json["components"][0]["segments"]["list"][0];
+            assert_eq!(segment["id"], first);
+            if later.is_string() {
+                segment["chain"] = later;
+                segment["rgb"] = serde_json::json!([1, 2, 3, 4]);
+            } else {
+                segment["color"] = later;
+            }
+            let back = from_str(&json.to_string()).unwrap();
+            let read = &back.components[0].segments;
+            assert_eq!(read.list, [segments.segment(second).unwrap().clone()]);
+            assert_eq!(read.of_atom, [None, None, Some(second), Some(second)]);
+            assert_eq!(back.steps, design.steps);
+            assert_eq!(back.components[0].atoms, design.components[0].atoms);
+        }
+
+        let mut json: serde_json::Value = serde_json::from_str(&text).unwrap();
+        json["components"][0]["segments"] = serde_json::json!({"of_atom": "later", "list": []});
+        let back = from_str(&json.to_string()).unwrap();
+        assert!(back.components[0].segments.is_empty());
+        assert_eq!(back.components[0].atoms, design.components[0].atoms);
     }
 
     #[test]
@@ -228,6 +412,7 @@ mod tests {
                 }],
                 bonds: Vec::new(),
                 orient: None,
+                ..Default::default()
             }],
             steps: vec![Step::Array(Array {
                 enabled: true,
@@ -309,6 +494,7 @@ mod tests {
                 ],
                 bonds: Vec::new(),
                 orient: None,
+                ..Default::default()
             }],
             steps: vec![
                 Step::new_ring(),
@@ -365,6 +551,7 @@ mod tests {
                 ],
                 bonds: Vec::new(),
                 orient: None,
+                ..Default::default()
             }],
             steps: vec![
                 Step::new_stack(),
@@ -420,6 +607,7 @@ mod tests {
                 ],
                 bonds: Vec::new(),
                 orient: None,
+                ..Default::default()
             }],
             steps: vec![Step::Lattice(Lattice {
                 enabled: true,
@@ -445,5 +633,69 @@ mod tests {
         // A damaged operation is reported, not ignored.
         let broken = text.replace("-x,y+1/2,-z+1/2", "-x,y+1/2");
         assert!(matches!(from_str(&broken), Err(Error::Invalid(_))));
+    }
+
+    #[test]
+    fn a_file_asking_for_absurd_counts_is_refused() {
+        let _lang = crate::i18n::ScopedLanguage::new(crate::i18n::Lang::En);
+        let component =
+            r#"{"name": "c", "atoms": [{"element": "C", "pos": [0, 0, 0]}], "bonds": []}"#;
+        let with_steps = |steps: &str| {
+            format!(r#"{{"version": 2, "components": [{component}], "steps": [{steps}]}}"#)
+        };
+        let ring = r#"{"Ring": {"enabled": true, "n": 4294967295, "radius": 5, "tilt_deg": 0}}"#;
+        let err = from_str(&with_steps(ring)).unwrap_err();
+        assert!(matches!(err, Error::Invalid(_)), "{err}");
+        assert!(err.to_string().contains("4294967295"), "{err}");
+        let crystal = r#"{"Lattice": {"enabled": true, "cell": {"a": 5, "b": 5, "c": 5, "alpha": 90, "beta": 90, "gamma": 90}, "reps": [1, 4000000000, 1], "symops": ["x,y,z"]}}"#;
+        assert!(matches!(
+            from_str(&with_steps(crystal)),
+            Err(Error::Invalid(_))
+        ));
+        // At the fields' limits the file opens.
+        let ring = ring.replace("4294967295", &MAX_STEP_COPIES.to_string());
+        assert!(from_str(&with_steps(&ring)).is_ok());
+        let reps = format!("[1, {MAX_REPEATS}, 1]");
+        let crystal = crystal.replace("[1, 4000000000, 1]", &reps);
+        assert!(from_str(&with_steps(&crystal)).is_ok());
+    }
+
+    #[test]
+    fn excluded_copies_are_read_sorted_once_each() {
+        let text = r#"{"version": 2, "components": [{"name": "c", "atoms": [{"element": "C", "pos": [0, 0, 0]}], "bonds": []}], "steps": [{"Ring": {"enabled": true, "n": 3, "radius": 5, "tilt_deg": 0}}], "excluded": [2, 0, 2, 2, 2]}"#;
+        let design = from_str(text).unwrap();
+        assert_eq!(design.excluded, vec![0, 2]);
+        assert_eq!(design.molecule_count(), 1);
+    }
+
+    #[test]
+    fn a_failed_save_leaves_the_assembly_that_was_there() {
+        let dir = std::env::temp_dir().join(format!("odasm-atomic-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("kept.odasm");
+        let before = Design {
+            steps: vec![Step::new_ring()],
+            ..Default::default()
+        };
+        save(&path, &before).unwrap();
+        // A save that cannot replace the file (here: a directory is in the way) fails whole.
+        let blocked = dir.join("blocked.odasm");
+        std::fs::create_dir_all(blocked.join("inside")).unwrap();
+        assert!(matches!(save(&blocked, &before), Err(Error::Io(_))));
+        assert!(blocked.join("inside").is_dir());
+        assert_eq!(open(&path).unwrap(), before);
+        // A save that works replaces it, and leaves no temporary file behind.
+        let after = Design::default();
+        save(&path, &after).unwrap();
+        assert_eq!(open(&path).unwrap(), after);
+        let left: Vec<_> = std::fs::read_dir(&dir)
+            .unwrap()
+            .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
+            .collect();
+        assert!(
+            left.iter().all(|n| !n.starts_with(crate::io::TEMP_PREFIX)),
+            "{left:?}"
+        );
+        std::fs::remove_dir_all(&dir).ok();
     }
 }

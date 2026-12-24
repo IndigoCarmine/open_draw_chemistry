@@ -57,18 +57,25 @@ SolidCompression=yes
 WizardStyle=modern
 ArchitecturesAllowed={#ArchId}
 ArchitecturesInstallIn64BitMode={#ArchId}
+; The .odchem association ([Registry] below): Explorer is told to pick it up (and to drop it at
+; uninstall).
+ChangesAssociations=yes
 
 [Languages]
 Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "japanese"; MessagesFile: "compiler:Languages\Japanese.isl"
 
 [Tasks]
+; Checked by default: .odchem is the app's own format, which nothing else opens. ChemDraw's .cdx
+; and .cdxml are deliberately not associated, so that ChemDraw keeps them.
+Name: "associate"; Description: "{cm:AssocFileExtension,{#MyAppName},.odchem}"
 Name: "desktopicon"; Description: "{cm:CreateDesktopIcon}"; GroupDescription: "{cm:AdditionalIcons}"; Flags: unchecked
 
 [Files]
 ; The staged app (scripts/stage-windows.sh), the same files as the portable zip: the executable
 ; and msvcp140, vcruntime140 and vcruntime140_1.dll, the Visual C++ runtime deployed app-local,
-; so that neither a clean machine nor a per-user (non-admin) install needs vc_redist.x64.exe.
+; so that neither a clean machine nor a per-user (non-admin) install needs vc_redist.x64.exe;
+; and LICENSE and THIRD-PARTY-LICENSES.txt, the notices the licenses require to go with the app.
 Source: "{#StageDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 Source: "..\resources\icon.ico"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
@@ -93,15 +100,28 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "--register-ole"; StatusMsg: "Reg
 Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall skipifsilent
 
 [UninstallRun]
-; Removes exactly what --register-ole wrote.
+; Removes exactly what --register-ole wrote. `runasoriginaluser` is valid only in [Run] (and
+; ExecAsOriginalUser is not supported at uninstall time; see
+; https://jrsoftware.org/ishelp/topic_runsection.htm), so this runs as the uninstaller's user,
+; who after an install elevated with another administrator account is not the user [Run]
+; registered. --unregister-ole therefore also removes the registration of every other logged-on
+; user whose server is this executable, and each start of the app removes a registration whose
+; executable is gone (see src/ole_server/register.rs).
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--unregister-ole"; Flags: runhidden waituntilterminated; RunOnceId: "UnregisterOle"
 
-; --- Optional: file associations ---
-; Uncomment, add `ChangesAssociations=yes` to [Setup], and add an "associate" task
-; to wire your own extensions up to the app:
+[Registry]
+; .odchem, the app's own document (a ZIP; see src/io/package.rs), opens here on a double-click:
+; the app opens every file named on its command line. HKA is HKLM for a machine-wide install and
+; HKCU for a per-user one, so both work and the uninstaller removes what its install wrote.
 ;
-; [Registry]
-; Root: HKA; Subkey: "Software\Classes\OpenDrawChemistry.File"; ValueType: string; ValueName: ""; ValueData: "ChemDraw document"; Flags: uninsdeletekey; Tasks: associate
-; Root: HKA; Subkey: "Software\Classes\OpenDrawChemistry.File\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"; Tasks: associate
-; Root: HKA; Subkey: "Software\Classes\OpenDrawChemistry.File\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Tasks: associate
-; Root: HKA; Subkey: "Software\Classes\.myext"; ValueType: string; ValueName: ""; ValueData: "OpenDrawChemistry.File"; Flags: uninsdeletevalue; Tasks: associate
+; The ProgID is OpenDrawChemistry.Package, not the OLE server's OpenDrawChemistry.Document:
+; --register-ole writes that one's default value and --unregister-ole deletes it whole, which
+; would take the association with it.
+Root: HKA; Subkey: "Software\Classes\.odchem"; ValueType: string; ValueName: ""; ValueData: "OpenDrawChemistry.Package"; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: associate
+Root: HKA; Subkey: "Software\Classes\.odchem\OpenWithProgids"; ValueType: string; ValueName: "OpenDrawChemistry.Package"; ValueData: ""; Flags: uninsdeletevalue uninsdeletekeyifempty; Tasks: associate
+Root: HKA; Subkey: "Software\Classes\OpenDrawChemistry.Package"; ValueType: string; ValueName: ""; ValueData: "{#MyAppName} document"; Flags: uninsdeletekey; Tasks: associate
+Root: HKA; Subkey: "Software\Classes\OpenDrawChemistry.Package\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#MyAppExeName},0"; Tasks: associate
+Root: HKA; Subkey: "Software\Classes\OpenDrawChemistry.Package\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#MyAppExeName}"" ""%1"""; Tasks: associate
+; The app in Explorer's "Open with" list for .odchem.
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}"; Flags: uninsdeletekey; Tasks: associate
+Root: HKA; Subkey: "Software\Classes\Applications\{#MyAppExeName}\SupportedTypes"; ValueType: string; ValueName: ".odchem"; ValueData: ""; Tasks: associate

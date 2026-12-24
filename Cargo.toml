@@ -1,6 +1,6 @@
 [package]
 name = "open_draw_chemistry"
-version = "0.9.1"
+version = "0.18.1"
 edition = "2024"
 # Raised from edition 2024's 1.85 by the egui-winit fork in [patch.crates-io].
 rust-version = "1.95"
@@ -18,15 +18,19 @@ serde = { version = "1.0.229", features = ["derive"] }
 
 # The 2D structure editor widget, reaction schemes and CDX/CDXML codecs. Pinned to a rev
 # because it is not on crates.io; it must share this app's egui version.
-chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "d7d83ff2e46be8993c34e053e468a2601d7cf5ad" }
+chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "63b6f05d2533134987bba4348965eb5c265d4e1f" }
 rfd = "0.18.0"
 # The per-user config directory, where the user's own fragments are kept.
 dirs = "7.0.0"
-# Reads and writes fragment files in chembuider-rs's JSON format.
-serde_json = "1.0.154"
+# Reads and writes fragment files in chembuider-rs's JSON format. `float_roundtrip` reads a
+# number back as the very float written: a 3D model saved in a package (its coordinates and
+# energy in `model3d/meta.json`) opens equal to what was saved.
+serde_json = { version = "1.0.154", features = ["float_roundtrip"] }
 # The parameter scan's energy curve and heatmap (see `src/ui/scan.rs`). 0.38 is the release
 # built against egui 0.37.
 egui_plot = "0.38.0"
+# The dimer search runs its trials in parallel on the force-field engine's pool (see `src/dimer`).
+rayon = "1.12.0"
 
 # UI translations (see `src/i18n/`): the catalogs in `locales/` are TOML, the OS locale picks
 # the first language, and the system font fallback is told the language so Han characters are
@@ -36,8 +40,9 @@ toml = { version = "1.2.1", default-features = false, features = ["std", "parse"
 sys-locale = "0.3.2"
 egui_system_font_provider = "0.37.0"
 
-# The 3D viewer (wgpu; the egui 0.37 port). MIT. Pinned to a rev for the same reason as above.
-moleucle_3dview_rs = { git = "https://github.com/IndigoCarmine/moleucle_3dview_rs", rev = "bfded930e4afcd69122bde95e946b04691a0090a" }
+# The 3D viewer (wgpu; the egui 0.37 port). MIT. Pinned to a rev for the same reason as above:
+# its master, with atoms drawn each in its own style and opacity (moleucle_3dview_rs#18).
+moleucle_3dview_rs = { git = "https://github.com/IndigoCarmine/moleucle_3dview_rs", rev = "036986f73d8cef830c09b46c7a175eacee63c0ed" }
 # The viewer's vector types, needed to drive its camera and renderer directly.
 lin_alg = { version = "1.4.3", features = ["computer_graphics"] }
 
@@ -49,8 +54,15 @@ acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9
 # Molecular mechanics (see `src/three_d/engine.rs` and `src/scan/energy.rs`): UFF and
 # MMFF94/94s energies and minimisation, and the ETKDG embedding that builds 3D models from the
 # drawing; also reading 3D files and laying a read structure out in 2D (`src/three_d/read.rs`).
-# Pure Rust (ports of RDKit's, BSD-3-Clause). Pinned to a tag: not on crates.io.
-molecule_optimizer_rs = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", tag = "v0.4.0" }
+# Pure Rust (ports of RDKit's, BSD-3-Clause). Not on crates.io. Pinned to the commit of its tag
+# `v0.4.0` rather than the tag itself, like the forks in [patch.crates-io]: a tag can be moved.
+molecule_optimizer_rs = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", rev = "d5ed8784f09897f9aac6beace9faa5967f963570" }
+
+# The 解析 panel's physical-property estimates (see `src/thermo/`): homosegmented
+# group-contribution PC-SAFT (Sauer et al. 2014) through feos. MIT OR Apache-2.0. Only the
+# `pcsaft` model; `quantity` is feos's SI-unit type and must be the version feos uses.
+feos = { version = "0.11.0", default-features = false, features = ["pcsaft"] }
+quantity = "0.16.0"
 
 # Only used to decode the embedded window icon, so the heavy default codecs are off.
 image = { version = "0.25.10", default-features = false, features = ["png"] }
@@ -64,6 +76,11 @@ semver = "1.0.28"
 url = "2.5.8"
 tempfile = "3.27.0"
 webbrowser = "1.2.6"
+
+# The app's own document file (`.odchem`, see `src/io/package.rs`) is a ZIP of the drawing's
+# CDXML, the assembly's `.odasm` and the view. MIT; what it brings is MIT, Apache-2.0 or CC0.
+# `deflate` only (flate2, already in the tree, and zopfli): no encryption or other compressors.
+zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
 # HTTPS for the update check through the OS's own TLS: SChannel on Windows, Security.framework
 # on macOS. `-no-default` because the plain feature adds Mozilla's root certificates, under
@@ -89,6 +106,8 @@ windows = { version = "0.62.2", features = [
     "Win32_System_Com_StructuredStorage",
     "Win32_System_Console",
     "Win32_System_DataExchange",
+    "Win32_System_Diagnostics_Debug",
+    "Win32_System_LibraryLoader",
     "Win32_System_Memory",
     "Win32_System_Ole",
     "Win32_System_Registry",
@@ -98,6 +117,9 @@ windows = { version = "0.62.2", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 windows-core = "0.62.2"
+# The main window's handle, to hold its size within what the GPU can draw (see
+# `src/app/window_size.rs`). Same version eframe/winit already pull in.
+raw-window-handle = "0.6.2"
 
 # macOS: Copy puts a picture of the structure on the general pasteboard (PNG and TIFF) beside
 # our own text, so Word, PowerPoint, Pages and Keynote paste it as an image (see
@@ -112,9 +134,14 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 
 # Upstream winit/egui-winit do not implement native drag-and-drop on Wayland.
 # These forks do; without them DnD silently does nothing under a Wayland session.
+# Pinned to revs, not branches: a branch can be force-pushed or deleted, and a released tag must
+# still build from source. The revs are the heads of the branches named after them; to take a
+# newer commit, change the rev here.
 [patch.crates-io]
-winit = { git = "https://github.com/IndigoCarmine/winit", branch = "wayland-native-dnd" }
-egui-winit = { git = "https://github.com/IndigoCarmine/egui-winit", branch = "main" }
+# Branch `wayland-native-dnd`.
+winit = { git = "https://github.com/IndigoCarmine/winit", rev = "988f0b8a5e2690e49d0ae109b1a7438254b94703" }
+# Branch `main`.
+egui-winit = { git = "https://github.com/IndigoCarmine/egui-winit", rev = "eabe2f788d0f9b62dab031b5ad2deeef2ff51545" }
 
 [build-dependencies]
 winresource = "0.1.34"
@@ -122,6 +149,10 @@ winresource = "0.1.34"
 # The manifest feature: the tests prove the sample manifest finds ChemDraw's objects.
 [dev-dependencies]
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80" }
+
+# The window-size test makes a window of its own (see `src/app/window_size.rs`).
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62.2", features = ["Win32_System_LibraryLoader"] }
 
 # --- cargo-bundle: drives the macOS .app built by .github/workflows/release.yml ---
 # `cargo bundle` generates Info.plist from these keys, so there is no plist to
@@ -141,6 +172,17 @@ CDX/CDXML files.
 # The force fields and the embedder are numeric loops that run tens of times slower unoptimised;
 # optimise them in debug builds and tests too, so Generate, Optimize and scans keep their speed.
 [profile.dev.package.molecule_optimizer_rs]
+opt-level = 3
+
+# The same for feos's equation-of-state solvers (dual numbers and small dense matrices), so the
+# 解析 panel's physical properties come back quickly in debug builds and tests.
+[profile.dev.package.feos]
+opt-level = 3
+[profile.dev.package.feos-core]
+opt-level = 3
+[profile.dev.package.num-dual]
+opt-level = 3
+[profile.dev.package.quantity]
 opt-level = 3
 
 [profile.release]
@@ -168,5 +210,13 @@ recommends = "curl"
 assets = [
     ["target/deb-root/usr/bin/open_draw_chemistry", "usr/bin/", "755"],
     ["installer/linux/open-draw-chemistry.desktop", "usr/share/applications/", "644"],
+    # The .odchem type, which the .desktop file names under MimeType. No maintainer script runs
+    # update-mime-database or update-desktop-database: shared-mime-info and desktop-file-utils
+    # declare dpkg triggers on /usr/share/mime/packages and /usr/share/applications
+    # (`interest-noawait`), so dpkg has them run when this package adds or removes files there.
+    ["installer/linux/open-draw-chemistry.xml", "usr/share/mime/packages/", "644"],
     ["resources/icon.png", "usr/share/icons/hicolor/512x512/apps/open-draw-chemistry.png", "644"],
+    # The notices the licenses of the app's dependencies require (`license-file` above is the
+    # app's own, which cargo-deb installs as the package's copyright file).
+    ["target/deb-root/usr/share/doc/open-draw-chemistry/THIRD-PARTY-LICENSES.txt", "usr/share/doc/open-draw-chemistry/", "644"],
 ]

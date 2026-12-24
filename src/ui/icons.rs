@@ -38,6 +38,8 @@ pub enum Icon {
     Bracket,
     /// A small grid: the reaction (stoichiometry) table.
     Table,
+    /// An orbit arrow round an upright ellipse: turning a structure in 3D.
+    Rotate3D,
     /// "»": collapse a panel towards the right edge.
     ChevronsRight,
     /// "«": expand a panel collapsed on the right edge.
@@ -60,6 +62,12 @@ pub enum Icon {
     ToggleOff,
     /// A globe (meridians and parallels): the UI language.
     Globe,
+    /// A pipette: pick a colour from the drawing.
+    Eyedropper,
+    /// An open eye: shown.
+    Eye,
+    /// An eye struck through: hidden.
+    EyeClosed,
 }
 
 /// Maps the 20 × 20 design space into `rect`.
@@ -285,6 +293,33 @@ pub fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             c.line(&[(3.0, 8.0), (17.0, 8.0)]);
             c.line(&[(3.0, 12.0), (17.0, 12.0)]);
         }
+        Icon::Rotate3D => {
+            use std::f32::consts::TAU;
+            // The axis it turns about, seen edge-on as an upright ellipse.
+            let upright: Vec<(f32, f32)> = (0..=24)
+                .map(|i| {
+                    let a = TAU * i as f32 / 24.0;
+                    (10.0 + 3.0 * a.cos(), 10.0 + 7.5 * a.sin())
+                })
+                .collect();
+            c.closed(&upright);
+            // The orbit, open at the front right, with its head where it ends.
+            let (rx, ry) = (8.0, 3.4);
+            let (start, end) = (0.45_f32, TAU - 0.5);
+            let orbit: Vec<(f32, f32)> = (0..=28)
+                .map(|i| {
+                    let a = start + (end - start) * i as f32 / 28.0;
+                    (10.0 + rx * a.cos(), 10.0 + ry * a.sin())
+                })
+                .collect();
+            c.line(&orbit);
+            let tip = vec2(10.0 + rx * end.cos(), 10.0 + ry * end.sin());
+            let along = vec2(-rx * end.sin(), ry * end.cos()).normalized();
+            let across = vec2(-along.y, along.x);
+            let head = tip + along * 3.0;
+            let (l, r) = (tip + across * 2.0, tip - across * 2.0);
+            c.filled(&[(head.x, head.y), (l.x, l.y), (r.x, r.y)]);
+        }
         Icon::ChevronsRight => {
             for chevron in CHEVRONS_RIGHT {
                 c.line(&chevron);
@@ -328,6 +363,30 @@ pub fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
             c.dot(10.0, 10.0, 3.6);
         }
         Icon::ToggleOff => c.ring(10.0, 10.0, 7.0),
+        Icon::Eyedropper => {
+            // The bulb, the collar and the tube, down to the tip at the lower left.
+            c.ring(14.2, 5.8, 2.6);
+            c.line(&[(9.6, 6.6), (13.4, 10.4)]);
+            c.closed(&[(3.6, 14.6), (10.6, 7.6), (12.4, 9.4), (5.4, 16.4)]);
+            c.line(&[(4.5, 15.5), (2.5, 17.5)]);
+        }
+        Icon::Eye | Icon::EyeClosed => {
+            // The lids, two arcs meeting at the corners, and the pupil.
+            let lid = |sign: f32| -> Vec<(f32, f32)> {
+                (0..=12)
+                    .map(|i| {
+                        let t = i as f32 / 12.0;
+                        (2.0 + 16.0 * t, 10.0 - sign * 11.0 * t * (1.0 - t))
+                    })
+                    .collect()
+            };
+            c.line(&lid(1.0));
+            c.line(&lid(-1.0));
+            c.ring(10.0, 10.0, 2.6);
+            if icon == Icon::EyeClosed {
+                c.line(&[(3.5, 16.5), (16.5, 3.5)]);
+            }
+        }
         Icon::Globe => {
             c.ring(10.0, 10.0, 7.5);
             // The central meridian, and an ellipse for the meridians either side of it.
@@ -549,6 +608,9 @@ mod tests {
                 Icon::ToggleOn,
                 Icon::ToggleOff,
                 Icon::Globe,
+                Icon::Eyedropper,
+                Icon::Eye,
+                Icon::EyeClosed,
             ] {
                 let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(14.0));
                 paint(ui.painter(), rect, icon, Color32::WHITE);

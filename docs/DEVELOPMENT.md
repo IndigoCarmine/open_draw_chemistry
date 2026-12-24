@@ -15,7 +15,10 @@ installed nothing of ChemDraw's is changed. If ChemDraw is installed later, run
 It also registers the 3D model class (`OpenDrawChemistry.Model3D.1`,
 `{35DB705A-FE80-473D-AE65-0D392D4E2B72}`), served by the same command: a copy of the 3D view is
 an object of that class. Its storage holds the model as Tripos MOL2 in `CONTENTS`, the look
-(style, camera, size) as JSON in `ODC3DView` and the picture as a PNG in `ODC3DPicture`; Office
+(style, outline, look, camera, size) as JSON in `ODC3DView` (the outline checkbox as
+`outline_mode`, `On` or `Off`, and as the `outline` boolean of earlier versions, both still written
+for them; read from `outline_mode`, whose `LookDefault` is the look's designed lines, or else from
+`outline`) and the picture as a PNG in `ODC3DPicture`; Office
 shows it from an EMF holding the picture as an alpha-blended bitmap, which keeps the
 transparent background (`src/ole_server/model3d.rs`, `src/ole_server/picture.rs`).
 
@@ -70,16 +73,133 @@ and curly brackets nest to any depth; full-width brackets and digits read as ASC
 with a group that is not known, or with brackets that do not match, has no weight, and the
 status bar says which.
 
+## File formats
+
+A document is saved in three layers, each holding the one before it:
+standard CDXML ⊂ extended CDXML ⊂ `.odchem`.
+
+| Layer | Holds | Code |
+|---|---|---|
+| Standard CDX/CDXML (`.cdx`, `.cdxml`) | The drawing as ChemDraw reads it; the ChemDraw objects the editor cannot show are kept from the opened file. | `src/io.rs` (`encode`, `decode`) |
+| Extended CDX/CDXML (same extensions) | The standard file plus an `ODC/Molecule` `objecttag` on the document: the editor's structure as JSON with an outline of the file's standard reading (atoms, bonds, arrows, texts, tables, brackets, positions to 1/1000; its definition is frozen for 1.x) and, for 0.14–0.16, a hash of it, so the drawing comes back exactly. The tag's structure is used while the standard reading still gives the same structures, arrows, texts, tables and brackets; once those are edited in ChemDraw, the standard reading is used. Changes only to objects the editor does not show keep the tag's structure. | `src/io.rs`, `src/io/cdx_ext.rs` |
+| `.odchem` (ZIP; new documents default to it) | `manifest.json` (format, version, parts), `drawing.cdxml` (the extended CDXML: taken out, ChemDraw opens it), `assembly.odasm`, `model3d/model.mol` and `model3d/meta.json` (the 3D model as a molfile; its energy, force field, the drawing atoms it was made from, its restraints and fixed atom), `conformers/conformers.sdf` and `conformers/meta.json` (the last conformer search: its conformers as an SD file for other programs; its settings, the structure searched, the restraints held and the conformers at full precision, which the app reads back), `scan/scan.json` (the last parameter scan: its axes, each point's energy, a relaxed scan's minimised structures, and the design or model scanned, so a point can still be applied), `view.json` (zoom, pan, the view shown, the 3D view's camera). | `src/io/package.rs`; the assembly part `src/assembly/file.rs`, the 3D model `src/three_d/saved.rs`, the conformer search `src/conformer/saved.rs`, the scan `src/scan/saved.rs` |
+
+A CDX/CDXML file has no room for the 3D model, the assembly (saved beside it to an `.odasm` file
+of its own with Save assembly…) or the calculation results; saving to one says in the status bar
+which of them were left out. Saving a package while a 3D model is being generated or optimised
+saves the model shown (none while generating) and says so in the status bar; a conformer search
+or scan is saved once it has ended (a cancelled one with what it found by then), and saving while
+one runs leaves it out and says so. A package whose conformer or scan part cannot be read opens
+without that result (it can be computed again) and says so; a damaged drawing, assembly or 3D
+model fails the whole file instead.
+
+The 3D and assembly formats are exchange formats, not documents: written one way from the model
+or the assembly, and read as a new document (its 2D drawing made from the coordinates) or a
+monomer, first record only.
+
+| Formats | Read | Written |
+|---|---|---|
+| MOL, SDF, XYZ, PDB, MOL2 | `src/three_d/read.rs` | from the 3D model: `src/three_d/mod.rs` (`Export3d`) |
+| PDB, XYZ, MOL2, CIF (crystals) | — | from the assembly: `src/assembly/export.rs` (`AssemblyExport`) |
+
+The 2D drawing is also exported as SMILES (and PNG on Windows) by `io::Export`.
+
+## Per-user files, autosave and crash reports
+
+The app keeps its own files in a per-user folder (`crate::user_dir`): `%APPDATA%\OpenDrawChemistry`
+on Windows, `~/Library/Application Support/OpenDrawChemistry` on macOS and
+`~/.config/open-draw-chemistry` elsewhere. Settings are eframe's own storage, not this folder.
+
+| Folder | Holds | Code |
+|---|---|---|
+| `fragments/` | The user's fragments (Manage Fragments). | `src/fragments.rs` |
+| `recovery/` | Autosaved copies of documents with unsaved changes: one `session-<pid>-<time>/` folder per running app, holding `<n>.odchem` (the package Save would write) and `<n>.json` (the file it belongs to, its title, when it was written). `unreadable/` keeps copies that could not be restored. | `src/recovery/`, `src/app/recovery.rs` |
+| `crash-reports/` | One `crash-<time>-<pid>.log` per panic that ended the app (message, place, version, stack), the newest 20 kept. | `src/recovery/crash.rs`, `src/fatal.rs` |
+
+Documents with unsaved changes are copied every 60 seconds (encoded and written on a thread of
+their own); a copy goes when its document is saved, closed or quit with "Don't save". Each
+running app holds a lock on its session's `session.lock` (the OS releases it when the process
+ends, however it ends), so several apps can run at once: a start takes over only the sessions
+whose lock it can take, and offers their copies in a dialog (Restore / Discard / Decide later).
+A restored document opens as the unsaved changes of its original file and keeps its copy until
+it is saved. A CDX/CDXML document's 3D model, assembly and results, which its file cannot hold,
+count as unsaved until it is saved as a package (`Document::unheld_work`): the copy keeps them,
+and restores them, through a save to the ChemDraw file. The OLE server (embedded objects) does
+not autosave.
+
+Reading a file (opening or dropping it) and pasting go through `io::guarded`, so a panic in a
+parser is a "could not read" error instead of the end of the app. A panic on the main thread
+otherwise writes a crash report, on every OS; the next start says the app ended unexpectedly and
+where the report is (Windows release builds also show a message box at once).
+
 ## Cutting a release
 
+A release is a pushed `v*` tag (`.github/workflows/release.yml`). Before tagging, on the commit
+to be released:
+
+1. **Set the version in `Cargo.toml` and `Cargo.lock` together.** Change `version` in
+   `Cargo.toml`, run `cargo check` (it rewrites this package's entry in `Cargo.lock`) and commit
+   both: every build in CI and in the release is `--locked`, so a `Cargo.lock` that does not
+   match stops it. The tag decides the released version (below); `Cargo.toml`'s is what every
+   other build calls itself, with `-dev` after it.
+2. **Write the release's section of [`CHANGELOG.md`](../CHANGELOG.md).** The release's own text
+   is generated from the merged pull requests (`generate_release_notes`), so once the release is
+   published, edit it and paste the CHANGELOG section in.
+3. **Pin every git dependency by `rev`** to a commit reachable from that repository's default
+   branch: never a `branch` or a `tag`, nor a commit only on an unmerged branch, since a branch
+   can be force-pushed or deleted, a tag moved, and a released tag must still build from source
+   (`molecule_optimizer_rs` is pinned to the commit of its tag `v0.4.0`). That includes the forks in
+   `[patch.crates-io]` and the git dependencies of the dependencies (`cdx_file_rs`, through
+   chembuider-rs): `Cargo.lock` lists every `git+` source with its commit.
+4. **Make sure the `UPDATE_SIGNING_KEY` secret is set.** `resources/update-signing.pub` holds a
+   real key, so `scripts/sign-update-assets.sh` stops the release, after everything is built, if
+   the secret is missing or does not match it (see [Signing updates](#signing-updates)).
+5. **For a release that freezes file formats** (1.0.0, or a 1.x whose files hold something new),
+   write its compatibility fixtures from this commit, the version already set, as the last thing
+   before tagging. `APP_VERSION` as the release build has it makes the package record the
+   released version rather than a `-dev` one:
+
+   ```bash
+   APP_VERSION=1.0.0 cargo test --lib -- --ignored write_v1_compat_fixtures
+   ```
+
+   The files in `tests/data/compat/v1.0/` are then a record of what 1.0 wrote, which
+   `tests/compat_v1.rs` opens in every later version. **Never write an older version's fixtures
+   again**, even when the writer (`src/compat_fixtures.rs`) changes: a later version that fails
+   on them is breaking the promise, so fix the code, not the files. A 1.x release whose files
+   hold something new (a new format version or part) gets a directory of its own,
+   `tests/data/compat/v1.<minor>/`, written by that release the same way, and tests that open it,
+   beside `v1.0/`.
+
+Then tag and push:
+
 ```bash
-git tag v0.1.0
-git push origin v0.1.0
+git tag v1.1.0
+git push origin v1.1.0
 ```
 
-The workflow derives the version from the tag (`v0.1.0` → `0.1.0`) and feeds it to the installer, the `.deb` and the `.dmg`, so `Cargo.toml`'s `version` is not the source of truth for releases. Bump it anyway to keep the About dialog honest.
+The workflow checks the tag is `vX.Y.Z`, with an optional suffix (anything else stops it), and
+takes the version from it (`v1.1.0` → `1.1.0`). It goes into the build as `APP_VERSION`, which
+`build.rs` compiles in (the About window, the version a saved `.odchem` records, crash reports,
+the update check, and on Windows the executable's version resource), and into the installer,
+the `.deb` and the `.dmg`. So the tag, not `Cargo.toml`, is the source of truth for releases.
 
-Running the workflow manually (**Actions → Release → Run workflow**) builds everything as `0.0.0-dev` and uploads the artifacts *without* publishing a release — useful for testing changes to the workflow.
+Running the workflow manually (**Actions → Release → Run workflow**) builds the packages as `0.0.0-dev` (the app in them calls itself `Cargo.toml`'s version with `-dev`) and uploads the artifacts *without* publishing a release — useful for testing changes to the workflow.
+
+The release is published only if the CI checks (`ci.yml`: format, clippy, the license notices and the tests on all three platforms) pass on the tagged commit; they run beside the builds. A tag with a suffix (`v1.1.0-rc.1`) is published as a pre-release, which neither becomes "Latest" nor is offered by the app's update check.
+
+## Third-party licenses
+
+`THIRD-PARTY-LICENSES.txt` holds the licenses and copyright notices of every crate built into the app, which most of those licenses (MIT, BSD, Apache-2.0...) require to go with the binary. Every package ships it beside `LICENSE` (the Windows app folder, `Contents/Resources` in the macOS app, `/usr/share/doc/open-draw-chemistry` on Linux), and the About window shows it, compiled in.
+
+It is generated by [cargo-about](https://github.com/EmbarkStudios/cargo-about) from `Cargo.lock` and laid out by `scripts/third-party-licenses.py` (Python 3), the same on every OS. After changing dependencies, regenerate it:
+
+```bash
+cargo install cargo-about --locked --features cli --version 0.9.3
+bash scripts/third-party-licenses.sh
+```
+
+CI fails if the file is out of date (`--check`) or if a dependency is under a license not listed in `about.toml`'s `accepted`; check that a new license is compatible with the AGPL before adding it there.
 
 ## Signing updates
 

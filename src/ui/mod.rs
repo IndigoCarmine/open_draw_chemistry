@@ -12,14 +12,25 @@ use crate::three_d::{Export3d, ForceField, Solvation};
 
 pub mod appearance;
 pub mod assembly;
+pub mod background;
 pub mod canvas_tools;
+pub mod color_edit;
+pub mod compare;
 pub mod conformer;
+pub mod design_panel;
+pub mod designs;
+pub mod dimer;
+pub mod eyedropper;
 pub mod format_bar;
 pub mod fragments;
+pub mod hover_slider;
 pub mod icons;
 pub mod interactions;
+pub mod live;
+pub mod look_picker;
 pub mod menu;
 pub mod palette;
+pub mod panel;
 pub mod periodic_table;
 pub mod properties;
 pub mod scan;
@@ -27,13 +38,24 @@ pub mod smiles_row;
 pub mod status;
 pub mod tabs;
 pub mod text_format;
+pub mod thermo_row;
 pub mod update;
 pub mod view3d;
 pub mod viewport3d;
 
+/// The state of the panels of the searches run on the 3D model, kept while the app runs (not
+/// saved): the パラメータスキャン tab of the 3D panel (also the assembly panel's), and its
+/// 配座探索 tab, which also runs the ２量体 search.
+#[derive(Debug, Default)]
+pub struct Searches {
+    pub scan: scan::ScanPanel,
+    pub conformers: conformer::ConformerPanel,
+    pub dimers: dimer::DimerPanel,
+}
+
 /// What the window's central area shows: the 2D drawing, the 3D model or the molecular
-/// assembly, one at a time. The right panel follows it (解析 for the drawing, 3D 編集 for the
-/// model, 集合体 for the assembly).
+/// assembly, one at a time. The right panel follows it (2D 構造 for the drawing, 3D 編集 for the
+/// model, 集合体 for the assembly; see [`panel`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
 #[serde(from = "SavedViewMode")]
 pub enum ViewMode {
@@ -86,6 +108,83 @@ impl ViewMode {
     pub fn is_drawing(self) -> bool {
         self == ViewMode::TwoD
     }
+
+    /// Whether `command` acts on what this view shows. The drawing's own commands (paste, and
+    /// the 構造, 書式 and 反応 menus' items, tools included) would change the hidden drawing
+    /// from the 3D or assembly view, so they do not apply there: the menus grey them out and
+    /// [`crate::app`] ignores them. Copy copies what the view shows: the drawing, the 3D view
+    /// or the assembly view.
+    pub fn applies(self, command: &Command) -> bool {
+        match command {
+            Command::SetStyle3d(_)
+            | Command::SetLook3d(_)
+            | Command::SetOutline(_)
+            | Command::SetBackground3d(_) => !self.is_drawing(),
+            // A 書式 command made in the middle of a gesture applies where the command does.
+            Command::Live(_, command) => self.applies(command),
+            Command::Paste
+            | Command::Cut
+            | Command::ToggleCleanup
+            | Command::CopyIupacName
+            | Command::InsertIupacName
+            | Command::RotateSelection
+            | Command::FlipSelection
+            | Command::Rotate3dTool
+            | Command::Bracket(_)
+            | Command::BracketShape(_)
+            | Command::ArrowTool(_)
+            | Command::TextTool
+            | Command::PeriodicTable
+            | Command::CurlyTool(_)
+            | Command::FlipCurlyArrows
+            | Command::ResetCurlyArrows
+            | Command::InsertReactionTable
+            | Command::FillRing(_)
+            | Command::ClearRingFill
+            | Command::LineColor(_)
+            | Command::LineWidth(_)
+            | Command::TextColor(_)
+            | Command::Shadow(_)
+            | Command::ApplyDesign(_)
+            | Command::ApplyLineStyle(_)
+            | Command::ApplyColorStyle(_)
+            | Command::Design(_)
+            | Command::TextFormat(_) => self.is_drawing(),
+            _ => true,
+        }
+    }
+}
+
+/// A change of the UI scale ([`Command::UiZoom`]).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum UiZoom {
+    /// Ctrl++ (or Ctrl+=): a tenth larger.
+    In,
+    /// Ctrl+-: a tenth smaller.
+    Out,
+    /// 100%: no zoom on top of the system's scale.
+    Reset,
+}
+
+impl UiZoom {
+    /// The range the UI scale is kept to (a remembered one too), so that it stays usable.
+    pub const RANGE: std::ops::RangeInclusive<f32> = 0.5..=4.0;
+
+    /// The UI scale after this change from `zoom`: a tenth up or down, rounded to tenths as
+    /// egui's own keyboard zoom stepped and kept to [`UiZoom::RANGE`], or 100%.
+    pub fn after(self, zoom: f32) -> f32 {
+        let step = match self {
+            UiZoom::Reset => return 1.0,
+            UiZoom::In => 0.1,
+            UiZoom::Out => -0.1,
+        };
+        (((zoom + step) * 10.0).round() / 10.0).clamp(*Self::RANGE.start(), *Self::RANGE.end())
+    }
+
+    /// Whether this change would change the UI scale `zoom` (the menu greys it out if not).
+    pub fn changes(self, zoom: f32) -> bool {
+        self.after(zoom) != zoom
+    }
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -93,6 +192,8 @@ pub enum Command {
     New,
     Open,
     OpenPath(PathBuf),
+    /// Save the active document; in the assembly view, its assembly, as
+    /// [`Command::AssemblySave`] does.
     Save,
     SaveAs,
     Export(Export),
@@ -104,9 +205,26 @@ pub enum Command {
     Undo,
     Redo,
     Copy,
+    /// 切り取り: copy the drawing's selection, then delete it (one undo step).
+    Cut,
     Paste,
+    /// 全体表示: fit the drawing to the canvas, or in the 3D and assembly views frame the whole
+    /// model (the camera's reset).
     FitView,
+    /// Start or stop the drawing's cleanup; only in the drawing (ignored in the other views).
     ToggleCleanup,
+    /// Show the 3D model (in the 3D view) or the assembly (in the assembly view) in this style.
+    SetStyle3d(viewport3d::Style3d),
+    /// Draw the 3D model (in the 3D view) or the assembly (in the assembly view) in this look:
+    /// the standard renderer, a presentation look, the schematic or the sketch.
+    SetLook3d(viewport3d::ViewLook),
+    /// Check or clear the 輪郭線 checkbox of the look the 3D model (in the 3D view) or the
+    /// assembly (in the assembly view) is drawn in: lines on or off.
+    SetOutline(bool),
+    /// Give the 3D viewer (in the 3D view) or the assembly viewer (in the assembly view) this
+    /// background colour, straight RGB, in any look (`None`: the look's own). Only the screen:
+    /// pictures saved or copied keep a transparent background.
+    SetBackground3d(Option<[u8; 3]>),
     /// IUPAC 名をコピー: copy the name of the selected structures (or the whole drawing).
     CopyIupacName,
     /// IUPAC 名をテキストとして挿入: put that name on the page under the structures.
@@ -114,12 +232,20 @@ pub enum Command {
     ToggleProperties,
     /// Turn the update check at startup on or off.
     ToggleUpdateCheck,
+    /// Make the whole UI larger or smaller by a step, or put it back to 100% (egui's zoom
+    /// factor, on top of the system's scale).
+    UiZoom(UiZoom),
     SetView(ViewMode),
     /// Show the UI in this language (and remember the choice).
     SetLanguage(crate::i18n::Lang),
+    /// 配座を保ったまま2Dへ: write the active document's 3D model, as the 3D view shows it, into
+    /// its drawing as a structure turned in 3D, and show the drawing.
+    ConformationTo2d,
     /// Generate the active document's 3D model from its drawing (again: the same molecule
     /// as the current model when that is part of the drawing).
     Generate3d,
+    /// Make or let go of segments of the active document's 3D model (one undoable step).
+    Segments(crate::three_d::segments::Action),
     /// 3D化: generate the 3D model of the molecules holding these atoms (the whole drawing
     /// for `None`) and show it in the 3D view.
     Make3d(Option<Vec<u32>>),
@@ -144,10 +270,17 @@ pub enum Command {
     RotateSelection,
     /// 結合を軸に反転: mirror the selection in the one bond that joins it to the rest.
     FlipSelection,
+    /// 3D 回転: switch the active document's editor to the 3D rotation tool, with which a
+    /// drag turns the selection (or the structure dragged) in space, as in ChemDraw.
+    Rotate3dTool,
     /// Switch the active document's editor to the arrow tool of this kind.
     ArrowTool(chembuider_rs::molecule::ArrowKind),
     /// Switch the active document's editor to the text tool (reaction conditions).
     TextTool,
+    /// 周期表: open the palette's periodic table, from which the element picked becomes the one
+    /// the bond tool places, as when it is opened from the palette (see
+    /// [`palette::periodic_table_popup`]).
+    PeriodicTable,
     /// Switch the active document's editor to the curly arrow tool of this kind.
     CurlyTool(chembuider_rs::molecule::CurlyKind),
     /// 巻き矢印を反転: make the selected curly arrows bend the other way.
@@ -183,6 +316,11 @@ pub enum Command {
     SoftCoreAssembly,
     /// Stop the active document's soft-core build.
     CancelSoftCore,
+    /// Start pushing the active document's 3D model as the panel is set (外力最適化: see
+    /// [`crate::push`]).
+    StartPush,
+    /// Stop the push: the model stays as it has got.
+    StopPush,
     /// 環を塗りつぶす: fill the rings of the selection with this colour (straight RGBA).
     FillRing([u8; 4]),
     /// 塗りつぶしを解除: remove the ring fills of the selection.
@@ -196,8 +334,23 @@ pub enum Command {
     /// Give the structures the selection touches (or every structure) this drop shadow, or
     /// none.
     Shadow(Option<chembuider_rs::molecule::Shadow>),
+    /// デザイン: give the structures the selection touches (or every structure) the preset
+    /// design of this id ([`chembuider_rs::molecule::design::PresetDesign::id`]).
+    ApplyDesign(&'static str),
+    /// 線のスタイル: give the structures the selection touches (or every structure) this line
+    /// style; their colours and widths stay.
+    ApplyLineStyle(chembuider_rs::molecule::LineStyle),
+    /// 配色: give the structures the selection touches (or every structure) the colour style of
+    /// this id ([`chembuider_rs::molecule::design::ColorStyle::id`]); their line styles stay.
+    ApplyColorStyle(&'static str),
+    /// A change made in the right panel's デザイン tab to the structures the selection touches
+    /// (or every structure).
+    Design(design_panel::DesignChange),
     /// Format what the text controls apply to (see [`text_format`]).
     TextFormat(chembuider_rs::widget::text_format::FormatChange),
+    /// A 書式 command made in the middle of a gesture (a drag, typing in a field): the
+    /// commands of one gesture make one undo step together (see [`live`]).
+    Live(live::Gesture, Box<Command>),
 }
 
 #[cfg(test)]

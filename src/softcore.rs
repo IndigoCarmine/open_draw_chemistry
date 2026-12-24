@@ -18,7 +18,9 @@ use std::sync::mpsc::{self, Receiver, TryRecvError};
 use std::time::{Duration, Instant};
 
 use crate::assembly::build::Built;
-use crate::three_d::{self, Constraint, ForceField, Model3d, Relaxed, SoftCoreStage, Solvation};
+use crate::three_d::{
+    self, Constraint, ForceField, Model3d, PeriodicTorsion, Relaxed, SoftCoreStage, Solvation,
+};
 
 /// Minimiser iterations at each step, and for the last minimisation.
 const STEPS: u32 = 1000;
@@ -103,13 +105,14 @@ pub fn molecule_count(model: &Model3d) -> usize {
 }
 
 impl Run {
-    /// Start building the 3D model `model` under `force_field` in `solvation`, holding
-    /// `constraints`.
+    /// Start building the 3D model `model` under `force_field` in `solvation` with the
+    /// dihedral interactions `terms`, holding `constraints`.
     pub fn start_model(
         model: &Model3d,
         force_field: ForceField,
         solvation: Solvation,
         constraints: Vec<Constraint>,
+        terms: Vec<PeriodicTorsion>,
     ) -> Result<Run, String> {
         if let Some(why) = refusal(molecule_count(model)) {
             return Err(why);
@@ -120,7 +123,7 @@ impl Run {
             model,
             force_field,
             solvation,
-            constraints,
+            (constraints, terms),
         )
     }
 
@@ -144,7 +147,7 @@ impl Run {
             &start,
             force_field,
             solvation,
-            Vec::new(),
+            (Vec::new(), Vec::new()),
         )
     }
 
@@ -154,7 +157,7 @@ impl Run {
         model: &Model3d,
         force_field: ForceField,
         solvation: Solvation,
-        constraints: Vec<Constraint>,
+        (constraints, terms): (Vec<Constraint>, Vec<PeriodicTorsion>),
     ) -> Result<Run, String> {
         let mol = three_d::read_molfile(molfile).map_err(|e| e.to_string())?;
         if mol.num_atoms() != model.atoms.len() {
@@ -164,7 +167,7 @@ impl Run {
             return Err(t!("softcore.one_molecule").to_owned());
         }
         // Typed once here, so an atom the force field has no type for is said at once.
-        three_d::field(&mol, force_field, solvation, &[]).map_err(|e| e.to_string())?;
+        three_d::field(&mol, force_field, solvation, &[], &terms).map_err(|e| e.to_string())?;
         let cancel = Arc::new(AtomicBool::new(false));
         let (sender, receiver) = mpsc::channel();
         let flag = cancel.clone();
@@ -186,6 +189,7 @@ impl Run {
                     force_field,
                     solvation,
                     &constraints,
+                    &terms,
                     STEPS,
                     Some(&flag),
                     &mut stage,
@@ -361,7 +365,8 @@ pub(crate) mod tests {
         assert!(closest_between(&start, start.atoms.len() / 2) < 0.6);
         for ff in ForceField::ALL {
             let mut run =
-                Run::start_model(&start, ff, Solvation::default(), Vec::new()).expect("starts");
+                Run::start_model(&start, ff, Solvation::default(), Vec::new(), Vec::new())
+                    .expect("starts");
             let Outcome::Built(model) = run.wait() else {
                 panic!("{ff}: not built");
             };
@@ -384,6 +389,7 @@ pub(crate) mod tests {
             ForceField::Uff,
             Solvation::default(),
             vec![Constraint::Fix(0)],
+            Vec::new(),
         )
         .expect("starts");
         let Outcome::Built(model) = run.wait() else {
@@ -397,7 +403,14 @@ pub(crate) mod tests {
     #[test]
     fn one_molecule_is_refused() {
         assert!(
-            Run::start_model(&butane(), ForceField::Uff, Solvation::default(), Vec::new()).is_err()
+            Run::start_model(
+                &butane(),
+                ForceField::Uff,
+                Solvation::default(),
+                Vec::new(),
+                Vec::new()
+            )
+            .is_err()
         );
         assert_eq!(molecule_count(&butane()), 1);
         assert_eq!(molecule_count(&overlapping_butanes()), 2);
@@ -412,6 +425,7 @@ pub(crate) mod tests {
             &overlapping_butanes(),
             ForceField::Mmff94,
             Solvation::default(),
+            Vec::new(),
             Vec::new(),
         )
         .expect("starts");

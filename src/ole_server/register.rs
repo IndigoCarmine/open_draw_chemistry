@@ -14,18 +14,45 @@
 //! What was created is recorded in our class key (value [`RECORD_VALUE`]) and unregistering
 //! removes exactly that. The registry location is a [`Hive`], so the tests run against a
 //! scratch key and never touch the real classes.
+//!
+//! A registration can outlive the executable it names. The installer registers as the user who
+//! started it (`runasoriginaluser`), but its uninstaller runs `--unregister-ole` as whoever it
+//! runs as: Inno Setup has no `runasoriginaluser` for `[UninstallRun]`, and `ExecAsOriginalUser`
+//! is not supported at uninstall time. When the install was elevated with another administrator
+//! account, that is the administrator, and the original user's classes would keep a server (and
+//! ChemDraw's `TreatAs`) pointing at a deleted executable. Two things undo that:
+//!
+//! - `--unregister-ole` also removes this app's registration from every other user whose
+//!   classes are loaded (`HKEY_USERS\<SID>_Classes`) when it serves from this very executable
+//!   ([`unregister_other_users`]): the user who started the uninstall is logged on, so theirs
+//!   is loaded. Writing there needs the administrator rights an elevated uninstall has; without
+//!   them each such user is skipped.
+//! - Each normal start removes the current user's registration when its executable is gone from
+//!   a drive that is still there ([`unregister_if_stale`]), for a user who was not logged on at
+//!   the uninstall, or a portable copy that was moved or deleted.
+//!
+//! Registering machine-wide (`HKLM\Software\Classes`, through the installer's `[Registry]`,
+//! which its uninstaller removes) would avoid the problem, but it is not done: it needs
+//! administrator rights the per-user install does not have, and ChemDraw's `TreatAs` would have
+//! to be written into ChemDraw's own machine-wide class, which a later ChemDraw install writes
+//! too and which an uninstall must never delete.
+//!
+//! Not verified here, as it needs two accounts and a real install: that an elevated uninstaller
+//! can open another user's loaded `_Classes` hive for writing (by default administrators have
+//! full control of it), and that the hive of the user who started the uninstall is loaded under
+//! `HKEY_USERS` while the uninstaller runs.
 
 use std::path::Path;
 
 use windows::Win32::Foundation::{ERROR_FILE_NOT_FOUND, ERROR_SUCCESS, WIN32_ERROR};
 use windows::Win32::System::Registry::{
-    HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, KEY_READ, KEY_WOW64_32KEY, KEY_WOW64_64KEY,
-    KEY_WRITE, REG_CREATE_KEY_DISPOSITION, REG_CREATED_NEW_KEY, REG_MULTI_SZ,
+    HKEY, HKEY_CLASSES_ROOT, HKEY_CURRENT_USER, HKEY_USERS, KEY_READ, KEY_WOW64_32KEY,
+    KEY_WOW64_64KEY, KEY_WRITE, REG_CREATE_KEY_DISPOSITION, REG_CREATED_NEW_KEY, REG_MULTI_SZ,
     REG_OPTION_NON_VOLATILE, REG_SAM_FLAGS, REG_SZ, REG_VALUE_TYPE, RegCloseKey, RegCreateKeyExW,
-    RegDeleteKeyW, RegDeleteTreeW, RegOpenKeyExW, RegQueryInfoKeyW, RegQueryValueExW,
-    RegSetValueExW,
+    RegDeleteKeyW, RegDeleteTreeW, RegEnumKeyExW, RegOpenKeyExW, RegQueryInfoKeyW,
+    RegQueryValueExW, RegSetValueExW,
 };
-use windows::core::{HSTRING, PCWSTR};
+use windows::core::{HSTRING, PCWSTR, PWSTR};
 
 use super::{
     CHEMDRAW_CLSID, CHEMDRAW_PROG_IDS, CLSID, CLSID_3D, Kind, PROG_ID, PROG_ID_3D,
@@ -54,6 +81,17 @@ impl Hive {
             read_path: String::new(),
             write_root: HKEY_CURRENT_USER,
             write_path: r"Software\Classes".to_owned(),
+        }
+    }
+
+    /// The classes of a user whose profile is loaded: `HKEY_USERS\<key>`, where `key` is
+    /// `<SID>_Classes`. Only written to (unregistering never reads the merged view).
+    fn loaded_user(key: &str) -> Self {
+        Self {
+            read_root: HKEY_USERS,
+            read_path: key.to_owned(),
+            write_root: HKEY_USERS,
+            write_path: key.to_owned(),
         }
     }
 
@@ -453,15 +491,146 @@ pub fn unregister(hive: &Hive) -> windows::core::Result<()> {
     delete_tree(hive.write_root, &hive.write(&our_class()))
 }
 
+/// The executable a `LocalServer32` command starts: the quoted path at its start, as
+/// [`register`] writes it, or an unquoted command that is a lone `.exe` path. Anything else
+/// (an unquoted path followed by arguments, which Windows itself has to guess at) is `None`, and
+/// a registration whose server cannot be read is never taken for stale.
+pub fn server_exe(command: &str) -> Option<&str> {
+    let command = command.trim();
+    if let Some(rest) = command.strip_prefix('"') {
+        return rest
+            .split_once('"')
+            .map(|(exe, _)| exe)
+            .filter(|e| !e.is_empty());
+    }
+    let lone_exe =
+        !command.contains(char::is_whitespace) && command.to_ascii_lowercase().ends_with(".exe");
+    lone_exe.then_some(command)
+}
+
+/// Whether a server started by `command` is gone: its executable does not exist on a drive (or
+/// share) that does. A drive that is not there at all (a removed USB stick, an unreachable
+/// network share) says nothing about the executable, so its registration is kept. `exists`
+/// stands in for [`Path::exists`] in the tests.
+pub fn is_stale(command: &str, exists: impl Fn(&Path) -> bool) -> bool {
+    let Some(exe) = server_exe(command).map(Path::new) else {
+        return false;
+    };
+    let Some(root) = exe.ancestors().last().filter(|_| exe.is_absolute()) else {
+        return false;
+    };
+    exists(root) && !exists(exe)
+}
+
+/// Whether `command` starts the executable `exe`, compared as Windows compares paths.
+pub fn serves_from(command: &str, exe: &Path) -> bool {
+    let normal = |path: &str| path.replace('/', "\\").to_lowercase();
+    server_exe(command).is_some_and(|server| normal(server) == normal(&exe.to_string_lossy()))
+}
+
+/// The `LocalServer32` commands of this app's classes in `hive`.
+fn server_commands(hive: &Hive) -> Vec<String> {
+    [our_class(), class_3d()]
+        .iter()
+        .filter_map(|class| {
+            read_string(
+                hive.write_root,
+                &hive.write(&format!(r"{class}\LocalServer32")),
+                "",
+            )
+        })
+        .collect()
+}
+
+/// [`unregister`] `hive` when one of this app's classes there has a server command `matches`;
+/// whether it did.
+fn unregister_where(hive: &Hive, matches: impl Fn(&str) -> bool) -> windows::core::Result<bool> {
+    if !server_commands(hive).iter().any(|c| matches(c)) {
+        return Ok(false);
+    }
+    unregister(hive)?;
+    Ok(true)
+}
+
+/// Remove this app's registration from `hive` when its server is gone (see [`is_stale`]), so
+/// that Office stops starting a deleted executable and ChemDraw's class loses its `TreatAs`.
+/// Whether it did. Nothing is registered in its place: that is the installer's job.
+pub fn unregister_if_stale(
+    hive: &Hive,
+    exists: impl Fn(&Path) -> bool,
+) -> windows::core::Result<bool> {
+    unregister_where(hive, |command| is_stale(command, &exists))
+}
+
+/// The keys under `HKEY_USERS` that hold a loaded user's classes (`<SID>_Classes`).
+fn loaded_user_classes() -> Vec<String> {
+    let Some(users) = open(HKEY_USERS, "", KEY_READ) else {
+        return Vec::new();
+    };
+    let mut keys = Vec::new();
+    for index in 0.. {
+        // Key names are at most 255 characters.
+        let mut name = [0u16; 256];
+        let mut len = name.len() as u32;
+        // SAFETY: `name` is a buffer of `len` characters; the other outputs are not asked for.
+        let e = unsafe {
+            RegEnumKeyExW(
+                users.0,
+                index,
+                Some(PWSTR(name.as_mut_ptr())),
+                &mut len,
+                None,
+                None,
+                None,
+                None,
+            )
+        };
+        // ERROR_NO_MORE_ITEMS at the end; any other error ends the list too.
+        if e != ERROR_SUCCESS {
+            break;
+        }
+        let key = String::from_utf16_lossy(&name[..len as usize]);
+        if key.ends_with("_Classes") {
+            keys.push(key);
+        }
+    }
+    keys
+}
+
+/// Remove this app's registration from every loaded user's classes that serves from `exe`
+/// (the executable being uninstalled); how many users lost theirs. A user whose classes cannot
+/// be written (no administrator rights) is skipped. See the module documentation for why.
+pub fn unregister_other_users(exe: &Path) -> usize {
+    loaded_user_classes()
+        .iter()
+        .filter(|key| {
+            unregister_where(&Hive::loaded_user(key), |command| serves_from(command, exe))
+                .unwrap_or(false)
+        })
+        .count()
+}
+
+/// The start-up check: remove the current user's registration when its executable is gone (see
+/// [`unregister_if_stale`]). Whether it did.
+pub fn unregister_current_user_if_stale() -> Result<bool, String> {
+    unregister_if_stale(&Hive::current_user(), Path::exists).map_err(|e| e.to_string())
+}
+
 /// The command for `--register-ole`: register this executable for the current user.
 pub fn register_current_exe(extra_args: &str) -> Result<Registered, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
     register(&Hive::current_user(), &exe, extra_args).map_err(|e| e.to_string())
 }
 
-/// The command for `--unregister-ole`.
-pub fn unregister_current_user() -> Result<(), String> {
-    unregister(&Hive::current_user()).map_err(|e| e.to_string())
+/// The command for `--unregister-ole`: unregister the current user, then every other loaded
+/// user whose registration serves from this executable (see [`unregister_other_users`]); how
+/// many other users lost theirs.
+pub fn unregister_current_user() -> Result<usize, String> {
+    unregister(&Hive::current_user()).map_err(|e| e.to_string())?;
+    let others = std::env::current_exe()
+        .map(|exe| unregister_other_users(&exe))
+        .unwrap_or(0);
+    Ok(others)
 }
 
 #[cfg(test)]
@@ -624,6 +793,85 @@ mod tests {
         // ChemDraw's own registration survives.
         assert!(s.exists(&format!(r"{}\LocalServer32", chemdraw_class())));
         assert!(!s.exists(&our_class()));
+    }
+
+    #[test]
+    fn the_server_executable_is_read_from_a_quoted_or_lone_command() {
+        assert_eq!(
+            server_exe(r#""C:\Program Files\ODC\odc.exe" --x"#),
+            Some(r"C:\Program Files\ODC\odc.exe")
+        );
+        assert_eq!(
+            server_exe(r#""C:\ﾃｽﾄ 化学\odc.exe""#),
+            Some(r"C:\ﾃｽﾄ 化学\odc.exe")
+        );
+        assert_eq!(server_exe(r"C:\odc\odc.exe"), Some(r"C:\odc\odc.exe"));
+        // Windows would have to guess where an unquoted path with arguments ends.
+        assert_eq!(server_exe(r"C:\Program Files\odc.exe -x"), None);
+        assert_eq!(server_exe(r#""""#), None);
+        assert_eq!(server_exe(r#""C:\unterminated"#), None);
+        assert_eq!(server_exe(""), None);
+    }
+
+    #[test]
+    fn a_server_is_stale_only_when_its_drive_is_there_and_it_is_not() {
+        let command = r#""C:\Program Files\ODC\odc.exe" -x"#;
+        let on = |present: &'static [&'static str]| {
+            move |p: &Path| present.iter().any(|q| Path::new(q) == p)
+        };
+        // Uninstalled: the drive is there, the executable is not.
+        assert!(is_stale(command, on(&[r"C:\"])));
+        assert!(!is_stale(
+            command,
+            on(&[r"C:\", r"C:\Program Files\ODC\odc.exe"])
+        ));
+        // A drive or share that is not there says nothing.
+        assert!(!is_stale(command, on(&[])));
+        assert!(is_stale(r#""\\srv\share\odc.exe""#, on(&[r"\\srv\share\"])));
+        assert!(!is_stale(r#""\\srv\share\odc.exe""#, on(&[])));
+        // What cannot be read, or is relative, is left alone.
+        assert!(!is_stale(r"C:\Program Files\odc.exe -x", on(&[r"C:\"])));
+        assert!(!is_stale(r#""odc.exe""#, on(&[r"C:\"])));
+    }
+
+    #[test]
+    fn serving_from_compares_paths_as_windows_does() {
+        let exe = Path::new(r"C:\Program Files\ODC\odc.exe");
+        assert!(serves_from(
+            r#""c:/program files/odc/ODC.EXE" -Embedding"#,
+            exe
+        ));
+        assert!(!serves_from(r#""C:\Other\odc.exe""#, exe));
+        assert!(!serves_from("", exe));
+    }
+
+    #[test]
+    fn a_registration_whose_executable_is_gone_is_removed() {
+        let s = Scratch::new("stale-exe");
+        register(&s.0, Path::new(r"C:\gone\odc.exe"), "").unwrap();
+        let drive_only = |p: &Path| p == Path::new(r"C:\");
+        let everything = |_: &Path| true;
+        assert!(!unregister_if_stale(&s.0, everything).unwrap());
+        assert!(s.exists(&our_class()));
+        assert!(unregister_if_stale(&s.0, drive_only).unwrap());
+        for key in [our_class(), class_3d(), chemdraw_class(), PROG_ID.into()] {
+            assert!(!s.exists(&key), "{key} left behind");
+        }
+        // Nothing registered: nothing to do.
+        assert!(!unregister_if_stale(&s.0, drive_only).unwrap());
+    }
+
+    #[test]
+    fn only_a_registration_serving_from_the_given_executable_is_removed() {
+        let s = Scratch::new("serves-from");
+        register(&s.0, Path::new(r"C:\a\odc.exe"), "").unwrap();
+        let other = Path::new(r"C:\b\odc.exe");
+        assert!(!unregister_where(&s.0, |c| serves_from(c, other)).unwrap());
+        assert!(s.exists(&our_class()));
+        let same = Path::new(r"c:\A\ODC.exe");
+        assert!(unregister_where(&s.0, |c| serves_from(c, same)).unwrap());
+        assert!(!s.exists(&our_class()));
+        assert!(!s.exists(&format!(r"{}\TreatAs", chemdraw_class())));
     }
 
     #[test]

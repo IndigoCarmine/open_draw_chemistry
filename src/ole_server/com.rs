@@ -29,9 +29,10 @@
 //! EMF (see [`super::picture`]). The app draws the picture when the user saves, and sends it
 //! with the model; the server never draws a 3D model itself.
 
-use std::cell::RefCell;
+use std::cell::{Cell, RefCell};
 use std::collections::HashMap;
 use std::mem::ManuallyDrop;
+use std::panic::{self, AssertUnwindSafe};
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -39,8 +40,8 @@ use std::time::{Duration, Instant};
 use chembuider_rs::Molecule;
 use windows::Win32::Foundation::{
     CLASS_E_NOAGGREGATION, COLORREF, DATA_S_SAMEFORMATETC, DV_E_DVASPECT, DV_E_FORMATETC,
-    DV_E_TYMED, E_FAIL, E_INVALIDARG, E_NOTIMPL, E_OUTOFMEMORY, HANDLE, HGLOBAL, HWND,
-    OLE_E_NOCONNECTION, RECT, S_FALSE, S_OK, SIZE,
+    DV_E_TYMED, E_FAIL, E_INVALIDARG, E_NOTIMPL, E_OUTOFMEMORY, E_UNEXPECTED, HANDLE, HGLOBAL,
+    HWND, OLE_E_NOCONNECTION, RECT, S_FALSE, S_OK, SIZE, STG_E_DOCFILETOOLARGE,
 };
 use windows::Win32::Graphics::Gdi::{
     CloseEnhMetaFile, CreateEnhMetaFileW, CreatePen, DeleteEnhMetaFile, DeleteObject,
@@ -60,9 +61,9 @@ use windows::Win32::System::Com::{
     DVASPECT_DOCPRINT, FORMATETC, IAdviseSink, IBindCtx, IClassFactory, IClassFactory_Impl,
     IDataAdviseHolder, IDataObject, IDataObject_Impl, IEnumFORMATETC, IEnumSTATDATA, IMoniker,
     INTERFACEINFO, IPersist_Impl, IRunnableObject, IRunnableObject_Impl, PENDINGMSG_WAITDEFPROCESS,
-    REGCLS_SINGLEUSE, SERVERCALL_ISHANDLED, STGM_CREATE, STGM_READ, STGM_READWRITE,
-    STGM_SHARE_EXCLUSIVE, STGM_WRITE, STGMEDIUM, STGMEDIUM_0, TYMED_ENHMF, TYMED_HGLOBAL,
-    TYMED_ISTORAGE, TYMED_MFPICT,
+    REGCLS_SINGLEUSE, SERVERCALL_ISHANDLED, STATFLAG_NONAME, STATSTG, STGM_CREATE, STGM_READ,
+    STGM_READWRITE, STGM_SHARE_EXCLUSIVE, STGM_WRITE, STGMEDIUM, STGMEDIUM_0, TYMED_ENHMF,
+    TYMED_HGLOBAL, TYMED_ISTORAGE, TYMED_MFPICT,
 };
 use windows::Win32::System::DataExchange::{METAFILEPICT, RegisterClipboardFormatW};
 use windows::Win32::System::Memory::{GMEM_MOVEABLE, GlobalAlloc, GlobalLock, GlobalUnlock};
@@ -97,6 +98,13 @@ const FIRST_OBJECT_TIMEOUT: Duration = Duration::from_secs(60);
 const CLOSE_REPLY_TIMEOUT: Duration = Duration::from_secs(10);
 /// How long a call the container rejects as busy is retried.
 const RETRY_BUSY_FOR_MS: u32 = 30_000;
+/// The largest stream read from a storage a container hands over ([`read_stream`]).
+///
+/// The streams are an embedded object's CDX, MOL2, look and picture: a few megabytes for a
+/// real drawing or model, and even the MOL2 of the largest assembly the app builds
+/// ([`crate::assembly::model::MAX_ATOMS`]) stays well under the limit. A stream claiming more
+/// is damaged or made to harm: read whole it could exhaust memory, which aborts the process.
+const MAX_STREAM_BYTES: u64 = 256 * 1024 * 1024;
 
 /// What the main thread waits for before it opens the window.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -159,7 +167,7 @@ impl Server {
                 bridge,
             )),
             Ok(Err(e)) => Err(e),
-            Err(_) => Err("OLE サーバーのスレッドが終了しました".to_owned()), // i18n-allow: log output
+            Err(_) => Err("the OLE server's thread ended".to_owned()),
         }
     }
 
@@ -232,6 +240,38 @@ fn with_object(id: ObjectId, f: impl FnOnce(&EmbeddedObject_Impl)) {
     let this = unsafe { &*ptr };
     let _keep: IUnknown = this.to_interface();
     f(this);
+}
+
+/// Run `body`, the work of the COM method `method`, so that a panic in it fails the call with
+/// `E_UNEXPECTED` (and a line in the log) instead of ending the process.
+///
+/// windows-rs's generated entry points are `extern "system"` and do not catch panics, so one
+/// unwinding out of a method aborts the process at once, without a message — and with it the
+/// container's (Word's, PowerPoint's) wait for its object. The methods guarded are those that
+/// read or draw what a container handed over (a CDX someone else wrote, a picture, a MOL2),
+/// where the library's decoders or drawing could panic on input they do not expect.
+///
+/// Unwinding through `body` is safe to recover from here, which `AssertUnwindSafe` asserts:
+/// - `RefCell` has no poisoning. A `Ref`/`RefMut` held in `body` is dropped while unwinding,
+///   which gives the borrow back, so the next call borrows the object's state as usual.
+/// - The state is never left half changed: the guarded methods decode and draw first and
+///   assign whole fields afterwards (see `Load` and [`molecule_of`]), so a panic leaves the
+///   object as it was before the call.
+/// - The server state's `with_server` borrow is likewise given back, and the log's mutex
+///   recovers from poisoning.
+fn guarded<T>(method: &str, body: impl FnOnce() -> Result<T>) -> Result<T> {
+    match panic::catch_unwind(AssertUnwindSafe(body)) {
+        Ok(result) => result,
+        Err(payload) => {
+            let what = payload
+                .downcast_ref::<&str>()
+                .copied()
+                .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
+                .unwrap_or("(no message)");
+            super::log(&format!("{method} panicked, the call fails: {what}"));
+            Err(E_UNEXPECTED.into())
+        }
+    }
 }
 
 fn run(
@@ -530,8 +570,9 @@ impl EmbeddedObject_Impl {
 
     /// Take `cdx` as the object's contents (the user saved in the app).
     fn set_contents(&self, cdx: Vec<u8>) {
+        let molecule = molecule_of(&cdx);
         let mut st = self.state.borrow_mut();
-        st.molecule = io::decode(Format::Cdx, &cdx).ok().map(|l| l.molecule);
+        st.molecule = molecule;
         st.cdx = Some(cdx);
         st.dirty = true;
     }
@@ -689,6 +730,17 @@ impl EmbeddedObject_Impl {
     }
 }
 
+/// The structure in `cdx`, for the picture; `None` when it does not decode. A CDX in a
+/// document may be anyone's, so a decoder that panics on it is caught ([`guarded`]) and the
+/// object keeps its bytes as they are, drawn blank, rather than failing to load or being lost.
+fn molecule_of(cdx: &[u8]) -> Option<Molecule> {
+    guarded("decoding the CDX", || {
+        Ok(io::decode(Format::Cdx, cdx).ok().map(|l| l.molecule))
+    })
+    .ok()
+    .flatten()
+}
+
 /// A 3D object's picture as an EMF: transparent, or over white when `opaque`. `None` without a
 /// picture. The caller owns the handle.
 pub(crate) fn picture_3d(object: &Object3d, opaque: bool) -> Option<HENHMETAFILE> {
@@ -721,10 +773,32 @@ pub(crate) fn write_object_3d(stg: &IStorage, object: Option<&Object3d>) -> Resu
     Ok(())
 }
 
-/// The 3D object in `stg`, as [`write_object_3d`] wrote it; `None` when it has no model.
+/// The 3D object in `stg`, as [`write_object_3d`] wrote it; `None` when it has no model (or
+/// it cannot be read). The tests' reader; loading uses [`try_read_object_3d`].
+#[cfg(test)]
 pub(crate) fn read_object_3d(stg: &IStorage) -> Option<Object3d> {
+    try_read_object_3d(stg).ok().flatten()
+}
+
+/// [`read_object_3d`], failing when a stream is there but cannot be read (or is larger than
+/// [`MAX_STREAM_BYTES`]), as against missing: an object loaded without it would be saved back
+/// empty over the one in the document.
+fn try_read_object_3d(stg: &IStorage) -> Result<Option<Object3d>> {
+    let failed = Cell::new(None);
     // SAFETY: reading streams of a valid storage.
-    Object3d::from_streams(|name| unsafe { read_stream(stg, &HSTRING::from(name)) })
+    let object = Object3d::from_streams(|name| {
+        match unsafe { try_read_stream(stg, &HSTRING::from(name), MAX_STREAM_BYTES) } {
+            Ok(bytes) => bytes,
+            Err(e) => {
+                failed.set(Some(e));
+                None
+            }
+        }
+    });
+    match failed.into_inner() {
+        Some(e) => Err(e),
+        None => Ok(object),
+    }
 }
 
 /// Write an object's storage: class, `\x01CompObj` and `CONTENTS`.
@@ -758,27 +832,63 @@ unsafe fn write_stream(stg: &IStorage, name: impl Param<PCWSTR>, data: &[u8]) ->
     Ok(())
 }
 
+/// The stream `name` of `stg`; `None` when there is none, or it cannot be read or is larger
+/// than [`MAX_STREAM_BYTES`] (logged).
 pub(crate) unsafe fn read_stream(stg: &IStorage, name: impl Param<PCWSTR>) -> Option<Vec<u8>> {
+    // SAFETY: as the caller promises.
+    match unsafe { try_read_stream(stg, name, MAX_STREAM_BYTES) } {
+        Ok(bytes) => bytes,
+        Err(e) => {
+            super::log(&format!("a stream could not be read: {e}"));
+            None
+        }
+    }
+}
+
+/// The stream `name` of `stg`: `Ok(None)` when there is none, an error when it cannot be read
+/// or holds more than `limit` bytes. The size the stream states is checked before anything is
+/// read, and what is read is checked again, so a stream that understates its size is cut off
+/// at the limit too.
+unsafe fn try_read_stream(
+    stg: &IStorage,
+    name: impl Param<PCWSTR>,
+    limit: u64,
+) -> Result<Option<Vec<u8>>> {
     // SAFETY: the caller passes a valid storage; reads go into a live buffer.
     unsafe {
-        let stream = stg
-            .OpenStream(name, None, STGM_READ | STGM_SHARE_EXCLUSIVE, 0)
-            .ok()?;
-        let mut out = Vec::new();
+        let Ok(stream) = stg.OpenStream(name, None, STGM_READ | STGM_SHARE_EXCLUSIVE, 0) else {
+            return Ok(None);
+        };
+        let mut stat = STATSTG::default();
+        stream.Stat(&mut stat, STATFLAG_NONAME)?;
+        let stated = stat.cbSize;
+        if stated > limit {
+            return Err(too_large(stated, limit));
+        }
+        let mut out = Vec::with_capacity(stated as usize);
         let mut buf = vec![0u8; 64 * 1024];
         loop {
             let mut read = 0u32;
             let hr = stream.Read(buf.as_mut_ptr().cast(), buf.len() as u32, Some(&mut read));
-            if hr.is_err() {
-                return None;
-            }
+            hr.ok()?;
             out.extend_from_slice(&buf[..read as usize]);
+            if out.len() as u64 > limit {
+                return Err(too_large(out.len() as u64, limit));
+            }
             if read == 0 || hr == S_FALSE {
                 break;
             }
         }
-        Some(out)
+        Ok(Some(out))
     }
+}
+
+/// The error of a stream of `size` bytes, over `limit`.
+fn too_large(size: u64, limit: u64) -> windows::core::Error {
+    windows::core::Error::new(
+        STG_E_DOCFILETOOLARGE,
+        format!("the stream holds {size} bytes, more than the {limit} read"),
+    )
 }
 
 // ── Presentation ──
@@ -790,7 +900,11 @@ fn picture(mol: Option<&Molecule>) -> HENHMETAFILE {
     if let Some(h) =
         mol.and_then(|m| chembuider_rs::molecule::image::molecule_to_emf_styled(m, &style))
     {
-        return HENHMETAFILE(h as *mut core::ffi::c_void);
+        let emf = picture3d::Emf(HENHMETAFILE(h as *mut core::ffi::c_void));
+        return match crate::ole::clipboard::at_drawn_size(emf.0) {
+            Some((_, sized)) => sized,
+            None => emf.into_raw(),
+        };
     }
     // An empty object: a light grey frame, 2.54 × 1.27 cm, so there is something to
     // double-click (and a metafile with no records cannot be converted for CF_METAFILEPICT).
@@ -988,8 +1102,56 @@ fn medium(tymed: i32, u: STGMEDIUM_0) -> STGMEDIUM {
     }
 }
 
-impl IDataObject_Impl for EmbeddedObject_Impl {
-    fn GetData(&self, pformatetcin: *const FORMATETC) -> Result<STGMEDIUM> {
+impl EmbeddedObject_Impl {
+    /// `IOleObject::Close`'s work, run [`guarded`]: what the app hands back is decoded.
+    fn close(&self, option: &OLECLOSE) -> Result<()> {
+        let (open, dirty, site) = {
+            let st = self.state.borrow();
+            (st.open, st.dirty, st.site.clone())
+        };
+        let id = self.id;
+        if open {
+            let reply = if *option == OLECLOSE_NOSAVE {
+                with_server(|s| s.side.send(ToApp::Close { id, reply: None }));
+                None
+            } else {
+                let (tx, rx) = mpsc::channel();
+                with_server(|s| {
+                    s.side.send(ToApp::Close {
+                        id,
+                        reply: Some(tx),
+                    })
+                });
+                rx.recv_timeout(CLOSE_REPLY_TIMEOUT).ok().flatten()
+            };
+            if let Some(native) = reply {
+                self.set_native(native);
+                self.notify_changed();
+            }
+            self.end_session();
+        } else {
+            if dirty
+                && *option == OLECLOSE_SAVEIFDIRTY
+                && let Some(site) = &site
+            {
+                // SAFETY: a call to the container's site from its apartment.
+                unsafe {
+                    let _ = site.SaveObject();
+                }
+            }
+            let holder = self.state.borrow().ole_advise.clone();
+            if let Some(h) = holder {
+                // SAFETY: as above.
+                unsafe {
+                    let _ = h.SendOnClose();
+                }
+            }
+        }
+        Ok(())
+    }
+
+    /// `IDataObject::GetData`'s work, run [`guarded`].
+    fn get_data(&self, pformatetcin: *const FORMATETC) -> Result<STGMEDIUM> {
         // SAFETY: COM passes a valid FORMATETC (or null, refused).
         let f = unsafe { pformatetcin.as_ref() }.ok_or(E_INVALIDARG)?;
         super::log(&format!(
@@ -1031,19 +1193,27 @@ impl IDataObject_Impl for EmbeddedObject_Impl {
             ))
         }
     }
+}
+
+impl IDataObject_Impl for EmbeddedObject_Impl {
+    fn GetData(&self, pformatetcin: *const FORMATETC) -> Result<STGMEDIUM> {
+        guarded("IDataObject::GetData", || self.get_data(pformatetcin))
+    }
 
     fn GetDataHere(&self, pformatetc: *const FORMATETC, pmedium: *mut STGMEDIUM) -> Result<()> {
         super::log("IDataObject::GetDataHere");
-        // SAFETY: COM passes valid pointers (or null, refused).
-        let (f, m) = unsafe { (pformatetc.as_ref(), pmedium.as_ref()) };
-        let (f, m) = (f.ok_or(E_INVALIDARG)?, m.ok_or(E_INVALIDARG)?);
-        let formats = Formats::get(self.kind());
-        if f.cfFormat != formats.embed_source || m.tymed != TYMED_ISTORAGE.0 as u32 {
-            return Err(DV_E_FORMATETC.into());
-        }
-        // SAFETY: the medium is a storage, as just checked.
-        let stg = unsafe { (*m.u.pstg).clone() }.ok_or(E_INVALIDARG)?;
-        self.write_to(&stg)
+        guarded("IDataObject::GetDataHere", || {
+            // SAFETY: COM passes valid pointers (or null, refused).
+            let (f, m) = unsafe { (pformatetc.as_ref(), pmedium.as_ref()) };
+            let (f, m) = (f.ok_or(E_INVALIDARG)?, m.ok_or(E_INVALIDARG)?);
+            let formats = Formats::get(self.kind());
+            if f.cfFormat != formats.embed_source || m.tymed != TYMED_ISTORAGE.0 as u32 {
+                return Err(DV_E_FORMATETC.into());
+            }
+            // SAFETY: the medium is a storage, as just checked.
+            let stg = unsafe { (*m.u.pstg).clone() }.ok_or(E_INVALIDARG)?;
+            self.write_to(&stg)
+        })
     }
 
     fn QueryGetData(&self, pformatetc: *const FORMATETC) -> HRESULT {
@@ -1146,41 +1316,45 @@ impl IPersistStorage_Impl for EmbeddedObject_Impl {
         Ok(())
     }
 
+    /// Read the object from the container's storage. Everything is read and decoded before
+    /// the state is touched, so a load that fails (a stream that cannot be read or is too
+    /// large, or a panic, [`guarded`]) leaves the object as it was; the container then reports
+    /// the object as unreadable and keeps its storage as it is.
     fn Load(&self, pstg: Ref<IStorage>) -> Result<()> {
         super::log("IPersistStorage::Load");
-        let stg = pstg.ok()?.clone();
-        // SAFETY: reading the container's storage.
-        let class = unsafe { ReadClassStg(&stg).ok() }.filter(|c| *c != GUID::zeroed());
-        if class.map_or(self.kind() == Kind::Model3d, |c| c.to_u128() == CLSID_3D) {
-            let object = read_object_3d(&stg);
+        guarded("IPersistStorage::Load", || {
+            let stg = pstg.ok()?.clone();
+            // SAFETY: reading the container's storage.
+            let class = unsafe { ReadClassStg(&stg).ok() }.filter(|c| *c != GUID::zeroed());
+            if class.map_or(self.kind() == Kind::Model3d, |c| c.to_u128() == CLSID_3D) {
+                let object = try_read_object_3d(&stg)?;
+                let mut st = self.state.borrow_mut();
+                st.kind = Kind::Model3d;
+                st.class = GUID::from_u128(CLSID_3D);
+                st.object3d = object;
+                st.storage = Some(stg);
+                st.dirty = false;
+                return Ok(());
+            }
+            // SAFETY: reading the container's storage.
+            let cdx = unsafe { try_read_stream(&stg, w!("CONTENTS"), MAX_STREAM_BYTES) }?;
+            let molecule = cdx.as_deref().and_then(molecule_of);
             let mut st = self.state.borrow_mut();
-            st.kind = Kind::Model3d;
-            st.class = GUID::from_u128(CLSID_3D);
-            st.object3d = object;
+            st.kind = Kind::Structure;
+            if let Some(class) = class {
+                st.class = class;
+            }
+            st.molecule = molecule;
+            st.cdx = cdx;
             st.storage = Some(stg);
             st.dirty = false;
-            return Ok(());
-        }
-        // SAFETY: reading the container's storage.
-        let cdx = unsafe { read_stream(&stg, w!("CONTENTS")) };
-        let mut st = self.state.borrow_mut();
-        st.kind = Kind::Structure;
-        if let Some(class) = class {
-            st.class = class;
-        }
-        st.molecule = cdx
-            .as_deref()
-            .and_then(|c| io::decode(Format::Cdx, c).ok())
-            .map(|l| l.molecule);
-        st.cdx = cdx;
-        st.storage = Some(stg);
-        st.dirty = false;
-        Ok(())
+            Ok(())
+        })
     }
 
     fn Save(&self, pstgsave: Ref<IStorage>, _same_as_load: BOOL) -> Result<()> {
         super::log("IPersistStorage::Save");
-        self.write_to(pstgsave.ok()?)
+        guarded("IPersistStorage::Save", || self.write_to(pstgsave.ok()?))
     }
 
     fn SaveCompleted(&self, pstgnew: Ref<IStorage>) -> Result<()> {
@@ -1249,49 +1423,7 @@ impl IOleObject_Impl for EmbeddedObject_Impl {
 
     fn Close(&self, option: &OLECLOSE) -> Result<()> {
         super::log("IOleObject::Close");
-        let (open, dirty, site) = {
-            let st = self.state.borrow();
-            (st.open, st.dirty, st.site.clone())
-        };
-        let id = self.id;
-        if open {
-            let reply = if *option == OLECLOSE_NOSAVE {
-                with_server(|s| s.side.send(ToApp::Close { id, reply: None }));
-                None
-            } else {
-                let (tx, rx) = mpsc::channel();
-                with_server(|s| {
-                    s.side.send(ToApp::Close {
-                        id,
-                        reply: Some(tx),
-                    })
-                });
-                rx.recv_timeout(CLOSE_REPLY_TIMEOUT).ok().flatten()
-            };
-            if let Some(native) = reply {
-                self.set_native(native);
-                self.notify_changed();
-            }
-            self.end_session();
-        } else {
-            if dirty
-                && *option == OLECLOSE_SAVEIFDIRTY
-                && let Some(site) = &site
-            {
-                // SAFETY: a call to the container's site from its apartment.
-                unsafe {
-                    let _ = site.SaveObject();
-                }
-            }
-            let holder = self.state.borrow().ole_advise.clone();
-            if let Some(h) = holder {
-                // SAFETY: as above.
-                unsafe {
-                    let _ = h.SendOnClose();
-                }
-            }
-        }
-        Ok(())
+        guarded("IOleObject::Close", || self.close(option))
     }
 
     fn SetMoniker(&self, _which: &OLEWHICHMK, _mk: Ref<IMoniker>) -> Result<()> {
@@ -1387,13 +1519,15 @@ impl IOleObject_Impl for EmbeddedObject_Impl {
         if aspect != DVASPECT_CONTENT {
             return Err(E_INVALIDARG.into());
         }
-        let h = self.presentation(false);
-        let size = picture_size(h);
-        // SAFETY: our own metafile.
-        unsafe {
-            let _ = DeleteEnhMetaFile(Some(h));
-        }
-        Ok(size)
+        guarded("IOleObject::GetExtent", || {
+            let h = self.presentation(false);
+            let size = picture_size(h);
+            // SAFETY: our own metafile.
+            unsafe {
+                let _ = DeleteEnhMetaFile(Some(h));
+            }
+            Ok(size)
+        })
     }
 
     fn Advise(&self, sink: Ref<IAdviseSink>) -> Result<u32> {
@@ -1509,6 +1643,71 @@ mod tests {
         unsafe {
             assert_eq!(ReadClassStg(&stg).unwrap(), class);
             assert_eq!(read_stream(&stg, w!("CONTENTS")).unwrap(), cdx);
+        }
+    }
+
+    /// A panic in a guarded method fails the call; the object's state, borrowed when it
+    /// happened, is borrowed as usual by the next call.
+    #[test]
+    fn a_panic_fails_the_call_and_leaves_the_state_usable() {
+        let state = RefCell::new(0);
+        let result: Result<()> = guarded("test", || {
+            let mut st = state.borrow_mut();
+            *st = 1;
+            panic!("a decoder gave up");
+        });
+        assert_eq!(result.unwrap_err().code(), E_UNEXPECTED);
+        *state.borrow_mut() += 1;
+        assert_eq!(*state.borrow(), 2);
+        // Without a panic the body's own result comes back.
+        assert_eq!(guarded("test", || Ok(7)).unwrap(), 7);
+        assert_eq!(
+            guarded::<()>("test", || Err(E_INVALIDARG.into()))
+                .unwrap_err()
+                .code(),
+            E_INVALIDARG
+        );
+    }
+
+    #[test]
+    fn a_stream_over_the_limit_is_refused_and_a_missing_one_is_none() {
+        let stg = memory_storage().unwrap();
+        let bytes = vec![7u8; 200_000];
+        // SAFETY: writing and reading our own storage.
+        unsafe {
+            write_stream(&stg, w!("CONTENTS"), &bytes).unwrap();
+            let err = try_read_stream(&stg, w!("CONTENTS"), 199_999).unwrap_err();
+            assert_eq!(err.code(), STG_E_DOCFILETOOLARGE);
+            assert_eq!(
+                try_read_stream(&stg, w!("CONTENTS"), 200_000).unwrap(),
+                Some(bytes.clone())
+            );
+            assert_eq!(try_read_stream(&stg, w!("NONE"), 200_000).unwrap(), None);
+            assert_eq!(read_stream(&stg, w!("CONTENTS")), Some(bytes));
+        }
+    }
+
+    /// A CDX that does not decode loads all the same: drawn blank, and saved back as it came,
+    /// so the document's object is not lost.
+    #[test]
+    fn an_object_that_does_not_decode_keeps_its_bytes() {
+        // SAFETY: OLE on this test thread (the storages need it).
+        unsafe { OleInitialize(None) }.unwrap();
+        let garbage = b"VjCD0100 not really a CDX".to_vec();
+        let stg = memory_storage().unwrap();
+        write_object(&stg, &GUID::from_u128(CHEMDRAW_CLSID), &garbage).unwrap();
+        let unknown: IUnknown = EmbeddedObject {
+            id: 1,
+            state: RefCell::new(ObjState::new(false, Kind::Structure)),
+        }
+        .into();
+        let persist: IPersistStorage = unknown.cast().unwrap();
+        // SAFETY: COM calls on our own object, on this thread.
+        unsafe {
+            persist.Load(&stg).unwrap();
+            let saved = memory_storage().unwrap();
+            persist.Save(&saved, true).unwrap();
+            assert_eq!(read_stream(&saved, w!("CONTENTS")).unwrap(), garbage);
         }
     }
 
@@ -1685,6 +1884,19 @@ mod tests {
         assert_eq!(now.png, object.png);
         assert_eq!(now.look.extent, object.look.extent);
         assert_eq!(now.look.style, crate::ui::viewport3d::Style3d::Wireframe);
+    }
+
+    /// The server's picture of a shadowed structure (what a container shows after the object
+    /// was edited) keeps the shadow, also as the Windows metafile it converts it to.
+    #[test]
+    fn a_shadowed_structures_picture_keeps_the_shadow() {
+        let mol = crate::ole::clipboard::tests::shadowed_benzene();
+        let (emf, wmf) = crate::ole::clipboard::tests::shadow_pixels(picture(Some(&mol)));
+        assert!(emf > 2000, "{emf} grey pixels");
+        assert!(
+            (wmf as f32 / emf as f32 - 1.0).abs() < 0.15,
+            "{wmf} in the Windows metafile, {emf} in the EMF"
+        );
     }
 
     #[test]

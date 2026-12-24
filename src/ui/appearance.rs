@@ -1,121 +1,61 @@
 //! 書式 of the structures: ring fills, line and text colours, line widths and drop shadows.
 //!
 //! The same items are in the menu bar's 書式 menu, the canvas's right-click menu and behind
-//! the buttons of the toolbar's format section ([`super::format_bar`]). Each
-//! colour is picked inside its submenu (a colour picker with opacity, and a row of common
-//! colours) and applied with a button, so trying colours out costs no undo steps; the editor
-//! records one per change it makes (`ChemStructEditor::fill_selected_ring` and its siblings).
+//! the buttons of the toolbar's format section ([`super::format_bar`]). Each colour is picked
+//! inside its submenu ([`super::color_edit`]: common colours, a colour square and hue bar, the
+//! colour's code and the eyedropper) and every number is a [`HoverSlider`]. A change applies to
+//! the selection as it is made, with no button to press: a click is one undo step, and a drag
+//! or the typing in a field is one undo step however many frames it changes the drawing in
+//! ([`super::live`]). The editor makes each change (`ChemStructEditor::fill_selected_ring` and
+//! its siblings).
+//!
 //! What each change applies to is the editor's business: the selected ring atoms or bonds, the
 //! selected bonds, the selected labels and texts, and for a shadow the structures the
-//! selection touches (every structure when nothing is selected). A ring is filled or cleared
+//! selection touches (every structure when nothing is selected). With nothing a change applies
+//! to, the colour or width is only remembered, for the next time. Each submenu opens on the
+//! selection's own colour, width or shadow; where the selection has none, or several (混在, said
+//! so under the colour), on the one last chosen. A ring is filled or cleared
 //! only through a selection, never through the atom last drawn or hovered (the editor's
 //! hotspot), so both menus offer it only while atoms or bonds are selected. Line and text
 //! colours are opaque: CDX and CDXML keep no opacity for them, so a translucent one would not
 //! survive saving.
 
 use chembuider_rs::ChemStructEditor;
+use chembuider_rs::molecule::design::{ColorStyle, PresetDesign};
 use chembuider_rs::molecule::{Bond, Shadow};
+use egui::PopupCloseBehavior;
 use egui::containers::menu::{MenuConfig, SubMenuButton};
-use egui::ecolor::Hsva;
-use egui::widgets::color_picker::{self, Alpha};
-use egui::{Color32, PopupCloseBehavior, vec2};
 use serde::{Deserialize, Serialize};
 
 use super::Command;
+pub use super::color_edit::{ColorChoice, hex};
+use super::eyedropper::{ColorTarget, Eyedropper};
 use super::format_bar::Value;
-
-/// The colours offered next to the picker (straight RGBA).
-const SWATCHES: [[u8; 4]; 8] = [
-    [0, 0, 0, 255],
-    [128, 128, 128, 255],
-    [220, 38, 38, 255],
-    [234, 88, 12, 255],
-    [22, 163, 74, 255],
-    [37, 99, 235, 255],
-    [147, 51, 234, 255],
-    [255, 255, 255, 255],
-];
+use super::hover_slider::HoverSlider;
+use super::live::Change;
 
 /// The line widths offered next to the number, in points: ChemDraw's (ACS) 0.6 and wider ones.
 const WIDTHS: [f32; 4] = [Bond::DEFAULT_WIDTH, 1.0, 1.5, 2.0];
+
+/// The width of a number field in the submenus.
+const FIELD: f32 = 110.0;
+
+/// The line widths the width slider spans, in points: the useful ones (ChemDraw's 0.6 and the
+/// usual bold widths), about 0.025 pt per point of the pointer across the field. A width outside
+/// it, within [`Bond::WIDTH_RANGE`], can still be typed. A straight span rather than a curved
+/// one, so the slider's middle is the middle of the widths.
+pub const WIDTH_SLIDER: std::ops::RangeInclusive<f32> = 0.3..=3.0;
+
+/// The colour of a line or label with none of its own (the style's black).
+const INK: [u8; 4] = [0, 0, 0, 255];
 
 /// A line width in points as it is shown: `0.6 pt`, `1 pt`, `1.25 pt`.
 pub fn points(width: f32) -> String {
     format!("{} pt", (width * 100.0).round() / 100.0)
 }
 
-/// A colour being chosen in a picker, as straight (un-premultiplied) RGBA.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(from = "[u8; 4]", into = "[u8; 4]")]
-pub struct ColorChoice {
-    pub rgba: [u8; 4],
-    /// The picker's own value, which keeps a hue the colour cannot (a grey's), so dragging
-    /// the hue of black and then its saturation gives the hue that was dragged.
-    hsva: Option<Hsva>,
-}
-
-impl From<[u8; 4]> for ColorChoice {
-    fn from(rgba: [u8; 4]) -> Self {
-        Self { rgba, hsva: None }
-    }
-}
-
-impl From<ColorChoice> for [u8; 4] {
-    fn from(choice: ColorChoice) -> Self {
-        choice.rgba
-    }
-}
-
-impl ColorChoice {
-    /// The common colours and the picker. Returns whether the colour changed.
-    fn ui(&mut self, ui: &mut egui::Ui, alpha: Alpha) -> bool {
-        let mut changed = false;
-        ui.horizontal(|ui| {
-            ui.spacing_mut().item_spacing.x = 3.0;
-            for rgba in SWATCHES {
-                let [r, g, b, _] = rgba;
-                let swatch = egui::Button::new("")
-                    .fill(Color32::from_rgb(r, g, b))
-                    .min_size(vec2(18.0, 18.0));
-                let name = hex(rgba);
-                let response = ui.add(swatch);
-                // Named for screen readers (and the tests) by its colour.
-                response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, true, &name));
-                if response.on_hover_text(&name).clicked() {
-                    // A swatch keeps the opacity chosen.
-                    self.rgba = [r, g, b, self.rgba[3]];
-                    self.hsva = None;
-                    changed = true;
-                }
-            }
-        });
-        if alpha == Alpha::Opaque {
-            // A swatch keeps the opacity, and a colour remembered from before may have one.
-            self.rgba[3] = 255;
-        }
-        let mut hsva = match self.hsva {
-            Some(h) if h.to_srgba_unmultiplied() == self.rgba => h,
-            _ => Hsva::from_srgba_unmultiplied(self.rgba),
-        };
-        if color_picker::color_picker_hsva_2d(ui, &mut hsva, alpha) {
-            self.rgba = hsva.to_srgba_unmultiplied();
-            changed = true;
-        }
-        self.hsva = Some(hsva);
-        changed
-    }
-}
-
-/// `#RRGGBB`, with the opacity when it is not opaque.
-pub fn hex([r, g, b, a]: [u8; 4]) -> String {
-    if a == 255 {
-        format!("#{r:02X}{g:02X}{b:02X}")
-    } else {
-        format!("#{r:02X}{g:02X}{b:02X} · {} %", (a as f32 / 2.55).round())
-    }
-}
-
-/// The colours last chosen (remembered with the app) and the shadow being edited.
+/// The colours last chosen (remembered with the app), the shadow being edited and the
+/// eyedropper.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
 pub struct Appearance {
@@ -126,6 +66,80 @@ pub struct Appearance {
     pub line_width: f32,
     #[serde(skip)]
     shadow: ShadowDraft,
+    #[serde(skip)]
+    pub(crate) eyedropper: Eyedropper,
+    /// What the submenus last took from the selection.
+    #[serde(skip)]
+    follow: Following,
+    /// The controls of the right panel's デザイン tab.
+    #[serde(skip)]
+    pub(crate) design: super::design_panel::DesignDraft,
+}
+
+/// What a control shows: the selection's value where it has one, else the value last chosen.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Follow<T> {
+    /// The selection's value the control last followed (`None` before it is first shown).
+    seen: Option<Option<Value<T>>>,
+    /// The value last chosen in the control, for a selection without one.
+    used: Option<T>,
+}
+
+impl<T: Copy + PartialEq> Follow<T> {
+    /// What the control showing `shown` is to show now that the selection's value is
+    /// `current`: on a change of it, the selection's value, or with none (or mixed) the value
+    /// last chosen. `None` to leave it as it is.
+    fn next(&mut self, current: Option<Value<T>>, shown: T) -> Option<T> {
+        let used = *self.used.get_or_insert(shown);
+        if self.seen == Some(current) {
+            return None;
+        }
+        self.seen = Some(current);
+        let next = match current {
+            Some(Value::Same(value)) => value,
+            _ => used,
+        };
+        (next != shown).then_some(next)
+    }
+
+    /// `value` was chosen in the control.
+    fn chose(&mut self, value: T) {
+        self.used = Some(value);
+    }
+}
+
+/// What each submenu follows.
+#[derive(Debug, Clone, Default, PartialEq)]
+struct Following {
+    ring_fill: Follow<[u8; 4]>,
+    line: Follow<[u8; 4]>,
+    text: Follow<[u8; 4]>,
+    width: Follow<f32>,
+}
+
+/// The colour `choice` shows, following the selection's `current` (see [`Follow::next`]).
+/// Returns whether the selection's colours are mixed.
+fn follow_color(
+    choice: &mut ColorChoice,
+    follow: &mut Follow<[u8; 4]>,
+    current: Option<Value<[u8; 4]>>,
+) -> bool {
+    if let Some(rgba) = follow.next(current, choice.rgba) {
+        *choice = rgba.into();
+    }
+    matches!(current, Some(Value::Mixed))
+}
+
+/// The colour of a line or label as shown: its own, or the style's black.
+fn inked(value: Option<Value<Option<[u8; 4]>>>) -> Option<Value<[u8; 4]>> {
+    value.map(|v| v.map(|c| c.unwrap_or(INK)))
+}
+
+/// Under a colour whose selection's colours differ.
+fn mixed_hint(ui: &mut egui::Ui, mixed: bool) {
+    if mixed {
+        ui.weak(t!("format.mixed_hint"));
+    }
 }
 
 impl Default for Appearance {
@@ -137,12 +151,77 @@ impl Default for Appearance {
             text: [37, 99, 235, 255].into(),
             line_width: 1.0,
             shadow: ShadowDraft::default(),
+            eyedropper: Eyedropper::default(),
+            follow: Following::default(),
+            design: Default::default(),
         }
     }
 }
 
-/// The shadow the 影 submenu edits: the selection's own until the user changes it, and the
-/// selection's again once the selection's shadow changes (another selection, an undo, Apply).
+impl Appearance {
+    /// The デザイン tab's controls and the eyedropper, together (its colour controls pick
+    /// with it).
+    pub(crate) fn design_and_eyedropper(
+        &mut self,
+    ) -> (&mut super::design_panel::DesignDraft, &mut Eyedropper) {
+        (&mut self.design, &mut self.eyedropper)
+    }
+
+    /// At the start of a frame, before the bars: see [`Eyedropper::begin_frame`].
+    pub fn begin_frame(&mut self, ctx: &egui::Context) {
+        self.eyedropper.begin_frame(ctx);
+    }
+
+    /// Whether a colour is being picked from the canvas: the submenus then stay open when the
+    /// canvas is clicked.
+    pub fn picking(&self) -> bool {
+        self.eyedropper.target().is_some()
+    }
+
+    /// The colour `rgb` picked from the canvas for `target`: it becomes that control's colour
+    /// (keeping a ring fill's or a shadow's opacity) and applies as a step of its own, as a
+    /// click on a common colour would.
+    pub fn picked(
+        &mut self,
+        target: ColorTarget,
+        rgb: [u8; 3],
+        selection: Selection,
+        out: &mut Vec<Command>,
+    ) {
+        let [r, g, b] = rgb;
+        match target {
+            ColorTarget::Design(target) => self.design.picked(target, rgb, out),
+            ColorTarget::RingFill => {
+                self.ring_fill.set_rgb(rgb);
+                self.follow.ring_fill.chose(self.ring_fill.rgba);
+                out.push(Command::FillRing(self.ring_fill.rgba));
+            }
+            ColorTarget::Line => {
+                self.line.rgba = [r, g, b, 255];
+                self.line.set_rgb(rgb);
+                self.follow.line.chose(self.line.rgba);
+                out.push(Command::LineColor(Some(self.line.rgba)));
+            }
+            ColorTarget::Text => {
+                self.text.rgba = [r, g, b, 255];
+                self.text.set_rgb(rgb);
+                self.follow.text.chose(self.text.rgba);
+                out.push(Command::TextColor(Some(self.text.rgba)));
+            }
+            ColorTarget::Shadow => {
+                let draft = &mut self.shadow;
+                draft.color.set_rgb(rgb);
+                draft.shadow.color = [r, g, b, draft.shadow.color[3]];
+                if selection.everything || selection.structure {
+                    out.push(Command::Shadow(Some(draft.shadow)));
+                }
+            }
+        }
+    }
+}
+
+/// The shadow the 影 submenu edits: the selection's own, followed as the selection's shadow
+/// changes (another selection, an undo, a change made here).
 #[derive(Debug, Clone, Default, PartialEq)]
 struct ShadowDraft {
     shadow: Shadow,
@@ -156,14 +235,17 @@ impl ShadowDraft {
         if self.of != Some(current) {
             self.shadow = current.unwrap_or_default();
             let [r, g, b, _] = self.shadow.color;
-            self.color = [r, g, b, 255].into();
+            // The same colour keeps the hue the colour controls hold for it (a grey's).
+            if self.color.rgba != [r, g, b, 255] {
+                self.color = [r, g, b, 255].into();
+            }
             self.of = Some(current);
         }
     }
 }
 
 /// What the items need to know about the active editor.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Selection {
     /// The shadow of the structures a shadow would be given (`selected_shadow`).
     pub shadow: Option<Shadow>,
@@ -172,6 +254,8 @@ pub struct Selection {
     /// Atoms or bonds are selected: there is a ring to fill or clear, and structures for a
     /// shadow.
     pub structure: bool,
+    /// The colours and widths of what the submenus would change, which they open on.
+    pub colors: Colors,
 }
 
 impl Selection {
@@ -182,13 +266,14 @@ impl Selection {
                 && editor.selected_bonds.is_empty()
                 && editor.selected_objects.is_empty(),
             structure: structure_selected(editor),
+            colors: Colors::of(editor),
         }
     }
 }
 
 /// The line and text colours of what the selection would colour (`None` for the style's), for
-/// the toolbar: no value where nothing selected takes that colour.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// the toolbar and the submenus: no value where nothing selected takes that colour.
+#[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Colors {
     /// Of the bonds [`ChemStructEditor::set_selected_bond_color`] colours.
     pub line: Option<Value<Option<[u8; 4]>>>,
@@ -196,6 +281,10 @@ pub struct Colors {
     pub width: Option<Value<Option<f32>>>,
     /// Of the atom labels and texts [`ChemStructEditor::set_selected_text_color`] colours.
     pub text: Option<Value<Option<[u8; 4]>>>,
+    /// Of the ring fills [`ChemStructEditor::clear_selected_ring_fill`] would take away: those
+    /// within the selected atoms (a selected bond counts as its two), else those holding all
+    /// of them.
+    pub fill: Option<Value<[u8; 4]>>,
 }
 
 impl Colors {
@@ -223,10 +312,34 @@ impl Colors {
             .filter(|o| editor.selected_objects.contains(&o.id()))
             .filter_map(|o| o.as_text())
             .map(|t| t.color);
+        let mut sel: Vec<u32> = atoms.iter().copied().collect();
+        for b in editor.molecule.bonds.iter() {
+            if editor.selected_bonds.contains(&b.id) {
+                sel.extend([b.begin, b.end]);
+            }
+        }
+        sel.sort_unstable();
+        sel.dedup();
+        let fills = &editor.molecule.ring_fills;
+        let inside = |ring: &[u32]| ring.iter().all(|a| sel.binary_search(a).is_ok());
+        let holds = |ring: &[u32]| sel.iter().all(|a| ring.contains(a));
+        let within = sel.len() >= 2 && fills.iter().any(|f| inside(&f.atoms));
+        let fill = fills
+            .iter()
+            .filter(|f| {
+                !sel.is_empty()
+                    && if within {
+                        inside(&f.atoms)
+                    } else {
+                        holds(&f.atoms)
+                    }
+            })
+            .map(|f| f.color);
         Self {
             line: Value::of(bonds.iter().map(|b| b.color)),
             width: Value::of(bonds.iter().map(|b| b.width)),
             text: Value::of(labels.chain(texts)),
+            fill: Value::of(fill),
         }
     }
 }
@@ -252,9 +365,29 @@ fn on_selected_ring(
     changed
 }
 
-/// A submenu that stays open while its picker is clicked and dragged.
+/// How a popover of these items closes: on a click outside it, but not while a colour is being
+/// picked from the canvas (`picking`), whose click is the eyedropper's.
+pub fn close_behavior(picking: bool) -> PopupCloseBehavior {
+    if picking {
+        PopupCloseBehavior::IgnoreClicks
+    } else {
+        PopupCloseBehavior::CloseOnClickOutside
+    }
+}
+
+/// A submenu that stays open while its controls are clicked and dragged.
 pub fn submenu(ui: &mut egui::Ui, label: &str, content: impl FnOnce(&mut egui::Ui)) {
-    let config = MenuConfig::new().close_behavior(PopupCloseBehavior::CloseOnClickOutside);
+    submenu_picking(ui, label, false, content);
+}
+
+/// A [`submenu`] that also stays open (`picking`) while the canvas is clicked for a colour.
+pub fn submenu_picking(
+    ui: &mut egui::Ui,
+    label: &str,
+    picking: bool,
+    content: impl FnOnce(&mut egui::Ui),
+) {
+    let config = MenuConfig::new().close_behavior(close_behavior(picking));
     SubMenuButton::new(label).config(config).ui(ui, content);
 }
 
@@ -275,38 +408,56 @@ pub fn items(
     selection: Option<Selection>,
     out: &mut Vec<Command>,
 ) {
+    let picking = appearance.picking();
     ui.add_enabled_ui(selection.is_some(), |ui| {
         let ring = selection.is_some_and(|s| s.structure);
         if selection.is_some() && !ring {
             ui.weak(t!("format.ring_needs_selection"));
         }
         ui.add_enabled_ui(ring, |ui| {
-            submenu(ui, t!("format.fill_ring"), |ui| {
-                fill_ring_items(ui, appearance, out)
+            submenu_picking(ui, t!("format.fill_ring"), picking, |ui| {
+                fill_ring_items(ui, appearance, selection, out)
             });
             clear_fill_item(ui, out);
         });
         ui.separator();
-        submenu(ui, t!("format.line_color"), |ui| {
-            line_color_items(ui, appearance, out)
+        submenu_picking(ui, t!("format.line_color"), picking, |ui| {
+            line_color_items(ui, appearance, selection, out)
         });
-        submenu(ui, t!("format.line_width"), |ui| {
-            line_width_items(ui, appearance, out)
+        submenu_picking(ui, t!("format.line_width"), picking, |ui| {
+            line_width_items(ui, appearance, selection, out)
         });
-        submenu(ui, t!("format.text_color"), |ui| {
-            text_color_items(ui, appearance, out)
+        submenu_picking(ui, t!("format.text_color"), picking, |ui| {
+            text_color_items(ui, appearance, selection, out)
         });
         ui.separator();
-        submenu(ui, t!("format.shadow"), |ui| {
+        submenu_picking(ui, t!("format.shadow"), picking, |ui| {
             shadow_items(ui, appearance, selection, out);
+        });
+        submenu(ui, t!("format.design"), |ui| {
+            super::designs::items(ui, selection, out)
         });
     });
 }
 
-/// What 環を塗りつぶす shows: the colour and the button that fills with it.
-pub fn fill_ring_items(ui: &mut egui::Ui, appearance: &mut Appearance, out: &mut Vec<Command>) {
+/// What 環を塗りつぶす shows: the colour, which fills the selected rings as it is chosen, and
+/// the button that fills them with it as it is.
+pub fn fill_ring_items(
+    ui: &mut egui::Ui,
+    appearance: &mut Appearance,
+    selection: Option<Selection>,
+    out: &mut Vec<Command>,
+) {
     ui.weak(t!("format.fill_ring_hint"));
-    appearance.ring_fill.ui(ui, Alpha::OnlyBlend);
+    let choice = &mut appearance.ring_fill;
+    let follow = &mut appearance.follow.ring_fill;
+    let current = selection.and_then(|s| s.colors.fill);
+    let mixed = follow_color(choice, follow, current);
+    if let Some(change) = choice.ui(ui, true, ColorTarget::RingFill, &mut appearance.eyedropper) {
+        follow.chose(choice.rgba);
+        out.push(change.command(Command::FillRing(choice.rgba)));
+    }
+    mixed_hint(ui, mixed);
     action(
         ui,
         t!("format.fill"),
@@ -320,16 +471,23 @@ pub fn clear_fill_item(ui: &mut egui::Ui, out: &mut Vec<Command>) {
     action(ui, t!("format.clear_fill"), Command::ClearRingFill, out);
 }
 
-/// What 線の色 shows: the colour, applied (opaque) with a button, or the style's.
-pub fn line_color_items(ui: &mut egui::Ui, appearance: &mut Appearance, out: &mut Vec<Command>) {
+/// What 線の色 shows: the colour (opaque), applied to the selected bonds as it is chosen, or
+/// the style's.
+pub fn line_color_items(
+    ui: &mut egui::Ui,
+    appearance: &mut Appearance,
+    selection: Option<Selection>,
+    out: &mut Vec<Command>,
+) {
     ui.weak(t!("format.line_color_hint"));
-    appearance.line.ui(ui, Alpha::Opaque);
-    action(
-        ui,
-        t!("format.apply_color"),
-        Command::LineColor(Some(appearance.line.rgba)),
-        out,
-    );
+    let choice = &mut appearance.line;
+    let follow = &mut appearance.follow.line;
+    let mixed = follow_color(choice, follow, inked(selection.and_then(|s| s.colors.line)));
+    if let Some(change) = choice.ui(ui, false, ColorTarget::Line, &mut appearance.eyedropper) {
+        follow.chose(choice.rgba);
+        out.push(change.command(Command::LineColor(Some(choice.rgba))));
+    }
+    mixed_hint(ui, mixed);
     action(
         ui,
         t!("format.default_color"),
@@ -338,32 +496,46 @@ pub fn line_color_items(ui: &mut egui::Ui, appearance: &mut Appearance, out: &mu
     );
 }
 
-/// What 線の太さ shows: common widths and the width in points, applied with a button, or the
-/// style's width.
-pub fn line_width_items(ui: &mut egui::Ui, appearance: &mut Appearance, out: &mut Vec<Command>) {
+/// What 線の太さ shows: common widths and the width in points, applied to the selected bonds as
+/// they are chosen, or the style's width.
+pub fn line_width_items(
+    ui: &mut egui::Ui,
+    appearance: &mut Appearance,
+    selection: Option<Selection>,
+    out: &mut Vec<Command>,
+) {
     ui.weak(t!("format.line_width_hint"));
+    let follow = &mut appearance.follow.width;
+    let current = selection
+        .and_then(|s| s.colors.width)
+        .map(|v| v.map(|w| w.unwrap_or(Bond::DEFAULT_WIDTH)));
+    if let Some(width) = follow.next(current, appearance.line_width) {
+        appearance.line_width = width;
+    }
     ui.horizontal(|ui| {
         for width in WIDTHS {
             let chosen = (appearance.line_width - width).abs() < 1e-3;
             if ui.selectable_label(chosen, points(width)).clicked() {
                 appearance.line_width = width;
+                follow.chose(width);
+                out.push(Command::LineWidth(Some(width)));
             }
         }
     });
     let range = *Bond::WIDTH_RANGE.start()..=*Bond::WIDTH_RANGE.end();
-    ui.add(
-        egui::DragValue::new(&mut appearance.line_width)
-            .speed(0.05)
-            .range(range)
-            .max_decimals(2)
-            .suffix(" pt"),
-    );
-    action(
-        ui,
-        t!("format.apply_width"),
-        Command::LineWidth(Some(appearance.line_width)),
-        out,
-    );
+    let (_, change) = HoverSlider::new(t!("format.width"), &mut appearance.line_width, range)
+        .slider_range(WIDTH_SLIDER)
+        .decimals(2)
+        .suffix(" pt")
+        .width(FIELD)
+        .show(ui);
+    if let Some(change) = change {
+        follow.chose(appearance.line_width);
+        out.push(change.command(Command::LineWidth(Some(appearance.line_width))));
+    }
+    if matches!(current, Some(Value::Mixed)) {
+        ui.weak(t!("format.mixed_hint"));
+    }
     action(
         ui,
         t!("format.default_width"),
@@ -372,16 +544,23 @@ pub fn line_width_items(ui: &mut egui::Ui, appearance: &mut Appearance, out: &mu
     );
 }
 
-/// What 文字の色 shows: the colour, applied (opaque) with a button, or the style's.
-pub fn text_color_items(ui: &mut egui::Ui, appearance: &mut Appearance, out: &mut Vec<Command>) {
+/// What 文字の色 shows: the colour (opaque), applied to the selected labels and texts as it is
+/// chosen, or the style's.
+pub fn text_color_items(
+    ui: &mut egui::Ui,
+    appearance: &mut Appearance,
+    selection: Option<Selection>,
+    out: &mut Vec<Command>,
+) {
     ui.weak(t!("format.text_color_hint"));
-    appearance.text.ui(ui, Alpha::Opaque);
-    action(
-        ui,
-        t!("format.apply_color"),
-        Command::TextColor(Some(appearance.text.rgba)),
-        out,
-    );
+    let choice = &mut appearance.text;
+    let follow = &mut appearance.follow.text;
+    let mixed = follow_color(choice, follow, inked(selection.and_then(|s| s.colors.text)));
+    if let Some(change) = choice.ui(ui, false, ColorTarget::Text, &mut appearance.eyedropper) {
+        follow.chose(choice.rgba);
+        out.push(change.command(Command::TextColor(Some(choice.rgba))));
+    }
+    mixed_hint(ui, mixed);
     action(
         ui,
         t!("format.default_color"),
@@ -397,14 +576,22 @@ pub fn shadow_items(
     selection: Option<Selection>,
     out: &mut Vec<Command>,
 ) {
-    shadow_draft_items(ui, &mut appearance.shadow, selection, out);
+    shadow_draft_items(
+        ui,
+        &mut appearance.shadow,
+        &mut appearance.eyedropper,
+        selection,
+        out,
+    );
 }
 
 /// The 影 submenu: on/off for the structures the selection touches, and the shadow's colour,
-/// opacity, offset and blur, which start as theirs.
+/// opacity, offset and blur, which start as theirs and apply to them as they are changed
+/// (turning their shadow on).
 fn shadow_draft_items(
     ui: &mut egui::Ui,
     draft: &mut ShadowDraft,
+    eyedropper: &mut Eyedropper,
     selection: Option<Selection>,
     out: &mut Vec<Command>,
 ) {
@@ -427,48 +614,54 @@ fn shadow_draft_items(
         out.push(Command::Shadow(on.then_some(draft.shadow)));
     }
     ui.separator();
-    if draft.color.ui(ui, Alpha::Opaque) {
-        let [r, g, b, _] = draft.color.rgba;
-        draft.shadow.color = [r, g, b, draft.shadow.color[3]];
-    }
-    egui::Grid::new("odc_shadow_grid")
-        .num_columns(2)
-        .show(ui, |ui| {
-            ui.label(t!("format.shadow_opacity"));
-            let mut opacity = draft.shadow.color[3] as f32 / 2.55;
-            if ui
-                .add(egui::Slider::new(&mut opacity, 0.0..=100.0).suffix(" %"))
-                .changed()
-            {
-                draft.shadow.color[3] = (opacity * 2.55).round() as u8;
-            }
-            ui.end_row();
-            let length = |ui: &mut egui::Ui, value: &mut f32, range| {
-                ui.add(
-                    egui::DragValue::new(value)
-                        .speed(0.01)
-                        .range(range)
-                        .fixed_decimals(2),
-                )
-                .on_hover_text(t!("format.shadow_length_tip"));
-            };
-            ui.label(t!("format.shadow_offset_x"));
-            length(ui, &mut draft.shadow.offset[0], -3.0..=3.0);
-            ui.end_row();
-            ui.label(t!("format.shadow_offset_y"));
-            length(ui, &mut draft.shadow.offset[1], -3.0..=3.0);
-            ui.end_row();
-            ui.label(t!("format.shadow_blur"));
-            length(ui, &mut draft.shadow.blur, 0.0..=3.0);
-            ui.end_row();
-        });
     ui.add_enabled_ui(structures, |ui| {
-        action(
-            ui,
-            t!("format.shadow_apply"),
-            Command::Shadow(Some(draft.shadow)),
-            out,
-        );
+        let mut change: Option<Change> = None;
+        if let Some(c) = draft.color.ui(ui, false, ColorTarget::Shadow, eyedropper) {
+            let [r, g, b, _] = draft.color.rgba;
+            draft.shadow.color = [r, g, b, draft.shadow.color[3]];
+            change = Some(c);
+        }
+        egui::Grid::new("odc_shadow_grid")
+            .num_columns(2)
+            .show(ui, |ui| {
+                ui.label(t!("format.shadow_opacity"));
+                let mut opacity = draft.shadow.color[3] as f32 / 2.55;
+                let label = t!("format.shadow_opacity");
+                let (_, c) = HoverSlider::new(label, &mut opacity, 0.0..=100.0)
+                    .decimals(0)
+                    .suffix(" %")
+                    .width(FIELD)
+                    .show(ui);
+                if let Some(c) = c {
+                    draft.shadow.color[3] = (opacity * 2.55).round() as u8;
+                    change = Some(c);
+                }
+                ui.end_row();
+                let mut length = |ui: &mut egui::Ui, label: &str, value: &mut f32, range| {
+                    ui.label(label);
+                    let (_, c) = HoverSlider::new(label, value, range)
+                        .decimals(2)
+                        .width(FIELD)
+                        .tip(t!("format.shadow_length_tip"))
+                        .show(ui);
+                    if c.is_some() {
+                        change = c;
+                    }
+                    ui.end_row();
+                };
+                let [x, y] = &mut draft.shadow.offset;
+                length(ui, t!("format.shadow_offset_x"), x, -3.0..=3.0);
+                length(ui, t!("format.shadow_offset_y"), y, -3.0..=3.0);
+                length(
+                    ui,
+                    t!("format.shadow_blur"),
+                    &mut draft.shadow.blur,
+                    0.0..=3.0,
+                );
+            });
+        if let Some(change) = change {
+            out.push(change.command(Command::Shadow(Some(draft.shadow))));
+        }
     });
 }
 
@@ -516,6 +709,21 @@ pub fn run(editor: &mut ChemStructEditor, command: &Command) -> Option<&'static 
             (true, None) => t!("format.status.shadow_removed"),
             (false, _) => t!("format.status.shadow_unchanged"),
         },
+        Command::ApplyDesign(id) => match PresetDesign::by_id(id) {
+            Some(design) if editor.apply_design(design) => t!("format.status.design_applied"),
+            _ => t!("format.status.design_unchanged"),
+        },
+        Command::ApplyLineStyle(style) => match editor.apply_line_style(style) {
+            true => t!("format.status.line_style_applied"),
+            false => t!("format.status.style_unchanged"),
+        },
+        Command::Design(change) => super::design_panel::run(editor, change),
+        Command::ApplyColorStyle(id) => match ColorStyle::by_id(id) {
+            Some(style) if editor.apply_color_style(style) => {
+                t!("format.status.color_style_applied")
+            }
+            _ => t!("format.status.style_unchanged"),
+        },
         _ => return None,
     };
     Some(message)
@@ -525,6 +733,7 @@ pub fn run(editor: &mut ChemStructEditor, command: &Command) -> Option<&'static 
 pub(crate) mod tests {
     use super::*;
     use chembuider_rs::BondOrder;
+    use egui::vec2;
 
     /// Benzene with an OH on its first carbon, and a text.
     pub fn phenol(editor: &mut ChemStructEditor) -> (Vec<u32>, u32, u32) {
@@ -676,6 +885,13 @@ pub(crate) mod tests {
                 .unwrap_or_else(|| panic!("no {what} in {:?}", self.labels()))
         }
 
+        /// Where the first widget labelled `text`, or label showing it, is.
+        pub fn text_pos(&self, text: &str) -> egui::Pos2 {
+            self.pos_where(&format!("widget or label {text:?}"), |n| {
+                n.label() == Some(text) || n.value() == Some(text)
+            })
+        }
+
         /// Where the combo box showing `value` is.
         pub fn value_pos(&self, value: &str) -> egui::Pos2 {
             self.pos_where(&format!("combo box showing {value:?}"), |n| {
@@ -703,6 +919,22 @@ pub(crate) mod tests {
             self.frame(vec![enter(true)], &mut content);
             self.frame(vec![enter(false)], &mut content);
             self.frame(Vec::new(), &mut content);
+        }
+
+        /// The last frame's tabs (those of [`crate::ui::panel::tabs`]) in layout order: each
+        /// one's label, whether it is the current one and whether it can be clicked.
+        pub fn tabs(&self) -> Vec<(String, bool, bool)> {
+            self.nodes()
+                .into_iter()
+                .filter(|n| n.role() == egui::accesskit::Role::Tab)
+                .map(|n| {
+                    (
+                        n.label().unwrap_or_default().to_owned(),
+                        n.toggled() == Some(egui::accesskit::Toggled::True),
+                        !n.is_disabled(),
+                    )
+                })
+                .collect()
         }
 
         /// The labels of the last frame's widgets, and the texts of its labels.
@@ -748,29 +980,33 @@ pub(crate) mod tests {
         }
     }
 
-    /// The button in the 環を塗りつぶす submenu fills with the colour chosen there: a click on
-    /// a swatch leaves the submenu open, and the opacity chosen stays.
+    /// A click on a swatch in the 環を塗りつぶす submenu fills at once with that colour, the
+    /// opacity chosen staying, and leaves the submenu open; its button fills with the colour as
+    /// it is.
     #[test]
     fn the_fill_ring_submenu_fills_with_the_chosen_colour() {
         let mut appearance = Appearance::default();
-        let mut out = Vec::new();
+        let out = std::cell::RefCell::new(Vec::new());
         let selection = Some(Selection {
             shadow: None,
             everything: false,
             structure: true,
+            colors: Colors::default(),
         });
         let mut h = Harness::new();
         let mut show = |ui: &mut egui::Ui| {
             ui.menu_button("Format", |ui| {
-                items(ui, &mut appearance, selection, &mut out)
+                items(ui, &mut appearance, selection, &mut out.borrow_mut())
             });
         };
         h.frame(Vec::new(), &mut show);
         h.click("Format", &mut show);
         h.hover(t!("format.fill_ring"), &mut show);
         h.click("#16A34A", &mut show);
+        let green = Command::FillRing([22, 163, 74, 90]);
+        assert_eq!(*out.borrow(), std::slice::from_ref(&green));
         h.click(t!("format.fill"), &mut show);
-        assert_eq!(out, [Command::FillRing([22, 163, 74, 90])]);
+        assert_eq!(*out.borrow(), [green.clone(), green]);
         assert_eq!(appearance.ring_fill.rgba, [22, 163, 74, 90]);
     }
 
@@ -871,6 +1107,7 @@ pub(crate) mod tests {
             shadow: None,
             everything: true,
             structure: false,
+            colors: Colors::default(),
         };
         let mut appearance = Appearance::default();
         let (out, labels) = walk(&mut appearance, nothing, &[t!("format.clear_fill")]);
@@ -924,16 +1161,17 @@ pub(crate) mod tests {
     }
 
     /// With only texts selected the shadow submenu says what it needs, and offers nothing that
-    /// would change nothing.
+    /// would change nothing. With atoms selected, a colour chosen gives them a shadow at once.
     #[test]
     fn the_shadow_submenu_says_texts_cast_none() {
         let texts = Selection {
             shadow: None,
             everything: false,
             structure: false,
+            colors: Colors::default(),
         };
         let mut appearance = Appearance::default();
-        for item in [t!("format.shadow_on"), t!("format.shadow_apply")] {
+        for item in [t!("format.shadow_on"), "#DC2626"] {
             let (out, labels) = walk(&mut appearance, texts, &[t!("format.shadow"), item]);
             assert!(out.is_empty(), "{item}: {out:?}");
             assert!(labels.iter().any(|l| l == t!("format.shadow_scope_none")));
@@ -947,12 +1185,13 @@ pub(crate) mod tests {
             structure: true,
             ..texts
         };
-        let (out, labels) = walk(
-            &mut appearance,
-            atoms,
-            &[t!("format.shadow"), t!("format.shadow_apply")],
-        );
-        assert_eq!(out, [Command::Shadow(Some(Shadow::default()))]);
+        let (out, labels) = walk(&mut appearance, atoms, &[t!("format.shadow"), "#DC2626"]);
+        let alpha = Shadow::default().color[3];
+        let red = Shadow {
+            color: [220, 38, 38, alpha],
+            ..Shadow::default()
+        };
+        assert_eq!(out, [Command::Shadow(Some(red))]);
         assert!(
             labels
                 .iter()
@@ -960,13 +1199,14 @@ pub(crate) mod tests {
         );
     }
 
-    /// Line and text colours are applied opaque, even one remembered with an opacity.
+    /// Line and text colours are applied opaque, even with an opacity remembered.
     #[test]
     fn line_and_text_colours_are_opaque() {
         let selection = Selection {
             shadow: None,
             everything: false,
             structure: true,
+            colors: Colors::default(),
         };
         let mut appearance = Appearance {
             line: [1, 2, 3, 100].into(),
@@ -976,25 +1216,26 @@ pub(crate) mod tests {
         let (line, _) = walk(
             &mut appearance,
             selection,
-            &[t!("format.line_color"), t!("format.apply_color")],
+            &[t!("format.line_color"), "#16A34A"],
         );
-        assert_eq!(line, [Command::LineColor(Some([1, 2, 3, 255]))]);
+        assert_eq!(line, [Command::LineColor(Some([22, 163, 74, 255]))]);
         let (text, _) = walk(
             &mut appearance,
             selection,
-            &[t!("format.text_color"), t!("format.apply_color")],
+            &[t!("format.text_color"), "#9333EA"],
         );
-        assert_eq!(text, [Command::TextColor(Some([4, 5, 6, 255]))]);
+        assert_eq!(text, [Command::TextColor(Some([147, 51, 234, 255]))]);
     }
 
-    /// 線の太さ: a common width is chosen with a click and applied with the button; the other
-    /// button goes back to the style's width.
+    /// 線の太さ: a common width applies with a click; the button goes back to the style's
+    /// width.
     #[test]
-    fn a_line_width_is_chosen_then_applied() {
+    fn a_line_width_applies_as_it_is_chosen() {
         let selection = Selection {
             shadow: None,
             everything: false,
             structure: true,
+            colors: Colors::default(),
         };
         let mut appearance = Appearance::default();
         let (out, _) = walk(
@@ -1002,14 +1243,8 @@ pub(crate) mod tests {
             selection,
             &[t!("format.line_width"), "1.5 pt"],
         );
-        assert!(out.is_empty(), "choosing applies nothing: {out:?}");
-        assert_eq!(appearance.line_width, 1.5);
-        let (out, _) = walk(
-            &mut appearance,
-            selection,
-            &[t!("format.line_width"), t!("format.apply_width")],
-        );
         assert_eq!(out, [Command::LineWidth(Some(1.5))]);
+        assert_eq!(appearance.line_width, 1.5);
         let (out, _) = walk(
             &mut appearance,
             selection,
@@ -1052,6 +1287,141 @@ pub(crate) mod tests {
         // An older save without them gets the defaults.
         let old: Appearance = serde_json::from_str("{}").unwrap();
         assert_eq!(old, Appearance::default());
+    }
+
+    /// The menu with the 書式 items as `selection` has them, `submenu` hovered open, then
+    /// `click`ed on if given: the commands, and the labels shown before the click.
+    fn open(
+        appearance: &mut Appearance,
+        selection: Selection,
+        submenu: &str,
+        click: Option<&str>,
+    ) -> (Vec<Command>, Vec<String>) {
+        let mut out = Vec::new();
+        let mut h = Harness::new();
+        // In a block: `show` borrows `out`.
+        let labels = {
+            let mut show = |ui: &mut egui::Ui| {
+                ui.menu_button("Format", |ui| {
+                    items(ui, appearance, Some(selection), &mut out)
+                });
+            };
+            h.frame(Vec::new(), &mut show);
+            h.click("Format", &mut show);
+            h.hover(submenu, &mut show);
+            let labels = h.labels();
+            if let Some(label) = click {
+                h.click(label, &mut show);
+            }
+            labels
+        };
+        (out, labels)
+    }
+
+    /// Each submenu opens on the selection's colour or width (the style's where it has none
+    /// of its own); with nothing to take one from, or several (said so), on the one last
+    /// chosen.
+    #[test]
+    fn the_submenus_open_on_the_selection_s_values() {
+        let line = t!("format.line_color");
+        let with = |colors: Colors| Selection {
+            structure: true,
+            colors,
+            ..Selection::default()
+        };
+        let lines = |v| {
+            with(Colors {
+                line: v,
+                ..Colors::default()
+            })
+        };
+        let green = [22, 163, 74, 255];
+        let red = Appearance::default().line.rgba;
+        let mut appearance = Appearance::default();
+
+        open(
+            &mut appearance,
+            lines(Some(Value::Same(Some(green)))),
+            line,
+            None,
+        );
+        assert_eq!(appearance.line.rgba, green, "the selection's colour");
+        open(&mut appearance, lines(Some(Value::Same(None))), line, None);
+        assert_eq!(appearance.line.rgba, [0, 0, 0, 255], "the style's black");
+        open(&mut appearance, lines(None), line, None);
+        assert_eq!(
+            appearance.line.rgba, red,
+            "nothing to colour: the one last chosen"
+        );
+        let (_, labels) = open(&mut appearance, lines(Some(Value::Mixed)), line, None);
+        assert_eq!(appearance.line.rgba, red, "mixed: the one last chosen");
+        assert!(labels.iter().any(|l| l == t!("format.mixed_hint")));
+
+        // A colour chosen for a green selection is the one shown for none afterwards.
+        let purple = [147, 51, 234, 255];
+        let (out, labels) = open(
+            &mut appearance,
+            lines(Some(Value::Same(Some(green)))),
+            line,
+            Some("#9333EA"),
+        );
+        assert_eq!(out, [Command::LineColor(Some(purple))]);
+        assert!(!labels.iter().any(|l| l == t!("format.mixed_hint")));
+        open(&mut appearance, lines(None), line, None);
+        assert_eq!(appearance.line.rgba, purple);
+
+        // Text colours alike; widths, the style's 0.6 pt for none of their own.
+        let texts = with(Colors {
+            text: Some(Value::Same(Some(green))),
+            ..Colors::default()
+        });
+        open(&mut appearance, texts, t!("format.text_color"), None);
+        assert_eq!(appearance.text.rgba, green);
+        let width = t!("format.line_width");
+        let widths = |v| {
+            with(Colors {
+                width: v,
+                ..Colors::default()
+            })
+        };
+        open(
+            &mut appearance,
+            widths(Some(Value::Same(Some(1.5)))),
+            width,
+            None,
+        );
+        assert_eq!(appearance.line_width, 1.5);
+        open(
+            &mut appearance,
+            widths(Some(Value::Same(None))),
+            width,
+            None,
+        );
+        assert_eq!(appearance.line_width, Bond::DEFAULT_WIDTH);
+        open(&mut appearance, widths(None), width, None);
+        assert_eq!(appearance.line_width, Appearance::default().line_width);
+
+        // A ring fill, with its opacity.
+        let fill = [1, 2, 3, 40];
+        let filled = with(Colors {
+            fill: Some(Value::Same(fill)),
+            ..Colors::default()
+        });
+        open(&mut appearance, filled, t!("format.fill_ring"), None);
+        assert_eq!(appearance.ring_fill.rgba, fill);
+    }
+
+    /// The width slider spans the useful widths finely; typing reaches the library's range.
+    #[test]
+    fn the_width_slider_spans_the_useful_widths() {
+        assert!(WIDTH_SLIDER.contains(&Bond::DEFAULT_WIDTH));
+        assert!(Bond::WIDTH_RANGE.contains(WIDTH_SLIDER.start()));
+        assert!(Bond::WIDTH_RANGE.contains(WIDTH_SLIDER.end()));
+        let per_point = (WIDTH_SLIDER.end() - WIDTH_SLIDER.start()) / FIELD;
+        assert!(
+            per_point <= 0.025,
+            "{per_point} pt per point of the pointer"
+        );
     }
 
     /// The shadow controls start as the selection's shadow, and follow it when it changes.

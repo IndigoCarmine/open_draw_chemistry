@@ -8,6 +8,7 @@ use std::sync::mpsc::{self, Receiver, Sender, TryRecvError};
 use std::time::{Duration, Instant};
 
 use super::energy::{self, Evaluator, Relaxation};
+use super::saved::SavedScan;
 use super::source::{Point, Reference, Source};
 use super::{Axis, Scan, ScanAxis, grid, previous_neighbour};
 use crate::three_d::geom::Vec3;
@@ -114,8 +115,8 @@ pub struct Run {
     receiver: Option<Receiver<Message>>,
     cancel: Arc<AtomicBool>,
     started: Instant,
-    /// When the last point arrived (the clock stops when the run ends).
-    finished: Option<Instant>,
+    /// How long the run took, once it has ended (the clock stops then).
+    elapsed: Option<Duration>,
     setup: Option<Duration>,
     cancelled: bool,
 }
@@ -276,21 +277,20 @@ impl Run {
             receiver: Some(receive),
             cancel,
             started: Instant::now(),
-            finished: None,
+            elapsed: None,
             setup: None,
             cancelled: false,
         };
         if let Err(e) = spawned {
             run.error = Some(t!("scan.error.start_failed", error = e));
             run.receiver = None;
-            run.finished = Some(Instant::now());
+            run.elapsed = Some(Duration::ZERO);
         }
         run
     }
 
     /// A finished run holding `scan` (no thread): for tests and previews.
     pub fn finished(scan: Scan, source: Source) -> Run {
-        let now = Instant::now();
         Run {
             id: RUNS.fetch_add(1, Ordering::Relaxed),
             structures: vec![None; scan.total()],
@@ -300,8 +300,8 @@ impl Run {
             error: None,
             receiver: None,
             cancel: Arc::new(AtomicBool::new(false)),
-            started: now,
-            finished: Some(now),
+            started: Instant::now(),
+            elapsed: Some(Duration::ZERO),
             setup: None,
             cancelled: false,
         }
@@ -318,6 +318,43 @@ impl Run {
         structures.resize(scan.total(), None);
         let mut run = Self::finished(scan, source);
         run.structures = structures;
+        run
+    }
+
+    /// The scan as a package saves it (see [`SavedScan`]): `None` while it runs (its points
+    /// are not all in) or when it could not start (there is nothing to show but why). A
+    /// cancelled scan is saved with the points done by then.
+    pub fn to_saved(&self) -> Option<SavedScan> {
+        if self.is_running() || self.error.is_some() {
+            return None;
+        }
+        Some(SavedScan {
+            scan: self.scan.clone(),
+            source: (*self.source).clone(),
+            structures: self.structures.clone(),
+            atoms: self.atoms,
+            elapsed: self.progress().elapsed,
+            cancelled: self.cancelled,
+        })
+    }
+
+    /// The finished scan `saved` holds, as it was when saved (a run of its own: another
+    /// [`Run::id`]).
+    pub fn from_saved(saved: SavedScan) -> Run {
+        let SavedScan {
+            scan,
+            source,
+            structures,
+            atoms,
+            elapsed,
+            cancelled,
+        } = saved;
+        let mut run = Self::finished(scan, source);
+        run.structures = structures;
+        run.structures.resize(run.scan.total(), None);
+        run.atoms = atoms;
+        run.elapsed = Some(elapsed);
+        run.cancelled = cancelled;
         run
     }
 
@@ -381,7 +418,7 @@ impl Run {
                 Ok(Message::Failed(e)) => self.error = Some(e),
                 Ok(Message::Finished) | Err(TryRecvError::Disconnected) => {
                     self.receiver = None;
-                    self.finished = Some(Instant::now());
+                    self.elapsed = Some(self.started.elapsed());
                     return true;
                 }
                 Err(TryRecvError::Empty) => return changed,
@@ -401,7 +438,7 @@ impl Run {
     pub fn progress(&self) -> Progress {
         let done = self.scan.done();
         let total = self.scan.total();
-        let elapsed = self.finished.unwrap_or_else(Instant::now) - self.started;
+        let elapsed = self.elapsed.unwrap_or_else(|| self.started.elapsed());
         let setup = self.setup;
         let remaining = (done > 0 && self.is_running()).then(|| {
             let per_point = elapsed.saturating_sub(setup.unwrap_or_default()) / done as u32;
@@ -434,9 +471,10 @@ fn set_up(
     send: &Sender<Message>,
 ) -> Option<(Reference, Evaluator)> {
     let started = Instant::now();
-    let set_up = source
-        .reference()
-        .and_then(|r| Evaluator::new(&r.molfile, force_field, solvation).map(|e| (r, e)));
+    let set_up = source.reference().and_then(|r| {
+        Evaluator::with_torsion_terms(&r.molfile, force_field, solvation, r.terms.clone())
+            .map(|e| (r, e))
+    });
     match set_up {
         Ok((reference, evaluator)) => {
             let _ = send.send(Message::Ready {
@@ -658,8 +696,11 @@ pub fn format_duration(d: Duration) -> String {
 impl Run {
     /// A scan that runs until it is cancelled.
     pub fn running_for_test() -> Run {
+        // With its molfile, as every real model has (a package refuses a model without).
+        let mut model = tests::chain_model();
+        model.molfile = energy::molfile(&model.atoms, &model.bonds);
         let source = Source::model(
-            &tests::chain_model(),
+            &model,
             None,
             vec![crate::scan::Param::Dihedral([0, 1, 2, 3])],
         );
@@ -1686,6 +1727,7 @@ mod energy_tests {
             force_field,
             Solvation::default(),
             &held,
+            &[],
             steps,
             None,
         ) {
@@ -2144,6 +2186,7 @@ mod energy_tests {
                 })
                 .collect(),
             orient: None,
+            ..Default::default()
         };
         let local: Vec<Vec3> = water.atoms.iter().map(|a| a.pos).collect();
         let flexible_atoms: Vec<Vec3> = flexible.atoms.iter().map(|a| a.pos).collect();

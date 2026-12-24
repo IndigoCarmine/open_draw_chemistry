@@ -1,8 +1,9 @@
-//! The パラメータスキャン window: choose any number of parameters of the assembly (集合体 view)
-//! or of the 3D model (3D view), run the scan in the background, and see the MM energy as a
-//! curve (one parameter) or a heatmap (two). Of three or more, one or two are plotted and each
-//! other one is sliced at a value or minimised over. Clicking a point puts its values into the
-//! design or the model as one undoable step, so that structure can be looked at.
+//! The パラメータスキャン panel (a tab of the 3D panel and of the assembly panel): choose any number of
+//! parameters of the assembly (集合体 view) or of the 3D model (3D view), run the scan in the
+//! background, and see the MM energy as a curve (one parameter) or a heatmap (two). Of three or
+//! more, one or two are plotted and each other one is sliced at a value or minimised over.
+//! Clicking a point puts its values into the design or the model as one undoable step, so that
+//! structure can be looked at.
 
 use std::time::Duration;
 
@@ -42,7 +43,7 @@ impl Target {
     }
 }
 
-/// One axis as being set up in the window.
+/// One axis as being set up in the panel.
 #[derive(Debug, Clone, PartialEq)]
 struct AxisForm {
     param: Option<Param>,
@@ -86,11 +87,10 @@ impl AxisForm {
     }
 }
 
-/// The window's state (not saved: parameters name atoms and steps of open documents).
+/// The panel's state (not saved: parameters name atoms and steps of open documents).
 #[derive(Debug, Default)]
-pub struct ScanWindow {
-    pub open: bool,
-    /// The axes, the first the outermost loop (one once the window has been shown).
+pub struct ScanPanel {
+    /// The axes, the first the outermost loop (one once the panel has been shown).
     axes: Vec<AxisForm>,
     /// The force field chosen here; the document's own until changed.
     force_field: Option<ForceField>,
@@ -112,11 +112,11 @@ pub struct ScanWindow {
     sections: SectionCache,
 }
 
-/// The fewest and the most minimiser iterations per point the window lets a relaxed scan take.
+/// The fewest and the most minimiser iterations per point the panel lets a relaxed scan take.
 const MIN_RELAX_STEPS: u32 = 100;
 const MAX_RELAX_STEPS: u32 = 1_000_000;
 
-impl ScanWindow {
+impl ScanPanel {
     /// The most minimiser iterations per point of a relaxed scan.
     fn steps(&self) -> u32 {
         self.max_steps.unwrap_or(RESTRAINED_OPTIMIZE_STEPS)
@@ -301,12 +301,26 @@ impl Default for ColorRange {
     }
 }
 
-impl ScanWindow {
+impl ScanPanel {
     fn set_relative(&mut self, relative: bool) {
         if self.relative != relative {
             self.relative = relative;
             self.colors.auto = true;
         }
+    }
+}
+
+/// How far above the lowest energy (kcal/mol, the unit of every force field offered) the
+/// automatic colour range reaches at most: points higher up take the top colour.
+const AUTO_SPAN: f64 = 50.0;
+
+/// The top of the automatic colour range for values from `lo` to `hi`, and whether it was cut
+/// to [`AUTO_SPAN`] above `lo`.
+fn auto_top(lo: f64, hi: f64) -> (f64, bool) {
+    if lo.is_finite() && hi - lo > AUTO_SPAN {
+        (lo + AUTO_SPAN, true)
+    } else {
+        (hi, false)
     }
 }
 
@@ -355,7 +369,7 @@ fn heatmap_color(value: f64, lo: f64, hi: f64) -> Color32 {
     }
 }
 
-/// Keep every document's scan collecting its points, also while the window is closed; keeps
+/// Keep every document's scan collecting its points, also while its tab is not shown; keeps
 /// frames coming while any runs.
 pub fn poll(ctx: &egui::Context, docs: &mut [Document]) {
     let mut running = false;
@@ -368,34 +382,6 @@ pub fn poll(ctx: &egui::Context, docs: &mut [Document]) {
     if running {
         ctx.request_repaint_after(Duration::from_millis(60));
     }
-}
-
-/// Show the window (when open). Returns a message for the status bar when a point was applied.
-pub fn window(
-    ctx: &egui::Context,
-    win: &mut ScanWindow,
-    doc: Option<&mut Document>,
-    view: ViewMode,
-    out: &mut Vec<Command>,
-) -> Option<String> {
-    if !win.open {
-        return None;
-    }
-    let mut open = true;
-    let mut status = None;
-    egui::Window::new(t!("scan.window.title"))
-        .open(&mut open)
-        .default_size(vec2(620.0, 680.0))
-        .min_width(420.0)
-        .resizable(true)
-        .collapsible(true)
-        .show(ctx, |ui| {
-            egui::ScrollArea::vertical().show(ui, |ui| {
-                status = body(ui, win, doc, view, out);
-            });
-        });
-    win.open = open;
-    status
 }
 
 fn muted(ui: &egui::Ui, text: impl Into<String>) -> RichText {
@@ -412,9 +398,11 @@ fn warn_color(ui: &egui::Ui) -> Color32 {
     }
 }
 
-fn body(
+/// The panel's contents: the 3D panel's スキャン tab, or the assembly panel's. Returns a
+/// message for the status bar when a point was applied.
+pub fn panel(
     ui: &mut egui::Ui,
-    win: &mut ScanWindow,
+    win: &mut ScanPanel,
     doc: Option<&mut Document>,
     view: ViewMode,
     out: &mut Vec<Command>,
@@ -437,11 +425,11 @@ fn body(
 }
 
 /// The parameters, the force field, and starting or cancelling the scan.
-fn setup(ui: &mut egui::Ui, win: &mut ScanWindow, doc: &mut Document, target: Target) {
+fn setup(ui: &mut egui::Ui, win: &mut ScanPanel, doc: &mut Document, target: Target) {
     if win.axes.is_empty() {
         win.axes.push(AxisForm::default());
     }
-    // Forget parameters of the other kind (the window was last used from another view).
+    // Forget parameters of the other kind (the panel was last used from another view).
     for form in &mut win.axes {
         if form.param.as_ref().is_some_and(|p| !target.matches(p)) {
             form.param = None;
@@ -469,7 +457,7 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanWindow, doc: &mut Document, target: Ta
     match target {
         Target::Assembly => {
             let state = &mut doc.assembly;
-            let selected_manual = state.selected.and_then(|m| state.design.manual_index(m));
+            let selected_manual = state.selected().and_then(|m| state.design.manual_index(m));
             let options = design_params(&state.design, selected_manual);
             atoms = state.design.atom_count();
             has_lattice = state
@@ -778,7 +766,7 @@ fn relax_estimate(ui: &egui::Ui, atoms: usize, points: usize, steps: u32) -> Ric
 }
 
 fn start(
-    win: &mut ScanWindow,
+    win: &mut ScanPanel,
     doc: &mut Document,
     target: Target,
     axes: &[Axis],
@@ -797,6 +785,7 @@ fn start(
             };
             restraints = edit3d.active_constraints(model.atoms.len());
             Source::model(model, edit3d.anchor, params)
+                .with_torsion_terms(edit3d.active_torsion_terms(model.atoms.len()))
         }
     };
     let started = if relax {
@@ -821,7 +810,7 @@ fn start(
 /// applied.
 fn results(
     ui: &mut egui::Ui,
-    win: &mut ScanWindow,
+    win: &mut ScanPanel,
     doc: &mut Document,
     out: &mut Vec<Command>,
 ) -> Option<String> {
@@ -969,7 +958,7 @@ fn save_csv(scan: &Scan) -> (String, bool) {
     };
     // A BOM so that Excel reads the Japanese header as UTF-8.
     let text = format!("\u{feff}{}", scan.to_csv());
-    match std::fs::write(&path, text) {
+    match crate::io::write_atomically(&path, text.as_bytes()) {
         Ok(()) => (t!("scan.export.done", path = path.display()), false),
         Err(e) => (t!("scan.export.failed", error = e), true),
     }
@@ -1347,7 +1336,7 @@ fn curve(
 
 /// Take this frame's wheel scrolling for the plot of `response` when the pointer is over it, as
 /// the plot reads it (it moves its view by it), so that the scroll area round the plot does not
-/// scroll the window by it too.
+/// scroll the panel by it too.
 fn keep_wheel(response: &egui::Response) {
     if response.contains_pointer() {
         response
@@ -1387,6 +1376,8 @@ fn heatmap(
     let finite = || values.iter().copied().filter(|v| v.is_finite());
     let lo = finite().fold(f64::INFINITY, f64::min);
     let hi = finite().fold(f64::NEG_INFINITY, f64::max);
+    // A few points of overlapping atoms (a rigid scan) would leave the rest one colour.
+    let (hi, capped) = auto_top(lo, hi);
     // Show the actual extrema in Auto, even for a constant-valued scan whose
     // plotting range needs the one-unit padding.
     let auto_range = if lo.is_finite() { (lo, hi) } else { (0.0, 1.0) };
@@ -1409,6 +1400,16 @@ fn heatmap(
             .changed();
         if min_changed || max_changed {
             colors.auto = false;
+        }
+        if capped && colors.auto {
+            ui.label(
+                RichText::new(t!(
+                    "scan.window.color_capped",
+                    span = format!("{AUTO_SPAN:.0}")
+                ))
+                .small()
+                .weak(),
+            );
         }
     });
     let (lo, hi) = color_range(lo, hi, (!colors.auto).then_some((colors.lo, colors.hi)));
@@ -1485,7 +1486,7 @@ fn heatmap(
 
 /// The tooltip of the hovered point (all its values: of a projection, the point found lowest),
 /// and the point clicked. The wheel over the plot is the plot's (it moves the view): it does not
-/// go on to scroll the window as well.
+/// go on to scroll the panel as well.
 fn finish_interaction(
     response: &egui::Response,
     energies: &Energies,
@@ -1615,6 +1616,13 @@ mod tests {
     }
 
     #[test]
+    fn the_automatic_range_stops_short_of_overlapping_atoms() {
+        assert_eq!(auto_top(-120.0, -100.0), (-100.0, false));
+        assert_eq!(auto_top(-120.0, 6.9e6), (-120.0 + AUTO_SPAN, true));
+        assert!(!auto_top(f64::INFINITY, f64::NEG_INFINITY).1);
+    }
+
+    #[test]
     fn manual_colors_clamp_and_preserve_missing_points() {
         for v in [-10.0, 2.0] {
             assert_eq!(heatmap_color(v, 2.0, 8.0), viridis(0.0));
@@ -1628,7 +1636,7 @@ mod tests {
 
     #[test]
     fn changing_energy_baseline_resets_color_auto() {
-        let mut win = ScanWindow::default();
+        let mut win = ScanPanel::default();
         assert!(win.colors.auto);
         win.colors.auto = false;
         win.set_relative(false);
@@ -1690,8 +1698,8 @@ mod tests {
         scan
     }
 
-    /// Run one frame of the window over `doc` in `view`, returning what it drew's text.
-    fn frame(win: &mut ScanWindow, doc: &mut Document, view: ViewMode, dark: bool) -> String {
+    /// Run one frame of the panel over `doc` in `view`, returning what it drew's text.
+    fn frame(win: &mut ScanPanel, doc: &mut Document, view: ViewMode, dark: bool) -> String {
         let ctx = egui::Context::default();
         ctx.set_visuals(if dark {
             egui::Visuals::dark()
@@ -1700,10 +1708,11 @@ mod tests {
         });
         let mut out = Vec::new();
         let mut texts = String::new();
-        // Two passes: the window sizes itself on the first.
+        // Two passes: the panel sizes itself on the first.
         for _ in 0..2 {
             let mut output = ctx.run_ui(Default::default(), |ui| {
-                window(ui.ctx(), win, Some(doc), view, &mut out);
+                egui::ScrollArea::vertical()
+                    .show(ui, |ui| panel(ui, win, Some(doc), view, &mut out));
             });
             output.textures_delta.clear();
             texts.clear();
@@ -1742,13 +1751,9 @@ mod tests {
             scan,
             Source::model(&model, None, vec![dihedral.clone()]),
         ));
-        let mut win = ScanWindow {
-            open: true,
-            ..Default::default()
-        };
+        let mut win = ScanPanel::default();
         for dark in [false, true] {
             let text = frame(&mut win, &mut doc, ViewMode::ThreeD, dark);
-            assert!(text.contains("Parameter scan"), "{text}");
             assert!(text.contains("13 / 13 points"), "{text}");
             assert!(text.contains("1 point could not be computed"), "{text}");
             assert!(text.contains("Minimum"), "{text}");
@@ -1793,8 +1798,8 @@ mod tests {
         output.shapes.iter().find_map(|c| find(&c.shape, needle))
     }
 
-    /// The wheel over the curve of a scan moves the plot's view, not the window: the text above
-    /// the plot stays where it is. The same wheel beside the plot scrolls the window.
+    /// The wheel over the curve of a scan moves the plot's view, not the panel: the text above
+    /// the plot stays where it is. The same wheel beside the plot scrolls the panel.
     #[test]
     fn the_wheel_over_a_plot_does_not_scroll_the_window() {
         let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
@@ -1815,13 +1820,10 @@ mod tests {
         // How far the summary above the plot moves when the wheel turns at what `at` picks.
         let mut moved = |at: &dyn Fn(&egui::FullOutput) -> egui::Pos2| {
             let ctx = egui::Context::default();
-            let mut win = ScanWindow {
-                open: true,
-                ..Default::default()
-            };
+            let mut win = ScanPanel::default();
             let mut out = Vec::new();
             let mut run = |events: Vec<egui::Event>| {
-                // A screen shorter than the window's content, so that the window scrolls.
+                // A screen shorter than the panel's content, so that the panel scrolls.
                 let input = egui::RawInput {
                     events,
                     screen_rect: Some(egui::Rect::from_min_size(
@@ -1831,13 +1833,10 @@ mod tests {
                     ..Default::default()
                 };
                 let mut output = ctx.run_ui(input, |ui| {
-                    window(
-                        ui.ctx(),
-                        &mut win,
-                        Some(&mut doc),
-                        ViewMode::ThreeD,
-                        &mut out,
-                    );
+                    // The panel's contents scroll, as the right panel scrolls them.
+                    egui::ScrollArea::vertical().show(ui, |ui| {
+                        panel(ui, &mut win, Some(&mut doc), ViewMode::ThreeD, &mut out)
+                    });
                 });
                 output.textures_delta.clear();
                 output
@@ -1879,10 +1878,7 @@ mod tests {
     #[test]
     fn without_a_view_the_window_says_so() {
         let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
-        let mut win = ScanWindow {
-            open: true,
-            ..Default::default()
-        };
+        let mut win = ScanPanel::default();
         let text = frame(&mut win, &mut doc, ViewMode::TwoD, false);
         assert!(text.contains("3D view"), "{text}");
         let text = frame(&mut win, &mut doc, ViewMode::ThreeD, false);
@@ -1970,8 +1966,7 @@ mod tests {
             Source::model(&model, None, vec![dihedral.clone()]),
             vec![None, Some(relaxed.clone()), None],
         ));
-        let mut win = ScanWindow {
-            open: true,
+        let mut win = ScanPanel {
             relax: true,
             ..Default::default()
         };
@@ -2009,6 +2004,86 @@ mod tests {
         assert_eq!(edit::coords(m), relaxed);
     }
 
+    /// Scans saved in a package show again once it is opened, and a point clicked there is
+    /// applied as it was before saving: a relaxed scan's minimised structure, a rigid scan's
+    /// model with the dihedral set, the assembly's design with the rise set.
+    #[test]
+    fn saved_scans_show_and_apply_after_opening() {
+        use crate::assembly::model::{Component, Design, Step};
+        let dir = std::env::temp_dir().join(format!("odc-scan-saved-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let mut doc = crate::document::tests::with_results();
+        let model = doc.three_d.model().unwrap().clone();
+        doc.assembly.replace(Design {
+            components: vec![Component::from_model("butane", &model)],
+            steps: vec![Step::new_stack()],
+            ..Default::default()
+        });
+        let rigid = |source: Source, param: Param, start: f64, end: f64| {
+            let axis = scan::Axis {
+                param,
+                start,
+                end,
+                points: 3,
+            };
+            let mut run = Run::start(
+                source,
+                &[axis],
+                ForceField::Uff,
+                three_d::Solvation::default(),
+            )
+            .unwrap();
+            run.wait();
+            run
+        };
+        let dihedral = Param::Dihedral([0, 1, 2, 3]);
+        let rise = Param::Step {
+            step: 0,
+            field: scan::StepField::StackRise,
+        };
+        let scans = [
+            (doc.scan.take().unwrap(), ViewMode::ThreeD),
+            (
+                rigid(
+                    Source::model(&model, None, vec![dihedral.clone()]),
+                    dihedral,
+                    -180.0,
+                    180.0,
+                ),
+                ViewMode::ThreeD,
+            ),
+            (
+                rigid(
+                    Source::assembly(&doc.assembly.design, vec![rise.clone()]),
+                    rise,
+                    3.4,
+                    4.0,
+                ),
+                ViewMode::Assembly,
+            ),
+        ];
+        for (k, (run, view)) in scans.into_iter().enumerate() {
+            doc.scan = Some(run);
+            let path = dir.join(format!("scan{k}.odchem"));
+            doc.save_as(&path, crate::io::Format::Package).unwrap();
+            let mut opened = Document::from_package(
+                &chembuider_rs::Config::default(),
+                &path,
+                crate::io::package::load(&path).unwrap(),
+            );
+            let mut win = ScanPanel::default();
+            let text = frame(&mut win, &mut opened, view, false);
+            assert!(text.contains("3 / 3 points"), "{k}: {text}");
+            assert!(text.contains("Done"), "{k}: {text}");
+            let applied = apply_point(&mut doc, 2);
+            assert!(applied.contains("Applied"), "{k}: {applied}");
+            assert_eq!(apply_point(&mut opened, 2), applied, "{k}");
+            assert_eq!(opened.three_d.model(), doc.three_d.model(), "{k}");
+            assert_eq!(opened.assembly.design, doc.assembly.design, "{k}");
+        }
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     /// A model scan over the chain's two end bonds and its dihedral, `energy` at each point.
     fn scan_3d(energy: impl Fn(&[f64]) -> Option<f64>) -> (Scan, Vec<Param>) {
         let params = vec![
@@ -2037,10 +2112,7 @@ mod tests {
         let (scan, params) = scan_3d(|v| Some((v[0] - 1.5).powi(2) + v[1] + v[2].abs() / 100.0));
         assert_eq!(scan.total(), 24);
         doc.scan = Some(Run::finished(scan, Source::model(&model, None, params)));
-        let mut win = ScanWindow {
-            open: true,
-            ..Default::default()
-        };
+        let mut win = ScanPanel::default();
         for dark in [false, true] {
             let text = frame(&mut win, &mut doc, ViewMode::ThreeD, dark);
             assert!(text.contains("24 / 24 points"), "{text}");
@@ -2137,13 +2209,10 @@ mod tests {
         edit_axes(&mut axes, 0, AxisAction::Remove);
         assert_eq!(points(&axes), [2], "one axis stays");
 
-        // The window starts with one axis; "+ Add axis" is there.
+        // The panel starts with one axis; "+ Add axis" is there.
         let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
         doc.three_d = three_d::Job::with_model(chain_model(), &doc.editor.molecule);
-        let mut win = ScanWindow {
-            open: true,
-            ..Default::default()
-        };
+        let mut win = ScanPanel::default();
         let text = frame(&mut win, &mut doc, ViewMode::ThreeD, false);
         assert_eq!(win.axes.len(), 1);
         assert!(text.contains("+ Add axis"), "{text}");
@@ -2198,10 +2267,7 @@ mod tests {
                 scan,
                 Source::model(&model, None, params[..sizes.len()].to_vec()),
             ));
-            let mut win = ScanWindow {
-                open: true,
-                ..Default::default()
-            };
+            let mut win = ScanPanel::default();
             for relative in [true, false] {
                 win.set_relative(relative);
                 passes::take(&MINIMUM);

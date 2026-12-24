@@ -1,159 +1,21 @@
-//! Merging a drawing read from the clipboard (a CDX from ChemDraw or an Office object) into the
-//! editor as one paste.
-//!
-//! The editor widget's own CDX paste keeps only atoms and bonds; this keeps the page objects
-//! too (arrows, text, reaction tables, brackets), with every id they hold remapped into the
-//! drawing, and the appearance (colours, shadows, ring fills). Like the widget's paste, the drawing is centred on the cursor (a CDX's absolute
-//! page coordinates would otherwise land it far off-screen), selected, and undone in one step.
-
-use std::collections::{HashMap, HashSet};
+//! Putting a drawing read from the clipboard (a CDX from ChemDraw or an Office object) into the
+//! editor as one paste, with its page objects and its appearance.
 
 use chembuider_rs::ChemStructEditor;
 use chembuider_rs::Molecule;
-use chembuider_rs::molecule::CurlyEnd;
-use chembuider_rs::molecule::page::PageObject;
 
-/// Paste `pasted` into `editor`. Returns false (and changes nothing) when it is blank.
+/// Paste `pasted` into `editor`, centred on the cursor and selected, as one undo step. Returns
+/// false (and changes nothing) when it is blank.
 pub fn paste_drawing(editor: &mut ChemStructEditor, pasted: &Molecule) -> bool {
-    let Some(center) = center(pasted) else {
-        return false;
-    };
-    // The pasted atoms join the molecule a running cleanup is rewriting; stop it first.
-    editor.cancel_cleanup();
-    editor.push_undo();
-    let target = editor.last_mouse_mol;
-    let delta = [target[0] - center[0], target[1] - center[1]];
-    let mol = &mut editor.molecule;
-
-    let mut atoms = HashMap::new();
-    for a in &pasted.atoms {
-        let id = mol.add_atom(
-            a.element.clone(),
-            [a.pos[0] + delta[0], a.pos[1] + delta[1]],
-            a.charge,
-        );
-        if let Some(atom) = mol.atom_by_id_mut(id) {
-            atom.group_h = a.group_h;
-            atom.color = a.color;
-            atom.shadow = a.shadow;
-        }
-        atoms.insert(a.id, id);
-    }
-    for b in &pasted.bonds {
-        let (Some(&begin), Some(&end)) = (atoms.get(&b.begin), atoms.get(&b.end)) else {
-            continue;
-        };
-        let id = mol.add_bond(begin, end, b.order.clone());
-        if let Some(bond) = mol.bond_by_id_mut(id) {
-            bond.stereo = b.stereo.clone();
-            bond.double_position = b.double_position;
-            bond.color = b.color;
-        }
-    }
-    for fill in &pasted.ring_fills {
-        let ids: Option<Vec<u32>> = fill.atoms.iter().map(|a| atoms.get(a).copied()).collect();
-        if let Some(ids) = ids {
-            mol.set_ring_fill(ids, fill.color);
-        }
-    }
-
-    // Arrows first, so the tables that name an arrow can be pointed at its new id.
-    let mut objects = HashMap::new();
-    let mut ordered: Vec<&PageObject> = pasted.objects.iter().collect();
-    ordered.sort_by_key(|o| o.as_arrow().is_none());
-    let mut new_objects = HashSet::new();
-    for object in ordered {
-        // Where a curly arrow is drawn, before it moves: what its ends fall back on.
-        let path = object
-            .as_curly()
-            .and_then(|c| chembuider_rs::molecule::curly::geometry(pasted, c));
-        let mut object = object.clone();
-        object.translate(delta);
-        match &mut object {
-            PageObject::Arrow(a) => a.source = None,
-            PageObject::Text(t) => t.source = None,
-            PageObject::Table(t) => {
-                // The ChemDraw ids it was read with mean nothing in this drawing.
-                t.source = None;
-                t.arrow = t.arrow.and_then(|id| objects.get(&id).copied());
-                for entry in t.reactants.iter_mut().chain(t.products.iter_mut()) {
-                    entry.atom = entry.atom.and_then(|id| atoms.get(&id).copied());
-                    entry.fragment = None;
-                }
-            }
-            PageObject::Bracket(b) => {
-                b.source = None;
-                b.atoms = b
-                    .atoms
-                    .iter()
-                    .filter_map(|id| atoms.get(id).copied())
-                    .collect();
-                if b.atoms.is_empty() {
-                    continue;
-                }
-            }
-            PageObject::Curly(c) => {
-                c.source = None;
-                // Its ends onto the inserted atoms and bonds; one on nothing inserted is
-                // left free where it was drawn.
-                let end = |e: CurlyEnd, at: Option<[f32; 2]>| -> CurlyEnd {
-                    let atom = |id: u32| atoms.get(&id).copied();
-                    let moved = match e {
-                        CurlyEnd::Atom(a) => atom(a).map(CurlyEnd::Atom),
-                        CurlyEnd::Bond { bond, onto } => pasted.bond_by_id(bond).and_then(|b| {
-                            let bond = mol.bond_between(atom(b.begin)?, atom(b.end)?)?.id;
-                            Some(CurlyEnd::Bond {
-                                bond,
-                                onto: atom(onto)?,
-                            })
-                        }),
-                        CurlyEnd::Between(a, b) => {
-                            atom(a).zip(atom(b)).map(|(a, b)| CurlyEnd::Between(a, b))
-                        }
-                        CurlyEnd::Point(p) => Some(CurlyEnd::Point(p)),
-                    };
-                    moved.unwrap_or_else(|| {
-                        let p = at.unwrap_or_default();
-                        CurlyEnd::Point([p[0] + delta[0], p[1] + delta[1]])
-                    })
-                };
-                c.from = end(c.from, path.as_ref().map(|p| p.tail));
-                c.to = end(c.to, path.as_ref().map(|p| p.head));
-            }
-        }
-        let old = object.id();
-        let id = mol.push_object(object);
-        objects.insert(old, id);
-        new_objects.insert(id);
-    }
-
-    editor.selected_atoms = atoms.into_values().collect();
-    editor.selected_objects = new_objects;
-    true
-}
-
-/// The point the paste is centred on: the atoms' centroid, or for a drawing of page objects
-/// only, theirs. `None` for a blank drawing.
-fn center(mol: &Molecule) -> Option<[f32; 2]> {
-    let points: Vec<[f32; 2]> = if mol.atoms.is_empty() {
-        mol.objects.iter().flat_map(|o| o.key_points()).collect()
-    } else {
-        mol.atoms.iter().map(|a| a.pos).collect()
-    };
-    if points.is_empty() {
-        return None;
-    }
-    let n = points.len() as f32;
-    Some([
-        points.iter().map(|p| p[0]).sum::<f32>() / n,
-        points.iter().map(|p| p[1]).sum::<f32>() / n,
-    ])
+    editor.paste_drawing(pasted)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use chembuider_rs::BondOrder;
+    use chembuider_rs::molecule::CurlyEnd;
+    use chembuider_rs::molecule::page::PageObject;
     use chembuider_rs::molecule::page::{ArrowKind, ReactionTable, TableEntry};
 
     /// Ethanol far out on a ChemDraw page, an arrow, a text and a table naming both.
@@ -279,6 +141,50 @@ mod tests {
         );
         let text = mol.objects.iter().find_map(|o| o.as_text()).unwrap();
         assert_eq!(text.color, Some([0, 128, 0, 255]));
+    }
+
+    /// A structure ChemDraw turned in 3D keeps its depths, and a curly arrow its ends, on the
+    /// new ids.
+    #[test]
+    fn pastes_depths_and_curly_arrows() {
+        use chembuider_rs::molecule::{CurlyArrow, CurlyKind};
+        let mut pasted = scheme();
+        for (k, a) in pasted.atoms.iter_mut().enumerate() {
+            a.z = Some(k as f32 - 1.0);
+        }
+        let (c2, o) = (pasted.atoms[1].id, pasted.atoms[2].id);
+        let bond = pasted.bond_between(c2, o).unwrap().id;
+        pasted.add_curly_arrow(CurlyArrow::new(
+            CurlyEnd::Atom(o),
+            CurlyEnd::Bond { bond, onto: c2 },
+            CurlyKind::Pair,
+        ));
+
+        let mut editor = ChemStructEditor::default();
+        let n = editor.molecule.add_atom("N".into(), [9.0, 9.0], 0);
+        assert!(paste_drawing(&mut editor, &pasted));
+        let mol = &editor.molecule;
+        let depths: Vec<Option<f32>> = mol
+            .atoms
+            .iter()
+            .filter(|a| a.id != n)
+            .map(|a| a.z)
+            .collect();
+        assert_eq!(depths, [Some(-1.0), Some(0.0), Some(1.0)]);
+        let curly = mol
+            .curly_arrows()
+            .next()
+            .expect("the curly arrow is pasted");
+        let CurlyEnd::Atom(from) = curly.from else {
+            panic!("{:?}", curly.from)
+        };
+        assert_eq!(mol.atom_by_id(from).unwrap().element, "O");
+        let CurlyEnd::Bond { bond, onto } = curly.to else {
+            panic!("{:?}", curly.to)
+        };
+        let b = mol.bond_by_id(bond).unwrap();
+        assert!([b.begin, b.end].contains(&from) && [b.begin, b.end].contains(&onto));
+        assert_eq!(curly.source, None);
     }
 
     #[test]

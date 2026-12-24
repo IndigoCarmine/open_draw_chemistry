@@ -6,7 +6,17 @@
 
 [common]
 cancel = "Annulla"
-coming_soon = "Prossimamente"
+
+[fatal]
+# The message box shown when the app cannot open its window. {app} is the app's name.
+startup = "Impossibile avviare {app}."
+# Added when no graphics device could be used. Keep the API names as they are.
+graphics = "Nessun dispositivo grafico utilizzabile trovato. L’app disegna con Direct3D 12, Vulkan o OpenGL: aggiorna il driver grafico, poi avvia di nuovo l’app."
+# {error} is the technical reason (in English).
+details = "Dettagli: {error}"
+
+[graphics]
+hang = "{app} ha iniziato a disegnare con {api}, ma non ha mostrato la finestra in {seconds} secondi: il driver grafico potrebbe aver smesso di rispondere.\n\nOK: chiuderlo e riavviarlo disegnando con {next}.\nAnnulla: continuare ad attendere."
 
 [language]
 menu = "Lingua (Language)"
@@ -21,8 +31,14 @@ opened_summary = "Aperto: {name} ({summary})"
 opened_first_record = { one = " (solo la prima di {n} struttura)", other = " (solo la prima di {n} strutture)" }
 opened_flat = ". Le coordinate sono piane: crea il modello 3D con “Genera 3D da 2D”"
 opened_projected = ". Il layout 2D è una proiezione delle coordinate 3D (usa “Riordina” per sistemarlo)"
-opened_save_note = ". Per salvare, usa “Salva con nome…” in CDX/CDXML"
+opened_save_note = ". Per salvare, usa “Salva con nome…” in un nuovo file"
 saved = "Salvato: {name}"
+saved_left_out = "Salvato: {name}. Questo file non contiene {items}; salva come .odchem per conservare tutto"
+left_out_model3d = "il modello 3D"
+left_out_assembly = "l'assemblaggio"
+left_out_conformers = "i risultati della ricerca conformazionale"
+left_out_dimers = "i risultati della ricerca di dimeri"
+left_out_scan = "la scansione dei parametri"
 save_failed = "Impossibile salvare: {error}"
 export_failed = "Impossibile esportare: {error}"
 exported = "Esportato in {path}"
@@ -34,6 +50,8 @@ assembly_redone = "Modifica dell’assemblaggio ripristinata"
 nothing_to_undo = "Niente da annullare"
 nothing_to_redo = "Niente da ripetere"
 nothing_to_copy = "Niente da copiare"
+cut = "Selezione tagliata"
+nothing_to_cut = "Seleziona ciò che vuoi tagliare"
 copy_failed = "Impossibile copiare: {error}"
 pasted = "Incollato"
 no_structure_on_clipboard = "Negli appunti non c’è alcuna struttura"
@@ -48,6 +66,7 @@ assembly_created = { one = "Assemblaggio creato con “{name}” ({n} atomo) com
 monomer_added = { one = "Monomero “{name}” aggiunto ({n} atomo)", other = "Monomero “{name}” aggiunto ({n} atomi)" }
 load_failed = "Impossibile leggere {path}: {error}"
 no_assembly_to_export = "Nessun assemblaggio da esportare"
+no_assembly_to_save = "Nessun assemblaggio da salvare"
 write_failed = "Impossibile esportare: {error}"
 assembly_exported = "Esportato in {path} (molecole: {molecules}, atomi: {atoms})"
 assembly_saved = "Assemblaggio salvato in {path}"
@@ -85,9 +104,63 @@ quit_title = "Salvare prima di uscire?"
 quit_message = { one = "{n} documento contiene modifiche non salvate.", other = "{n} documenti contengono modifiche non salvate." }
 save = "Salva"
 discard = "Non salvare"
+work_message = "“{name}” contiene lavoro che il suo file ChemDraw non può contenere: {items}. Salvalo come .odchem per conservarlo."
+changes_and_work_message = "“{name}” contiene modifiche non salvate e lavoro che il suo file ChemDraw non può contenere: {items}. Salva come .odchem per conservare tutto, oppure salva solo il disegno nel file ChemDraw."
+quit_work_note = "Ciò che un file ChemDraw non può contenere (un modello 3D, un assemblaggio, risultati di calcolo) viene salvato come .odchem: al salvataggio viene chiesta la posizione."
+save_package = "Salva come .odchem…"
+save_drawing = "Salva solo il disegno"
 
 [dialog.about]
 title = "Informazioni"
+version = "Versione {version}"
+license = "Licenza: {license}"
+third_party = "Licenze di terze parti"
+
+[update]
+# In the status bar, as the browser opens. {error} says what went wrong.
+failed = "Impossibile installare automaticamente l’aggiornamento ({error}). Apertura della pagina della release."
+# Title of the message box when an update stopped half way and could not be undone.
+stranded_title = "Aggiornamento non completato"
+
+[update.prompt]
+# The dialog at startup when there is a newer version.
+title = "Aggiornamento disponibile"
+# {version} is the new version, {current} the one running.
+message = "È disponibile Open DrawChemistry {version}. Hai la versione {current}."
+# A link to the release's page on GitHub.
+release_notes = "Note di rilascio"
+# The question when Yes installs the update.
+install = "Scaricarlo e installarlo ora? L’app si riavvia al termine."
+# The question when this copy cannot update itself.
+open_page = "Questa copia non può aggiornarsi da sola. Aprire la pagina della release nel browser?"
+yes = "Sì"
+no = "No"
+
+[update.download]
+# The small window showing the download's progress.
+title = "Download dell’aggiornamento"
+message = "Download di Open DrawChemistry {version} in corso"
+
+[update.ready]
+# Shown when the download finished during a parameter scan or 3D job, which quitting would end,
+# or when the user cancelled the quit that would have installed the update.
+title = "Aggiornamento pronto"
+message = "L’aggiornamento è stato scaricato e verificato. Riavvia l’app per installarlo."
+restart = "Riavvia ora"
+
+[update.error]
+# {url} is a web address that is not GitHub's.
+refused = "download da {url} rifiutato"
+network = "errore di rete: {error}"
+# {status} is an HTTP status such as 404.
+status = "il server ha risposto {status}"
+size = "il download non ha la dimensione prevista"
+malformed = "impossibile leggere la risposta di GitHub: {error}"
+signature = "la firma non è valida"
+cancelled = "annullato"
+install = "impossibile installare: {error}"
+# {paths} lists the places the two versions of the app were left in.
+stranded = "impossibile completare o annullare l’installazione; entrambe le versioni sono conservate in {paths}: riporta quella che vuoi nella posizione dell’app"
 
 [ole.embed]
 load_failed = "Impossibile leggere l’oggetto incorporato: {error}"
@@ -130,6 +203,7 @@ quit = "Esci"
 title = "Modifica"
 undo = "Annulla"
 redo = "Ripeti"
+cut = "Taglia"
 copy = "Copia"
 paste = "Incolla"
 
@@ -137,6 +211,9 @@ paste = "Incolla"
 title = "Visualizza"
 fit = "Adatta alla finestra"
 right_panel = "Pannello destro"
+ui_larger = "Interfaccia più grande"
+ui_smaller = "Interfaccia più piccola"
+ui_reset = "Interfaccia al 100%"
 
 [menu.structure]
 title = "Struttura"
@@ -146,6 +223,7 @@ copy_iupac = "Copia nome IUPAC"
 insert_iupac = "Inserisci nome IUPAC come testo"
 rotate = "Ruota…"
 flip = "Capovolgi rispetto al legame di giunzione"
+rotate_3d = "Rotazione 3D"
 bracket_sru = "Racchiudi tra parentesi (unità ripetitiva)"
 bracket_kind = "Tipo e forma delle parentesi"
 
@@ -181,6 +259,8 @@ manage_fragments = "Gestisci frammenti"
 [menu.help]
 title = "Aiuto"
 about = "Informazioni"
+# A checkbox: whether the app looks for a newer version each time it starts.
+check_updates = "Cerca aggiornamenti all’avvio"
 
 [toolbar]
 new = "Nuovo"
@@ -191,6 +271,10 @@ redo = "Ripeti"
 fit = "Adatta alla finestra"
 cleanup = "Riordina"
 stop_cleanup = "Interrompi riordino"
+fit_model_tip = "Inquadra l’intero modello"
+fit_drawing_tip = "Adatta l’intero disegno alla finestra"
+style_tip = "Stile di visualizzazione"
+save_image = "Salva immagine"
 
 [fragments.source]
 builtin = "Predefinito"
@@ -243,11 +327,66 @@ rename = "Rinomina"
 png = "Immagine PNG (sfondo trasparente)"
 
 [io.error]
+reader_failed = "Impossibile leggere i dati: la lettura si è interrotta per un errore interno"
 unknown_format = "Formato di file non supportato"
 unreadable = "Impossibile leggere il file come {format}"
 empty = "Nessuna struttura disegnata"
 export_failed = "Impossibile esportare in {format}"
 brackets = "{format} non può rappresentare le parentesi (unità ripetitive, gruppi multipli), quindi il disegno non può essere esportato. Rimuovi le parentesi o salva come CDX/CDXML"
+
+[recovery]
+title = "Recupera il lavoro non salvato"
+crashed_title = "L’app si è chiusa in modo imprevisto"
+crashed = "{app} si è chiuso in modo imprevisto l’ultima volta che è stato eseguito. Un rapporto sull’errore è stato salvato qui:"
+offer = "{app} non si è chiuso normalmente l’ultima volta che è stato eseguito. Questi documenti avevano modifiche non salvate:"
+offer_after_crash = "Questi documenti avevano modifiche non salvate:"
+restore_hint = "I documenti recuperati si aprono con le loro modifiche non salvate: salvali per conservarli."
+ok = "OK"
+restore = "Recupera"
+discard = "Elimina"
+discard_hint = "Elimina definitivamente queste copie salvate automaticamente"
+later = "Decidi più tardi"
+later_hint = "Conserva le copie e chiedi di nuovo al prossimo avvio dell’app"
+never_saved = "Mai salvato in un file"
+
+[recovery.age]
+now = "Salvato automaticamente meno di un minuto fa"
+minutes = { one = "Salvato automaticamente {n} minuto fa", other = "Salvato automaticamente {n} minuti fa" }
+hours = { one = "Salvato automaticamente {n} ora fa", other = "Salvato automaticamente {n} ore fa" }
+days = { one = "Salvato automaticamente {n} giorno fa", other = "Salvato automaticamente {n} giorni fa" }
+
+[recovery.status]
+restored = { one = "Recuperato {n} documento con le sue modifiche non salvate", other = "Recuperati {n} documenti con le loro modifiche non salvate" }
+restore_failed = ". Impossibile recuperare “{name}” ({error}); la sua copia è conservata in {path}"
+
+[io.format]
+package = "Documento Open DrawChemistry"
+
+[io.package]
+not_zip = "Non è un documento Open DrawChemistry (non è un archivio ZIP)"
+damaged = "Il file è danneggiato ({detail})"
+no_manifest = "Questo file ZIP non è un documento Open DrawChemistry (manca manifest.json)"
+bad_manifest = "Impossibile leggere il manifest.json del file ({detail})"
+other_format = "è per “{format}”, non per Open DrawChemistry"
+newer = "Questo file è stato salvato da una versione più recente dell’app ({app}, formato {version}; questa versione legge fino a {supported}). Aggiorna l’app per aprirlo"
+missing_part = "Nel file manca {part}"
+bad_part = "Impossibile leggere {part} nel file ({detail})"
+too_large = "{part} nel file è troppo grande per essere letto"
+saved_without_generating_3d = ". Il modello 3D in fase di generazione non è nel file: salva di nuovo quando è pronto"
+saved_before_generating_3d = ". Il modello 3D è salvato com’era prima della generazione in corso"
+saved_before_optimizing_3d = ". Il modello 3D è salvato com’era prima dell’ottimizzazione in corso"
+model3d_mismatch = "gli atomi del modello 3D non corrispondono al suo molfile"
+unread_model3d = { one = ". {n} vincolo, interazione diedrale, segmento o atomo fisso del modello 3D, scritto da una versione più recente dell’app, non si può usare qui ed è stato tralasciato: salvando non verrà mantenuto", other = ". {n} vincoli, interazioni diedrali, segmenti o atomi fissi del modello 3D, scritti da una versione più recente dell’app, non si possono usare qui e sono stati tralasciati: salvando non verranno mantenuti" }
+saved_without_running_conformers = ". La ricerca conformazionale in corso non è nel file: salva di nuovo quando è finita"
+saved_without_running_dimers = ". La ricerca di dimeri in corso non è nel file: salva di nuovo quando è finita"
+saved_without_running_scan = ". La scansione dei parametri in corso non è nel file: salva di nuovo quando è finita"
+unread_conformers = ". I risultati della ricerca conformazionale nel file non si possono leggere e sono stati tralasciati ({detail})"
+unread_dimers = ". I risultati della ricerca di dimeri nel file non si possono leggere e sono stati tralasciati ({detail})"
+unread_scan = ". La scansione dei parametri nel file non si può leggere ed è stata tralasciata ({detail})"
+unread_unknown_parts = { one = ". {n} parte del file aggiunta da una versione più recente dell’app è stata tralasciata (troppe o troppo grandi da conservare): salvando non verrà mantenuta", other = ". {n} parti del file aggiunte da una versione più recente dell’app sono state tralasciate (troppe o troppo grandi da conservare): salvando non verranno mantenute" }
+conformers_mismatch = "i conformeri non corrispondono alla struttura cercata"
+dimers_mismatch = "i dimeri non corrispondono alla struttura cercata"
+scan_mismatch = "i punti o i parametri della scansione non corrispondono a ciò che è stato scansionato"
 
 [io.summary]
 editable = "Modificabili: {items}"
@@ -260,6 +399,9 @@ list_separator = ", "
 list_last_separator = " e "
 sentence_separator = ". "
 kept = { one = "{n} oggetto nascosto verrà mantenuto al salvataggio", other = "{n} oggetti nascosti verranno mantenuti al salvataggio" }
+turned_3d = "le strutture ruotate in 3D si possono ancora ruotare con lo strumento Rotazione 3D"
+extended_changed = ". Il disegno è stato modificato fuori da Open DrawChemistry (per esempio in ChemDraw) dopo essere stato salvato qui, quindi i dati aggiuntivi salvati con esso (ID degli atomi, font, trasparenza) non sono stati usati"
+extended_unreadable = ". I dati aggiuntivi che Open DrawChemistry ha salvato con il disegno (ID degli atomi, font, trasparenza) non si possono leggere, forse perché scritti da una versione più recente, quindi non sono stati usati"
 
 [smiles.row]
 computing = "Calcolo in corso…"
@@ -273,6 +415,35 @@ quadruple_bond = "I legami quadrupli non sono supportati in SMILES"
 unknown_labels = "Alcune etichette non possono essere scritte in SMILES: {labels}"
 label_separator = ", "
 
+[thermo.row]
+heading = "Proprietà fisiche"
+computing = "Calcolo in corso…"
+copy_tip = "Copia le proprietà fisiche"
+copied = "Copiato"
+unsupported = "— (non supportato: {reason})"
+note = "Stime GC-PC-SAFT (feos, gruppi di Sauer et al. 2014), non valori misurati"
+groups = "Gruppi: {groups}"
+critical_temperature = "Temperatura critica"
+critical_pressure = "Pressione critica"
+critical_density = "Densità critica"
+boiling_point = "Punto di ebollizione normale"
+vapor_pressure = "Pressione di vapore a 25 °C"
+liquid_density = "Densità del liquido a 25 °C"
+enthalpy_of_vaporization = "Entalpia di vaporizzazione a 25 °C"
+supercritical = "supercritico"
+not_converged = "non è andato a convergenza"
+
+[thermo.error]
+several_molecules = "Seleziona una sola molecola"
+charged = "Gli atomi carichi non sono supportati"
+radical = "I radicali non sono supportati"
+elements = "Il metodo non ha gruppi per {elements}"
+uncovered = "Nessun gruppo del metodo si adatta ad alcuni atomi di {elements}"
+overlap = "I gruppi si sovrappongono"
+too_small = "Troppo piccola per il metodo a contributi di gruppo"
+list_separator = ", "
+internal = "Errore interno nel calcolo"
+
 [properties]
 collapse = "Comprimi pannello"
 expand = "Apri il pannello {title}"
@@ -280,6 +451,7 @@ select_hint = "Seleziona una struttura per analizzarla"
 
 [properties.title]
 analysis = "Analisi"
+structure_2d = "Struttura 2D"
 edit_3d = "Modifica 3D"
 assembly = "Assemblaggio"
 
@@ -292,6 +464,7 @@ copied_for_office = "Copiato (si incolla in Word e PowerPoint come oggetto ChemD
 copied = "Copiato"
 copied_3d_for_office = "Vista 3D copiata (si incolla in Word, PowerPoint ed Excel come oggetto con sfondo trasparente; fai doppio clic per modificarlo di nuovo qui)"
 copied_3d_image = "Vista 3D copiata come immagine"
+copied_assembly_image = "Vista dell’assemblaggio copiata come immagine"
 
 [ole.paste]
 cdx_unreadable = "Impossibile leggere i dati ChemDraw negli appunti"
@@ -306,6 +479,16 @@ verb_edit = "&Modifica"
 verb_open = "&Apri"
 user_type_3d = "Modello 3D di Open DrawChemistry"
 user_type_3d_short = "Modello 3D"
+
+[ole.register]
+registered = "Server OLE registrato: {keys}"
+treat_as = "Gli oggetti ChemDraw nei documenti di Office ora si aprono in questa app"
+chemdraw_kept = "ChemDraw è installato, quindi le sue impostazioni non sono state modificate"
+removed_stale_treat_as = "Annullata un’impostazione precedente che apriva gli oggetti ChemDraw in questa app"
+register_failed = "Impossibile registrare il server OLE: {error}"
+unregistered = "Registrazione del server OLE annullata"
+unregistered_others = { one = "Annullata anche per {n} altro utente", other = "Annullata anche per {n} altri utenti" }
+unregister_failed = "Impossibile annullare la registrazione del server OLE: {error}"
 
 [periodic_table]
 tooltip = "{symbol}  {name}\nNumero atomico {z}\nMassa atomica {weight}\n{category}"
@@ -464,6 +647,7 @@ curly_arrow = "Freccia curva"
 fishhook_arrow = "Freccia ad amo"
 bracket = "Parentesi"
 insert_reaction_table = "Inserisci tabella di reazione"
+rotate_3d = "Rotazione 3D"
 bond = "Legame"
 
 [palette.heading]
@@ -511,20 +695,26 @@ set_symbol = "Applica"
 
 [three_d.view]
 working = "Elaborazione…"
-title = "Modifica 3D"
 section_display = "Visualizzazione"
 section_model = "Modello"
 section_edit = "Modifica"
-section_export = "Esporta"
+tab_scan = "Scansione"
+tab_conformers = "Conformeri"
+tab_needs_model = "Genera prima un modello 3D"
 style_ball_and_stick = "Sfere e bastoncini"
 style_spheres = "Sfere"
 style_wireframe = "Fil di ferro"
+outline = "Contorno"
+outline_tip = "Linee attorno agli atomi, con qualsiasi aspetto. Ogni aspetto ricorda la propria impostazione e parte come è stato progettato. Anche le immagini salvate e copiate sono disegnate così"
+outline_wireframe_tip = "Il fil di ferro non disegna atomi da contornare"
 atom_numbers = "Numeri degli atomi"
 atom_numbers_tip = "Mostra un numero su ogni atomo"
-reset_view = "Ripristina vista"
-reset_view_tip = "Oppure fai doppio clic su uno spazio vuoto"
-export_tip = "Esporta come {format}"
-export_no_model = "Nessun modello 3D da esportare"
+show_clashes = "Collisioni tra atomi"
+show_clashes_tip = "Evidenzia in rosso gli atomi troppo vicini, uniti da una linea tratteggiata con la loro distanza"
+background = "Sfondo"
+background_tip = "Colore di sfondo delle viste 3D e assemblaggio, con qualsiasi aspetto (solo sullo schermo: le immagini salvate e copiate mantengono lo sfondo trasparente)"
+background_look = "Predefinito dell’aspetto"
+background_look_tip = "Torna allo sfondo proprio dell’aspetto"
 render_failed = "Errore della vista 3D: {error}"
 fixed = "Fisso"
 redone = "Ripetuto: {label}"
@@ -532,13 +722,21 @@ undone = "Annullato: {label}"
 no_history = "Nessuna cronologia delle modifiche 3D"
 busy_optimizing = "Impossibile modificare durante l’ottimizzazione"
 hbond_hint = "Fai clic su un legame a idrogeno per selezionare D, H e A (mostra l’angolo)"
-undo = "↶ Annulla"
-undo_none = "Niente da annullare"
 undo_tip = "Annulla: {label} (Ctrl+Z)"
-redo = "↷ Ripeti"
-redo_none = "Niente da ripetere"
 redo_tip = "Ripeti: {label} (Ctrl+Y)"
-pick_hint = "Fai clic sugli atomi per selezionarli (fino a 4) · clic su un legame per selezionarne le due estremità · clic destro su un atomo per fissarlo"
+pick_hint = "Fai clic sugli atomi per selezionarli (fino a 4) · clic su un legame per selezionarne le due estremità · clic destro su un atomo per fissarlo · Ctrl+clic o Ctrl+trascina per selezionare gli atomi da eliminare"
+# Shown when the 3D model has several molecules (not bonded to each other).
+move_hint = "Maiusc+trascina una molecola per spostarla · Alt+trascina per ruotarla"
+# Shown when a drag tries to move the molecule that holds the fixed atom.
+molecule_fixed = "La molecola che contiene l’atomo fisso resta dov’è; fai clic destro sull’atomo per liberarlo"
+# Label of the row for deleting atoms: {n} atoms would be deleted.
+marked = { one = "{n} atomo da eliminare", other = "{n} atomi da eliminare" }
+# Small button: extend the atoms to delete to the whole molecules they belong to.
+select_molecule = "Molecola intera"
+select_molecule_tip = "Seleziona tutti gli atomi delle molecole a cui appartengono questi atomi"
+# Small button: delete the atoms selected in the 3D model.
+delete = "Elimina"
+delete_tip = "Elimina questi atomi e gli idrogeni legati a essi; un legame tagliato riceve un idrogeno (Canc)"
 selection = "Selezione"
 clear = "Cancella"
 anchor_tip = "Le modifiche spostano il lato che non contiene questo atomo"
@@ -570,9 +768,32 @@ constraints_header = "Vincoli di ottimizzazione ({count})"
 use_constraints = "Usa i vincoli durante l’ottimizzazione"
 remove_constraint = "Rimuovi questo vincolo"
 constraint_status = "Obiettivo {target}{unit} · attuale {now}{unit}"
+torsion_term_new = "Interazione diedrale"
+torsion_term_barrier_tip = "V: di quanto i massimi superano i minimi (kcal/mol)"
+torsion_term_periodicity_tip = "n: quanti minimi ha un giro completo"
+torsion_term_phase_tip = "δ: la fase; i minimi sono dove nφ − δ = 180°"
+torsion_term_hold_current = "Minimo qui"
+torsion_term_hold_current_tip = "Imposta δ in modo che il diedro attuale sia un minimo"
+torsion_term_add = "Aggiungi"
+torsion_term_add_tip = "Aggiungi E = V/2·(1 + cos(nφ − δ)) sui quattro atomi selezionati (legati o no) all'energia del modello"
+torsion_term_minima = "Minimi a {minima}"
+torsion_term_added = "Interazione diedrale aggiunta"
+torsion_terms_header = "Interazioni diedrali ({count})"
+use_torsion_terms = "Includi nell'energia"
+use_torsion_terms_tip = "L'ottimizzazione, le scansioni, la ricerca di conformeri, le costruzioni soft-core, le spinte e l'energia mostrata includono tutti questi termini"
+remove_torsion_term = "Rimuovi questa interazione"
+torsion_term_status = "φ attuale {now}° · E {energy} kcal/mol"
 no_clashes = "Nessuna collisione tra atomi"
 clashes = { one = "{n} collisione tra atomi (la più vicina {a}···{b} {distance} Å): l’ottimizzazione della struttura può risolverla", other = "{n} collisioni tra atomi (la più vicina {a}···{b} {distance} Å): l’ottimizzazione della struttura può risolverle" }
 force_field = "Campo di forza"
+# The medium MMFF's electrostatics are computed in (a list of solvents, each with its ε).
+solvent = "Solvente"
+solvent_tip = "Scherma le cariche con la costante dielettrica ε del solvente (solo MMFF): uno schermo di continuo, senza termini di energia di cavità o di solvatazione"
+# Check box: the dielectric grows with the distance between the charges (ε·r).
+distance_dependent = "Dipendente dalla distanza (ε·r)"
+distance_dependent_tip = "Usa una costante dielettrica dipendente dalla distanza ε·r invece di una ε costante, così le cariche lontane sono schermate di più"
+# Shown on the greyed-out solvent controls while UFF is chosen.
+solvent_uff_hint = "UFF non ha termini elettrostatici, quindi il solvente non ha effetto; scegli MMFF94 o MMFF94s"
 regenerate = "Rigenera da 2D"
 regenerate_tip = "Ricostruisce il modello 3D dalla struttura 2D"
 optimize = "Ottimizza struttura"
@@ -595,9 +816,51 @@ energy = "Energia"
 stale_long = "La struttura 2D è cambiata. Aggiornala con “Rigenera da 2D”"
 no_wgpu = "La vista 3D richiede il renderer wgpu (non disponibile qui)"
 export_image_tip = "Salva la vista come immagine PNG con sfondo trasparente"
-copy_object = "Copia"
-copy_object_tip = "Copia la vista (Ctrl+C): si incolla in Word, PowerPoint ed Excel come oggetto con sfondo trasparente che si riapre qui per la modifica"
-copy_image_tip = "Copia la vista come immagine con sfondo trasparente (Ctrl+C)"
+
+[three_d.look]
+label = "Aspetto"
+tip = "Come viene disegnato il modello: la vista standard veloce, un aspetto da presentazione, uno schema astratto o uno schizzo a mano"
+standard = "Standard"
+paper = "Carta"
+stage = "Palco"
+porcelain = "Porcellana"
+titanium = "Titanio"
+frosted_glass = "Vetro smerigliato"
+editorial = "Editoriale"
+schematic = "Schema"
+sketch = "Schizzo"
+schematic_tip = "Come lo schema disegna gli anelli, e i suoi colori"
+rings = "Anelli"
+rings_pairs = "Coppie"
+rings_loop = "Anello chiuso"
+rings_plate = "Piastra"
+palette = "Colori"
+palette_light = "Chiaro"
+palette_dark = "Scuro"
+sketch_tip = "Tecnica di disegno dello schizzo"
+sketch_graphite = "Matita di grafite"
+sketch_colored_pencil = "Matita colorata"
+sketch_stipple = "Puntinato (penna tecnica)"
+sketch_crosshatch = "Inchiostro a tratteggio incrociato"
+sketch_marker = "Pennarello"
+
+# The solvents MMFF's charges can be screened by (shown with their dielectric constant ε).
+[three_d.solvent]
+vacuum = "Vuoto"
+hexane = "Esano"
+toluene = "Toluene"
+diethyl_ether = "Etere dietilico"
+chloroform = "Cloroformio"
+ethyl_acetate = "Acetato di etile"
+thf = "THF"
+dichloromethane = "Diclorometano"
+acetone = "Acetone"
+ethanol = "Etanolo"
+methanol = "Metanolo"
+acetonitrile = "Acetonitrile"
+dmf = "DMF"
+dmso = "DMSO"
+water = "Acqua"
 
 [three_d.edit]
 constraint_fix = "Fisso"
@@ -609,17 +872,112 @@ undo_distance = "Modifica distanza"
 undo_bond_angle = "Modifica angolo di legame"
 undo_dihedral = "Modifica angolo diedro"
 undo_rotate = "Ruota legame"
+undo_delete = "Elimina atomi"
+undo_move_molecule = "Sposta molecola"
 value_set = "Valore applicato"
 rotated = "Ruotato di {degrees}°"
 distance_fixed = "Ruotare i legami non cambia questa distanza"
 distance_already = "Già {distance} Å"
 distance_unreachable = "Impossibile raggiungerla: {achieved} Å (raggiungibile ruotando i legami: {near}–{far} Å)"
 distance_set = "Impostata a {distance} Å"
+# Status after dragging one molecule of the 3D model to another place.
+molecule_moved = "Molecola spostata"
+# Status after deleting atoms from the 3D model.
+deleted = { one = "{n} atomo eliminato", other = "{n} atomi eliminati" }
+# {text} is the previous status message; {n} hydrogens were added.
+capped = { one = "{text}; {n} idrogeno aggiunto dove è stato tagliato un legame", other = "{text}; {n} idrogeni aggiunti dove sono stati tagliati dei legami" }
+delete_all = "Un modello non può restare senza atomi"
 clash_note = { one = "{text} ({n} collisione tra atomi: {a}···{b} {distance} Å)", other = "{text} ({n} collisioni tra atomi: {a}···{b} {distance} Å)" }
+
+[three_d.segments]
+header = "Segmenti"
+header_count = "Segmenti ({count})"
+hint = "Parti del modello con colori e stile propri, salvate come residui PDB"
+from_selection = "Nuovo segmento dalla selezione"
+from_selection_tip = "Mettere gli atomi selezionati (Ctrl+clic o Ctrl+trascina) in un nuovo segmento"
+select_first = "Selezionare prima degli atomi: Ctrl+clic o Ctrl+trascina"
+by_molecule = "Per molecola"
+by_molecule_tip = "Sostituire i segmenti con uno per ogni molecola"
+by_label = "Per etichetta 2D"
+by_label_tip = "Sostituire i segmenti con uno per ogni etichetta del disegno espansa in atomi (Ph, OMe, OC₁₂H₂₅…); gli altri atomi non sono in nessuno"
+release_all = "Rilascia tutti"
+release_all_tip = "Rimuovere tutti i segmenti; gli atomi restano come sono"
+split_here = "Dividi il segmento qui"
+split_here_tip = "Dividere qui in due il segmento che contiene questo legame: il lato più piccolo diventa un nuovo segmento"
+atoms = { one = "{n} atomo", other = "{n} atomi" }
+row_tip = "Fare clic per selezionarne gli atomi"
+open_row = "Modifica questo segmento"
+close_row = "Chiudi"
+hide = "Nascondi questo segmento"
+show = "Mostra questo segmento"
+name = "Nome"
+number = "N."
+chain = "Catena"
+color = "Colore"
+color_follow_view = "Come la vista"
+color_element = "Per elemento"
+color_uniform = "Un colore"
+color_carbon = "Carboni colorati"
+style = "Stile"
+style_follow_view = "Come la vista"
+scale = "Dimensione"
+opacity = "Opacità"
+release = "Rilascia"
+release_tip = "Rimuovere questo segmento; i suoi atomi restano come sono"
+made = { one = "Segmento {number} creato con {n} atomo", other = "Segmento {number} creato con {n} atomi" }
+split = { one = "{n} atomo separato come segmento {number}", other = "{n} atomi separati come segmento {number}" }
+split_no_bond = "Lì non c’è nessun legame"
+split_boundary = "Questo legame separa già due segmenti"
+split_in_ring = "Un legame in un anello non divide un segmento: i suoi due lati restano uniti"
+by_molecule_done = { one = "{n} segmento, uno per ogni molecola", other = "{n} segmenti, uno per ogni molecola" }
+by_label_done = { one = "{n} segmento dalle etichette del disegno", other = "{n} segmenti dalle etichette del disegno" }
+by_label_none = "Il disegno non ha etichette espanse in atomi (come Ph o OMe)"
+by_label_not_generated = "Solo un modello generato dal disegno, con gli atomi con cui è stato generato, può essere diviso per etichette"
+by_label_stale = "Il disegno è cambiato da quando il modello è stato creato: rigenerarlo prima"
+released = "Segmento {number} {name} rilasciato"
+released_all = "Tutti i segmenti rilasciati"
+undo_new = "Nuovo segmento"
+undo_split = "Dividi segmento"
+undo_by_molecule = "Segmenti per molecola"
+undo_by_label = "Segmenti per etichetta"
+undo_release = "Rilascia segmento"
+undo_release_all = "Rilascia tutti i segmenti"
+undo_settings = "Impostazioni del segmento"
 
 [three_d.interactions]
 stack_parallel = "Parallelo"
 stack_t_shaped = "A T"
+
+[three_d.push]
+tab = "Forza"
+dryer = "Asciugacapelli"
+dryer_tip = "Soffia gli atomi selezionati lungo una direzione dello schermo (stessa accelerazione per tutti): si piegano da quella parte mentre il resto della molecola la trattiene"
+spin = "Rotazione"
+spin_tip = "Fa ruotare la struttura attorno alla linea di vista che passa per il centro: gli atomi vengono lanciati lontano dall'asse e la struttura si allarga nel piano dello schermo"
+floor = "Pavimento"
+floor_tip = "Fa cadere gli atomi su una piastra che non possono attraversare (una parete armonica da un solo lato). La piastra resta sempre a contatto con gli atomi; trascinala per farla arrivare da un altro lato"
+plate_hint = "Trascina la piastra (o la sua maniglia): arriva agli atomi dal lato del puntatore, sempre a contatto (anche mentre agisce)"
+direction_hint = "Direzione sullo schermo"
+direction_tip = "Fai clic o trascina per orientare il soffio (a passi di 15°)"
+strength = "Intensità"
+strength_tip = "La forza su un atomo di carbonio (gli atomi più pesanti sono spinti di più, quindi tutti accelerano uguale); si può cambiare mentre agisce"
+targets_selected = "Agisce sugli atomi selezionati: {count}"
+targets_all = "Agisce su tutti gli atomi (seleziona atomi con Ctrl+trascina per spingere solo quelli)"
+select_first = "Seleziona gli atomi da soffiare con Ctrl+trascina o Ctrl+clic"
+centre_atom = "Centro: {atom} (l'ultimo atomo scelto)"
+centre_middle = "Centro: il mezzo degli atomi spinti (fai clic su un atomo per ruotare attorno a esso)"
+start = "Avvia"
+stop = "Ferma"
+stop_tip = "Ferma qui: la struttura resta com'è (Ctrl+Z annulla tutta la spinta)"
+no_view = "Mostra prima la vista 3D: la sua fotocamera orienta la forza"
+undo_dryer = "Asciugacapelli"
+undo_spin = "Rotazione"
+undo_floor = "Pavimento"
+
+[three_d.push.status]
+started = "{kind}: spinta in corso. Ferma quando la forma va bene"
+stopped = "Spinta fermata: la struttura resta com'è (Ctrl+Z la ripristina)"
+failed = "La spinta non è riuscita: {error}"
 
 [three_d.job]
 generating = "Generazione del modello 3D…"
@@ -628,7 +986,18 @@ start_failed = "Impossibile avviare: {error}"
 generated = { one = "Modello 3D generato ({formula}, {n} atomo)", other = "Modello 3D generato ({formula}, {n} atomi)" }
 optimized = "Struttura ottimizzata (E = {energy} {unit})"
 undo_optimize = "Ottimizzazione della struttura"
+undo_generate = "Rigenera da 2D"
+regenerate_failed = "{error} (il modello 3D resta com'era)"
 fell_back = "{requested} non ha parametri per un atomo di questa struttura (un metallo, ad esempio), quindi è stato usato {used}"
+auto_regenerating = "Il disegno 2D è cambiato: rigenerazione del modello 3D…"
+carry_segments = { one = "{n} segmento", other = "{n} segmenti" }
+carry_anchor = "l’atomo fisso"
+carry_restraints = { one = "{n} vincolo", other = "{n} vincoli" }
+carry_interactions = { one = "{n} interazione diedrale", other = "{n} interazioni diedrali" }
+carry_list_separator = ", "
+carried = "Mantenuto dal modello precedente: {kept}"
+dropped = "Rimosso perché i suoi atomi non sono più nel modello: {dropped}"
+carried_and_dropped = "Mantenuto dal modello precedente: {kept}. Rimosso perché i suoi atomi non sono più nel modello: {dropped}"
 
 [three_d.molfile]
 note_polymer_unit = "Generazione 3D di una unità ripetitiva (n = 1, con i gruppi terminali)"
@@ -637,6 +1006,7 @@ note_written_out = "Generazione 3D con le ripetizioni delle parentesi esplicitat
 [three_d.error]
 empty = "Nessuna struttura disegnata"
 unknown_labels = "Alcune etichette non possono essere convertite in 3D: {labels}"
+nested_fragments = "I frammenti sono annidati troppo in profondità, o uno contiene se stesso: {labels}"
 list_separator = ", "
 quadruple_bond = "I legami quadrupli non sono supportati nella generazione 3D"
 multiple_group = "Le parentesi di gruppo multiplo che non possono essere esplicitate (numero di ripetizioni non numerico, tre o più legami che attraversano la parentesi, …) non possono essere convertite in 3D. Imposta come etichetta un numero di ripetizioni (2, 3, …) o rimuovi le parentesi"
@@ -663,10 +1033,10 @@ not_shown = "Mostra prima la vista 3D"
 no_gpu = "Nessun renderer GPU disponibile"
 
 [assembly.view]
-title = "Assemblaggio"
 no_document = "Nessun documento aperto"
 tab_build = "Costruisci"
 tab_display = "Visualizzazione"
+tab_scan = "Scansione"
 section_monomers = "Monomeri"
 section_placement = "Posizionamento"
 section_appearance = "Aspetto"
@@ -710,6 +1080,11 @@ name_tip = "Nome del monomero. Le prime 3 lettere o cifre diventano il nome del 
 atoms_rename_tip = { one = "{n} atomo (doppio clic per rinominare)", other = "{n} atomi (doppio clic per rinominare)" }
 base = "Base"
 base_tip = "Il monomero copiato dai passaggi"
+follows_model = "Segue il 3D"
+follows_model_tip = "Preso dal modello 3D di questo documento: quando il modello o i suoi segmenti cambiano, il monomero viene ripreso come un solo passo di annullamento e i passaggi restano come sono"
+followed = "Monomero «{name}» aggiornato dal modello 3D (annulla nell’assemblaggio per tornare indietro)"
+followed_orient_reset = "Monomero «{name}» aggiornato dal modello 3D. I suoi atomi sono cambiati e gli atomi di orientamento non ci sono più, quindi l’orientamento è stato reimpostato"
+followed_picks_reset = "Gli atomi scelti che non ne fanno più parte sono stati rilasciati."
 monomer_actions = "Azioni sul monomero"
 orient = "Orienta con 3 atomi"
 orient_tip = "Fai clic su tre atomi in sequenza nel visualizzatore. Il primo va nell’origine, il secondo sull’asse +x, il terzo nel piano xy (lato y < 0).\nIn un passaggio ad anello il primo atomo si trova sulla circonferenza e la molecola si estende lungo +x (verso l’esterno)"
@@ -854,6 +1229,8 @@ file_newer = "Questo file è stato salvato da una versione più recente dell’a
 file_no_version = "versione mancante"
 monomer = "Monomero “{name}”: {error}"
 lattice = "Cristallo: {error}"
+too_large = "Troppo grande per essere costruito: i passaggi producono fino a {atoms} atomi e {bonds} legami, ma se ne possono costruire al massimo {max_atoms} atomi e {max_bonds} legami. Usa meno copie o ripetizioni"
+file_too_many = "il passaggio {index} ({step}) chiede {count} copie o ripetizioni, più delle {max} consentite"
 
 [assembly.place]
 hint_manual = "Alt+trascina per ruotare, Maiusc+trascina per spostare (Esc per deselezionare)"
@@ -889,6 +1266,7 @@ rotation_tip = "Rotazione attorno al baricentro, attorno all’asse x, poi y, po
 added = "“{name}” posizionato come molecola {molecule}"
 duplicated = "Molecola {source} duplicata come molecola {molecule}"
 removed = "Molecola {molecule} eliminata"
+removed_many = { one = "{n} molecola eliminata", other = "{n} molecole eliminate" }
 detached = "La molecola {source} ora è posizionata a mano (molecola {molecule}). Spostala con Alt/Maiusc+trascina o con i campi"
 restored = "Le molecole tolte dai passaggi sono state riportate"
 
@@ -969,7 +1347,6 @@ no_identity = "Includi l’operazione identità x,y,z"
 color_auto = "Auto"
 color_min = "Min"
 color_max = "Max"
-title = "Scansione dei parametri"
 no_document = "Nessun documento aperto"
 no_view = "Imposta una scansione nella vista 3D (lunghezza di legame, angolo di legame, angolo diedro) o nella vista assemblaggio (parametri dei passaggi, molecole posizionate a mano)"
 target_assembly = "Oggetto: assemblaggio (parametri dei passaggi, molecola posizionata a mano selezionata)"
@@ -1000,6 +1377,7 @@ slice_at_minimum = "Sezioni al minimo"
 slice_at_minimum_tip = "Porta tutte le sezioni ai valori del punto più basso"
 projected = "Minimo su {axes}"
 force_field = "Campo di forza"
+solvent = "Solvente"
 summary = "Punti: {total} · atomi: {atoms} · energia single point in ogni punto, senza ottimizzazione ({unit})"
 crystal_note = "I cristalli sono calcolati senza condizioni periodiche al contorno (i campi di forza non supportano sistemi periodici, quindi è l’energia della supercella finita costruita)"
 same_axes = "Due assi sono lo stesso parametro"
@@ -1028,6 +1406,7 @@ unconverged = "Non convergente (passi di ottimizzazione esauriti)"
 relax_fixed_both_sides = "Ci sono atomi fissati nella vista 3D su entrambi i lati di {param}, quindi non si può impostare senza muoverne uno. Sblocca gli atomi di un lato per rilassare questa scansione"
 relax_estimate = "Tempo stimato: {low}–{high}"
 relax_long = "Calcolo lungo: stimato {low}–{high}. Gira in background; Annulla lo ferma entro circa {cancel} e conserva i punti fatti"
+color_capped = "I colori si fermano all'energia più bassa + {span}: i punti più alti prendono il colore più alto"
 
 [scan.progress]
 counts = "{done} / {total} punti · trascorso {elapsed}"
@@ -1091,13 +1470,15 @@ bold = "Grassetto"
 italic = "Corsivo"
 subscript = "Pedice"
 superscript = "Apice"
-symbol_tip = "Carattere Symbol (lettere greche di ChemDraw): p → π, D → Δ, m → μ\nSi applica ai caratteri selezionati, se presenti; altrimenti ai caratteri digitati dopo (Ctrl+G)"
+symbol_tip = "Carattere Symbol (lettere greche): p → π, D → Δ, m → μ\nSi applica ai caratteri selezionati, se presenti; altrimenti ai caratteri digitati dopo (Ctrl+G)"
+not_for_labels = "Si applica solo ai testi: le etichette degli atomi mantengono pedici e apici della loro formula"
 
 [text_format.target]
 new_text = "Nuovo testo"
 selection = "Caratteri selezionati"
 whole_text = "Tutto il testo"
 selected_texts = { one = "{n} testo selezionato", other = "{n} testi selezionati" }
+selected_labels = { one = "{n} etichetta di atomo selezionata", other = "{n} etichette di atomi selezionate" }
 
 [text_format.font]
 default = "Carattere predefinito"
@@ -1143,11 +1524,9 @@ line_color = "Colore della linea"
 line_color_hint = "Per i legami selezionati"
 text_color = "Colore del testo"
 text_color_hint = "Per le etichette degli atomi e i testi selezionati"
-apply_color = "Applica colore"
 default_color = "Colore predefinito"
 line_width = "Spessore linea"
-line_width_hint = "Per i legami selezionati, in punti (lo standard di ChemDraw è 0,6 pt)"
-apply_width = "Applica spessore"
+line_width_hint = "Per i legami selezionati, in punti (lo spessore predefinito è 0,6 pt)"
 default_width = "Spessore predefinito"
 shadow = "Ombra"
 shadow_scope_all = "Per tutte le strutture (nessuna selezione)"
@@ -1158,8 +1537,31 @@ shadow_opacity = "Opacità"
 shadow_offset_x = "Spostamento X"
 shadow_offset_y = "Spostamento Y"
 shadow_blur = "Sfocatura"
+# Submenu: ready-made looks (line style, width, colours, label font) for slides and graphical abstracts.
+design = "Design"
+# What a design applies to, shown at the top of the design submenu.
+design_scope_all = "Per tutte le strutture (nessuna selezione)"
+design_scope_selection = "Per le strutture della selezione"
+design_hint = "Imposta in un colpo solo linee, colori e carattere delle etichette; gli atomi disegnati dopo mantengono l’aspetto predefinito"
+# Submenu of Design: how the lines are drawn, alone.
+line_style = "Stile della linea"
+line_style_hint = "Come vengono disegnate le linee; colori e spessori restano invariati"
+# Submenu of Design: the colours, alone.
+color_style = "Colori"
+color_style_hint = "I colori delle linee e delle etichette; il modo di disegnare le linee resta invariato"
 shadow_length_tip = "In unità del disegno: un legame misura 1,5"
-shadow_apply = "Applica ombra"
+eyedropper = "Contagocce"
+eyedropper_tip = "Preleva un colore dal disegno"
+eyedropper_active = "Fai clic sul disegno per prelevarne il colore (Esc per annullare)"
+hex = "Codice colore (#RRGGBB)"
+hex_invalid = "Inserisci un codice colore: #RRGGBB o #RGB"
+hex_invalid_alpha = "Inserisci un codice colore: #RRGGBB, #RGB o #RRGGBBAA"
+hue = "Tonalità"
+saturation_value = "Saturazione e luminosità"
+opacity = "Opacità"
+width = "Spessore"
+slider_tip = "Trascina per regolare, fai clic per digitare un valore"
+mixed_hint = "La selezione ha valori diversi: è mostrato l'ultimo scelto"
 
 [format_bar]
 font = "Carattere: {font}"
@@ -1187,17 +1589,24 @@ no_texts = "Seleziona etichette di atomi o testi per cambiarne il colore"
 shadow_set = "Ombra applicata"
 shadow_removed = "Ombra rimossa"
 shadow_unchanged = "L’ombra non è cambiata"
+design_applied = "Design applicato"
+design_unchanged = "Le strutture hanno già questo design"
+line_style_applied = "Stile della linea applicato"
+color_style_applied = "Colori applicati"
+style_unchanged = "Le strutture hanno già questo stile"
 
 [conformer.method]
 etkdg = "Immersione ETKDG"
 etkdg_tip = "Reimmerge la struttura molte volte con ETKDG: campiona anche gli anelli e mantiene la stereochimica del modello"
 random_torsion = "Torsioni casuali"
 random_torsion_tip = "Ruota ogni legame ruotabile del modello ad angoli casuali: gli anelli restano invariati; il primo avvio è il modello stesso"
+dimer = "Dimero (posa di due molecole)"
+dimer_tip = "Cerca con il basin hopping come due molecole si dispongono l'una contro l'altra: la molecola del modello contro una sua copia, o le sue due molecole; i dimeri elencati con energia di legame e di interazione"
 
 [conformer.window]
-title = "Ricerca conformazionale"
 no_document = "Apri un documento con un modello 3D per cercarne i conformeri"
 intro = "Molte geometrie iniziali vengono minimizzate con il campo di forza; i duplicati vengono scartati e il resto ordinato per energia."
+several_molecules = "Il modello ha {count} molecole: questo metodo lascia invariata la loro posizione reciproca. Per cercare come si dispongono due molecole, scegli Dimero."
 method = "Metodo"
 starts = "Geometrie iniziali"
 starts_tip = "Quante geometrie iniziali generare e minimizzare"
@@ -1206,6 +1615,7 @@ rmsd_tip = "I conformeri i cui atomi pesanti si sovrappongono entro questo valor
 energy_window = "Finestra di energia"
 energy_window_tip = "Mantieni solo i conformeri al massimo a questa distanza dal più basso (0: tutti)"
 force_field = "Campo di forza"
+solvent = "Solvente"
 seed = "Seme casuale"
 seed_tip = "Lo stesso seme dà la stessa ricerca"
 no_model = "Genera prima un modello 3D"
@@ -1219,7 +1629,6 @@ failed = "La ricerca non è riuscita: {error}"
 cancelled = "Annullata: {found} conformeri da {done} di {total} avvii ({elapsed})"
 done = "{found} conformeri da {total} avvii ({elapsed})"
 failed_starts = "{failed} avvii non sono stati immersi o minimizzati"
-click_to_apply = "Fai clic su un numero per applicare quel conformero al modello 3D"
 save_sdf = "Salva SDF…"
 save_sdf_tip = "Salva tutti i conformeri in un unico file SD, con la loro energia"
 relative_energy = "ΔE ({unit})"
@@ -1235,6 +1644,93 @@ model_changed = "Impossibile applicare: il modello 3D è cambiato dopo la ricerc
 undo_label = "Applica conformero"
 
 [conformer.export]
+cancelled = "Salvataggio annullato"
+done = "Salvato {path}"
+failed = "Impossibile salvare: {error}"
+
+[dimer.mode]
+rigid = "Rigido"
+rigid_tip = "Le molecole mantengono la forma del modello: si ottimizzano solo la posizione e l'orientamento di B. Veloce; adatto a esplorare l'impilamento"
+flexible = "Flessibile"
+flexible_tip = "La posizione e l'orientamento di B saltano; dopo ogni salto si minimizzano tutti gli atomi"
+alternating = "Alternato"
+alternating_tip = "I salti di posizione e orientamento di B si alternano con rotazioni dei legami ruotabili delle molecole stesse, minimizzando tutti gli atomi dopo ciascuno: la posa e le conformazioni vengono cercate insieme"
+
+[dimer.window]
+no_document = "Apri un documento con un modello 3D per cercarne i dimeri"
+intro = "B viene posta contro A a caso molte volte e salta da minimo a minimo (basin hopping); i dimeri trovati vengono ordinati per energia."
+mode = "Modalità"
+trials = "Posizionamenti"
+trials_tip = "Da quanti posizionamenti casuali di B contro A partire"
+hops = "Salti per posizionamento"
+hops_tip = "Quanti salti (uno spostamento, poi una minimizzazione, accettato o no secondo il criterio di Metropolis) da ogni posizionamento"
+contact = "Distanza di contatto"
+contact_tip = "Quanto vicino gli atomi pesanti di B vengono portati a quelli di A nel posizionamento"
+temperature = "kT"
+temperature_tip = "Con quanta facilità si accetta un salto in salita (criterio di Metropolis): più grande esplora di più"
+threshold = "Uguali entro"
+threshold_tip = "Due dimeri le cui distanze interatomiche ordinate differiscono meno di questo valore (RMS) e le cui energie distano meno di 0.5 kcal/mol contano come uno, comunque siano numerati i loro atomi"
+energy_window = "Finestra di energia"
+energy_window_tip = "Mantieni solo i dimeri al massimo a questa distanza dal più basso (0: tutti)"
+force_field = "Campo di forza"
+solvent = "Solvente"
+seed = "Seme casuale"
+seed_tip = "Lo stesso seme dà la stessa ricerca"
+no_model = "Genera prima un modello 3D"
+too_many = "Il modello 3D ha {count} molecole: una ricerca di dimeri accetta una molecola (cercata come due copie) o due"
+copies = "Una molecola: cercata come due sue copie (un omodimero)"
+pair = "Due molecole: cercate come la coppia che formano"
+no_restraints = "Nessun vincolo nella vista 3D. I vincoli impostati nella scheda “Modifica” del pannello 3D (distanze, angoli, diedri, atomi fissi) vengono mantenuti durante la ricerca. Si può vincolare anche una distanza tra le due molecole: seleziona due atomi e imposta la distanza con “Applica”, oppure usa “Vincola il valore corrente” (atomi fissi solo nella molecola che resta ferma)"
+restraints = "Vincoli della vista 3D mantenuti durante la ricerca: {count} (disattivali con “Usa i vincoli durante l’ottimizzazione” nel pannello 3D)"
+moving = "Molecola spostata (B)"
+moving_tip = "La molecola spostata rispetto all'altra, che resta dove la mette il modello. Per impostazione predefinita: mai una con atomi fissi; altrimenti quella selezionata nella vista 3D; altrimenti quella senza l'ancora (fissata con clic destro); altrimenti la seconda. Posizionala prima a mano (nella vista 3D, Maiusc+trascina sposta una molecola, Alt+trascina la ruota): il primo posizionamento parte da lì"
+molecule = "Molecola {index}: {formula}"
+fixed_moving = "La molecola spostata ha atomi fissi: sposta l'altra o liberali (si muove in blocco)"
+start = "Avvia ricerca"
+start_disabled_tip = "Genera prima un modello 3D di una o due molecole (e attendi la fine di un'elaborazione 3D)"
+not_run = "Nessuna ricerca ancora"
+progress = "{done} / {total} posizionamenti, {found} dimeri, {elapsed}"
+time_left = " (circa {left} rimanenti)"
+failed = "La ricerca non è riuscita: {error}"
+cancelled = "Annullata: {found} dimeri da {done} di {total} posizionamenti ({elapsed})"
+done = "{found} dimeri da {total} posizionamenti ({elapsed})"
+failed_trials = "{failed} posizionamenti non sono stati minimizzati"
+molecules_same = "A = B = {formula}"
+molecules = "A = {a}, B = {b}"
+save_sdf = "Salva SDF…"
+save_sdf_tip = "Salva tutti i dimeri in un unico file SD, con le loro energie"
+binding = "ΔE legame ({unit})"
+binding_tip = "Energia di legame: l'energia del dimero meno quelle di A e B da sole al loro minimo (la forma del modello minimizzata, o un conformero più basso trovato dalla ricerca)"
+interaction = "E int ({unit})"
+interaction_tip = "Energia di interazione: l'energia del dimero meno quelle di A e B da sole nelle forme che hanno al suo interno (senza la loro tensione)"
+penalty = "Vincoli ({unit})"
+penalty_tip = "La penalità dei vincoli in questo dimero: quanto si discosta da ciò che chiedono (non inclusa nelle energie accanto)"
+apply_tip = "Applica questo dimero al modello 3D (annullabile). Un modello di una molecola diventa le due copie e non segue più il disegno"
+
+[dimer.cluster]
+label = "Cluster (k-means)"
+waiting = "Cluster al termine della ricerca"
+tip = "Raggruppa i dimeri in base a come si dispongono le due molecole: k-means sulle distanze ordinate tra gli atomi pesanti di A e B, che non cambiano se il dimero viene spostato, ruotato o rinumerato"
+auto = "Automatico"
+column = "Cluster"
+column_tip = "Il cluster del dimero, numerato in base al suo dimero più basso"
+size = "{count} dimeri in questo cluster"
+best_of_each = "Solo il più basso di ciascuno"
+best_of_each_tip = "Elenca solo il dimero più basso di ogni cluster"
+summary = "{count} cluster"
+summary_silhouette = "{count} cluster · silhouette {silhouette}"
+silhouette_tip = "Automatico sceglie il numero di cluster (da 2 a 10) con la silhouette media più alta (da −1 a 1): vicino a 1 i cluster sono ben separati, vicino a 0 si sovrappongono"
+compare = "Confronta i cluster ({count})"
+compare_tip = "Mostra affiancato nella vista 3D il dimero più basso di ogni cluster (i primi {max} cluster), con le telecamere che ruotano insieme"
+pane = "{label} · cluster {cluster}"
+
+[dimer.apply]
+done = "Dimero {rank} applicato (ΔE legame = {energy} {unit})"
+no_model = "Nessun modello 3D"
+model_changed = "Impossibile applicare: il modello 3D è cambiato dopo la ricerca"
+undo_label = "Applica dimero"
+
+[dimer.export]
 cancelled = "Salvataggio annullato"
 done = "Salvato {path}"
 failed = "Impossibile salvare: {error}"
@@ -1260,3 +1756,84 @@ failed = "Ottimizzazione soft-core non riuscita: {error}"
 assembly_built = "Aggregato costruito con ottimizzazione soft-core (E = {energy} {unit}); aperto come nuovo documento"
 model_built = "Ottimizzazione soft-core completata (E = {energy} {unit})"
 model_changed = "Ottimizzazione soft-core non applicata: il modello 3D è cambiato dall'avvio"
+
+[three_d.to_2d]
+menu = "In 2D (mantieni la conformazione)"
+tip = "Aggiunge questa conformazione, come appare ora, al disegno come nuova struttura accanto all’originale: è la sua proiezione e mantiene la profondità, così lo strumento Rotazione 3D può ruotarla ancora"
+no_model = "Non c’è un modello 3D"
+running = "Attendi che il modello 3D sia pronto"
+not_from_drawing = "Il modello 3D non è stato generato da questo disegno (o ne sono stati eliminati atomi): generalo prima dal disegno"
+stale = "Il disegno è cambiato da quando è stato generato il modello 3D: rigeneralo prima"
+done = "La conformazione 3D ({atoms} atomi) è stata aggiunta accanto all’originale come nuova struttura; ruotala ancora con lo strumento Rotazione 3D"
+
+# The Design tab of the right panel: every setting of a design, for the structures the
+# selection touches.
+[design_panel]
+title = "Design"
+presets = "Preimpostazioni"
+presets_hint = "Parti da una preimpostazione, poi regolala qui sotto"
+# Shown when there is no structure to set (an empty drawing, or only texts or arrows selected).
+nothing = "Disegna una struttura, o seleziona atomi o legami di una struttura"
+line = "Linee"
+colors = "Colori"
+shadow = "Ombra e alone"
+labels = "Etichette"
+# Above the values the line style {style} is tuned by.
+tuning = "Regolazione di {style}"
+# The random variation shown, counted from 1.
+variation = "Variante {n}"
+reroll = "Un’altra"
+reroll_tip = "Disegna lo stesso stile con un’altra casualità"
+reset = "Ripristina valori"
+ink = "Colore della linea"
+# The color of the labels of the element {element} (N, O, …).
+label_color = "Etichette {element}"
+gradient = "Sfumatura"
+gradient_hint = "Colora linee ed etichette da sinistra a destra"
+gradient_from = "Sinistra"
+gradient_to = "Destra"
+gradient_apply = "Applica sfumatura"
+underlay = "Fascia evidenziatore"
+underlay_on = "Disegna una fascia sotto le linee"
+bold = "Grassetto"
+font = "Carattere"
+font_default = "Carattere del documento"
+
+[design_panel.param]
+wobble = "Tremolio"
+roughness = "Ruvidità"
+grain = "Grana"
+density = "Densità"
+dryness = "Secchezza"
+taper = "Assottigliamento"
+nib_angle = "Angolo del pennino"
+contrast = "Pieni e filetti"
+
+[design_panel.status]
+changed = "Design modificato"
+unchanged = "Il design non è cambiato"
+
+[compare.view]
+heading = "Confronto"
+link = "Collega le telecamere"
+link_tip = "Ruota, sposta e ingrandisci tutti i riquadri insieme"
+fit = "Inquadra"
+fit_tip = "Inquadra di nuovo le strutture (un doppio clic su uno spazio vuoto di un riquadro inquadra quel riquadro)"
+close = "Chiudi"
+close_tip = "Esci dal confronto e torna al modello 3D (Esc)"
+use = "Usa"
+use_tip = "Metti questa struttura nel modello 3D (annullabile); il riquadro del modello la mostra"
+use_disabled_tip = "Solo finché la sua ricerca è ancora di questo documento, è terminata e il modello 3D è la struttura cercata"
+remove_tip = "Togli questa struttura dal confronto (anche Maiusc+clic di nuovo sul suo numero)"
+hint = "Maiusc+clic su un numero per aggiungere o togliere"
+hint_tip = "Maiusc+clic su un numero della lista dei dimeri o dei conformeri lo aggiunge qui, di nuovo lo toglie. Fino a {max} riquadri, compreso quello del modello: uno in più sostituisce il più vecchio"
+
+[compare.label]
+model = "Modello attuale"
+dimer = "#{rank} · ΔE legame {energy} {unit}"
+conformer = "#{rank} · ΔE {energy} {unit}"
+
+[compare.list]
+shift_tip = "Maiusc+clic, al termine della ricerca: confronta affiancato nella vista 3D (di nuovo: togli)"
+hint = "Clic su un numero per metterlo nel modello 3D, Maiusc+clic per confrontarlo affiancato (fino a {max})"
+compared_tip = "Nel confronto"

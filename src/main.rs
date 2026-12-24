@@ -11,6 +11,8 @@ use open_draw_chemistry::ole_server::{self, script::Script};
 use open_draw_chemistry::{APP_NAME, OpenDrawApp, acauda};
 
 mod fatal;
+#[cfg(windows)]
+mod graphics;
 
 /// The window/taskbar icon, embedded at compile time — the source tree is not
 /// present on an end user's machine, so it cannot be loaded from disk.
@@ -52,6 +54,8 @@ fn main() -> ExitCode {
     #[cfg(windows)]
     console::attach_to_parent();
     fatal::install_panic_hook();
+    #[cfg(windows)]
+    fatal::install_crash_filter();
     match run() {
         Ok(()) => ExitCode::SUCCESS,
         Err(error) => {
@@ -82,16 +86,25 @@ fn run() -> eframe::Result<()> {
                 ole_server::open_log(std::path::Path::new(path));
             }
             bridge.script = test_script(&args);
-            let result = eframe::run_native(
-                APP_NAME,
-                native_options(),
-                Box::new(move |cc| {
-                    let ctx = cc.egui_ctx.clone();
-                    Ok(Box::new(
-                        OpenDrawApp::new(cc, Vec::new()).with_ole(bridge, &ctx),
-                    ))
-                }),
-            );
+            // Taken by the run that creates the app: one whose graphics fail before that leaves it
+            // for the next.
+            let bridge = std::cell::RefCell::new(Some(bridge));
+            let result = run_window(false, |options| {
+                let bridge = &bridge;
+                eframe::run_native(
+                    APP_NAME,
+                    options,
+                    Box::new(move |cc| {
+                        note_created(cc);
+                        let ctx = cc.egui_ctx.clone();
+                        let app = OpenDrawApp::new(cc, Vec::new());
+                        Ok(Box::new(match bridge.borrow_mut().take() {
+                            Some(bridge) => app.with_ole(bridge, &ctx),
+                            None => app,
+                        }))
+                    }),
+                )
+            });
             server.shutdown();
             return result;
         }
@@ -101,14 +114,58 @@ fn run() -> eframe::Result<()> {
         }
     }
 
+    // An OLE registration whose executable is gone (an uninstall that could not reach this
+    // user's classes, a portable copy moved or deleted; see `ole_server::register`) is removed,
+    // so Office stops starting a missing server. Nothing is registered here: a start never
+    // brings back what was removed. On a thread: a path on a slow network drive can block.
+    #[cfg(windows)]
+    std::thread::spawn(|| {
+        let _ = ole_server::register::unregister_current_user_if_stale();
+    });
+
     // Files to open, as passed by the desktop (`%F`) or a drop onto the executable.
     let files: Vec<PathBuf> = args.into_iter().map(PathBuf::from).collect();
 
-    eframe::run_native(
-        APP_NAME,
-        native_options(),
-        Box::new(|cc| Ok(Box::new(OpenDrawApp::new(cc, files).with_update_check()))),
-    )
+    run_window(true, |options| {
+        let files = files.clone();
+        eframe::run_native(
+            APP_NAME,
+            options,
+            Box::new(move |cc| {
+                note_created(cc);
+                Ok(Box::new(
+                    OpenDrawApp::new(cc, files)
+                        .with_update_check()
+                        .with_recovery(),
+                ))
+            }),
+        )
+    })
+}
+
+/// Run a window with `run` (`eframe::run_native` with the options it is given). On Windows the
+/// graphics API is chosen and, should it fail, the next tried (see `graphics`); `watch` is for
+/// the app's own start, whose window is meant to appear at once.
+fn run_window(
+    watch: bool,
+    run: impl FnMut(eframe::NativeOptions) -> eframe::Result<()>,
+) -> eframe::Result<()> {
+    #[cfg(windows)]
+    return graphics::run(native_options, run, watch);
+    #[cfg(not(windows))]
+    {
+        let _ = watch;
+        let mut run = run;
+        run(native_options())
+    }
+}
+
+/// Note the window the app was created in and the adapter it is drawn on (see `graphics`).
+fn note_created(cc: &eframe::CreationContext<'_>) {
+    #[cfg(windows)]
+    graphics::note_created(cc);
+    #[cfg(not(windows))]
+    let _ = cc;
 }
 
 /// The terminal a GUI-subsystem program is run from, for its output (`--register-ole`'s report,
@@ -174,7 +231,9 @@ fn test_script(args: &[OsString]) -> Option<Script> {
 /// The OLE server's command lines (Windows):
 ///
 /// - `--register-ole [args…]` / `--unregister-ole`: register the server for the current user
-///   (any further arguments are appended to the server's command line, for testing);
+///   (any further arguments are appended to the server's command line, for testing), or
+///   unregister it for the current user and for any other logged-on user whose registration
+///   serves from this executable (the uninstaller's command; see `ole_server::register`);
 /// - `-Embedding` (from COM): serve embedded objects. `--ole-log <file>` logs what the containers
 ///   ask for; `--ole-own-class` stores new objects under this app's class instead of ChemDraw's
 ///   and `--ole-test-script <file>` applies a scripted edit (see `ole_server::script`), both
@@ -184,7 +243,7 @@ mod ole {
     use std::ffi::OsString;
 
     use open_draw_chemistry::ole_server::{self, com, register};
-    use open_draw_chemistry::{APP_NAME, OpenDrawApp};
+    use open_draw_chemistry::{APP_NAME, OpenDrawApp, t, tn};
 
     use super::{test_script, value};
 
@@ -198,31 +257,36 @@ mod ole {
                     .collect();
                 match register::register_current_exe(&extra.join(" ")) {
                     Ok(r) => {
-                        println!("OLE サーバーを登録しました: {}", r.created.join(", ")); // i18n-allow: CLI output
+                        let keys = r.created.join(", ");
+                        println!("{}", t!("ole.register.registered", keys = keys));
                         if r.treat_as {
-                            println!("ChemDraw のオブジェクトをこのアプリで開くよう設定しました"); // i18n-allow: CLI output
+                            println!("{}", t!("ole.register.treat_as"));
                         } else {
-                            println!(
-                                "ChemDraw がインストールされているため、ChemDraw の設定は変更していません" // i18n-allow: CLI output
-                            );
+                            println!("{}", t!("ole.register.chemdraw_kept"));
                         }
                         if r.removed_stale_treat_as {
-                            println!("以前の ChemDraw の代理設定を取り消しました"); // i18n-allow: CLI output
+                            println!("{}", t!("ole.register.removed_stale_treat_as"));
                         }
                     }
                     Err(e) => {
-                        eprintln!("OLE サーバーを登録できませんでした: {e}"); // i18n-allow: CLI output
+                        eprintln!("{}", t!("ole.register.register_failed", error = e));
                         std::process::exit(1);
                     }
                 }
                 Some(Ok(()))
             }
             Some("--unregister-ole") => {
-                if let Err(e) = register::unregister_current_user() {
-                    eprintln!("OLE サーバーの登録を解除できませんでした: {e}"); // i18n-allow: CLI output
-                    std::process::exit(1);
+                let others = match register::unregister_current_user() {
+                    Ok(others) => others,
+                    Err(e) => {
+                        eprintln!("{}", t!("ole.register.unregister_failed", error = e));
+                        std::process::exit(1);
+                    }
+                };
+                println!("{}", t!("ole.register.unregistered"));
+                if others > 0 {
+                    println!("{}", tn!("ole.register.unregistered_others", others));
                 }
-                println!("OLE サーバーの登録を解除しました"); // i18n-allow: CLI output
                 Some(Ok(()))
             }
             _ if ole_server::is_embedding_launch(args) => Some(serve(args)),
@@ -239,7 +303,7 @@ mod ole {
         let (server, mut bridge) = match com::Server::start(own_class) {
             Ok(started) => started,
             Err(e) => {
-                ole_server::log(&format!("OLE サーバーを開始できませんでした: {e}")); // i18n-allow: log output
+                ole_server::log(&format!("could not start the OLE server: {e}"));
                 return Ok(());
             }
         };
@@ -252,16 +316,25 @@ mod ole {
             return Ok(());
         }
         ole_server::log("showing the window");
-        let result = eframe::run_native(
-            APP_NAME,
-            super::native_options(),
-            Box::new(move |cc| {
-                let ctx = cc.egui_ctx.clone();
-                Ok(Box::new(
-                    OpenDrawApp::new(cc, Vec::new()).with_ole(bridge, &ctx),
-                ))
-            }),
-        );
+        // Taken by the run that creates the app: one whose graphics fail before that leaves it
+        // for the next.
+        let bridge = std::cell::RefCell::new(Some(bridge));
+        let result = super::run_window(false, |options| {
+            let bridge = &bridge;
+            eframe::run_native(
+                APP_NAME,
+                options,
+                Box::new(move |cc| {
+                    super::note_created(cc);
+                    let ctx = cc.egui_ctx.clone();
+                    let app = OpenDrawApp::new(cc, Vec::new());
+                    Ok(Box::new(match bridge.borrow_mut().take() {
+                        Some(bridge) => app.with_ole(bridge, &ctx),
+                        None => app,
+                    }))
+                }),
+            )
+        });
         ole_server::log(&format!("window closed: {result:?}"));
         server.shutdown();
         ole_server::log("server stopped");

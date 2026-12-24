@@ -13,8 +13,6 @@
 
 [common]
 cancel = "Cancel"
-# A placeholder shown on a menu item whose feature is not built yet.
-coming_soon = "Coming soon"
 
 [fatal]
 # The message box shown when the app cannot open its window. {app} is the app's name.
@@ -23,6 +21,10 @@ startup = "{app} could not start."
 graphics = "No usable graphics device was found. The app draws with Direct3D 12, Vulkan or OpenGL: update the graphics driver, then start the app again."
 # {error} is the technical reason (in English).
 details = "Details: {error}"
+
+[graphics]
+# Asked when the window has not appeared some seconds after the start, on Windows. {app} is the app's name, {seconds} a number, {api} and {next} graphics API names (Direct3D 12, Vulkan, OpenGL). Keep OK and Cancel as Windows labels its buttons in your language.
+hang = "{app} has started drawing with {api} but has not shown its window in {seconds} seconds: the graphics driver may have stopped responding.\n\nOK: close it and start again drawing with {next}.\nCancel: keep waiting."
 
 [language]
 # The 表示 (View) menu's language submenu and the tooltip of the toolbar's globe button.
@@ -48,9 +50,18 @@ opened_first_record = { one = " (only the first of {n} structure)", other = " (o
 opened_flat = ". The coordinates are flat, so create the 3D model with “Generate 3D from 2D”"
 # Appended to "Opened {name}" when the 2D drawing was made from 3D coordinates.
 opened_projected = ". The 2D layout is a projection of the 3D coordinates (clean up to tidy it)"
-# Appended last when a 3D file was opened: it can only be saved as a ChemDraw file.
-opened_save_note = ". To save, use “Save as…” to CDX/CDXML"
+# Appended last when a 3D file was opened: it is not written back, so saving asks for a new file.
+opened_save_note = ". To save, use “Save as…” to a new file"
 saved = "Saved {name}"
+# After saving to a CDX/CDXML file that leaves parts of the document out. {items}: a list of
+# the left_out_* texts below, e.g. "the 3D model and the assembly". (The assembly is saved to
+# its own .odasm file with “Save assembly…”, so the text says “not in this file”.)
+saved_left_out = "Saved {name}. Not in this file: {items}. Save as .odchem to keep everything"
+left_out_model3d = "the 3D model"
+left_out_assembly = "the assembly"
+left_out_conformers = "the conformer search results"
+left_out_dimers = "the dimer search results"
+left_out_scan = "the parameter scan"
 save_failed = "Could not save: {error}"
 export_failed = "Could not export: {error}"
 exported = "Exported to {path}"
@@ -63,6 +74,8 @@ assembly_redone = "Redid the assembly edit"
 nothing_to_undo = "Nothing to undo"
 nothing_to_redo = "Nothing to redo"
 nothing_to_copy = "Nothing to copy"
+cut = "Cut the selection"
+nothing_to_cut = "Select what to cut"
 # {error}: why the 3D view could not be copied
 copy_failed = "Could not copy: {error}"
 pasted = "Pasted"
@@ -83,6 +96,7 @@ assembly_created = { one = "Created an assembly with “{name}” ({n} atom) as 
 monomer_added = { one = "Added monomer “{name}” ({n} atom)", other = "Added monomer “{name}” ({n} atoms)" }
 load_failed = "Could not read {path}: {error}"
 no_assembly_to_export = "There is no assembly to export"
+no_assembly_to_save = "There is no assembly to save"
 write_failed = "Could not export: {error}"
 # {molecules} and {atoms} are counts of the exported assembly.
 assembly_exported = "Exported to {path} (molecules: {molecules}, atoms: {atoms})"
@@ -131,10 +145,27 @@ quit_message = { one = "{n} document has unsaved changes.", other = "{n} documen
 save = "Save"
 # Button: close without saving.
 discard = "Don't save"
+# When closing a CDX/CDXML document with work its file cannot hold. {name}: the document's title;
+# {items}: a list of the app.status.left_out_* texts, e.g. "the 3D model and the assembly".
+work_message = "“{name}” has work that its ChemDraw file cannot hold: {items}. Save it as a package (.odchem) to keep it."
+# As work_message, when the drawing has unsaved changes too.
+changes_and_work_message = "“{name}” has unsaved changes, and work that its ChemDraw file cannot hold: {items}. Save it as a package (.odchem) to keep everything, or save only the drawing to its ChemDraw file."
+# Below quit_message when a document has work its ChemDraw file cannot hold.
+quit_work_note = "Work that a ChemDraw file cannot hold (a 3D model, an assembly, calculation results) is saved as a package (.odchem): Save asks where."
+# Button: ask where to save the document as a package, then close.
+save_package = "Save as .odchem…"
+# Button: save the drawing to its ChemDraw file, giving up what that file cannot hold, then close.
+save_drawing = "Save drawing only"
 
 [dialog.about]
 # Title of the About window (Help menu).
 title = "About"
+# Under the app's name. {version} is like "1.0.0".
+version = "Version {version}"
+# {license} is the SPDX identifier, "AGPL-3.0-or-later".
+license = "License: {license}"
+# Button, and the title of the window it opens: the licenses of the libraries the app is built with.
+third_party = "Third-party licenses"
 
 [update]
 # In the status bar, as the browser opens. {error} says what went wrong.
@@ -235,6 +266,7 @@ quit = "Quit"
 title = "Edit"
 undo = "Undo"
 redo = "Redo"
+cut = "Cut"
 copy = "Copy"
 paste = "Paste"
 
@@ -243,6 +275,11 @@ title = "View"
 fit = "Fit to window"
 # Checkbox: show the panel on the right of the window.
 right_panel = "Right panel"
+# The whole window's text and controls (the UI scale), not the drawing.
+ui_larger = "Larger UI"
+ui_smaller = "Smaller UI"
+# Puts the UI scale back to 100%.
+ui_reset = "UI at 100%"
 
 [menu.structure]
 title = "Structure"
@@ -255,6 +292,9 @@ rotate = "Rotate…"
 # Mirrors the selected part of a structure in the line of the one bond that joins it to
 # the rest (available when exactly one bond leaves the selection).
 flip = "Flip over the connecting bond"
+# Switches to the tool with which a drag turns a structure in space (as ChemDraw's 3D
+# rotation tool does); the structure stays a drawing, its projection.
+rotate_3d = "3D rotate"
 # Puts the selection in polymer brackets as a structural repeating unit.
 bracket_sru = "Enclose in brackets (repeating unit)"
 # Submenu: bracket type and shape.
@@ -310,6 +350,13 @@ redo = "Redo"
 fit = "Fit to window"
 cleanup = "Clean up"
 stop_cleanup = "Stop cleanup"
+# In the 3D and assembly views: the tooltip of "fit", and the toolbar's style list and
+# picture button.
+fit_model_tip = "Frame the whole model"
+# In the drawing: the tooltip of "fit".
+fit_drawing_tip = "Fit the whole drawing in the window"
+style_tip = "Display style"
+save_image = "Save image"
 
 [fragments.source]
 # Where a listed fragment comes from (shown after its atom count)
@@ -379,12 +426,105 @@ rename = "Rename"
 png = "PNG image (transparent background)"
 
 [io.error]
+# A file or the clipboard could not be read because a reader crashed on it (a panic caught
+# by the app). Shown after "Could not open {path}: ".
+reader_failed = "The data could not be read: the reader stopped on an internal error"
 unknown_format = "Unsupported file format"
 # {format}: a file format name such as "ChemDraw (CDX)"
 unreadable = "Could not read the file as {format}"
 empty = "No structure is drawn"
 export_failed = "Could not export {format}"
 brackets = "{format} cannot represent brackets (repeat units, multiple groups), so the drawing cannot be exported. Remove the brackets, or save as CDX/CDXML"
+
+[recovery]
+# The start-up dialog offering back the work an app that did not close normally left unsaved.
+title = "Recover unsaved work"
+# Its title when the app ended on an internal error last time.
+crashed_title = "The app quit unexpectedly"
+# {app} is the app's name. The crash report's file path is shown below this text.
+crashed = "{app} quit unexpectedly the last time it ran. A report of what went wrong was saved here:"
+# {app} is the app's name. The documents are listed below this text.
+offer = "{app} did not close normally the last time it ran. These documents had unsaved changes:"
+# After `crashed` and the report's path, when there is unsaved work to offer.
+offer_after_crash = "These documents had unsaved changes:"
+# Below the list of documents.
+restore_hint = "Restored documents open with their unsaved changes: save them to keep them."
+# Button: close the dialog (only a crash report to tell about).
+ok = "OK"
+# Button: open every listed document again, with its unsaved changes.
+restore = "Restore"
+# Button: delete every listed document's autosaved copy.
+discard = "Discard"
+# Tooltip of the Discard button.
+discard_hint = "Delete these autosaved copies for good"
+# Button: close the dialog, keeping the copies to offer at the next start.
+later = "Decide later"
+# Tooltip of the Decide later button.
+later_hint = "Keep the copies and ask again the next time the app starts"
+# Shown instead of a file path for a document that was never saved.
+never_saved = "Never saved to a file"
+
+[recovery.age]
+# How long ago a listed document was autosaved. {n} is the count.
+now = "Autosaved less than a minute ago"
+minutes = { one = "Autosaved {n} minute ago", other = "Autosaved {n} minutes ago" }
+hours = { one = "Autosaved {n} hour ago", other = "Autosaved {n} hours ago" }
+days = { one = "Autosaved {n} day ago", other = "Autosaved {n} days ago" }
+
+[recovery.status]
+# Status bar after restoring. {n} is the number of documents restored.
+restored = { one = "Restored {n} document with its unsaved changes", other = "Restored {n} documents with their unsaved changes" }
+# Added for a document that could not be restored. {name}: its title; {error}: why; {path}: where
+# its copy was moved.
+restore_failed = ". Could not restore “{name}” ({error}); its copy is kept at {path}"
+
+[io.format]
+# File-dialog filter name and file type of the app's own document file (.odchem)
+package = "Open DrawChemistry document"
+
+[io.package]
+# Why an .odchem file could not be opened. {detail}: what the reader said
+not_zip = "This is not an Open DrawChemistry document (not a ZIP archive)"
+damaged = "The file is damaged ({detail})"
+no_manifest = "This ZIP file is not an Open DrawChemistry document (it has no manifest.json)"
+bad_manifest = "The file’s manifest.json cannot be read ({detail})"
+# The {detail} of bad_manifest when the manifest names another format
+other_format = "it is for “{format}”, not Open DrawChemistry"
+# {app}: the version of the app that saved the file; {version}, {supported}: format numbers
+newer = "This file was saved by a newer version of the app ({app}, format {version}; this version reads up to {supported}). Update the app to open it"
+# {part}: a file name inside the document, such as drawing.cdxml
+missing_part = "{part} is missing from the file"
+bad_part = "{part} in the file cannot be read ({detail})"
+too_large = "{part} in the file is too large to read"
+# Appended to “Saved {name}” when an .odchem file was saved while its 3D model was being generated
+saved_without_generating_3d = ". The 3D model being generated is not in the file: save again once it is done"
+# Appended to “Saved {name}” when an .odchem file was saved while its 3D model was being generated again: the previous model is in the file
+saved_before_generating_3d = ". The 3D model is saved as it was before the generation now running"
+# Appended to “Saved {name}” when an .odchem file was saved while its 3D model was being optimized
+saved_before_optimizing_3d = ". The 3D model is saved as it was before the optimization now running"
+# The {detail} of bad_part when the 3D model's two parts in the file do not agree
+model3d_mismatch = "the 3D model’s atoms do not match its molfile"
+# Appended to “Opened {name}” when restraints, dihedral interactions, segments or the fixed atom of the 3D model in an .odchem file
+# cannot be used by this version (a newer version wrote them) and were left out. {n}: how many
+unread_model3d = { one = ". {n} restraint, dihedral interaction, segment or fixed atom of the 3D model, written by a newer version of the app, cannot be used here and was left out: saving will not keep it", other = ". {n} restraints, dihedral interactions, segments or fixed atoms of the 3D model, written by a newer version of the app, cannot be used here and were left out: saving will not keep them" }
+# Appended to “Saved {name}” when an .odchem file was saved while a conformer search was still running
+saved_without_running_conformers = ". The conformer search still running is not in the file: save again once it is done"
+saved_without_running_dimers = ". The dimer search still running is not in the file: save again once it is done"
+# Appended to “Saved {name}” when an .odchem file was saved while a parameter scan was still running
+saved_without_running_scan = ". The parameter scan still running is not in the file: save again once it is done"
+# Appended to “Opened {name}” when the conformer search results in an .odchem file cannot be read. {detail}: why
+unread_conformers = ". The conformer search results in the file cannot be read and were left out ({detail})"
+unread_dimers = ". The dimer search results in the file cannot be read and were left out ({detail})"
+# Appended to “Opened {name}” when the parameter scan in an .odchem file cannot be read. {detail}: why
+unread_scan = ". The parameter scan in the file cannot be read and was left out ({detail})"
+# Appended to “Opened {name}” when an .odchem file has more parts added by a newer version of
+# the app than are kept. {n}: how many were left out
+unread_unknown_parts = { one = ". {n} part of the file that a newer version of the app added was left out (too many or too large to keep): saving will not keep it", other = ". {n} parts of the file that a newer version of the app added were left out (too many or too large to keep): saving will not keep them" }
+# Why the conformer search results in an .odchem file cannot be read
+conformers_mismatch = "the conformers do not match the structure searched"
+dimers_mismatch = "the dimers do not match the structure searched"
+# Why the parameter scan in an .odchem file cannot be read
+scan_mismatch = "the scan’s points or parameters do not match what was scanned"
 
 [io.summary]
 # Status bar after opening a file. {items}: a list such as "2 arrows and 1 text"
@@ -402,6 +542,15 @@ list_last_separator = " and "
 # Between the two sentences of the summary (note the trailing space)
 sentence_separator = ". "
 kept = { one = "{n} hidden object will be kept when saving", other = "{n} hidden objects will be kept when saving" }
+# A sentence of the summary when the file has structures ChemDraw turned in 3D: their
+# atoms' depth is kept and saved, so they can be turned on with the 3D rotate tool.
+turned_3d = "structures turned in 3D can be turned further with the 3D rotate tool"
+# Appended to “Opened {name}” (or to the status when editing an embedded object) when a drawing
+# saved by this app was changed in another program since, so the extra data saved with it was
+# not used
+extended_changed = ". The drawing was changed outside Open DrawChemistry (in ChemDraw, for example) after it was saved here, so the extra data saved with it (atom ids, fonts, transparency) was not used"
+# The same when that extra data cannot be read (written by a newer version, or damaged)
+extended_unreadable = ". The extra data Open DrawChemistry saved with the drawing (atom ids, fonts, transparency) cannot be read, perhaps because a newer version wrote it, so it was not used"
 
 [smiles.row]
 computing = "Computing…"
@@ -419,6 +568,40 @@ unknown_labels = "Some labels cannot be written as SMILES: {labels}"
 # Between labels in unknown_labels (note the trailing space)
 label_separator = ", "
 
+[thermo.row]
+heading = "Physical properties"
+computing = "Computing…"
+copy_tip = "Copy the physical properties"
+copied = "Copied"
+# Shown instead of the values. {reason}: why there are none
+unsupported = "— (not supported: {reason})"
+note = "GC-PC-SAFT estimates (feos, Sauer et al. 2014 groups), not measured values"
+# Tooltip of the note. {groups}: e.g. "2 × CH3, 4 × CH2"
+groups = "Groups: {groups}"
+critical_temperature = "Critical temperature"
+critical_pressure = "Critical pressure"
+critical_density = "Critical density"
+boiling_point = "Normal boiling point"
+vapor_pressure = "Vapour pressure at 25 °C"
+liquid_density = "Liquid density at 25 °C"
+enthalpy_of_vaporization = "Enthalpy of vaporisation at 25 °C"
+supercritical = "supercritical"
+not_converged = "did not converge"
+
+[thermo.error]
+several_molecules = "Select a single molecule"
+charged = "Charged atoms are not supported"
+radical = "Radicals are not supported"
+# {elements}: element symbols, joined by list_separator
+elements = "The method has no groups for {elements}"
+# {elements}: element symbols of the atoms left over, joined by list_separator
+uncovered = "No group of the method fits some {elements} atoms"
+overlap = "The groups overlap"
+too_small = "Too small for the group-contribution method"
+# Between element symbols (note the trailing space)
+list_separator = ", "
+internal = "Internal error in the calculation"
+
 [properties]
 # Tooltip of the button collapsing the right panel
 collapse = "Collapse panel"
@@ -428,8 +611,11 @@ expand = "Open the {title} panel"
 select_hint = "Select a structure to analyse it"
 
 [properties.title]
-# Panel titles; also shown vertically, one letter per line, in the collapsed strip
+# Titles of the right panel in the 2D view (structure_2d), the 3D view and the assembly
+# view; also shown vertically, one letter per line, in the collapsed strip. analysis is
+# also the 2D panel's first tab.
 analysis = "Analysis"
+structure_2d = "2D structure"
 edit_3d = "3D editing"
 assembly = "Assembly"
 
@@ -447,6 +633,8 @@ copied = "Copied"
 copied_3d_for_office = "Copied the 3D view (pastes into Word, PowerPoint and Excel as an object with a transparent background; double-click it there to edit it here again)"
 # Status bar after copying the 3D view as a picture (other systems)
 copied_3d_image = "Copied the 3D view as a picture"
+# Status bar after copying the assembly view (Ctrl+C or Edit > Copy there), as a picture
+copied_assembly_image = "Copied the assembly view as a picture"
 
 [ole.paste]
 cdx_unreadable = "Could not read the ChemDraw data on the clipboard"
@@ -467,6 +655,19 @@ verb_open = "&Open"
 user_type_3d = "Open DrawChemistry 3D Model"
 # Short object type of the embedded 3D view, in Office's object menu
 user_type_3d_short = "3D Model"
+
+[ole.register]
+# Console output of --register-ole and --unregister-ole (the installer runs them; they are also
+# typed by hand). {keys} lists the registry keys created; {error} is the system's message.
+registered = "Registered the OLE server: {keys}"
+treat_as = "ChemDraw objects in Office documents now open in this app"
+chemdraw_kept = "ChemDraw is installed, so its settings were left unchanged"
+removed_stale_treat_as = "Undid an earlier setting that opened ChemDraw objects in this app"
+register_failed = "Could not register the OLE server: {error}"
+unregistered = "Unregistered the OLE server"
+# The uninstaller also removes the registration of other logged-on users of the same program.
+unregistered_others = { one = "Also unregistered it for {n} other user", other = "Also unregistered it for {n} other users" }
+unregister_failed = "Could not unregister the OLE server: {error}"
 
 [periodic_table]
 # Hover text of a periodic-table cell. {symbol}: element symbol, {name}: element name,
@@ -636,6 +837,8 @@ curly_arrow = "Curly arrow"
 fishhook_arrow = "Fish-hook arrow"
 bracket = "Bracket"
 insert_reaction_table = "Insert reaction table"
+# Tool: drag to turn the selection (or the structure dragged) in 3D, as in ChemDraw.
+rotate_3d = "3D rotate"
 # Bond tool with a bond style that has no palette button.
 bond = "Bond"
 
@@ -698,26 +901,35 @@ set_symbol = "Set"
 [three_d.view]
 # Overlay on the 3D viewer while a 3D model is generated or optimized.
 working = "Working…"
-# Heading of the right panel in the 3D view.
-title = "3D editing"
-# Section headings in the 3D view's right panel.
+# Tabs of the 3D view's right panel (keep short).
 section_display = "Display"
 section_model = "Model"
 section_edit = "Edit"
-section_export = "Export"
+# Tabs of the 3D panel with the searches run on the model (keep short)
+tab_scan = "Scan"
+tab_conformers = "Conformers"
+# Tooltip of the 3D panel's tabs acting on the model (Edit, Push, the searches) while there is no 3D model.
+tab_needs_model = "Generate a 3D model first"
 # How the 3D model is drawn: small spheres joined by sticks, cheap to render.
 style_ball_and_stick = "Ball-and-stick"
 style_spheres = "Spheres"
 style_wireframe = "Wireframe"
+outline = "Outline"
+outline_tip = "Lines around the atoms, in any look. Each look remembers its own setting and starts as designed. Saved and copied pictures are drawn with them too"
+outline_wireframe_tip = "Wireframe draws no atoms to outline"
 # Toggle button: show a number label on each atom.
 atom_numbers = "Atom numbers"
 atom_numbers_tip = "Show a number on every atom"
-reset_view = "Reset view"
-# Tooltip of "Reset view": double-clicking an empty spot of the viewer does the same.
-reset_view_tip = "Or double-click an empty spot"
-# Tooltip of an export button; {format} is a file format name such as "MDL Molfile".
-export_tip = "Export as {format}"
-export_no_model = "No 3D model to export"
+# Toggle in the 3D panel's Display tab: draw the clashes (too-close atoms) or not.
+show_clashes = "Clashes"
+show_clashes_tip = "Mark atoms that are too close together in red, joined by a dashed line with their distance"
+# Label of the color chip that picks the 3D and assembly viewers' background.
+background = "Background"
+# Tooltip of that color chip.
+background_tip = "Background color of the 3D and assembly views, in any look (on screen only: saved and copied pictures keep a transparent background)"
+# Small button: back to the default (dark) background.
+background_look = "Look's default"
+background_look_tip = "Back to the look's own background"
 # {error} is the renderer's error message.
 render_failed = "The 3D view failed: {error}"
 # Short tag next to an atom fixed in place (anchor), and the label of that atom in the panel.
@@ -729,14 +941,8 @@ no_history = "No 3D edit history"
 busy_optimizing = "Can't edit while optimizing"
 # D, H and A are the donor, hydrogen and acceptor atoms of the hydrogen bond.
 hbond_hint = "Click a hydrogen bond to select D, H and A (shows the angle)"
-# Small button; the arrow is part of the label.
-undo = "↶ Undo"
-undo_none = "Nothing to undo"
 # {label} names the step, e.g. "Change bond length".
 undo_tip = "Undo: {label} (Ctrl+Z)"
-# Small button; the arrow is part of the label.
-redo = "↷ Redo"
-redo_none = "Nothing to redo"
 # {label} names the step, e.g. "Change bond length".
 redo_tip = "Redo: {label} (Ctrl+Y)"
 pick_hint = "Click atoms to select them (up to 4) · click a bond to select both ends · right-click an atom to fix it · Ctrl+click or Ctrl+drag to select atoms to delete"
@@ -795,6 +1001,26 @@ use_constraints = "Use constraints when optimizing"
 remove_constraint = "Remove this constraint"
 # {target} and {now} are numbers, {unit} is Å, ° or empty.
 constraint_status = "Target {target}{unit} · now {now}{unit}"
+# Label before the fields for a new dihedral interaction over the four selected atoms: E = V/2·(1 + cos(nφ − δ)).
+torsion_term_new = "Dihedral interaction"
+torsion_term_barrier_tip = "V: how far the maxima lie above the minima (kcal/mol)"
+torsion_term_periodicity_tip = "n: how many minima a full turn has"
+torsion_term_phase_tip = "δ: the phase; the minima lie where nφ − δ = 180°"
+# Small button: set δ so the current dihedral is one of the minima.
+torsion_term_hold_current = "Minimum here"
+torsion_term_hold_current_tip = "Set δ so the current dihedral is a minimum"
+torsion_term_add = "Add"
+torsion_term_add_tip = "Add E = V/2·(1 + cos(nφ − δ)) over the four selected atoms (bonded or not) to the model's energy"
+# {minima} is a list of angles such as "60.0°, 180.0°, -60.0°".
+torsion_term_minima = "Minima at {minima}"
+torsion_term_added = "Dihedral interaction added"
+# Collapsible heading; {count} is the number of dihedral interactions.
+torsion_terms_header = "Dihedral interactions ({count})"
+use_torsion_terms = "Include in the energy"
+use_torsion_terms_tip = "Optimization, scans, conformer search, soft-core builds, pushes and the energy shown all include these terms"
+remove_torsion_term = "Remove this interaction"
+# {now} is the dihedral in degrees, {energy} the term's energy now.
+torsion_term_status = "φ now {now}° · E {energy} kcal/mol"
 no_clashes = "No atom clashes"
 # {a} and {b} are atom names such as "C3", {distance} a number in Å.
 clashes = { one = "{n} atom clash (closest {a}···{b} {distance} Å) — structure optimization can resolve it", other = "{n} atom clashes (closest {a}···{b} {distance} Å) — structure optimization can resolve them" }
@@ -837,16 +1063,46 @@ atom_count_value = "{atoms} ({hydrogens} H)"
 energy = "Energy"
 stale_long = "The 2D structure has changed. Update it with “Regenerate from 2D”"
 no_wgpu = "The 3D view needs the wgpu renderer (not available here)"
-# Tooltip of the 3D panel's ".png" export button.
+# Tooltip of the ".png" picture button (the toolbar's Save image and the assembly panel's export).
 export_image_tip = "Save the view as a PNG image with a transparent background"
-# Button in the 3D panel's export section: copies the view to the clipboard.
-copy_object = "Copy"
-# Its tooltip on Windows.
-copy_object_tip = "Copy the view (Ctrl+C): pastes into Word, PowerPoint and Excel as an object with a transparent background that opens here again for editing"
-# Its tooltip on other systems.
-copy_image_tip = "Copy the view as a picture with a transparent background (Ctrl+C)"
 
 # The solvents MMFF's charges can be screened by (shown with their dielectric constant ε).
+[three_d.look]
+# Label of the list that picks how the 3D model or the assembly is rendered (its look)
+label = "Look"
+# Tooltip of that list
+tip = "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch"
+# Looks.
+standard = "Standard"
+paper = "Paper"
+stage = "Stage"
+porcelain = "Porcelain"
+titanium = "Titanium"
+frosted_glass = "Frosted glass"
+editorial = "Editorial"
+# An abstract drawing: rings, chains and polar groups as rounded capsules
+schematic = "Schematic"
+sketch = "Sketch"
+# Tooltip of the schematic's options list (ring mode and palette)
+schematic_tip = "How the schematic draws rings, and its colors"
+# Heading in that list; then how rings are drawn: strokes of two bonds each, one closed loop, a filled plate
+rings = "Rings"
+rings_pairs = "Pairs"
+rings_loop = "Loop"
+rings_plate = "Plate"
+# Heading in that list; the palettes after it (Light, Dark, then six named designs kept in English)
+palette = "Colors"
+palette_light = "Light"
+palette_dark = "Dark"
+# Tooltip of the sketch's medium list
+sketch_tip = "The sketch's drawing medium"
+sketch_graphite = "Graphite pencil"
+sketch_colored_pencil = "Colored pencil"
+sketch_stipple = "Stipple (technical pen)"
+sketch_crosshatch = "Crosshatch ink"
+sketch_marker = "Marker"
+# Tooltip of the greyed-out background row while a look with its own background is chosen
+
 [three_d.solvent]
 vacuum = "Vacuum"
 hexane = "Hexane"
@@ -898,10 +1154,124 @@ delete_all = "A model can't be left without atoms"
 # {text} is the previous status message; {a} and {b} are atom names, {distance} a number in Å.
 clash_note = { one = "{text} ({n} atom clash: {a}···{b} {distance} Å)", other = "{text} ({n} atom clashes: {a}···{b} {distance} Å)" }
 
+[three_d.segments]
+# Collapsible heading of the Segments section at the end of the 3D panel's Display tab. A segment is a part of the 3D model (written as a residue in a PDB file).
+header = "Segments"
+# The same heading; {count} is the number of segments.
+header_count = "Segments ({count})"
+# One line shown in the section while the model has no segments.
+hint = "Parts of the model with their own colors and style, saved as PDB residues"
+# Button (and right-click menu item in the 3D viewer) that makes a segment of the selected atoms.
+from_selection = "New segment from the selection"
+from_selection_tip = "Put the selected atoms (Ctrl+click or Ctrl+drag) into a new segment"
+# Why that button is greyed out (and the message when nothing is selected).
+select_first = "Select atoms first: Ctrl+click or Ctrl+drag"
+# Button: one segment for each molecule.
+by_molecule = "By molecule"
+by_molecule_tip = "Replace the segments with one for each molecule"
+# Button: one segment for each abbreviation label of the 2D drawing (Ph, OMe…).
+by_label = "By 2D label"
+by_label_tip = "Replace the segments with one for each label of the drawing written out into atoms (Ph, OMe, OC₁₂H₂₅…); the other atoms are in none"
+# Button: remove every segment (the atoms stay).
+release_all = "Release all"
+release_all_tip = "Remove every segment; the atoms stay as they are"
+# Right-click menu item on a bond in the 3D viewer.
+split_here = "Split segment here"
+split_here_tip = "Cut the segment holding this bond in two here: the smaller side becomes a new segment"
+# In a segment's row: its number of atoms {n}.
+atoms = { one = "{n} atom", other = "{n} atoms" }
+row_tip = "Click to select its atoms"
+# Tooltips of the buttons of a segment's row.
+open_row = "Edit this segment"
+close_row = "Close"
+hide = "Hide this segment"
+show = "Show this segment"
+# Labels of an opened segment's settings: the PDB residue name, number and chain.
+name = "Name"
+number = "No."
+chain = "Chain"
+# The color rule and its choices.
+color = "Color"
+color_follow_view = "As the view"
+color_element = "By element"
+color_uniform = "One color"
+color_carbon = "Carbons in color"
+# The display style; its first choice keeps the view's style (the others are the view's style names).
+style = "Style"
+style_follow_view = "As the view"
+# The atoms' size, as a factor.
+scale = "Size"
+opacity = "Opacity"
+# Button that removes the segment (its atoms stay).
+release = "Release"
+release_tip = "Remove this segment; its atoms stay as they are"
+# Status messages. {n} is a number of atoms, {number} the segment's number.
+made = { one = "Segment {number} made of {n} atom", other = "Segment {number} made of {n} atoms" }
+split = { one = "Split off {n} atom as segment {number}", other = "Split off {n} atoms as segment {number}" }
+split_no_bond = "There is no bond there"
+split_boundary = "This bond already separates two segments"
+split_in_ring = "A bond in a ring does not split a segment: its two sides stay joined"
+# {n} is the number of segments made.
+by_molecule_done = { one = "{n} segment, one for each molecule", other = "{n} segments, one for each molecule" }
+by_label_done = { one = "{n} segment from the drawing's labels", other = "{n} segments from the drawing's labels" }
+by_label_none = "The drawing has no labels written out into atoms (such as Ph or OMe)"
+by_label_not_generated = "Only a model generated from the drawing, with the atoms it was generated with, can be split by the drawing's labels"
+by_label_stale = "The drawing has changed since the model was made: generate it again first"
+# {number} and {name} are the segment's number and name.
+released = "Released segment {number} {name}"
+released_all = "Released all segments"
+# Undo labels.
+undo_new = "New segment"
+undo_split = "Split segment"
+undo_by_molecule = "Segments by molecule"
+undo_by_label = "Segments by label"
+undo_release = "Release segment"
+undo_release_all = "Release all segments"
+undo_settings = "Segment settings"
+
 [three_d.interactions]
 # Kinds of π-stacking between two rings.
 stack_parallel = "Parallel"
 stack_t_shaped = "T-shaped"
+
+[three_d.push]
+# Tab of the 3D view's right panel that pushes the model out of shape (外力最適化); keep short.
+tab = "Push"
+# The kinds of push: blow the atoms along a direction, spin the structure, drop it onto a floor.
+dryer = "Dryer"
+dryer_tip = "Blow the selected atoms along a direction on the screen (every atom accelerated alike): they bend that way while the rest of the molecule holds it in place"
+spin = "Spin"
+spin_tip = "Spin the structure about the line of sight through its centre: the atoms are thrown out from the axis, spreading the structure across the screen"
+floor = "Floor"
+floor_tip = "Drop the atoms onto a plate they cannot pass through (a one-sided harmonic wall). The plate is kept against the atoms; drag it to bring it in from another side"
+# Floor's plate in the 3D view: how to bring it at the atoms.
+plate_hint = "Drag the plate (or its handle): it comes at the atoms from the pointer's side, always touching them (also while the push runs)"
+# Next to the dial that sets the dryer's direction.
+direction_hint = "Direction on the screen"
+direction_tip = "Click or drag to point the dryer (in steps of 15°)"
+strength = "Strength"
+strength_tip = "The force on a carbon atom (heavier atoms are pushed harder, so all are accelerated alike); it can be changed while the push runs"
+# {count}: how many atoms are selected.
+targets_selected = "Acts on the selected atoms: {count}"
+targets_all = "Acts on every atom (select atoms with Ctrl+drag to push only those)"
+select_first = "Select the atoms to blow on with Ctrl+drag or Ctrl+click"
+# Spin's centre; {atom} names an atom, such as "C3".
+centre_atom = "Centre: {atom} (the last atom picked)"
+centre_middle = "Centre: the middle of the atoms pushed (click an atom to spin about it)"
+start = "Start"
+stop = "Stop"
+stop_tip = "Stop here: the structure stays as it is now (Ctrl+Z takes the whole push back)"
+no_view = "Show the 3D view first: the push is aimed by its camera"
+# The undoable step a push makes, named in undo's tip.
+undo_dryer = "Dryer"
+undo_spin = "Spin"
+undo_floor = "Floor"
+
+# Status bar messages of a push; {kind} is its kind, {error} the reason it failed.
+[three_d.push.status]
+started = "{kind}: pushing. Stop when the shape suits"
+stopped = "Push stopped: the structure stays as it is (Ctrl+Z takes it back)"
+failed = "The push failed: {error}"
 
 [three_d.job]
 generating = "Generating the 3D model…"
@@ -914,8 +1284,26 @@ generated = { one = "Generated the 3D model ({formula}, {n} atom)", other = "Gen
 optimized = "Optimized the structure (E = {energy} {unit})"
 # Name of the step in the undo history.
 undo_optimize = "Structure optimization"
+# Name of the step in the undo history: the 3D model replaced by one generated again from the drawing.
+undo_generate = "Regenerate from 2D"
+# Status bar and 3D panel, when generating the model again failed and the existing model was kept. {error} says why.
+regenerate_failed = "{error} (the 3D model is kept as it was)"
 # {requested} and {used} are force field names (MMFF94, UFF).
 fell_back = "{requested} has no parameters for an atom of this structure (a metal, say), so {used} was used"
+# Status bar, when the 3D view is shown and the 2D drawing has changed since the 3D model was made: the model is regenerated by itself.
+auto_regenerating = "The 2D drawing has changed: regenerating the 3D model…"
+# Items of the lists in carried, dropped and carried_and_dropped: what named atoms of the 3D model regenerated from 2D.
+carry_segments = { one = "{n} segment", other = "{n} segments" }
+carry_anchor = "the fixed atom"
+carry_restraints = { one = "{n} restraint", other = "{n} restraints" }
+carry_interactions = { one = "{n} dihedral interaction", other = "{n} dihedral interactions" }
+# Separator between the items of those lists.
+carry_list_separator = ", "
+# 3D panel and status bar after regenerating from 2D. {kept}: a list of what the new model kept of the old one.
+carried = "Kept from the previous model: {kept}"
+# {dropped}: a list of what the new model let go, because the atoms it named are no longer in the drawing.
+dropped = "Let go, as their atoms are no longer in the model: {dropped}"
+carried_and_dropped = "Kept from the previous model: {kept}. Let go, as their atoms are no longer in the model: {dropped}"
 
 [three_d.molfile]
 # Status bar notes when making a drawing with brackets 3D.
@@ -926,6 +1314,8 @@ note_written_out = "Making 3D with the bracket repeats written out"
 empty = "No structure is drawn"
 # {labels} is a list of atom labels.
 unknown_labels = "Some labels can't be converted to 3D: {labels}"
+# {labels}: the fragment labels left unexpanded.
+nested_fragments = "Fragments nest in one another too deeply, or one holds itself: {labels}"
 # Separator between items of a list.
 list_separator = ", "
 quadruple_bond = "Quadruple bonds aren't supported in 3D generation"
@@ -959,13 +1349,13 @@ not_shown = "Show the 3D view first"
 no_gpu = "No GPU renderer is available"
 
 [assembly.view]
-# Panel heading of the assembly view (a molecular assembly built from monomers)
-title = "Assembly"
 no_document = "No document is open"
 # Panel tab: building the assembly (monomers, steps, placement)
 tab_build = "Build"
 # Panel tab: how the assembly is shown, info, export
 tab_display = "Display"
+# Panel tab: the parameter scan of the assembly
+tab_scan = "Scan"
 # Section captions in the panel
 section_monomers = "Monomers"
 section_placement = "Placement"
@@ -1024,6 +1414,14 @@ atoms_rename_tip = { one = "{n} atom (double-click to rename)", other = "{n} ato
 # Small badge on the monomer that the steps copy (short)
 base = "Base"
 base_tip = "The monomer the steps copy"
+# Small badge on the monomer that follows the document's 3D model (short)
+follows_model = "Follows 3D"
+follows_model_tip = "Taken from this document's 3D model: when the model or its segments change, the monomer is taken again as one undo step, and the steps stay as they are"
+# Status bar after the 3D model's changes were taken into the monomer; {name}: monomer name
+followed = "Monomer \"{name}\" updated from the 3D model (undo in the assembly takes it back)"
+followed_orient_reset = "Monomer \"{name}\" updated from the 3D model. Its atoms changed and its orientation atoms are no longer in it, so its orientation was reset"
+# Added after followed / followed_orient_reset when picked atoms (to measure or orient) were dropped
+followed_picks_reset = "Picked atoms no longer in it were let go."
 monomer_actions = "Monomer actions"
 orient = "Orient by 3 atoms"
 orient_tip = "Click three atoms in turn in the viewer. The first goes to the origin, the second onto the +x axis, the third into the xy plane (y < 0 side).\nIn a ring step the first atom sits on the circle and the molecule extends along +x (outward)"
@@ -1207,6 +1605,10 @@ file_no_version = "version is missing"
 monomer = "Monomer \"{name}\": {error}"
 # {error}: why the crystal step cannot be built
 lattice = "Crystal: {error}"
+# {atoms}, {bonds}: the most the assembly's steps make; {max_atoms}, {max_bonds}: what can be built
+too_large = "Too large to build: the steps make up to {atoms} atoms and {bonds} bonds, but at most {max_atoms} atoms and {max_bonds} bonds can be built. Use fewer copies or repeats"
+# Detail of file_invalid. {index}: the step's number; {step}: its kind (Ring, Stack, …); {count}: the copies or repeats it asks for; {max}: the most allowed
+file_too_many = "step {index} ({step}) asks for {count} copies or repeats, more than the {max} allowed"
 
 [assembly.place]
 # Shown at the bottom of the 3D view while a hand-placed molecule is selected.
@@ -1258,6 +1660,8 @@ added = "Placed \"{name}\" as molecule {molecule}"
 # {source}: the copied molecule's number, {molecule}: the copy's number.
 duplicated = "Duplicated molecule {source} as molecule {molecule}"
 removed = "Deleted molecule {molecule}"
+# Status after Delete removed several selected molecules at once.
+removed_many = { one = "Deleted {n} molecule", other = "Deleted {n} molecules" }
 # {source}: the molecule's number before, {molecule}: its number as a hand-placed molecule.
 detached = "Molecule {source} is now placed by hand (molecule {molecule}). Move it with Alt/Shift+drag or the fields"
 restored = "Returned the molecules taken out of the steps"
@@ -1372,8 +1776,6 @@ no_identity = "Include the identity operation x,y,z"
 color_auto = "Auto"
 color_min = "Min"
 color_max = "Max"
-# Title of the parameter scan window.
-title = "Parameter scan"
 no_document = "No document is open"
 no_view = "Set up a scan in the 3D view (bond length, bond angle, dihedral) or the assembly view (step parameters, hand-placed molecules)"
 target_assembly = "Target: assembly (step parameters, selected hand-placed molecule)"
@@ -1464,6 +1866,7 @@ relax_fixed_both_sides = "Atoms fixed in the 3D view are on both sides of {param
 relax_estimate = "Estimated time: {low}–{high}"
 # Replaces relax_estimate for a long relaxed scan. {cancel}: how long Cancel can take to stop it.
 relax_long = "Long run: estimated {low}–{high}. It runs in the background; Cancel stops it within about {cancel} and keeps the points done"
+color_capped = "Colours stop at the lowest energy + {span}: higher points take the top colour"
 
 [scan.progress]
 # Progress bar text; {elapsed} is a duration such as "12.3 s".
@@ -1555,7 +1958,9 @@ bold = "Bold"
 italic = "Italic"
 subscript = "Subscript"
 superscript = "Superscript"
-symbol_tip = "Symbol font (ChemDraw's Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+symbol_tip = "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+# Why sub-, superscript and Symbol are greyed out with only atoms' labels selected.
+not_for_labels = "Applies to texts only: atom labels keep the scripts of their formula"
 
 [text_format.target]
 # What the format bar applies to: texts created next.
@@ -1565,6 +1970,8 @@ selection = "Selected characters"
 # What the format bar applies to: the whole text of the open text box.
 whole_text = "Whole text"
 selected_texts = { one = "{n} selected text", other = "{n} selected texts" }
+# What the format bar applies to with atoms selected: their labels (with or after the selected texts).
+selected_labels = { one = "{n} selected atom label", other = "{n} selected atom labels" }
 
 [text_format.font]
 default = "Default font"
@@ -1626,11 +2033,9 @@ line_color = "Line color"
 line_color_hint = "For the selected bonds"
 text_color = "Text color"
 text_color_hint = "For the selected atom labels and texts"
-apply_color = "Apply color"
 default_color = "Default color"
 line_width = "Line width"
-line_width_hint = "For the selected bonds, in points (ChemDraw's standard is 0.6 pt)"
-apply_width = "Apply width"
+line_width_hint = "For the selected bonds, in points (the default is 0.6 pt)"
 default_width = "Default width"
 shadow = "Shadow"
 # What a shadow applies to, shown at the top of the shadow submenu.
@@ -1644,9 +2049,40 @@ shadow_opacity = "Opacity"
 shadow_offset_x = "Offset X"
 shadow_offset_y = "Offset Y"
 shadow_blur = "Blur"
+# Submenu: ready-made looks (line style, width, colours, label font) for slides and graphical abstracts.
+design = "Design"
+# What a design applies to, shown at the top of the design submenu.
+design_scope_all = "For every structure (nothing is selected)"
+design_scope_selection = "For the structures in the selection"
+design_hint = "Sets the lines, colours and label font at once; atoms drawn later keep the default look"
+# Submenu of Design: how the lines are drawn, alone.
+line_style = "Line style"
+line_style_hint = "How the lines are drawn; their colours and widths stay"
+# Submenu of Design: the colours, alone.
+color_style = "Colors"
+color_style_hint = "The colours of the lines and labels; how the lines are drawn stays"
 # Tooltip of the offset and blur fields.
 shadow_length_tip = "In drawing units: a bond is 1.5"
-shadow_apply = "Apply shadow"
+# The eyedropper button beside a color's code, and its tooltip.
+eyedropper = "Eyedropper"
+eyedropper_tip = "Pick a color from the drawing"
+# Shown under the color controls while the eyedropper waits for a click on the drawing.
+eyedropper_active = "Click the drawing to pick its color (Esc to cancel)"
+# Tooltip of the color code field; then what it says when the code does not read.
+hex = "Color code (#RRGGBB)"
+hex_invalid = "Enter a color code: #RRGGBB or #RGB"
+hex_invalid_alpha = "Enter a color code: #RRGGBB, #RGB or #RRGGBBAA"
+# Names of the hue bar and the saturation/brightness square, for screen readers.
+hue = "Hue"
+saturation_value = "Saturation and brightness"
+# The opacity of a ring fill, in percent.
+opacity = "Opacity"
+# The line width field, in points.
+width = "Width"
+# Tooltip of a number field that turns into a slider under the pointer.
+slider_tip = "Drag to adjust, click to type a value"
+# Under a color or width whose selection has several values ("mixed").
+mixed_hint = "The selection's values differ: showing the one last chosen"
 
 [format_bar]
 # The font list in the "…" menu. {font}: the current font, or "Mixed".
@@ -1683,18 +2119,26 @@ no_texts = "Select atom labels or texts to change their color"
 shadow_set = "Set the shadow"
 shadow_removed = "Removed the shadow"
 shadow_unchanged = "The shadow did not change"
+design_applied = "Applied the design"
+design_unchanged = "The structures already have this design"
+line_style_applied = "Applied the line style"
+color_style_applied = "Applied the colors"
+style_unchanged = "The structures already have this style"
 
 [conformer.method]
 etkdg = "ETKDG embedding"
 etkdg_tip = "Embeds the structure afresh many times with ETKDG: rings are sampled too, and the model's stereochemistry is kept"
 random_torsion = "Random torsions"
 random_torsion_tip = "Turns every rotatable bond of the current model to random angles: rings stay as they are; the first start is the model itself"
+# The dimer search, a method of the conformer search
+dimer = "Dimer (two molecules' pose)"
+dimer_tip = "Search how two molecules sit against each other by basin hopping: the model's molecule against a copy of itself, or its two molecules; the dimers listed by binding and interaction energy"
 
 [conformer.window]
-# Title of the conformer search window.
-title = "Conformer search"
 no_document = "Open a document with a 3D model to search its conformers"
 intro = "Many starting geometries are minimised under the force field; duplicates are dropped and the rest listed lowest energy first."
+# Under the intro while the model has more than one molecule and a conformer method is chosen. {count}: how many
+several_molecules = "The model has {count} molecules: this method keeps them where they are against each other. To search how two molecules sit, choose Dimer."
 method = "Method"
 starts = "Starting geometries"
 starts_tip = "How many starting geometries are generated and minimised"
@@ -1719,7 +2163,6 @@ failed = "The search failed: {error}"
 cancelled = "Cancelled: {found} conformers from {done} of {total} starts ({elapsed})"
 done = "{found} conformers from {total} starts ({elapsed})"
 failed_starts = "{failed} starts could not be embedded or minimised"
-click_to_apply = "Click a number to put that conformer into the 3D model"
 save_sdf = "Save SDF…"
 save_sdf_tip = "Save every conformer as one SD file, with its energy"
 # Column headers; {unit}: the energy unit (kcal/mol).
@@ -1738,6 +2181,108 @@ model_changed = "Cannot apply: the 3D model has changed since the search"
 undo_label = "Apply conformer"
 
 [conformer.export]
+cancelled = "Save cancelled"
+done = "Saved {path}"
+failed = "Could not save: {error}"
+
+[dimer.mode]
+rigid = "Rigid"
+rigid_tip = "The molecules keep the model's shape: only B's position and orientation are optimized. Fast; good for exploring stacking"
+flexible = "Flexible"
+flexible_tip = "B's position and orientation hop; every atom is minimized after each hop"
+alternating = "Alternating"
+alternating_tip = "Hops of B's position and orientation alternate with turns of the molecules' own rotatable bonds, every atom minimized after each: the pose and the conformations are searched together"
+
+[dimer.window]
+no_document = "Open a document with a 3D model to search its dimers"
+intro = "B is put against A at random many times and hops from minimum to minimum (basin hopping); the dimers found are listed lowest energy first."
+mode = "Mode"
+trials = "Placements"
+trials_tip = "How many random placements of B against A to start from"
+hops = "Hops per placement"
+hops_tip = "How many hops (a move, then a minimization, kept or not by the Metropolis criterion) from each placement"
+contact = "Contact distance"
+contact_tip = "How close B's heavy atoms are brought to A's when placed"
+temperature = "kT"
+temperature_tip = "How readily a hop uphill is kept (Metropolis criterion): larger explores more"
+threshold = "Same within"
+threshold_tip = "Two dimers whose sorted interatomic distances differ by less than this (RMS) and whose energies are within 0.5 kcal/mol count as one, whichever way their atoms are numbered"
+energy_window = "Energy window"
+energy_window_tip = "Keep dimers at most this far above the lowest (0: keep all)"
+force_field = "Force field"
+solvent = "Solvent"
+seed = "Random seed"
+seed_tip = "The same seed gives the same search"
+no_model = "Generate a 3D model first"
+# {count}: how many molecules the model has.
+too_many = "The 3D model has {count} molecules: a dimer search takes one molecule (searched as two copies) or two"
+copies = "One molecule: searched as two copies of it (a homodimer)"
+pair = "Two molecules: searched as the pair they are"
+no_restraints = "No constraints in the 3D view. Constraints set in the 3D panel's Edit tab (distances, angles, dihedrals, fixed atoms) are held through the search. A distance between the two molecules can be constrained too: pick two atoms and Set the distance, or Constrain current value (fixed atoms only in the molecule that stays)"
+# {count}: how many restraints of the 3D view are held.
+restraints = "Constraints of the 3D view held through the search: {count} (switch them off with Use constraints when optimizing in the 3D panel)"
+# Label of the choice of the molecule that moves (B).
+moving = "Molecule moved (B)"
+moving_tip = "The molecule moved against the other, which stays where the model has it. By default: never one with fixed atoms; else the one selected in the 3D view; else the one without the anchor (right-click Fix); else the second. Put it in place by hand first (Shift+drag in the 3D view moves a molecule, Alt+drag turns it): the first placement starts from there"
+# {index}: 1 for the molecule holding the model's first atom, else 2; {formula}: its formula.
+molecule = "Molecule {index}: {formula}"
+fixed_moving = "The molecule moved has fixed atoms: move the other one, or unfix them (it moves as a whole)"
+start = "Start search"
+start_disabled_tip = "Generate a 3D model of one or two molecules first (and wait for any 3D job to finish)"
+not_run = "No search yet"
+# {done}/{total}: placements done/asked for; {found}: unique dimers so far; {elapsed}: time taken.
+progress = "{done} / {total} placements, {found} dimers, {elapsed}"
+# Appended to the progress; {left}: estimated time left.
+time_left = " (about {left} left)"
+failed = "The search failed: {error}"
+cancelled = "Cancelled: {found} dimers from {done} of {total} placements ({elapsed})"
+done = "{found} dimers from {total} placements ({elapsed})"
+failed_trials = "{failed} placements could not be minimized"
+# {formula}: the molecule's formula.
+molecules_same = "A = B = {formula}"
+# {a}, {b}: the two molecules' formulas.
+molecules = "A = {a}, B = {b}"
+save_sdf = "Save SDF…"
+save_sdf_tip = "Save every dimer as one SD file, with its energies"
+# Column headers; {unit}: the energy unit (kcal/mol).
+binding = "ΔE bind ({unit})"
+binding_tip = "Binding energy: the dimer's energy less A's and B's alone at their lowest (the model's shape minimized, or a lower conformer the search came on)"
+interaction = "E int ({unit})"
+interaction_tip = "Interaction energy: the dimer's energy less A's and B's alone in the shapes they have in it (their strain left out)"
+# Column header; {unit}: the energy unit (kcal/mol).
+penalty = "Constraints ({unit})"
+penalty_tip = "The constraints' penalty at this dimer: how far it is from what they ask (not part of the energies beside it)"
+apply_tip = "Put this dimer into the 3D model (undoable). A model of one molecule becomes the two copies, and no longer follows the drawing"
+
+[dimer.cluster]
+# Grouping the dimer search's list by structure. {count}: a number of clusters or dimers;
+# {silhouette}: the mean silhouette, e.g. 0.62.
+label = "Clusters (k-means)"
+waiting = "Clusters once the search has ended"
+tip = "Group the dimers by how the two molecules sit against each other: k-means over the sorted distances between A's and B's heavy atoms, which do not change when the dimer is moved or turned or its atoms renumbered"
+auto = "Auto"
+column = "Cluster"
+column_tip = "The dimer's cluster, numbered by its lowest dimer"
+size = "{count} dimers in this cluster"
+best_of_each = "Lowest of each only"
+best_of_each_tip = "List only each cluster's lowest dimer"
+summary = "{count} clusters"
+summary_silhouette = "{count} clusters · silhouette {silhouette}"
+silhouette_tip = "Automatic picks the number of clusters (2 to 10) with the highest mean silhouette, from −1 to 1: near 1, the clusters are well apart; near 0, they overlap"
+compare = "Compare clusters ({count})"
+compare_tip = "Show each cluster's lowest dimer side by side in the 3D view (the first {max} clusters), the cameras turning together"
+# A pane of the comparison; {label}: the dimer's own label, {cluster}: its cluster's number.
+pane = "{label} · cluster {cluster}"
+
+[dimer.apply]
+# {rank}: the dimer's number in the list; {energy}: its binding energy.
+done = "Applied dimer {rank} (ΔE bind = {energy} {unit})"
+no_model = "No 3D model"
+model_changed = "Cannot apply: the 3D model has changed since the search"
+# Name of the undo step.
+undo_label = "Apply dimer"
+
+[dimer.export]
 cancelled = "Save cancelled"
 done = "Saved {path}"
 failed = "Could not save: {error}"
@@ -1769,3 +2314,93 @@ failed = "Soft-core optimization failed: {error}"
 assembly_built = "Built the assembly by soft-core optimization (E = {energy} {unit}); it opened as a new document"
 model_built = "Soft-core optimization done (E = {energy} {unit})"
 model_changed = "Soft-core optimization not applied: the 3D model has changed since it started"
+
+[three_d.to_2d]
+# 3D view (right-click on the background, the 3D menu, the panel): add the model's conformation,
+# as seen now, to the drawing as a new structure turned in 3D (it keeps its depth), beside the
+# original, which stays as it was.
+menu = "To 2D (keep conformation)"
+tip = "Add this conformation, as seen now, to the drawing as a new structure beside the original: it is its projection and keeps its depth, so the 3D rotate tool can turn it further"
+# Why it cannot be done now (tooltip of the greyed item, or the status bar).
+no_model = "There is no 3D model"
+running = "Wait until the 3D model is finished"
+not_from_drawing = "The 3D model was not generated from this drawing (or atoms were deleted from it): generate it from the drawing first"
+stale = "The drawing has changed since the 3D model was generated: regenerate it first"
+# Status bar after it. {atoms}: how many atoms the new structure has.
+done = "The 3D conformation ({atoms} atoms) was added beside the original as a new structure; turn it further with the 3D rotate tool"
+
+# The Design tab of the right panel: every setting of a design, for the structures the
+# selection touches.
+[design_panel]
+title = "Design"
+presets = "Presets"
+presets_hint = "Start from a preset, then adjust it below"
+# Shown when there is no structure to set (an empty drawing, or only texts or arrows selected).
+nothing = "Draw a structure, or select atoms or bonds of one"
+line = "Lines"
+colors = "Colors"
+shadow = "Shadow and glow"
+labels = "Labels"
+# Above the values the line style {style} is tuned by.
+tuning = "Tuning of {style}"
+# The random variation shown, counted from 1.
+variation = "Variation {n}"
+reroll = "Another"
+reroll_tip = "Draw the same style with other randomness"
+reset = "Reset values"
+ink = "Line color"
+# The color of the labels of the element {element} (N, O, …).
+label_color = "{element} labels"
+gradient = "Gradient"
+gradient_hint = "Colors the lines and labels from left to right"
+gradient_from = "Left"
+gradient_to = "Right"
+gradient_apply = "Apply gradient"
+underlay = "Marker band"
+underlay_on = "Draw a band under the lines"
+bold = "Bold"
+font = "Font"
+font_default = "Document font"
+
+[design_panel.param]
+wobble = "Wobble"
+roughness = "Roughness"
+grain = "Grain size"
+density = "Density"
+dryness = "Dryness"
+taper = "Taper"
+nib_angle = "Nib angle"
+contrast = "Thick and thin"
+
+[design_panel.status]
+changed = "Changed the design"
+unchanged = "The design did not change"
+
+[compare.view]
+# Bar over the panes of structures compared side by side in the 3D view.
+heading = "Comparison"
+link = "Link cameras"
+link_tip = "Turn, move and zoom every pane together"
+fit = "Fit"
+fit_tip = "Frame the structures again (a double click on empty space in a pane fits that pane)"
+close = "Close"
+close_tip = "Leave the comparison and show the 3D model again (Esc)"
+use = "Use"
+use_tip = "Put this structure into the 3D model (undoable); the model's pane then shows it"
+use_disabled_tip = "Only while its search is still this document's, has ended, and the 3D model is the structure searched"
+remove_tip = "Take this structure out of the comparison (Shift+click its number again does the same)"
+hint = "Shift+click a number to add or remove"
+# {max}: the most panes.
+hint_tip = "Shift+click a number in the dimer or conformer list to put it here, again to take it out. Up to {max} panes, the model's included: one more takes the place of the oldest"
+
+[compare.label]
+# Over a pane; {rank}: the structure's number in its list; {energy}: its energy.
+model = "Model now"
+dimer = "#{rank} · ΔE bind {energy} {unit}"
+conformer = "#{rank} · ΔE {energy} {unit}"
+
+[compare.list]
+shift_tip = "Shift+click, once the search has ended: compare side by side in the 3D view (again: take it out)"
+# Under a search's list; {max}: the most panes compared.
+hint = "Click a number to put it into the 3D model, Shift+click to compare it side by side (up to {max})"
+compared_tip = "In the comparison"

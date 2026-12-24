@@ -14,6 +14,7 @@ use std::fmt;
 
 use chembuider_rs::{Config, Molecule};
 
+mod carry;
 pub mod edit;
 mod engine;
 pub mod geom;
@@ -21,10 +22,16 @@ pub mod interactions;
 pub mod job;
 pub mod molfile;
 pub mod part;
+pub mod push;
 pub mod read;
+pub mod saved;
+pub mod segments;
+pub mod to_2d;
 
-pub use edit::{Constraint, Edit3d};
+pub use edit::{Constraint, Edit3d, PeriodicTorsion};
 pub use job::{Job, JobState, Task};
+pub use saved::Saved3d;
+pub use segments::{Segment, Segments};
 
 /// Minimiser iterations (BFGS) spent relaxing a freshly generated model, times the engine's
 /// generate budget.
@@ -32,8 +39,10 @@ const GENERATE_STEPS: u32 = 500;
 /// Minimiser iterations spent by an explicit "optimise" on an existing model.
 pub const OPTIMIZE_STEPS: u32 = 2500;
 
-/// The force fields offered for relaxing a model.
+/// The force fields offered for relaxing a model. One a later version added reads as the
+/// default (see [`crate::serde_compat`]).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
+#[serde(remote = "Self")]
 pub enum ForceField {
     /// Also what a setting saved while GAFF was offered comes back as.
     #[default]
@@ -42,6 +51,7 @@ pub enum ForceField {
     Mmff94s,
     Uff,
 }
+crate::serde_compat::lenient_unit_enum!(ForceField);
 
 impl ForceField {
     pub const ALL: [ForceField; 3] = [ForceField::Mmff94, ForceField::Mmff94s, ForceField::Uff];
@@ -66,9 +76,11 @@ impl fmt::Display for ForceField {
 /// charge–charge term, as RDKit's `setMMFFDielectricConstant` does. Only MMFF94/94s has such
 /// terms; UFF has no electrostatics, so a solvent changes nothing under it. It is the
 /// continuum's screening of the charges and nothing more: no cavity, no solvation free energy.
+/// One a later version added reads as a vacuum (see [`crate::serde_compat`]).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
 )]
+#[serde(remote = "Self")]
 pub enum Solvent {
     #[default]
     Vacuum,
@@ -87,6 +99,7 @@ pub enum Solvent {
     Dmso,
     Water,
 }
+crate::serde_compat::lenient_unit_enum!(Solvent);
 
 impl Solvent {
     /// Every solvent offered, roughly from the least polar to the most.
@@ -307,6 +320,9 @@ pub enum Error {
     Empty,
     /// Atom labels that are neither elements nor abbreviations the editor can expand.
     UnknownLabels(Vec<String>),
+    /// Fragment labels still unexpanded after [`molfile::MAX_NESTING`] levels of fragments in
+    /// fragments: fragments that hold themselves, directly or through others.
+    NestedFragments(Vec<String>),
     /// A quadruple bond, which a molfile cannot express.
     QuadrupleBond,
     /// A multiple-group bracket (×n) that cannot be written out (its count no number, say).
@@ -327,6 +343,10 @@ impl fmt::Display for Error {
             Error::Empty => f.write_str(t!("three_d.error.empty")),
             Error::UnknownLabels(labels) => f.write_str(&t!(
                 "three_d.error.unknown_labels",
+                labels = labels.join(t!("three_d.error.list_separator"))
+            )),
+            Error::NestedFragments(labels) => f.write_str(&t!(
+                "three_d.error.nested_fragments",
                 labels = labels.join(t!("three_d.error.list_separator"))
             )),
             Error::QuadrupleBond => f.write_str(t!("three_d.error.quadruple_bond")),
@@ -390,27 +410,36 @@ pub fn optimize(
     force_field: ForceField,
     solvation: Solvation,
 ) -> Result<Model3d, Error> {
-    optimize_with(model, force_field, solvation, &[])
+    optimize_with(model, force_field, solvation, &[], &[])
 }
 
-/// [`optimize`] holding `constraints` (fixed atoms, restrained lengths, angles and dihedrals).
+/// [`optimize`] holding `constraints` (fixed atoms, restrained lengths, angles and dihedrals),
+/// with the dihedral interactions `terms` in the energy minimised and reported.
 pub fn optimize_with(
     model: &Model3d,
     force_field: ForceField,
     solvation: Solvation,
     constraints: &[Constraint],
+    terms: &[PeriodicTorsion],
 ) -> Result<Model3d, Error> {
     with_uff_fallback(force_field, |ff| {
-        engine::optimize(&model.molfile, ff, solvation, OPTIMIZE_STEPS, constraints)
+        engine::optimize(
+            &model.molfile,
+            ff,
+            solvation,
+            OPTIMIZE_STEPS,
+            constraints,
+            terms,
+        )
     })
 }
 
 /// The minimiser behind [`optimize_with`]: a relaxed scan minimises each point with it (see
 /// `scan::energy`).
 pub(crate) use engine::{
-    ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, descend, field, fragment_count,
-    model as checked_model, read as read_molfile, relax, restrained_builder, restraint_energy,
-    sdf_record, soft_core,
+    ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, descend, field, formula, fragment_count,
+    model as checked_model, molblock, push_live, read as read_molfile, relax, restrained_builder,
+    restraint_energy, sdf_record, soft_core,
 };
 
 #[cfg(test)]
@@ -425,10 +454,44 @@ pub fn energy(
     force_field: ForceField,
     solvation: Solvation,
 ) -> Result<f64, Error> {
-    engine::energy(&model.molfile, force_field, solvation)
+    energy_with(model, force_field, solvation, &[])
+}
+
+/// [`energy`] with the dihedral interactions `terms` (see [`PeriodicTorsion`]) in it: the
+/// energy the 3D view shows of an edited model.
+pub fn energy_with(
+    model: &Model3d,
+    force_field: ForceField,
+    solvation: Solvation,
+    terms: &[PeriodicTorsion],
+) -> Result<f64, Error> {
+    engine::energy(&model.molfile, force_field, solvation, terms)
 }
 
 /// `model` as the text of a file in `format`.
 pub fn export(model: &Model3d, format: Export3d) -> Result<String, Error> {
     engine::export(&model.molfile, format)
+}
+
+/// `model` with its `segments` as the text of a file in `format`: a PDB file writes each
+/// segment's atoms in its residue (name, number, chain), a MOL2 file makes each segment a
+/// substructure; the other formats have no residues and are written as [`export`] writes them.
+/// Without segments (or with segments of another model) it is [`export`]'s text.
+pub fn export_with(
+    model: &Model3d,
+    format: Export3d,
+    segments: &Segments,
+) -> Result<String, Error> {
+    let text = export(model, format)?;
+    if segments.is_empty() || !segments.fits(model.atoms.len()) {
+        return Ok(text);
+    }
+    Ok(match format {
+        Export3d::Pdb => segments::pdb_with_residues(&text, segments),
+        Export3d::Mol2 => {
+            let bonds: Vec<(usize, usize)> = model.bonds.iter().map(|b| (b.begin, b.end)).collect();
+            segments::mol2_with_residues(&text, segments, &bonds)
+        }
+        Export3d::Mol | Export3d::Sdf | Export3d::Xyz => text,
+    })
 }

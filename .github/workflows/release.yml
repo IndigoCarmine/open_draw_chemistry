@@ -1,8 +1,10 @@
 name: Release
 
 # Pushing a `v*` tag builds installers for all three platforms and publishes
-# them as a GitHub Release. `workflow_dispatch` builds the same artifacts
-# without releasing, which is handy for testing changes to this file.
+# them as a GitHub Release, once the CI checks (ci.yml) pass on the tagged
+# commit. A tag with a suffix (v1.1.0-rc.1) is published as a pre-release.
+# `workflow_dispatch` builds the same artifacts without releasing, which is
+# handy for testing changes to this file.
 on:
   push:
     tags:
@@ -15,6 +17,13 @@ env:
   CARGO_TERM_COLOR: always
 
 jobs:
+  # ------------------------------------------------------------------- CI --
+  # Format, clippy, the license notices and the tests on all three platforms. They run beside
+  # the builds; the release is published only once both are done.
+  ci:
+    name: CI
+    uses: ./.github/workflows/ci.yml
+
   # ---------------------------------------------------------------- Windows --
   windows:
     name: Windows installer
@@ -22,7 +31,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      # The toolchain rust-toolchain.toml names, with its components (rustfmt, clippy).
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@v2
 
       - name: Derive version
@@ -44,7 +55,7 @@ jobs:
       - name: Build
         env:
           APP_VERSION: ${{ steps.version.outputs.app_version }}
-        run: cargo build --release
+        run: cargo build --locked --release
 
       # The executable needs the Visual C++ runtime (msvcp140 & co., deployed app-local) beside
       # it, so the portable build is a zip of this folder rather than a lone .exe; the installer
@@ -83,9 +94,11 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: x86_64-apple-darwin,aarch64-apple-darwin
+      # The toolchain rust-toolchain.toml names, and both Mac targets for the universal build.
+      - name: Install Rust
+        run: |
+          rustup toolchain install --no-self-update
+          rustup target add x86_64-apple-darwin aarch64-apple-darwin
       - uses: Swatinem/rust-cache@v2
 
       - name: Derive version
@@ -115,8 +128,8 @@ jobs:
         env:
           APP_VERSION: ${{ steps.version.outputs.app_version }}
         run: |
-          cargo build --release --target x86_64-apple-darwin
-          cargo build --release --target aarch64-apple-darwin
+          cargo build --locked --release --target x86_64-apple-darwin
+          cargo build --locked --release --target aarch64-apple-darwin
 
       - name: Bundle .app
         env:
@@ -181,7 +194,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - uses: dtolnay/rust-toolchain@stable
+      # The toolchain rust-toolchain.toml names, with its components (rustfmt, clippy).
+      - name: Install Rust
+        run: rustup toolchain install --no-self-update
       - uses: Swatinem/rust-cache@v2
 
       - name: Derive version
@@ -221,7 +236,7 @@ jobs:
       - name: Build
         env:
           APP_VERSION: ${{ steps.version.outputs.app_version }}
-        run: cargo build --release
+        run: cargo build --locked --release
 
       # The .deb (from target/deb-root, see [package.metadata.deb] in Cargo.toml) and the
       # AppImage (from AppDir) are both made from the tree scripts/stage-linux.sh lays out.
@@ -247,7 +262,8 @@ jobs:
           # AppDir/usr/bin already holds the app (staged above).
           APPDIR=AppDir
           mkdir -p "${APPDIR}/usr/share/applications" \
-                   "${APPDIR}/usr/share/icons/hicolor/512x512/apps"
+                   "${APPDIR}/usr/share/icons/hicolor/512x512/apps" \
+                   "${APPDIR}/usr/share/mime/packages"
 
           cp installer/linux/AppRun "${APPDIR}/AppRun"
           chmod +x "${APPDIR}/AppRun"
@@ -256,13 +272,21 @@ jobs:
           # as in their usual share/ locations.
           cp "installer/linux/${APP_NAME}.desktop" "${APPDIR}/"
           cp "installer/linux/${APP_NAME}.desktop" "${APPDIR}/usr/share/applications/"
+          # The .odchem type the .desktop file names. Nothing registers it from an AppImage
+          # (it runs uninstalled), but desktop integration tools pick it up from here.
+          cp "installer/linux/${APP_NAME}.xml" "${APPDIR}/usr/share/mime/packages/"
           cp resources/icon.png "${APPDIR}/${APP_NAME}.png"
           cp resources/icon.png "${APPDIR}/usr/share/icons/hicolor/512x512/apps/${APP_NAME}.png"
 
           desktop-file-validate "${APPDIR}/${APP_NAME}.desktop"
 
+          # A released appimagetool, not the moving `continuous` build, checked against the
+          # SHA-256 of that release's asset: what packs the release must not change unseen.
+          # To move it on, change both (GitHub shows an asset's digest on its release page).
           curl -fsSL -o appimagetool \
-            https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-x86_64.AppImage
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          echo "ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimagetool" \
+            | sha256sum --check --strict
           chmod +x appimagetool
 
           # --appimage-extract-and-run avoids needing FUSE, which the runner lacks.
@@ -286,7 +310,7 @@ jobs:
   # ---------------------------------------------------------------- Release --
   release:
     name: Publish release
-    needs: [windows, macos, linux]
+    needs: [ci, windows, macos, linux]
     runs-on: ubuntu-latest
     # Only tags produce a release; workflow_dispatch runs stop after building.
     if: github.ref_type == 'tag'
@@ -320,3 +344,6 @@ jobs:
           files: artifacts/*
           generate_release_notes: true
           fail_on_unmatched_files: true
+          # v1.1.0-rc.1 and the like: a pre-release, never "Latest". The app's update check
+          # skips pre-releases as well.
+          prerelease: ${{ contains(github.ref_name, '-') }}

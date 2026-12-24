@@ -58,6 +58,8 @@ enum PaletteTool {
     Arrow(ArrowKind),
     /// A curly (electron-pushing) arrow: an electron pair's, or a single electron's fish-hook.
     Curly(CurlyKind),
+    /// Turn a structure in space, as ChemDraw's 3D rotation tool does.
+    Rotate3D,
 }
 
 impl PaletteTool {
@@ -68,6 +70,7 @@ impl PaletteTool {
             PaletteTool::Text => Tool::Text,
             PaletteTool::Arrow(kind) => Tool::Arrow(kind),
             PaletteTool::Curly(kind) => Tool::CurlyArrow(kind),
+            PaletteTool::Rotate3D => Tool::Rotate3D,
         }
     }
 }
@@ -112,7 +115,7 @@ impl BondKind {
     }
 }
 
-const BUTTONS: [(Icon, Action); 20] = [
+const BUTTONS: [(Icon, Action); 21] = [
     (Icon::Select, Action::Tool(PaletteTool::Select)),
     (Icon::Eraser, Action::Tool(PaletteTool::Eraser)),
     (Icon::Single, Action::Bond(BondKind::Single)),
@@ -157,6 +160,7 @@ const BUTTONS: [(Icon, Action); 20] = [
         Icon::Table,
         Action::Command(PaletteCommand::InsertReactionTable),
     ),
+    (Icon::Rotate3D, Action::Tool(PaletteTool::Rotate3D)),
 ];
 
 /// The name of the palette button with `icon` (its tooltip, and the tool in the status bar).
@@ -182,6 +186,7 @@ fn button_name(icon: Icon) -> &'static str {
         Icon::FishHook => t!("palette.tool.fishhook_arrow"),
         Icon::Bracket => t!("palette.tool.bracket"),
         Icon::Table => t!("palette.tool.insert_reaction_table"),
+        Icon::Rotate3D => t!("palette.tool.rotate_3d"),
         _ => "",
     }
 }
@@ -247,6 +252,7 @@ pub fn tool_name(editor: &ChemStructEditor, canvas: Option<CanvasTool>) -> &'sta
         Tool::Arrow(ArrowKind::Equilibrium) => t!("palette.tool.equilibrium_arrow"),
         Tool::CurlyArrow(CurlyKind::Pair) => t!("palette.tool.curly_arrow"),
         Tool::CurlyArrow(CurlyKind::Single) => t!("palette.tool.fishhook_arrow"),
+        Tool::Rotate3D => t!("palette.tool.rotate_3d"),
     }
 }
 
@@ -259,6 +265,12 @@ pub fn select_arrow_tool(editor: &mut ChemStructEditor, kind: ArrowKind) {
 /// 「片羽矢印を追加」).
 pub fn select_curly_tool(editor: &mut ChemStructEditor, kind: CurlyKind) {
     apply(editor, Action::Tool(PaletteTool::Curly(kind)));
+}
+
+/// Switch the editor to the 3D rotation tool (the 構造 menu's 「3D 回転」; Ctrl+4 on the
+/// canvas does the same in the editor itself).
+pub fn select_rotate_3d_tool(editor: &mut ChemStructEditor) {
+    apply(editor, Action::Tool(PaletteTool::Rotate3D));
 }
 
 /// Switch the editor to the text tool (the 反応 menu's 「反応条件のテキスト」).
@@ -508,6 +520,7 @@ fn periodic_table_button(
     .min_size(vec2(ui.available_width(), BUTTON_HEIGHT));
     let response = ui.add(button);
     egui::Popup::menu(&response)
+        .id(periodic_table_popup())
         .align(egui::RectAlign::RIGHT_START)
         .gap(6.0)
         .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside)
@@ -536,6 +549,13 @@ fn periodic_table_button(
                 }
             });
         });
+}
+
+/// The id of the periodic table that 周期表… opens, so that the Tools menu's item opens the very
+/// same one ([`Command::PeriodicTable`]): `egui::Popup::open_id` with it shows the table beside
+/// the button the next time the palette is drawn.
+pub fn periodic_table_popup() -> egui::Id {
+    egui::Id::unique("palette_periodic_table")
 }
 
 fn heading(ui: &mut egui::Ui, text: &str) {
@@ -781,6 +801,23 @@ mod tests {
             assert_eq!(canvas.active(), None);
             assert_eq!(tool_name(&editor, canvas.active()), "Select");
         }
+    }
+
+    /// The 3D rotate button (and the 構造 menu's command, through the same function) switches
+    /// to the editor's 3D rotation tool, which the status bar then names.
+    #[test]
+    fn the_3d_rotate_button_selects_its_tool() {
+        let mut editor = ChemStructEditor::default();
+        assert!(BUTTONS.iter().any(|&(icon, action)| icon == Icon::Rotate3D
+            && action == Action::Tool(PaletteTool::Rotate3D)));
+        select_rotate_3d_tool(&mut editor);
+        assert_eq!(editor.tool, Tool::Rotate3D);
+        assert!(is_selected(
+            &editor,
+            None,
+            Action::Tool(PaletteTool::Rotate3D)
+        ));
+        assert_eq!(tool_name(&editor, None), "3D rotate");
     }
 
     /// CH2–CH2 with a bond leaving each side (polyethylene's repeat unit), its middle selected.

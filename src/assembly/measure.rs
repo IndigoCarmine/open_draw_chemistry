@@ -84,6 +84,25 @@ impl MeasurePick {
         self.atoms.clear();
     }
 
+    /// The atoms of monomer `component` (by id) were renumbered: each picked atom of it moves
+    /// to where `to` says, and is let go where it says none. Returns whether any was let go.
+    pub fn renumber(&mut self, component: u64, to: impl Fn(usize) -> Option<usize>) -> bool {
+        let before = self.atoms.len();
+        self.atoms.retain_mut(|r| {
+            if r.component != component {
+                return true;
+            }
+            match to(r.atom) {
+                Some(atom) => {
+                    r.atom = atom;
+                    true
+                }
+                None => false,
+            }
+        });
+        self.atoms.len() < before
+    }
+
     /// Follow `built` (built from `design`): let go of the atoms it no longer has and return
     /// the indices of the others, in order.
     pub fn follow(&mut self, design: &Design, built: &Built) -> Vec<usize> {
@@ -134,6 +153,7 @@ mod tests {
                 })
                 .collect(),
             orient: None,
+            ..Default::default()
         }
     }
 
