@@ -252,8 +252,9 @@ conditions_text = "반응 조건 텍스트"
 insert_table = "반응표 삽입"
 
 [mechanism]
+apply = "적용"
 applied = "반응 {n}개에 굽은 화살표를 그렸습니다"
-no_reaction = "먼저 반응물, 반응 화살표, 생성물을 그리세요"
+no_reaction = "반응물과 생성물 사이의 반응 화살표를 선택하세요"
 already_drawn = "이 반응에는 이미 굽은 화살표가 있습니다"
 atoms_missing = "생성물에 반응물에 없는 원자가 있습니다"
 nothing_changes = "반응물과 생성물이 같습니다"

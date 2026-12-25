@@ -241,8 +241,9 @@ conditions_text = "Text für Reaktionsbedingungen"
 insert_table = "Reaktionstabelle einfügen"
 
 [mechanism]
+apply = "Übernehmen"
 applied = { one = "Gebogene Pfeile für {n} Reaktion gezeichnet", other = "Gebogene Pfeile für {n} Reaktionen gezeichnet" }
-no_reaction = "Zeichnen Sie zuerst Edukte, Reaktionspfeil und Produkte"
+no_reaction = "Wählen Sie den Reaktionspfeil zwischen Edukten und Produkten aus"
 already_drawn = "Diese Reaktion hat bereits gebogene Pfeile"
 atoms_missing = "Die Produkte enthalten Atome, die in den Edukten fehlen"
 nothing_changes = "Edukte und Produkte sind gleich"

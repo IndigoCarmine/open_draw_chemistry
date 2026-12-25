@@ -245,8 +245,9 @@ conditions_text = "Texto de condições de reação"
 insert_table = "Inserir tabela de reação"
 
 [mechanism]
+apply = "Aplicar"
 applied = { one = "Setas curvas desenhadas para {n} reação", other = "Setas curvas desenhadas para {n} reações" }
-no_reaction = "Desenhe primeiro os reagentes, a seta de reação e os produtos"
+no_reaction = "Selecione a seta de reação entre os reagentes e os produtos"
 already_drawn = "Esta reação já tem suas setas curvas"
 atoms_missing = "Os produtos têm átomos que os reagentes não têm"
 nothing_changes = "Reagentes e produtos são iguais"

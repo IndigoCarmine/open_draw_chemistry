@@ -224,8 +224,9 @@ conditions_text = "反応条件のテキスト"
 insert_table = "反応表を挿入"
 
 [mechanism]
+apply = "適用"
 applied = "{n} 件の反応に巻き矢印を描きました"
-no_reaction = "先に反応物・反応矢印・生成物を描いてください"
+no_reaction = "反応物と生成物の間の反応矢印を選択してください"
 already_drawn = "この反応の巻き矢印はすでに描かれています"
 atoms_missing = "反応物にない原子が生成物にあります"
 nothing_changes = "反応物と生成物が同じです"

@@ -654,8 +654,10 @@ impl Document {
         self.canvas_tools
             .after_show(&mut self.editor, ui, &mut response);
         if self.suggest_mechanism {
-            self.mechanism
-                .show(&self.editor, ui, response.response.rect);
+            // So does the Apply button beside a selected reaction arrow.
+            self.mechanism_requested |=
+                self.mechanism
+                    .show(&self.editor, ui, response.response.rect);
         } else {
             self.mechanism.clear();
         }
@@ -696,8 +698,8 @@ impl Document {
         std::mem::take(&mut self.paste_requested)
     }
 
-    /// Whether Ctrl+Enter was pressed on the canvas since last asked; the caller puts the
-    /// suggested curly arrows in ([`crate::ui::Command::ApplyMechanism`]).
+    /// Whether Ctrl+Enter was pressed on the canvas, or the suggestion's Apply button clicked,
+    /// since last asked; the caller puts the suggested curly arrows in ([`crate::ui::Command::ApplyMechanism`]).
     pub fn take_mechanism_request(&mut self) -> bool {
         std::mem::take(&mut self.mechanism_requested)
     }

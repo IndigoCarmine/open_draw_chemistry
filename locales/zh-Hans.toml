@@ -249,8 +249,9 @@ conditions_text = "反应条件文本"
 insert_table = "插入反应表"
 
 [mechanism]
+apply = "应用"
 applied = "已为 {n} 个反应绘制弯箭头"
-no_reaction = "请先绘制反应物、反应箭头和产物"
+no_reaction = "请选择反应物与产物之间的反应箭头"
 already_drawn = "该反应已有弯箭头"
 atoms_missing = "产物中有反应物没有的原子"
 nothing_changes = "反应物与产物相同"

@@ -244,8 +244,9 @@ conditions_text = "Texto de condiciones de reacción"
 insert_table = "Insertar tabla de reacción"
 
 [mechanism]
+apply = "Aplicar"
 applied = { one = "Flechas curvas dibujadas para {n} reacción", other = "Flechas curvas dibujadas para {n} reacciones" }
-no_reaction = "Dibuje primero los reactivos, la flecha de reacción y los productos"
+no_reaction = "Seleccione la flecha de reacción entre los reactivos y los productos"
 already_drawn = "Esta reacción ya tiene sus flechas curvas"
 atoms_missing = "Los productos tienen átomos que no están en los reactivos"
 nothing_changes = "Los reactivos y los productos son iguales"

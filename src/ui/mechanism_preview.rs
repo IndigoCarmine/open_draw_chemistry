@@ -1,7 +1,9 @@
-//! The suggested mechanism of each reaction on the canvas ([`crate::mechanism`]): shown faintly
-//! over the drawing while it is edited, and put in it by Ctrl+Enter or the Reaction menu.
+//! The suggested mechanism of a reaction on the canvas ([`crate::mechanism`]): shown faintly over
+//! the drawing while the reaction's arrow is selected, and put in it by the Apply button beside
+//! the arrow, Ctrl+Enter or the Reaction menu.
 //!
-//! It is worked out on a thread of its own once the drawing has been left alone for a moment.
+//! It is worked out on a thread of its own, after an edit once the drawing has been left alone
+//! for a moment.
 //! Until it is applied it is no part of the document: not saved, copied or undone.
 
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
@@ -18,6 +20,8 @@ use crate::mechanism::{Proposal, Refusal, propose};
 const PAUSE: f64 = 0.3;
 /// How visible a suggestion is.
 const OPACITY: f32 = 0.35;
+/// How far (points) the Apply button keeps from the arrow, and is moved at a time to a free place.
+const BUTTON_GAP: f32 = 14.0;
 
 /// What of a drawing its mechanisms depend on.
 #[derive(Clone, PartialEq)]
@@ -49,12 +53,16 @@ type Found = Vec<(u32, Result<Proposal, Refusal>)>;
 pub struct MechanismPreview {
     /// The drawing as last seen, and when (egui's time) it became so.
     seen: Option<(Seen, f64)>,
+    /// The reaction arrows selected ([`chosen_arrows`]), which alone are looked at.
+    chosen: Vec<u32>,
     /// The search under way, for the drawing seen.
     running: Option<Receiver<Found>>,
     /// What was found for the drawing seen.
     found: Option<Found>,
     /// The drawing with the suggestions in it, for painting them.
     ghosts: Vec<Ghost>,
+    /// Where the Apply button was last drawn.
+    button: Option<egui::Rect>,
 }
 
 struct Ghost {
@@ -77,11 +85,52 @@ fn reaction_arrows(mol: &Molecule) -> Vec<u32> {
         .collect()
 }
 
-fn find(mol: &Molecule) -> Found {
-    reaction_arrows(mol)
-        .into_iter()
-        .map(|a| (a, propose(mol, a)))
-        .collect()
+/// The reaction arrows that are selected, no structure being selected with them: then it is the
+/// reaction that is meant, not a piece of the drawing to move or copy.
+fn chosen_arrows(editor: &ChemStructEditor) -> Vec<u32> {
+    if editor.selected_objects.is_empty()
+        || !editor.selected_atoms.is_empty()
+        || !editor.selected_bonds.is_empty()
+    {
+        return Vec::new();
+    }
+    let mut arrows = reaction_arrows(&editor.molecule);
+    arrows.retain(|a| editor.selected_objects.contains(a));
+    arrows
+}
+
+fn find(mol: &Molecule, arrows: &[u32]) -> Found {
+    arrows.iter().map(|&a| (a, propose(mol, a))).collect()
+}
+
+/// Where the Apply button goes: under the middle of `arrow`, below what is written there.
+fn button_place(
+    editor: &ChemStructEditor,
+    arrow: u32,
+    size: egui::Vec2,
+    center: egui::Pos2,
+) -> Option<egui::Pos2> {
+    let arrow = editor.molecule.object_by_id(arrow)?.as_arrow()?;
+    let (a, b) = (
+        editor.mol_to_screen(arrow.tail, center),
+        editor.mol_to_screen(arrow.head, center),
+    );
+    let top = egui::pos2((a.x + b.x - size.x) / 2.0, a.y.max(b.y) + BUTTON_GAP);
+    let covers = |top: egui::Pos2| {
+        let rect = egui::Rect::from_min_size(top, size);
+        (0..=6).any(|i| {
+            (0..=3).any(|j| {
+                let part = egui::vec2(i as f32 / 6.0, j as f32 / 3.0);
+                let at = rect.min + part * size;
+                editor.hit_test_object(at, center).is_some()
+                    || editor.hit_test_atom(at, center).is_some()
+            })
+        })
+    };
+    (0..12)
+        .map(|k| top + egui::vec2(0.0, k as f32 * BUTTON_GAP))
+        .find(|&at| !covers(at))
+        .or(Some(top))
 }
 
 impl Ghost {
@@ -188,14 +237,28 @@ pub fn take_apply_shortcut(editor: &ChemStructEditor, ctx: &egui::Context) -> bo
 }
 
 impl MechanismPreview {
-    /// After the canvas's frame: keep the suggestions up to date with the drawing, and paint
-    /// them over it.
-    pub fn show(&mut self, editor: &ChemStructEditor, ui: &egui::Ui, canvas: egui::Rect) {
+    /// After the canvas's frame: keep the suggestions up to date with the drawing and the
+    /// reaction arrows selected, and paint them over it. Returns whether their Apply button was
+    /// clicked.
+    pub fn show(&mut self, editor: &ChemStructEditor, ui: &egui::Ui, canvas: egui::Rect) -> bool {
+        let chosen = chosen_arrows(editor);
+        if chosen.is_empty() {
+            self.clear();
+            return false;
+        }
         let now = ui.input(|i| i.time);
-        if !self.seen.as_ref().is_some_and(|s| s.0.is(&editor.molecule)) {
-            // A search under way is for a drawing that is no more; its answer goes nowhere.
+        let same = self.seen.as_ref().is_some_and(|s| s.0.is(&editor.molecule));
+        if !same || self.chosen != chosen {
+            // An arrow just selected is answered at once; only an edit is waited out.
+            let changed = match &self.seen {
+                Some(_) if !same => now,
+                Some((_, changed)) => *changed,
+                None => f64::NEG_INFINITY,
+            };
+            // A search under way is for what is no more; its answer goes nowhere.
             *self = Self {
-                seen: Some((Seen::of(&editor.molecule), now)),
+                seen: Some((Seen::of(&editor.molecule), changed)),
+                chosen,
                 ..Default::default()
             };
         }
@@ -205,20 +268,19 @@ impl MechanismPreview {
                 || ui.ctx().text_edit_focused()
                 || editor.is_cleaning();
             let wait = PAUSE - (now - changed);
-            if reaction_arrows(&editor.molecule).is_empty() {
-                self.found = Some(Vec::new());
-            } else if busy || wait > 0.0 {
+            if busy || wait > 0.0 {
                 ui.ctx()
                     .request_repaint_after(Duration::from_secs_f64(wait.max(0.1)));
             } else {
                 let (send, receive) = channel();
                 let mol = editor.molecule.clone();
+                let arrows = self.chosen.clone();
                 let ctx = ui.ctx().clone();
                 let started = std::thread::Builder::new()
                     .name("mechanism".to_owned())
                     .spawn(move || {
                         // Nobody listens any more when the drawing has changed since.
-                        let _ = send.send(find(&mol));
+                        let _ = send.send(find(&mol, &arrows));
                         ctx.request_repaint();
                     });
                 match started {
@@ -245,6 +307,32 @@ impl MechanismPreview {
         for ghost in &mut self.ghosts {
             ghost.paint(editor, &painter, canvas.center());
         }
+        !self.ghosts.is_empty() && self.apply_button(editor, ui, canvas)
+    }
+
+    /// The Apply button, by the first arrow with a suggestion. Whether it was clicked.
+    fn apply_button(
+        &mut self,
+        editor: &ChemStructEditor,
+        ui: &egui::Ui,
+        canvas: egui::Rect,
+    ) -> bool {
+        let arrow = self.found.iter().flatten().find(|f| f.1.is_ok());
+        let size = self.button.map_or(egui::vec2(60.0, 24.0), |r| r.size());
+        let Some(at) = arrow.and_then(|f| button_place(editor, f.0, size, canvas.center())) else {
+            return false;
+        };
+        let button = egui::Area::new(ui.scope_id().with("apply_mechanism"))
+            .fixed_pos(at)
+            .constrain_to(canvas)
+            .order(egui::Order::Middle)
+            .show(ui.ctx(), |ui| {
+                ui.button(t!("mechanism.apply"))
+                    .on_hover_text(t!("menu.reaction.apply_mechanism"))
+            })
+            .inner;
+        self.button = Some(button.rect);
+        button.clicked()
     }
 
     fn take(&mut self, editor: &ChemStructEditor, found: Found) {
@@ -259,36 +347,28 @@ impl MechanismPreview {
         self.found = Some(found);
     }
 
-    /// Forget everything (the suggestions are turned off).
+    /// Forget everything (no reaction arrow is selected, or the suggestions are turned off).
     pub fn clear(&mut self) {
         *self = Self::default();
     }
 
-    /// Put the mechanisms in the drawing, as one undo step: of the selected reaction arrows, or
-    /// of all. Returns how many reactions got one, or why none did.
+    /// Put the mechanisms of the selected reaction arrows in the drawing, as one undo step.
+    /// Returns how many reactions got one, or why none did.
     ///
     /// What has not been worked out yet (the suggestions are off, or the key came sooner) is
     /// worked out here.
     pub fn apply(&mut self, editor: &mut ChemStructEditor) -> Result<usize, Refusal> {
-        let current = self.seen.as_ref().is_some_and(|s| s.0.is(&editor.molecule));
+        let chosen = chosen_arrows(editor);
+        let current =
+            self.chosen == chosen && self.seen.as_ref().is_some_and(|s| s.0.is(&editor.molecule));
         let found = match self.found.take().filter(|_| current) {
             Some(found) => found,
-            None => find(&editor.molecule),
+            None => find(&editor.molecule, &chosen),
         };
-        let arrows: Vec<u32> = found.iter().map(|f| f.0).collect();
-        let chosen: Vec<u32> = arrows
-            .iter()
-            .copied()
-            .filter(|a| editor.selected_objects.contains(a))
-            .collect();
-        let chosen = if chosen.is_empty() { arrows } else { chosen };
         let mut refusal = Refusal::NoReaction;
         let mut after = editor.molecule.clone();
         let mut count = 0;
         for (arrow, proposal) in found {
-            if !chosen.contains(&arrow) {
-                continue;
-            }
             match proposal {
                 // What was put in before moves the free place under the drawing, and may have
                 // drawn out a hydrogen: the next is worked out anew.
@@ -344,7 +424,7 @@ mod tests {
     use crate::document::Document;
     use crate::mechanism::testkit::drawn;
 
-    /// A document with `reaction` drawn, nothing unsaved.
+    /// A document with `reaction` drawn and its arrow selected, nothing unsaved.
     fn document(reaction: &str) -> Document {
         let dir = tempfile::tempdir().unwrap();
         let path = dir.path().join("reaction.cdxml");
@@ -352,7 +432,9 @@ mod tests {
         std::fs::write(&path, chembuider_rs::molecule::cdx::molecule_to_cdxml(&mol)).unwrap();
         let loaded = crate::io::load(&path).unwrap();
         let config = chembuider_rs::config::Config::default();
-        Document::from_loaded(&config, &path, crate::io::Format::Cdxml, loaded)
+        let mut doc = Document::from_loaded(&config, &path, crate::io::Format::Cdxml, loaded);
+        doc.editor.selected_objects = reaction_arrows(&doc.editor.molecule).into_iter().collect();
+        doc
     }
 
     fn frame(ctx: &egui::Context, doc: &mut Document, time: f64, events: Vec<egui::Event>) {
@@ -428,6 +510,85 @@ mod tests {
         }
     }
 
+    /// Nothing is shown or worked out until the arrow is selected, nor with a structure too.
+    #[test]
+    fn a_suggestion_is_shown_only_while_the_arrow_is_selected() {
+        let ctx = egui::Context::default();
+        let mut doc = document("[OH-].CBr>>CO.[Br-]");
+        let arrows = std::mem::take(&mut doc.editor.selected_objects);
+        let atom = doc.editor.molecule.atoms[0].id;
+        let mut time = 0.0;
+        let mut quiet = |doc: &mut Document| {
+            for _ in 0..10 {
+                time += 0.1;
+                frame(&ctx, doc, time, Vec::new());
+                assert!(!doc.mechanism.is_shown() && doc.mechanism.running.is_none());
+            }
+        };
+        quiet(&mut doc);
+        assert_eq!(
+            doc.mechanism.apply(&mut doc.editor),
+            Err(Refusal::NoReaction)
+        );
+        doc.editor.selected_objects = arrows.clone();
+        doc.editor.selected_atoms.insert(atom);
+        quiet(&mut doc);
+        doc.editor.selected_atoms.clear();
+        settle(&ctx, &mut doc);
+        assert!(doc.mechanism.is_shown());
+        doc.editor.selected_objects.clear();
+        quiet(&mut doc);
+    }
+
+    /// The button is clear of the conditions under the arrow; a click on it asks for the
+    /// mechanism and does not reach the canvas behind.
+    #[test]
+    fn the_button_applies_and_keeps_the_selection() {
+        for conditions in [false, true] {
+            let ctx = egui::Context::default();
+            let mut doc = document("[OH-].CBr>>CO.[Br-]");
+            let arrow = *doc.editor.selected_objects.iter().next().unwrap();
+            if conditions {
+                let a = doc.editor.molecule.object_by_id(arrow).unwrap();
+                let a = a.as_arrow().unwrap();
+                let at = [(a.tail[0] + a.head[0]) / 2.0, a.tail[1] - 0.8];
+                doc.editor.molecule.add_text(at, "DMF, 25 °C");
+            }
+            let before = doc.editor.molecule.clone();
+            let mut time = settle(&ctx, &mut doc);
+            for _ in 0..3 {
+                time += 0.1;
+                frame(&ctx, &mut doc, time, Vec::new());
+            }
+            let rect = doc.mechanism.button.expect("a button");
+            let center = egui::pos2(600.0, 350.0);
+            for at in [rect.left_center(), rect.center(), rect.right_center()] {
+                assert_eq!(doc.editor.hit_test_object(at, center), None, "{conditions}");
+            }
+            let at = rect.center();
+            frame(
+                &ctx,
+                &mut doc,
+                time + 0.1,
+                vec![egui::Event::PointerMoved(at)],
+            );
+            for (k, pressed) in [(2.0, true), (3.0, false)] {
+                assert!(!doc.take_mechanism_request());
+                let click = egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::NONE,
+                };
+                frame(&ctx, &mut doc, time + 0.05 * k, vec![click]);
+            }
+            assert!(doc.take_mechanism_request());
+            assert_eq!(doc.editor.molecule, before, "the canvas got no click");
+            assert!(doc.editor.selected_objects.contains(&arrow));
+            assert_eq!(doc.mechanism.apply(&mut doc.editor), Ok(1));
+        }
+    }
+
     /// The arrows come back from every kind of file with their ends.
     #[test]
     fn an_applied_mechanism_is_saved() {
@@ -488,19 +649,20 @@ mod tests {
         assert!(!doc.editor.molecule.curly_arrows().any(|_| true));
     }
 
-    /// Of two reactions, the one whose arrow is selected; with none selected, both.
+    /// Of two reactions, those whose arrows are selected.
     #[test]
     fn the_selected_reaction_gets_its_arrows() {
         let (mut mol, first) = drawn("[OH-].CBr>>CO.[Br-]");
         let (other, _) = drawn("[I-].CCl>>CI.[Cl-]");
         mol.insert(&other, [0.0, 12.0]);
+        let both = reaction_arrows(&mol);
         let mut editor = ChemStructEditor::default();
         editor.molecule = mol;
         editor.selected_objects.insert(first);
         let mut preview = MechanismPreview::default();
         assert_eq!(preview.apply(&mut editor), Ok(1));
         assert!(editor.undo());
-        editor.selected_objects.clear();
+        editor.selected_objects = both.into_iter().collect();
         assert_eq!(preview.apply(&mut editor), Ok(2));
         assert_eq!(editor.molecule.curly_arrows().count(), 4);
     }
