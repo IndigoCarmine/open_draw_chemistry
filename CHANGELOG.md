@@ -26,6 +26,7 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   GAFF again.
 - **MACE**, in builds made with the cargo feature `mace` (not in the installers: it needs
   libtorch and a model file; see docs/DEVELOPMENT.md).
+- **Ctrl+A (Cmd+A on Mac) selects everything** in the 2D editor.
 
 ### Changed
 
@@ -50,6 +51,8 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **A ring's fill shows behind the labels on it** (the NH of a filled pyrrolidine, say), on the
   canvas and in the pictures copied to Word or PowerPoint or exported, on Mac and on Windows. A
   label used to sit in a white box over the fill; it now stops only the bonds.
+- **Mac: a letter or digit pressed with Cmd no longer draws.** Cmd+A fused a benzene ring onto
+  the marked atom.
 - **Edit > Paste pastes on Mac.** It always said there was no structure on the clipboard;
   only Cmd+V pasted.
 - **macOS: a copied drawing pastes into Word, PowerPoint, Pages and Keynote as a picture**, at the
