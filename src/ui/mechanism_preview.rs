@@ -456,7 +456,7 @@ mod tests {
 
     /// Frames until the search has answered. Returns the time reached.
     fn settle(ctx: &egui::Context, doc: &mut Document) -> f64 {
-        let mut time = 0.0;
+        let mut time = ctx.input(|i| i.time);
         for _ in 0..400 {
             frame(ctx, doc, time, Vec::new());
             if doc.mechanism.found.is_some() {
@@ -538,6 +538,37 @@ mod tests {
         assert!(doc.mechanism.is_shown());
         doc.editor.selected_objects.clear();
         quiet(&mut doc);
+    }
+
+    /// Clicked with the Select tool on the canvas, the arrow gets its suggestion.
+    #[test]
+    fn an_arrow_clicked_on_the_canvas_gets_its_suggestion() {
+        let ctx = egui::Context::default();
+        let mut doc = document("[OH-].CBr>>CO.[Br-]");
+        doc.editor.selected_objects.clear();
+        doc.editor.tool = chembuider_rs::Tool::Select;
+        for k in 0..5 {
+            frame(&ctx, &mut doc, f64::from(k) * 0.1, Vec::new());
+        }
+        assert!(!doc.mechanism.is_shown());
+        let arrow = reaction_arrows(&doc.editor.molecule)[0];
+        let a = doc.editor.molecule.object_by_id(arrow).unwrap();
+        let a = a.as_arrow().unwrap();
+        let middle = [(a.tail[0] + a.head[0]) / 2.0, a.tail[1]];
+        let at = doc.editor.mol_to_screen(middle, egui::pos2(600.0, 350.0));
+        frame(&ctx, &mut doc, 1.0, vec![egui::Event::PointerMoved(at)]);
+        for (time, pressed) in [(1.05, true), (1.1, false)] {
+            let click = egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            frame(&ctx, &mut doc, time, vec![click]);
+        }
+        assert!(doc.editor.selected_objects.contains(&arrow));
+        settle(&ctx, &mut doc);
+        assert!(doc.mechanism.is_shown());
     }
 
     /// The button is clear of the conditions under the arrow; a click on it asks for the
