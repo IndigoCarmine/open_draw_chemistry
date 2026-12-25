@@ -40,7 +40,8 @@ Only the most used operations. The conditions are in the sections below.
 
 | Operation | Effect |
 | --- | --- |
-| Wheel | Zoom |
+| Wheel, pinch | Zoom |
+| Two-finger swipe on a trackpad (Mac) | Move the view |
 | Right drag, middle drag | Move the view (pan). In 2D a right *click* still opens the menu |
 | `Ctrl`+`0`, double-click empty space | Fit everything in the view (in 2D the double-click works in the Select, Eraser, Curly arrow and 3D rotate tools) |
 | `Esc` | Clear the selection |
@@ -105,6 +106,8 @@ The drawing canvas. Some mouse operations mean different things depending on the
 | --- | --- | --- |
 | Wheel | Pointer over the canvas | Zoom (about the pointer) |
 | `Ctrl`+wheel, pinch | Pointer over the canvas | Zoom |
+| `Shift`+wheel | Pointer over the canvas | Move the view sideways |
+| Two-finger swipe (Mac trackpad, Magic Mouse) | Pointer over the canvas | Move the view, momentum included. With `Cmd`, zoom. On Windows and Linux it cannot be told from a wheel and does the same |
 | Right drag, middle drag | No input box open, Clean Up not running | Move the view. A right drag starts only once the pointer has moved past the click distance, so a right click that shakes a little is still a click (the menu below); a right drag opens no menu |
 | Right-click | On a bond | Menu: bond type, double-bond position, delete; Make 3D; format (colours, shadow) |
 | Right-click | Elsewhere | Menu: Make 3D and format. It acts on the selected molecules if any, else the molecule clicked, else the whole drawing |
@@ -318,7 +321,7 @@ Inside a label or a text, `_2` is a subscript, `^+` a superscript, `**…**` bol
 
 | State | Off | Still on |
 | --- | --- | --- |
-| Clean Up is running | The tools' mouse operations and keys, the right-drag and middle-drag pan | The `Ctrl` keys ([2.2](#22-operations-that-work-in-every-tool)), wheel zoom |
+| Clean Up is running | The tools' mouse operations and keys, the right-drag and middle-drag pan | The `Ctrl` keys ([2.2](#22-operations-that-work-in-every-tool)), wheel zoom, the two-finger swipe |
 | A box on the canvas is open | Same | As the "While typing" column of [2.2](#22-operations-that-work-in-every-tool) says |
 | The cursor is in a text field of another panel | The keys | Same. The mouse still works on the canvas, and a click there takes the keyboard back |
 | A menu or a list is open | `Esc` closes it and does nothing else | |
@@ -337,6 +340,8 @@ Shows and edits the 3D model. The keys work only while the cursor is not in a fi
 | Drag | | Orbit |
 | Right drag, middle drag | | Pan |
 | Wheel | No rotatable bond is picked | Zoom |
+| Two-finger swipe (Mac) | Same | Pan. With `Cmd`, zoom |
+| Pinch | | Zoom |
 | Double-click | Empty space | Frame the whole model (same as `Ctrl`+`0`, Fit on the toolbar and View ▸ Fit to window) |
 | `Shift`+drag, `Alt`+drag | There is nothing to move ([3.3](#33-moving-a-molecule-turning-a-bond)) | Nothing: they neither pan nor orbit |
 
@@ -366,7 +371,7 @@ The 3D view has two kinds of selection: the one used for measuring and setting v
 | `Alt`+drag | Same as `Shift`+drag | Rotate those molecules |
 | `Shift`+`Alt`+drag | Same | Rotate (`Alt` wins) |
 | `Shift`+drag, `Alt`+drag | What would move holds the fixed atom | It does not move (a message says so) |
-| Wheel | The two atoms of a rotatable bond are picked | Turn that bond 5° per notch (no zoom) |
+| Wheel | The two atoms of a rotatable bond are picked | Turn that bond 5° per notch (no zoom). A two-finger swipe turns it too, and it stops when the fingers lift |
 | `Shift`+wheel | Same | 1° per notch |
 | `Ctrl`+wheel | Same | 15° per notch |
 
@@ -404,7 +409,8 @@ Builds an assembly out of molecules. The keys work only while the cursor is not 
 | --- | --- | --- |
 | Drag | | Orbit |
 | Right drag, middle drag | | Pan |
-| Wheel | | Zoom |
+| Wheel, pinch | | Zoom |
+| Two-finger swipe (Mac) | | Pan. With `Cmd`, zoom |
 | Double-click | Empty space | Frame the whole assembly (same as `Ctrl`+`0`, Fit on the toolbar and Reset view in the Display tab) |
 | Click | On an atom or bond, normally | Select its molecule, and only it (a click on a periodic image of a crystal selects the molecule it repeats) |
 | Click | Empty space, normally | Clear the selection |
@@ -548,6 +554,7 @@ Facts only. Operations that are now the same in the 2D, 3D and assembly views (t
 | Right-click | 2D: menu (on a bond its type; elsewhere Make 3D and format). 3D: on an atom fix it or release it; on a bond a menu (Split segment here); on empty space release the fixed atom and open a menu (To 2D, New segment from the selection). Assembly: nothing |
 | Right drag | 2D, 3D, assembly: pan. Scan plot: zoom into the rectangle |
 | Wheel | 2D, 3D, assembly: zoom. 3D with a rotatable bond picked: turn the bond. Scan plot: scroll (zoom is `Ctrl`+wheel) |
+| Two-finger swipe (Mac) | 2D, 3D, assembly: move the view. Elsewhere as the wheel |
 | `Shift`+drag, `Alt`+drag | 2D: move / rotate the selection (in the plane); `Shift` keeps its own meaning on the rotation handle, the selected arrow's end, a curly arrow's handle, and in the Arrow and Curly arrow tools; `Alt`+drag needs atoms selected. 3D: from a molecule, that molecule, selected or not; from elsewhere the molecules of the delete selection, else of the pick. Assembly: only the hand-placed molecules among the selected |
 | `Shift` (changes the step) | 2D rotation handle and arrows: drop the 15° steps for any angle. 3D bond turning by wheel: 5° becomes 1°. Dragging a number field: finer |
 | `Ctrl`+wheel | 2D: zoom. 3D with a bond picked: turn it 15° at a time. Scan plot: zoom |
@@ -568,8 +575,8 @@ Only the functions whose operations still differ.
 
 | Function | 2D editor | 3D view | Assembly view | Scan plot |
 | --- | --- | --- | --- | --- |
-| Move the view | Right drag, middle drag | Same | Same | Drag, wheel |
-| Zoom | Wheel | Wheel | Wheel | `Ctrl`+wheel |
+| Move the view | Right drag, middle drag, two-finger swipe (Mac) | Same | Same | Drag, wheel |
+| Zoom | Wheel, pinch | Same | Same | `Ctrl`+wheel, pinch |
 | Show everything | `Ctrl`+`0`, toolbar, menu, double-click empty space (not in the Bond, Arrow and Text tools) | `Ctrl`+`0`, toolbar, menu, double-click empty space | Same as 3D, and Reset view in the Display tab | Double-click |
 | Select | Click with the Select tool, lasso, `Ctrl`+drag rectangle, double-click (the molecule) | Click (pick); `Ctrl`+click and `Ctrl`+drag (delete selection) | Click (one molecule); `Ctrl`+click and `Ctrl`+drag (more molecules) | — |
 | Clear the selection | `Esc`; click empty space with the Select, Curly arrow or 3D rotate tool | `Esc`, click empty space | `Esc`, click empty space | — |

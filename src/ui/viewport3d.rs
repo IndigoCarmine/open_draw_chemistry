@@ -14,7 +14,7 @@
 //! the presentation, schematic and sketch renderers take the same frames.
 
 use eframe::egui_wgpu;
-use egui::{PointerButton, Pos2, Rect, Sense};
+use egui::{MouseWheelSource, PointerButton, Pos2, Rect, Sense};
 use lin_alg::f32::{Vec2, Vec3};
 use moleucle_3dview_rs::{
     AdditionalRender, Atom, AtomGroup, AtomGroupRender, AtomGroupState, AtomMode, AtomPairRender,
@@ -1244,6 +1244,14 @@ impl Viewport3d {
         })
     }
 
+    /// Bring the camera nearer by `factor` (above 1; below 1 farther): a factor, so that it zooms
+    /// as much on a small molecule as a large one.
+    fn zoom_by(&mut self, factor: f32) {
+        if factor != 1.0 {
+            self.camera.radius = (self.camera.radius / factor).max(0.05);
+        }
+    }
+
     fn interact(
         &mut self,
         ctx: &egui::Context,
@@ -1281,12 +1289,19 @@ impl Viewport3d {
                 // Raw notches, not the smoothed delta: a stepped rotation would otherwise lose
                 // the tail of each notch's easing once the app stops repainting.
                 out.wheel_notches = wheel_notches(ctx);
+                self.zoom_by(pinch(ctx));
             } else {
-                let scroll = ctx.input(|i| i.smooth_scroll_delta.y);
-                if scroll.abs() > f32::EPSILON {
-                    // Proportional, so a notch zooms as much on a small molecule as a large one.
-                    self.camera.radius = (self.camera.radius * (-scroll * 0.002).exp()).max(0.05);
+                let (scroll, source, zoom) =
+                    ctx.input(|i| (i.smooth_scroll_delta, i.scroll_source(), i.zoom_delta()));
+                // Fingers on a trackpad move the view (and so does the momentum after them), as
+                // in the 2D editor; a wheel zooms.
+                if let Some(MouseWheelSource::Trackpad | MouseWheelSource::Momentum) = source {
+                    self.camera.pan(Vec2::new(scroll.x * 0.01, scroll.y * 0.01));
+                } else {
+                    self.zoom_by((scroll.y * 0.002).exp());
                 }
+                // A pinch, or a scroll with Ctrl (Cmd on macOS).
+                self.zoom_by(zoom);
             }
         }
 
@@ -1501,7 +1516,20 @@ fn to_nm(p: [f64; 3]) -> Vec3 {
     )
 }
 
-/// This frame's wheel travel in notches (lines), from the raw events.
+/// This frame's pinch alone as a zoom factor, without the zoom egui makes of a scroll with Ctrl
+/// (Cmd on macOS).
+fn pinch(ctx: &egui::Context) -> f32 {
+    ctx.input(|i| {
+        let zooms = i.raw.events.iter().filter_map(|event| match event {
+            egui::Event::Zoom(factor) => Some(*factor),
+            _ => None,
+        });
+        zooms.product()
+    })
+}
+
+/// This frame's wheel travel in notches (lines), from the raw events. The momentum after a swipe
+/// on a trackpad does not count: what is turned stops when the fingers do.
 fn wheel_notches(ctx: &egui::Context) -> f32 {
     let points_per_line = ctx
         .options(|o| o.input_options.line_scroll_speed)
@@ -1511,6 +1539,10 @@ fn wheel_notches(ctx: &egui::Context) -> f32 {
             .events
             .iter()
             .filter_map(|event| match event {
+                egui::Event::MouseWheel {
+                    source: MouseWheelSource::Momentum,
+                    ..
+                } => None,
                 egui::Event::MouseWheel { unit, delta, .. } => Some(match unit {
                     egui::MouseWheelUnit::Line => delta.y,
                     egui::MouseWheelUnit::Point => delta.y / points_per_line,
@@ -1598,6 +1630,97 @@ pub(crate) mod tests {
         )
         .unwrap();
         assert!((centre - rect.center()).length() < 1e-2, "{centre:?}");
+    }
+
+    /// A swipe on a trackpad moves the view and a wheel or a pinch zooms; with the wheel claimed
+    /// (a bond is picked) both turn the bond, without the momentum, and a pinch still zooms.
+    #[test]
+    fn swipes_pan_and_wheels_and_pinches_zoom() {
+        use MouseWheelSource::{Momentum, Trackpad, Wheel};
+        // The centre's move on the screen (points), the radius' factor, and the notches.
+        let scroll = |claim: bool, source, delta, modifiers| {
+            let events = [
+                egui::TouchPhase::Start,
+                egui::TouchPhase::Move,
+                egui::TouchPhase::End,
+            ]
+            .map(|phase| {
+                let moves = phase == egui::TouchPhase::Move;
+                (moves || source != Wheel).then_some(egui::Event::MouseWheel {
+                    unit: match source {
+                        Wheel => egui::MouseWheelUnit::Line,
+                        _ => egui::MouseWheelUnit::Point,
+                    },
+                    delta: if moves { delta } else { egui::Vec2::ZERO },
+                    phase,
+                    source,
+                    modifiers,
+                })
+            });
+            played(claim, events.into_iter().flatten().collect())
+        };
+        let none = egui::Modifiers::NONE;
+        for source in [Trackpad, Momentum] {
+            let swipe = egui::vec2(40.0, -20.0);
+            let (moved, zoom, _) = scroll(false, source, swipe, none);
+            assert!(moved.x > 1.0 && moved.y < -1.0, "{source:?}: {moved:?}");
+            assert!((moved.x / moved.y + 2.0).abs() < 0.05, "{moved:?}");
+            assert_eq!(zoom, 1.0);
+        }
+        let up = egui::vec2(0.0, 1.0);
+        let (moved, zoom, _) = scroll(false, Wheel, up, none);
+        assert!(moved == egui::Vec2::ZERO && zoom < 0.99, "{moved:?} {zoom}");
+        let command = egui::Modifiers::COMMAND | egui::Modifiers::CTRL;
+        let (moved, zoom, _) = scroll(false, Trackpad, up * 40.0, command);
+        assert!(moved == egui::Vec2::ZERO && zoom < 0.99, "{moved:?} {zoom}");
+        for claim in [false, true] {
+            let (moved, zoom, notches) = played(claim, vec![egui::Event::Zoom(1.25)]);
+            assert!((zoom - 0.8).abs() < 1e-4, "{zoom}");
+            assert!(moved == egui::Vec2::ZERO && notches == 0.0);
+        }
+        for (source, delta, turns) in [
+            (Wheel, up, true),
+            (Trackpad, up * 40.0, true),
+            (Momentum, up * 40.0, false),
+        ] {
+            for modifiers in [none, command] {
+                let (moved, zoom, notches) = scroll(true, source, delta, modifiers);
+                assert_eq!(notches > 0.0, turns, "{source:?}");
+                assert!(moved == egui::Vec2::ZERO && zoom == 1.0, "{source:?}");
+            }
+        }
+    }
+
+    /// `events`, one a frame, with the pointer on a view, and what they did: how far the centre
+    /// moved on the screen, the factor on the camera's distance, and the notches reported.
+    fn played(claim_wheel: bool, events: Vec<egui::Event>) -> (egui::Vec2, f32, f32) {
+        let ctx = egui::Context::default();
+        let mut view = Viewport3d::new();
+        view.camera.radius = 4.0;
+        view.camera.set_aspect(600.0 / 400.0);
+        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(600.0, 400.0));
+        let over = egui::Event::PointerMoved(rect.center());
+        let mut notches = 0.0;
+        let frames = [over.clone(), over].into_iter().chain(events).map(Some);
+        for event in frames.chain(std::iter::repeat_n(None, 60)) {
+            let raw = egui::RawInput {
+                screen_rect: Some(rect),
+                events: event.into_iter().collect(),
+                ..Default::default()
+            };
+            ctx.run_ui(raw, |ui| {
+                let response =
+                    ui.interact(rect, ui.scope_id().with("view"), Sense::click_and_drag());
+                notches += view
+                    .interact(ui.ctx(), &response, claim_wheel)
+                    .wheel_notches;
+            })
+            .textures_delta
+            .clear();
+        }
+        // The view went one way, so what stood in the middle went the other.
+        let origin = view.project(rect, [0.0; 3]).unwrap();
+        (origin - rect.center(), view.camera.radius / 4.0, notches)
     }
 
     /// The screen basis agrees with the projection: a point moved by a Shift+drag's translation
