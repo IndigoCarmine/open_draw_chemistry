@@ -55,6 +55,9 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **A ring's fill shows behind the labels on it** (the NH of a filled pyrrolidine, say), on the
   canvas and in the pictures copied to Word or PowerPoint or exported, on Mac and on Windows. A
   label used to sit in a white box over the fill; it now stops only the bonds.
+- **Mac: the shortcuts of the 2D editor take Cmd**, as in the 3D and assembly views: undo and redo
+  (Cmd+Z, Cmd+Shift+Z), fit, tools, Clean Up, rotate, flip and moving the selection. Only
+  Control worked there, and it still does.
 - **Mac: a letter or digit pressed with Cmd no longer draws.** Cmd+A fused a benzene ring onto
   the marked atom.
 - **Edit > Paste pastes on Mac.** It always said there was no structure on the clipboard;

@@ -530,13 +530,11 @@ In the code, which key stands for `Ctrl` depends on the operation.
 | New, Open, Save, Save As, Close tab | `Cmd` |
 | UI scale (`+`, `-`) | `Cmd` |
 | Fit (`0`) in the 3D view and the assembly view | `Cmd` |
-| Undo / Redo in the 3D view and the assembly view | `Cmd` |
+| Undo / Redo in every view (in the 2D editor `Control` works too) | `Cmd` |
 | The delete selection in the 3D view and the selection in the assembly view (click, drag), and the wheel that turns a bond by 15° | `Cmd` |
 | Copy in every view, paste in the 2D editor, the Symbol font in the text box (`G`) | `Cmd` |
 | The rectangle selection (drag) and Select all (`A`) in the 2D editor | `Cmd` |
-| In the 2D editor: Undo / Redo, fit (`0`), tool switching (`1` / `2` / `3` / `4`), Clean Up (`K`), rotate (`R`), flip (`Shift`+`F`), moving the selection (arrow keys) | `Control` |
-
-So on macOS, fitting the drawing is `Control`+`0`, while fitting the 3D model or the assembly is `Cmd`+`0`.
+| In the 2D editor: fit (`0`), tool switching (`1` / `2` / `3` / `4`), Clean Up (`K`), rotate (`R`), flip (`Shift`+`F`), moving the selection (arrow keys) | `Cmd` (`Control` works too) |
 
 ---
 
