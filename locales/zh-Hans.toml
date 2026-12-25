@@ -243,8 +243,21 @@ add_curly_arrow = "添加弯箭头（电子对）"
 add_fishhook_arrow = "添加鱼钩箭头（单电子）"
 flip_curly_arrow = "翻转弯箭头"
 reset_curly_arrow = "恢复自动形状"
+apply_mechanism = "应用建议的弯箭头"
+suggest_mechanism = "自动建议弯箭头"
 conditions_text = "反应条件文本"
 insert_table = "插入反应表"
+
+[mechanism]
+apply = "应用"
+applied = "已为 {n} 个反应绘制弯箭头"
+no_reaction = "请选择反应物与产物之间的反应箭头"
+already_drawn = "该反应已有弯箭头"
+atoms_missing = "产物中有反应物没有的原子"
+nothing_changes = "反应物与产物相同"
+unsupported = "不支持自由基、配位键以及金属或未展开标签处的变化"
+too_large = "结构过大，无法推导机理"
+not_found = "未找到从这些反应物到这些产物的机理"
 
 [menu.three_d]
 generate = "从 2D 生成 3D"

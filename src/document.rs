@@ -99,6 +99,12 @@ pub struct Document {
     clipboard_request: Option<crate::ole::Clip>,
     /// The palette's ring and chain tools, which the editor widget does not have.
     pub canvas_tools: crate::ui::canvas_tools::CanvasTools,
+    /// The curly arrows suggested for the drawing's reactions, and whether to suggest them
+    /// (the app's setting).
+    pub mechanism: crate::ui::mechanism_preview::MechanismPreview,
+    pub suggest_mechanism: bool,
+    /// Ctrl+Enter was pressed on the canvas (see [`Document::take_mechanism_request`]).
+    mechanism_requested: bool,
     /// The document's copy in the recovery folder, and whether it was brought back from
     /// there (see [`crate::recovery`]).
     pub recovery: crate::recovery::Mark,
@@ -221,6 +227,9 @@ impl Document {
             paste_requested: false,
             clipboard_request: None,
             canvas_tools: Default::default(),
+            mechanism: Default::default(),
+            suggest_mechanism: true,
+            mechanism_requested: false,
             recovery: Default::default(),
             unknown_parts: Default::default(),
         }
@@ -261,6 +270,9 @@ impl Document {
             paste_requested: false,
             clipboard_request: None,
             canvas_tools: Default::default(),
+            mechanism: Default::default(),
+            suggest_mechanism: true,
+            mechanism_requested: false,
             recovery: Default::default(),
             unknown_parts: Default::default(),
         }
@@ -475,6 +487,9 @@ impl Document {
             paste_requested: false,
             clipboard_request: None,
             canvas_tools: Default::default(),
+            mechanism: Default::default(),
+            suggest_mechanism: true,
+            mechanism_requested: false,
             recovery: Default::default(),
             unknown_parts: Default::default(),
         }
@@ -630,10 +645,22 @@ impl Document {
         if self.paste_shortcut.take(ui.ctx()) {
             self.paste_requested = true;
         }
+        // Ctrl+Enter puts the suggested curly arrows in, by the app (which says so).
+        if crate::ui::mechanism_preview::take_apply_shortcut(&self.editor, ui.ctx()) {
+            self.mechanism_requested = true;
+        }
         self.canvas_tools.before_show(&mut self.editor, ui.ctx());
         let mut response = self.editor.show(ui);
         self.canvas_tools
             .after_show(&mut self.editor, ui, &mut response);
+        if self.suggest_mechanism {
+            // So does the Apply button beside a selected reaction arrow.
+            self.mechanism_requested |=
+                self.mechanism
+                    .show(&self.editor, ui, response.response.rect);
+        } else {
+            self.mechanism.clear();
+        }
         self.paste_shortcut.release(ui.ctx());
         if let Some(fit) = self.auto_fit.as_mut().filter(|_| fitting) {
             fit.view = Some((self.editor.zoom, self.editor.pan));
@@ -669,6 +696,12 @@ impl Document {
     /// [`crate::ole::paste`] (Edit > Paste), which reports to the status bar.
     pub fn take_paste_request(&mut self) -> bool {
         std::mem::take(&mut self.paste_requested)
+    }
+
+    /// Whether Ctrl+Enter was pressed on the canvas, or the suggestion's Apply button clicked,
+    /// since last asked; the caller puts the suggested curly arrows in ([`crate::ui::Command::ApplyMechanism`]).
+    pub fn take_mechanism_request(&mut self) -> bool {
+        std::mem::take(&mut self.mechanism_requested)
     }
 
     /// The Ctrl+C or Ctrl+X pressed on the canvas this frame, if any (see [`Document::show`]).

@@ -239,8 +239,21 @@ add_curly_arrow = "Adicionar seta curva (par de elétrons)"
 add_fishhook_arrow = "Adicionar seta de anzol (um elétron)"
 flip_curly_arrow = "Inverter a curvatura da seta"
 reset_curly_arrow = "Voltar à forma automática"
+apply_mechanism = "Aplicar as setas curvas sugeridas"
+suggest_mechanism = "Sugerir setas curvas automaticamente"
 conditions_text = "Texto de condições de reação"
 insert_table = "Inserir tabela de reação"
+
+[mechanism]
+apply = "Aplicar"
+applied = { one = "Setas curvas desenhadas para {n} reação", other = "Setas curvas desenhadas para {n} reações" }
+no_reaction = "Selecione a seta de reação entre os reagentes e os produtos"
+already_drawn = "Esta reação já tem suas setas curvas"
+atoms_missing = "Os produtos têm átomos que os reagentes não têm"
+nothing_changes = "Reagentes e produtos são iguais"
+unsupported = "Radicais, ligações de coordenação e mudanças em metais ou rótulos não expandidos não são suportados"
+too_large = "As estruturas são grandes demais para deduzir um mecanismo"
+not_found = "Nenhum mecanismo encontrado destes reagentes a estes produtos"
 
 [menu.three_d]
 generate = "Gerar 3D a partir do 2D"

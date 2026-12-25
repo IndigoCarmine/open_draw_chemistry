@@ -246,8 +246,21 @@ add_curly_arrow = "新增彎箭頭（電子對）"
 add_fishhook_arrow = "新增魚鉤箭頭（單電子）"
 flip_curly_arrow = "翻轉彎箭頭"
 reset_curly_arrow = "恢復自動形狀"
+apply_mechanism = "套用建議的彎箭頭"
+suggest_mechanism = "自動建議彎箭頭"
 conditions_text = "反應條件文字"
 insert_table = "插入反應表"
+
+[mechanism]
+apply = "套用"
+applied = "已為 {n} 個反應繪製彎箭頭"
+no_reaction = "請選取反應物與產物之間的反應箭頭"
+already_drawn = "此反應已有彎箭頭"
+atoms_missing = "產物中有反應物沒有的原子"
+nothing_changes = "反應物與產物相同"
+unsupported = "不支援自由基、配位鍵以及金屬或未展開標籤處的變化"
+too_large = "結構過大，無法推導機構"
+not_found = "找不到從這些反應物到這些產物的機構"
 
 [menu.three_d]
 generate = "從 2D 產生 3D"

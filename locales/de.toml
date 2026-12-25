@@ -235,8 +235,21 @@ add_curly_arrow = "Gebogenen Pfeil hinzufügen (Elektronenpaar)"
 add_fishhook_arrow = "Halbpfeil hinzufügen (ein Elektron)"
 flip_curly_arrow = "Krümmung des Pfeils umkehren"
 reset_curly_arrow = "Automatische Form wiederherstellen"
+apply_mechanism = "Vorgeschlagene gebogene Pfeile übernehmen"
+suggest_mechanism = "Gebogene Pfeile automatisch vorschlagen"
 conditions_text = "Text für Reaktionsbedingungen"
 insert_table = "Reaktionstabelle einfügen"
+
+[mechanism]
+apply = "Übernehmen"
+applied = { one = "Gebogene Pfeile für {n} Reaktion gezeichnet", other = "Gebogene Pfeile für {n} Reaktionen gezeichnet" }
+no_reaction = "Wählen Sie den Reaktionspfeil zwischen Edukten und Produkten aus"
+already_drawn = "Diese Reaktion hat bereits gebogene Pfeile"
+atoms_missing = "Die Produkte enthalten Atome, die in den Edukten fehlen"
+nothing_changes = "Edukte und Produkte sind gleich"
+unsupported = "Radikale, koordinative Bindungen und Änderungen an Metallen oder nicht aufgelösten Beschriftungen werden nicht unterstützt"
+too_large = "Die Strukturen sind zu groß, um einen Mechanismus zu ermitteln"
+not_found = "Es wurde kein Mechanismus von diesen Edukten zu diesen Produkten gefunden"
 
 [menu.three_d]
 generate = "3D aus 2D erzeugen"

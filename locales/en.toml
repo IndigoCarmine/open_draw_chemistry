@@ -313,9 +313,27 @@ add_fishhook_arrow = "Add fish-hook arrow (one electron)"
 flip_curly_arrow = "Flip curly arrow"
 # Lets the selected curly arrows be drawn automatically again, dropping a shape set by hand.
 reset_curly_arrow = "Back to automatic shape"
+# Puts the suggested (faintly shown) curly arrows of a reaction in the drawing.
+apply_mechanism = "Apply suggested curly arrows"
+# Checkbox: show such suggestions while a reaction arrow is selected.
+suggest_mechanism = "Suggest curly arrows automatically"
 # Text tool for the reaction conditions written over/under an arrow.
 conditions_text = "Reaction conditions text"
 insert_table = "Insert reaction table"
+
+# Status bar: what applying the suggested curly arrows (a reaction mechanism) did, or why
+# nothing was drawn.
+[mechanism]
+# Button beside a selected reaction arrow: draws the curly arrows shown faintly.
+apply = "Apply"
+applied = { one = "Drew the curly arrows of {n} reaction", other = "Drew the curly arrows of {n} reactions" }
+no_reaction = "Select the reaction arrow between reactants and products"
+already_drawn = "This reaction already has its curly arrows"
+atoms_missing = "The products have atoms that the reactants do not"
+nothing_changes = "Reactants and products are the same"
+unsupported = "Radicals, coordination bonds and changes at metals or unexpanded labels are not supported"
+too_large = "The structures are too large to work out a mechanism"
+not_found = "No mechanism was found from these reactants to these products"
 
 [menu.three_d]
 generate = "Generate 3D from 2D"

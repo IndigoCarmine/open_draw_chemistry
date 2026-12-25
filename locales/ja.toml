@@ -218,8 +218,21 @@ add_curly_arrow = "巻き矢印を追加（電子対）"
 add_fishhook_arrow = "片羽矢印を追加（電子 1 個）"
 flip_curly_arrow = "巻き矢印を反転"
 reset_curly_arrow = "自動の形に戻す"
+apply_mechanism = "巻き矢印の提案を適用"
+suggest_mechanism = "巻き矢印を自動で提案"
 conditions_text = "反応条件のテキスト"
 insert_table = "反応表を挿入"
+
+[mechanism]
+apply = "適用"
+applied = "{n} 件の反応に巻き矢印を描きました"
+no_reaction = "反応物と生成物の間の反応矢印を選択してください"
+already_drawn = "この反応の巻き矢印はすでに描かれています"
+atoms_missing = "反応物にない原子が生成物にあります"
+nothing_changes = "反応物と生成物が同じです"
+unsupported = "ラジカル、配位結合、金属や未展開のラベルでの変化には対応していません"
+too_large = "構造が大きすぎて機構を求められません"
+not_found = "この反応物から生成物に至る機構が見つかりませんでした"
 
 [menu.three_d]
 generate = "2D から 3D を生成"

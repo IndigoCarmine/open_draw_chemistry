@@ -7,6 +7,14 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Added
 
+- **Curly arrows suggested for a drawn reaction.** Select the reaction arrow between reactants
+  and products, and the electron flow between them is worked out and shown faintly; the Apply
+  button beside the arrow (or `Ctrl`+`Enter`, or Reaction > Apply suggested curly arrows) draws
+  it, as one undo step. A reaction of one step
+  gets its arrows on the reactants; one of several gets a row under it with the intermediates.
+  It is the likeliest mechanism by simple rules, to be checked, not a prediction. Radicals and
+  reactions at metals are not covered. Reaction > Suggest curly arrows automatically turns the
+  suggestions off.
 - **GAFF and GAFF2 among the force fields**, wherever one is chosen: the 3D panel, the parameter
   scan, and the conformer and dimer searches. Their charges are AM1-BCC, computed in the
   background the first time a molecule is met and kept while the app runs: about a second for 30

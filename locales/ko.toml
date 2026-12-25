@@ -246,8 +246,21 @@ add_curly_arrow = "굽은 화살표 추가 (전자쌍)"
 add_fishhook_arrow = "낚싯바늘 화살표 추가 (전자 1개)"
 flip_curly_arrow = "굽은 화살표 뒤집기"
 reset_curly_arrow = "자동 모양으로 되돌리기"
+apply_mechanism = "제안된 굽은 화살표 적용"
+suggest_mechanism = "굽은 화살표 자동 제안"
 conditions_text = "반응 조건 텍스트"
 insert_table = "반응표 삽입"
+
+[mechanism]
+apply = "적용"
+applied = "반응 {n}개에 굽은 화살표를 그렸습니다"
+no_reaction = "반응물과 생성물 사이의 반응 화살표를 선택하세요"
+already_drawn = "이 반응에는 이미 굽은 화살표가 있습니다"
+atoms_missing = "생성물에 반응물에 없는 원자가 있습니다"
+nothing_changes = "반응물과 생성물이 같습니다"
+unsupported = "라디칼, 배위 결합, 금속이나 펼치지 않은 레이블에서의 변화는 지원하지 않습니다"
+too_large = "구조가 너무 커서 메커니즘을 구할 수 없습니다"
+not_found = "이 반응물에서 생성물에 이르는 메커니즘을 찾지 못했습니다"
 
 [menu.three_d]
 generate = "2D에서 3D 생성"
