@@ -25,7 +25,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 
 # The 2D structure editor widget, reaction schemes and CDX/CDXML codecs. Pinned to a rev
 # because it is not on crates.io; it must share this app's egui version.
-chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "65528b232b73b65792f185c6c3f833d1f3f61a30" }
+chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "05005fd2d5631c908d5d4fc9b42c37b2d73a64f9" }
 rfd = "0.18.0"
 # The per-user config directory, where the user's own fragments are kept.
 dirs = "7.0.0"
@@ -162,7 +162,7 @@ winresource = "0.1.34"
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80" }
 # `feel`: the recorded traces of how the controls feel (see "How the controls feel" in
 # docs/DEVELOPMENT.md). Same rev as above.
-chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "65528b232b73b65792f185c6c3f833d1f3f61a30", features = ["feel"] }
+chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "05005fd2d5631c908d5d4fc9b42c37b2d73a64f9", features = ["feel"] }
 
 # The window-size test makes a window of its own (see `src/app/window_size.rs`).
 [target.'cfg(windows)'.dev-dependencies]
