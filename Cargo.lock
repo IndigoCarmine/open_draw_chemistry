@@ -727,7 +727,7 @@ dependencies = [
 [[package]]
 name = "chembuider-rs"
 version = "0.5.0"
-source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=b2d7bf9f9328b33c8bdc2d339e756cd22d9979b6#b2d7bf9f9328b33c8bdc2d339e756cd22d9979b6"
+source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=ccdfc41e779ac3ef1ff032cb619602fdae4e975b#ccdfc41e779ac3ef1ff032cb619602fdae4e975b"
 dependencies = [
  "cdx-file-rs",
  "cfb",
@@ -1121,7 +1121,7 @@ checksum = "75b325c5dbd37f80359721ad39aca5a29fb04c89279657cffdda8736d0c0b9d2"
 [[package]]
 name = "dpi"
 version = "0.1.1"
-source = "git+https://github.com/IndigoCarmine/winit?rev=988f0b8a5e2690e49d0ae109b1a7438254b94703#988f0b8a5e2690e49d0ae109b1a7438254b94703"
+source = "git+https://github.com/IndigoCarmine/winit?rev=f74cc5c8123fc59b25559f67ae4aa69f1d50fd3e#f74cc5c8123fc59b25559f67ae4aa69f1d50fd3e"
 
 [[package]]
 name = "ecolor"
@@ -1239,7 +1239,7 @@ dependencies = [
 [[package]]
 name = "egui-winit"
 version = "0.37.0"
-source = "git+https://github.com/IndigoCarmine/egui-winit?rev=eabe2f788d0f9b62dab031b5ad2deeef2ff51545#eabe2f788d0f9b62dab031b5ad2deeef2ff51545"
+source = "git+https://github.com/IndigoCarmine/egui-winit?rev=d8a1ffbc35ccf644080fd7be2cb6fe7ef989c73f#d8a1ffbc35ccf644080fd7be2cb6fe7ef989c73f"
 dependencies = [
  "accesskit_winit",
  "arboard",
@@ -5773,7 +5773,7 @@ checksum = "589f6da84c646204747d1270a2a5661ea66ed1cced2631d546fdfb155959f9ec"
 [[package]]
 name = "winit"
 version = "0.30.13"
-source = "git+https://github.com/IndigoCarmine/winit?rev=988f0b8a5e2690e49d0ae109b1a7438254b94703#988f0b8a5e2690e49d0ae109b1a7438254b94703"
+source = "git+https://github.com/IndigoCarmine/winit?rev=f74cc5c8123fc59b25559f67ae4aa69f1d50fd3e#f74cc5c8123fc59b25559f67ae4aa69f1d50fd3e"
 dependencies = [
  "ahash",
  "android-activity",

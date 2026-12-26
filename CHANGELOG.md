@@ -33,7 +33,10 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **On a Mac trackpad, a two-finger swipe moves the view** in the 2D editor, the 3D view and the
   assembly view, in any direction; it used to zoom. A pinch zooms, now in 3D too, as does a swipe
   with `Cmd`. A mouse wheel still zooms, and with `Shift` moves the 2D view sideways. A bond being
-  turned with a swipe stops when the fingers lift.
+  turned with a swipe stops when the fingers lift. On Linux with Wayland a swipe moves the view
+  too.
+- **`Shift` with a two-finger swipe turns the 3D and assembly views**, on a Mac and on Linux with
+  Wayland.
 - **Drawings from ChemDraw (CDX, CDXML) look as they do in ChemDraw**: how bonds join, where
   they stop at a label, the gaps where they cross, wedges and hashes, ring fills, rounded boxes
   with shadows, brackets and arrows. Edits show in the same look.

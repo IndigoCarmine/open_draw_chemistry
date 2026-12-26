@@ -1244,6 +1244,11 @@ impl Viewport3d {
         self.camera.pan(Vec2::new(by.x * 0.01, by.y * 0.01));
     }
 
+    /// Turn what is seen as a drag of `by` points does.
+    fn orbit_by(&mut self, by: egui::Vec2) {
+        self.camera.orbit(by.x * 0.006, by.y * 0.006);
+    }
+
     /// Bring the camera nearer by `factor` (above 1; below 1 farther): a factor, so that it zooms
     /// as much on a small molecule as a large one.
     fn zoom_by(&mut self, factor: f32) {
@@ -1297,6 +1302,7 @@ impl Viewport3d {
                 match action {
                     ViewAction::Pan(by) => self.pan_by(by),
                     ViewAction::Zoom(factor) => self.zoom_by(factor),
+                    ViewAction::Orbit(by) => self.orbit_by(by),
                 }
             }
         }
@@ -1309,7 +1315,7 @@ impl Viewport3d {
         {
             // Shift or Alt moves or turns what is selected, as in every view: with nothing that
             // the caller took the drag for, it does nothing.
-            self.camera.orbit(delta.x * 0.006, delta.y * 0.006);
+            self.orbit_by(delta);
         }
         if let Some(by) = map.drag_pan(response, View::Space) {
             self.pan_by(by);
@@ -1647,6 +1653,52 @@ pub(crate) mod tests {
                 assert!(moved == egui::Vec2::ZERO && zoom == 1.0, "{source:?}");
             }
         }
+    }
+
+    /// A swipe with Shift turns the view as a left drag of the same length does.
+    #[test]
+    fn a_swipe_with_shift_turns_the_view_as_a_drag_does() {
+        let by = egui::vec2(30.0, -20.0);
+        let ctx = egui::Context::default();
+        let rect = Rect::from_min_size(Pos2::ZERO, egui::vec2(600.0, 400.0));
+        let mut view = Viewport3d::new();
+        let shift = egui::Modifiers::SHIFT;
+        let swipe = egui::Event::MouseWheel {
+            unit: egui::MouseWheelUnit::Point,
+            delta: by,
+            phase: egui::TouchPhase::Move,
+            source: egui::MouseWheelSource::Trackpad,
+            modifiers: shift,
+        };
+        let over = egui::Event::PointerMoved(rect.center());
+        for events in [
+            vec![over.clone()],
+            vec![over, egui::Event::ModifiersChanged(shift)],
+            vec![swipe],
+            Vec::new(),
+        ] {
+            let raw = egui::RawInput {
+                screen_rect: Some(rect),
+                events,
+                ..Default::default()
+            };
+            ctx.run_ui(raw, |ui| {
+                let response =
+                    ui.interact(rect, ui.scope_id().with("view"), Sense::click_and_drag());
+                view.interact(ui.ctx(), &response, false);
+            })
+            .textures_delta
+            .clear();
+        }
+        let mut dragged = Viewport3d::new();
+        dragged.orbit_by(by);
+        let turned = |v: &Viewport3d| {
+            let r = v.camera.rotation;
+            [r.w, r.x, r.y, r.z]
+        };
+        assert_ne!(turned(&view), turned(&Viewport3d::new()));
+        assert_eq!(turned(&view), turned(&dragged));
+        assert_eq!(view.camera.center, Viewport3d::new().camera.center);
     }
 
     /// A pinch that is not a number, which macOS may give, leaves the view as it is.

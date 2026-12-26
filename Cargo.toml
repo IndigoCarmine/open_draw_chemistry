@@ -25,7 +25,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 
 # The 2D structure editor widget, reaction schemes and CDX/CDXML codecs. Pinned to a rev
 # because it is not on crates.io; it must share this app's egui version.
-chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "b2d7bf9f9328b33c8bdc2d339e756cd22d9979b6" }
+chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "ccdfc41e779ac3ef1ff032cb619602fdae4e975b" }
 rfd = "0.18.0"
 # The per-user config directory, where the user's own fragments are kept.
 dirs = "7.0.0"
@@ -150,9 +150,9 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 # dependency's own [patch] does not count here. Same rev as molecule_optimizer_rs above.
 torch-sys = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", rev = "30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e" }
 # Branch `wayland-native-dnd`.
-winit = { git = "https://github.com/IndigoCarmine/winit", rev = "988f0b8a5e2690e49d0ae109b1a7438254b94703" }
+winit = { git = "https://github.com/IndigoCarmine/winit", rev = "f74cc5c8123fc59b25559f67ae4aa69f1d50fd3e" }
 # Branch `main`.
-egui-winit = { git = "https://github.com/IndigoCarmine/egui-winit", rev = "eabe2f788d0f9b62dab031b5ad2deeef2ff51545" }
+egui-winit = { git = "https://github.com/IndigoCarmine/egui-winit", rev = "d8a1ffbc35ccf644080fd7be2cb6fe7ef989c73f" }
 
 [build-dependencies]
 winresource = "0.1.34"
@@ -162,7 +162,7 @@ winresource = "0.1.34"
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80" }
 # `feel`: the recorded traces of how the controls feel (see "How the controls feel" in
 # docs/DEVELOPMENT.md). Same rev as above.
-chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "b2d7bf9f9328b33c8bdc2d339e756cd22d9979b6", features = ["feel"] }
+chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "ccdfc41e779ac3ef1ff032cb619602fdae4e975b", features = ["feel"] }
 
 # The window-size test makes a window of its own (see `src/app/window_size.rs`).
 [target.'cfg(windows)'.dev-dependencies]

@@ -80,18 +80,18 @@
 5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.6753
 ## shift swipe, nothing claimed
 0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
-4: centre 0.0040 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
-5: centre 0.0360 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
-6: centre 0.0960 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
-7: centre 0.1000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 -0.0060 0.0030 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 0.9986 -0.0480 0.0210 0.0000 distance 4.0000
+6: centre 0.0000 0.0000 0.0000 turned 0.9883 -0.1375 0.0657 -0.0003 distance 4.0000
+7: centre 0.0000 0.0000 0.0000 turned 0.9902 -0.1286 0.0539 0.0008 distance 4.0000
 ## shift swipe with momentum, nothing claimed
 0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
-4: centre 0.0040 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
-5: centre 0.0360 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
-6: centre 0.0960 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
-9: centre 0.1560 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
-10: centre 0.1880 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
-11: centre 0.1920 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 -0.0060 0.0030 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 0.9986 -0.0480 0.0210 0.0000 distance 4.0000
+6: centre 0.0000 0.0000 0.0000 turned 0.9883 -0.1375 0.0657 -0.0003 distance 4.0000
+9: centre 0.0000 0.0000 0.0000 turned 0.9680 -0.2256 0.1098 -0.0005 distance 4.0000
+10: centre 0.0000 0.0000 0.0000 turned 0.9556 -0.2660 0.1272 0.0000 distance 4.0000
+11: centre 0.0000 0.0000 0.0000 turned 0.9536 -0.2717 0.1300 -0.0000 distance 4.0000
 ## shift swipe as parts of a notch, nothing claimed
 0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
 ## shift swipe of an unknown source, nothing claimed
