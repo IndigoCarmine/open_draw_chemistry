@@ -18,6 +18,7 @@
 //! reaction to the drag (a lasso, or moving the atom) is given up as it starts.
 
 use chembuider_rs::config::{AtomAction, AtomShortcut, BondAction, BondShortcut};
+use chembuider_rs::input::{Command, command_of};
 use chembuider_rs::molecule::Molecule;
 use chembuider_rs::molecule::fragment::Fragment;
 use chembuider_rs::{BondOrder, ChemStructEditor, EditorResponse, Tool};
@@ -169,7 +170,10 @@ impl CanvasTools {
     pub fn before_show(&mut self, editor: &mut ChemStructEditor, ctx: &egui::Context) {
         let switched = ctx.input(|i| {
             i.events.iter().any(|e| {
-                matches!(e, egui::Event::Key { key: egui::Key::Num1 | egui::Key::Num2 | egui::Key::Num3, pressed: true, modifiers, .. } if modifiers.ctrl || modifiers.command)
+                matches!(
+                    command_of(crate::input::map(), e),
+                    Some(Command::Tool(Tool::Select | Tool::Bond | Tool::Eraser))
+                )
             })
         });
         if self.active.is_some() && (editor.tool != Tool::Select || switched) {

@@ -650,7 +650,7 @@ impl Document {
             self.mechanism_requested = true;
         }
         self.canvas_tools.before_show(&mut self.editor, ui.ctx());
-        let mut response = self.editor.show(ui);
+        let mut response = self.editor.show_with(ui, crate::input::map());
         self.canvas_tools
             .after_show(&mut self.editor, ui, &mut response);
         if self.suggest_mechanism {

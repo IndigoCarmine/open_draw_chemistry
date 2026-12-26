@@ -134,16 +134,10 @@ pub fn toggle_italic(summary: &TextSummary) -> FormatChange {
 /// Not while an atom label is typed or another field than the text box has the keyboard (where
 /// it is that field's).
 pub fn shortcut(ctx: &egui::Context, editor: &ChemStructEditor) -> Option<FormatChange> {
-    use egui::{Key, KeyboardShortcut, Modifiers};
     if editor.label_edit.is_some() || (editor.text_edit.is_none() && ctx.text_edit_focused()) {
         return None;
     }
-    let (bold, italic) = ctx.input_mut(|i| {
-        (
-            i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::B)),
-            i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::I)),
-        )
-    });
+    let (bold, italic) = crate::input::take_format_keys(ctx);
     let summary = || TextSummary::of(editor);
     if bold {
         Some(toggle_bold(&summary()))

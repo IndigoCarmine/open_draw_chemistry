@@ -318,6 +318,26 @@ cargo install cargo-deb && cargo deb --no-build
 # and for a .dmg on top of it `brew install create-dmg`
 ```
 
+## How the controls feel
+
+The views do not read the mouse, the trackpad or the keys themselves. They ask chembuider-rs's input interface what the user wants of them (`chembuider_rs::input::InputMap`: move, zoom, turn, select, a command); its `Recommended` map answers from egui's input. [`src/input.rs`](../src/input.rs) picks the map for every view of the app, and has the app's own shortcuts.
+
+| To change | Change |
+| --- | --- |
+| Swipes and pinches | `src/input/trackpad.rs` in chembuider-rs |
+| Telling a trackpad from a wheel (only macOS says which it is) | `src/input/device.rs` in chembuider-rs |
+| The wheel and the buttons | `src/input/mouse.rs` in chembuider-rs |
+| Something in this app only | A map of its own in `src/input.rs` |
+
+Tests play recorded scripts of input and compare every frame with traces in the repository:
+
+```bash
+cargo test --lib as_recorded               # here: 3D, assembly and the app's keys
+cargo test --lib -- input:: feel_tests     # in chembuider-rs: the layer by itself, and the 2D editor
+```
+
+The traces are `tests/data/feel/` here and `src/widget/feel/` in chembuider-rs, those of the mouse and of the trackpad in separate files. **A change for the trackpad may change the trackpad's traces only.** To record a trace anew, delete its file, run the test twice (the first run writes it and fails), and look at the diff.
+
 ## Testing workflows with act
 
 [`act`](https://github.com/nektos/act) runs the workflows in Docker locally:

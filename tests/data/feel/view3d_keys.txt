@@ -1,0 +1,418 @@
+## Z
+0: atoms 14 picked 1 selected 1 undo true redo true
+## Y
+0: atoms 14 picked 1 selected 1 undo true redo true
+## Escape
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 14 picked 0 selected 0 undo true redo true
+## Delete
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 13 picked 1 selected 0 undo true redo false
+## Backspace
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 13 picked 1 selected 0 undo true redo false
+## M
+0: atoms 14 picked 1 selected 1 undo true redo true
+## S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## N
+0: atoms 14 picked 1 selected 1 undo true redo true
+## O
+0: atoms 14 picked 1 selected 1 undo true redo true
+## W
+0: atoms 14 picked 1 selected 1 undo true redo true
+## Num0
+0: atoms 14 picked 1 selected 1 undo true redo true
+## Plus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## Equals
+0: atoms 14 picked 1 selected 1 undo true redo true
+## Minus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift Z
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift Y
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift Escape
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 14 picked 0 selected 0 undo true redo true
+## shift Delete
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 13 picked 1 selected 0 undo true redo false
+## shift Backspace
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 13 picked 1 selected 0 undo true redo false
+## shift M
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift N
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift O
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift W
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift Num0
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift Plus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift Equals
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift Minus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## alt Z
+0: atoms 14 picked 1 selected 1 undo true redo true
+## alt Y
+0: atoms 14 picked 1 selected 1 undo true redo true
+## alt Escape
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 14 picked 0 selected 0 undo true redo true
+## alt Delete
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 13 picked 1 selected 0 undo true redo false
+## alt Backspace
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 13 picked 1 selected 0 undo true redo false
+## alt M
+0: atoms 14 picked 1 selected 1 undo true redo true
+## alt S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## alt N
+0: atoms 14 picked 1 selected 1 undo true redo true
+## alt O
+0: atoms 14 picked 1 selected 1 undo true redo true
+## alt W
+0: atoms 14 picked 1 selected 1 undo true redo true
+## alt Num0
+0: atoms 14 picked 1 selected 1 undo true redo true
+## alt Plus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## alt Equals
+0: atoms 14 picked 1 selected 1 undo true redo true
+## alt Minus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl Z
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 17 picked 0 selected 0 undo false redo true
+## ctrl Y
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 11 picked 0 selected 0 undo true redo false
+## ctrl Escape
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl Delete
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl Backspace
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl M
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl N
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl O
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl W
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl Num0
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl Plus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl Equals
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl Minus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift Z
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 11 picked 0 selected 0 undo true redo false
+## ctrl shift Y
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 11 picked 0 selected 0 undo true redo false
+## ctrl shift Escape
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift Delete
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift Backspace
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift M
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift N
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift O
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift W
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift Num0
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift Plus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift Equals
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift Minus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt Z
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 17 picked 0 selected 0 undo false redo true
+## ctrl alt Y
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 11 picked 0 selected 0 undo true redo false
+## ctrl alt Escape
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt Delete
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt Backspace
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt M
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt N
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt O
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt W
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt Num0
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt Plus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt Equals
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt Minus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd Z
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 17 picked 0 selected 0 undo false redo true
+## cmd Y
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 11 picked 0 selected 0 undo true redo false
+## cmd Escape
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd Delete
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd Backspace
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd M
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd N
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd O
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd W
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd Num0
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd Plus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd Equals
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd Minus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift Z
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 11 picked 0 selected 0 undo true redo false
+## cmd shift Y
+0: atoms 14 picked 1 selected 1 undo true redo true
+3: atoms 11 picked 0 selected 0 undo true redo false
+## cmd shift Escape
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift Delete
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift Backspace
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift M
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift N
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift O
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift W
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift Num0
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift Plus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift Equals
+0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift Minus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl Z
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl Y
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl Escape
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl Delete
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl Backspace
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl M
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl N
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl O
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl W
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl Num0
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl Plus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl Equals
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl Minus
+0: atoms 14 picked 1 selected 1 undo true redo true
+## Modifiers::NONE 1 notches
+0: ends 1.0000 0.0000 0.9962 0.0872
+1: ends 1.0000 0.0000 0.9848 0.1736
+2: ends 1.0000 0.0000 0.9659 0.2588
+3: ends 1.0000 0.0000 0.9397 0.3420
+4: ends 1.0000 0.0000 0.9063 0.4226
+5: ends 1.0000 0.0000 0.8660 0.5000
+## Modifiers::NONE -2 notches
+0: ends 1.0000 0.0000 0.9848 -0.1736
+1: ends 1.0000 0.0000 0.9397 -0.3420
+2: ends 1.0000 0.0000 0.8660 -0.5000
+3: ends 1.0000 0.0000 0.7660 -0.6428
+4: ends 1.0000 0.0000 0.6428 -0.7660
+5: ends 1.0000 0.0000 0.5000 -0.8660
+## Modifiers::NONE 0.25 notches
+0: ends 1.0000 0.0000 0.9998 0.0218
+1: ends 1.0000 0.0000 0.9990 0.0436
+2: ends 1.0000 0.0000 0.9979 0.0654
+3: ends 1.0000 0.0000 0.9962 0.0872
+4: ends 1.0000 0.0000 0.9941 0.1089
+5: ends 1.0000 0.0000 0.9914 0.1305
+## Modifiers { shift: true } 1 notches
+0: ends 1.0000 0.0000 0.9962 0.0872
+1: ends 1.0000 0.0000 0.9848 0.1736
+2: ends 1.0000 0.0000 0.9816 0.1908
+3: ends 1.0000 0.0000 0.9781 0.2079
+4: ends 1.0000 0.0000 0.9744 0.2250
+5: ends 1.0000 0.0000 0.9703 0.2419
+## Modifiers { shift: true } -2 notches
+0: ends 1.0000 0.0000 0.9848 -0.1736
+1: ends 1.0000 0.0000 0.9397 -0.3420
+2: ends 1.0000 0.0000 0.9272 -0.3746
+3: ends 1.0000 0.0000 0.9135 -0.4067
+4: ends 1.0000 0.0000 0.8988 -0.4384
+5: ends 1.0000 0.0000 0.8829 -0.4695
+## Modifiers { shift: true } 0.25 notches
+0: ends 1.0000 0.0000 0.9998 0.0218
+1: ends 1.0000 0.0000 0.9990 0.0436
+2: ends 1.0000 0.0000 0.9988 0.0480
+3: ends 1.0000 0.0000 0.9986 0.0523
+4: ends 1.0000 0.0000 0.9984 0.0567
+5: ends 1.0000 0.0000 0.9981 0.0610
+## Modifiers { alt: true } 1 notches
+0: ends 1.0000 0.0000 0.9962 0.0872
+1: ends 1.0000 0.0000 0.9848 0.1736
+2: ends 1.0000 0.0000 0.9659 0.2588
+3: ends 1.0000 0.0000 0.9397 0.3420
+4: ends 1.0000 0.0000 0.9063 0.4226
+5: ends 1.0000 0.0000 0.8660 0.5000
+## Modifiers { alt: true } -2 notches
+0: ends 1.0000 0.0000 0.9848 -0.1736
+1: ends 1.0000 0.0000 0.9397 -0.3420
+2: ends 1.0000 0.0000 0.8660 -0.5000
+3: ends 1.0000 0.0000 0.7660 -0.6428
+4: ends 1.0000 0.0000 0.6428 -0.7660
+5: ends 1.0000 0.0000 0.5000 -0.8660
+## Modifiers { alt: true } 0.25 notches
+0: ends 1.0000 0.0000 0.9998 0.0218
+1: ends 1.0000 0.0000 0.9990 0.0436
+2: ends 1.0000 0.0000 0.9979 0.0654
+3: ends 1.0000 0.0000 0.9962 0.0872
+4: ends 1.0000 0.0000 0.9941 0.1089
+5: ends 1.0000 0.0000 0.9914 0.1305
+## Modifiers { command: true } 1 notches
+0: ends 1.0000 0.0000 0.9962 0.0872
+1: ends 1.0000 0.0000 0.9848 0.1736
+2: ends 1.0000 0.0000 0.9063 0.4226
+3: ends 1.0000 0.0000 0.7660 0.6428
+4: ends 1.0000 0.0000 0.5736 0.8192
+5: ends 1.0000 0.0000 0.3420 0.9397
+## Modifiers { command: true } -2 notches
+0: ends 1.0000 0.0000 0.9848 -0.1736
+1: ends 1.0000 0.0000 0.9397 -0.3420
+2: ends 1.0000 0.0000 0.6428 -0.7660
+3: ends 1.0000 0.0000 0.1736 -0.9848
+4: ends 1.0000 0.0000 -0.3420 -0.9397
+5: ends 1.0000 0.0000 -0.7660 -0.6428
+## Modifiers { command: true } 0.25 notches
+0: ends 1.0000 0.0000 0.9998 0.0218
+1: ends 1.0000 0.0000 0.9990 0.0436
+2: ends 1.0000 0.0000 0.9941 0.1089
+3: ends 1.0000 0.0000 0.9848 0.1736
+4: ends 1.0000 0.0000 0.9713 0.2377
+5: ends 1.0000 0.0000 0.9537 0.3007
+## Modifiers { alt: true, shift: true } 1 notches
+0: ends 1.0000 0.0000 0.9962 0.0872
+1: ends 1.0000 0.0000 0.9848 0.1736
+2: ends 1.0000 0.0000 0.9816 0.1908
+3: ends 1.0000 0.0000 0.9781 0.2079
+4: ends 1.0000 0.0000 0.9744 0.2250
+5: ends 1.0000 0.0000 0.9703 0.2419
+## Modifiers { alt: true, shift: true } -2 notches
+0: ends 1.0000 0.0000 0.9848 -0.1736
+1: ends 1.0000 0.0000 0.9397 -0.3420
+2: ends 1.0000 0.0000 0.9272 -0.3746
+3: ends 1.0000 0.0000 0.9135 -0.4067
+4: ends 1.0000 0.0000 0.8988 -0.4384
+5: ends 1.0000 0.0000 0.8829 -0.4695
+## Modifiers { alt: true, shift: true } 0.25 notches
+0: ends 1.0000 0.0000 0.9998 0.0218
+1: ends 1.0000 0.0000 0.9990 0.0436
+2: ends 1.0000 0.0000 0.9988 0.0480
+3: ends 1.0000 0.0000 0.9986 0.0523
+4: ends 1.0000 0.0000 0.9984 0.0567
+5: ends 1.0000 0.0000 0.9981 0.0610
+## Modifiers { shift: true, command: true } 1 notches
+0: ends 1.0000 0.0000 0.9962 0.0872
+1: ends 1.0000 0.0000 0.9848 0.1736
+2: ends 1.0000 0.0000 0.9816 0.1908
+3: ends 1.0000 0.0000 0.9781 0.2079
+4: ends 1.0000 0.0000 0.9744 0.2250
+5: ends 1.0000 0.0000 0.9703 0.2419
+## Modifiers { shift: true, command: true } -2 notches
+0: ends 1.0000 0.0000 0.9848 -0.1736
+1: ends 1.0000 0.0000 0.9397 -0.3420
+2: ends 1.0000 0.0000 0.9272 -0.3746
+3: ends 1.0000 0.0000 0.9135 -0.4067
+4: ends 1.0000 0.0000 0.8988 -0.4384
+5: ends 1.0000 0.0000 0.8829 -0.4695
+## Modifiers { shift: true, command: true } 0.25 notches
+0: ends 1.0000 0.0000 0.9998 0.0218
+1: ends 1.0000 0.0000 0.9990 0.0436
+2: ends 1.0000 0.0000 0.9988 0.0480
+3: ends 1.0000 0.0000 0.9986 0.0523
+4: ends 1.0000 0.0000 0.9984 0.0567
+5: ends 1.0000 0.0000 0.9981 0.0610
+## Modifiers { alt: true, command: true } 1 notches
+0: ends 1.0000 0.0000 0.9962 0.0872
+1: ends 1.0000 0.0000 0.9848 0.1736
+2: ends 1.0000 0.0000 0.9063 0.4226
+3: ends 1.0000 0.0000 0.7660 0.6428
+4: ends 1.0000 0.0000 0.5736 0.8192
+5: ends 1.0000 0.0000 0.3420 0.9397
+## Modifiers { alt: true, command: true } -2 notches
+0: ends 1.0000 0.0000 0.9848 -0.1736
+1: ends 1.0000 0.0000 0.9397 -0.3420
+2: ends 1.0000 0.0000 0.6428 -0.7660
+3: ends 1.0000 0.0000 0.1736 -0.9848
+4: ends 1.0000 0.0000 -0.3420 -0.9397
+5: ends 1.0000 0.0000 -0.7660 -0.6428
+## Modifiers { alt: true, command: true } 0.25 notches
+0: ends 1.0000 0.0000 0.9998 0.0218
+1: ends 1.0000 0.0000 0.9990 0.0436
+2: ends 1.0000 0.0000 0.9941 0.1089
+3: ends 1.0000 0.0000 0.9848 0.1736
+4: ends 1.0000 0.0000 0.9713 0.2377
+5: ends 1.0000 0.0000 0.9537 0.3007

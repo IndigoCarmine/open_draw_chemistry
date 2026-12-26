@@ -168,7 +168,7 @@ pub enum CompareRequest {
 /// Whether the number of a structure in a search's list was clicked with Shift held: then it
 /// is compared rather than put into the model.
 pub fn shift_held(ui: &egui::Ui) -> bool {
-    ui.input(|i| i.modifiers.shift)
+    crate::input::held(ui).shift
 }
 
 /// The columns and rows `n` panes are laid out in: one fills the area, two side by side, three
