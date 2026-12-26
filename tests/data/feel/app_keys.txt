@@ -1,0 +1,929 @@
+## Z in TwoD
+0: [] scale 1.0000
+## Y in TwoD
+0: [] scale 1.0000
+## Escape in TwoD
+0: [] scale 1.0000
+## Delete in TwoD
+0: [] scale 1.0000
+## Backspace in TwoD
+0: [] scale 1.0000
+## M in TwoD
+0: [] scale 1.0000
+## S in TwoD
+0: [] scale 1.0000
+## N in TwoD
+0: [] scale 1.0000
+## O in TwoD
+0: [] scale 1.0000
+## W in TwoD
+0: [] scale 1.0000
+## Num0 in TwoD
+0: [] scale 1.0000
+## Plus in TwoD
+0: [] scale 1.0000
+## Equals in TwoD
+0: [] scale 1.0000
+## Minus in TwoD
+0: [] scale 1.0000
+## shift Z in TwoD
+0: [] scale 1.0000
+## shift Y in TwoD
+0: [] scale 1.0000
+## shift Escape in TwoD
+0: [] scale 1.0000
+## shift Delete in TwoD
+0: [] scale 1.0000
+## shift Backspace in TwoD
+0: [] scale 1.0000
+## shift M in TwoD
+0: [] scale 1.0000
+## shift S in TwoD
+0: [] scale 1.0000
+## shift N in TwoD
+0: [] scale 1.0000
+## shift O in TwoD
+0: [] scale 1.0000
+## shift W in TwoD
+0: [] scale 1.0000
+## shift Num0 in TwoD
+0: [] scale 1.0000
+## shift Plus in TwoD
+0: [] scale 1.0000
+## shift Equals in TwoD
+0: [] scale 1.0000
+## shift Minus in TwoD
+0: [] scale 1.0000
+## alt Z in TwoD
+0: [] scale 1.0000
+## alt Y in TwoD
+0: [] scale 1.0000
+## alt Escape in TwoD
+0: [] scale 1.0000
+## alt Delete in TwoD
+0: [] scale 1.0000
+## alt Backspace in TwoD
+0: [] scale 1.0000
+## alt M in TwoD
+0: [] scale 1.0000
+## alt S in TwoD
+0: [] scale 1.0000
+## alt N in TwoD
+0: [] scale 1.0000
+## alt O in TwoD
+0: [] scale 1.0000
+## alt W in TwoD
+0: [] scale 1.0000
+## alt Num0 in TwoD
+0: [] scale 1.0000
+## alt Plus in TwoD
+0: [] scale 1.0000
+## alt Equals in TwoD
+0: [] scale 1.0000
+## alt Minus in TwoD
+0: [] scale 1.0000
+## ctrl Z in TwoD
+0: [] scale 1.0000
+## ctrl Y in TwoD
+0: [] scale 1.0000
+## ctrl Escape in TwoD
+0: [] scale 1.0000
+## ctrl Delete in TwoD
+0: [] scale 1.0000
+## ctrl Backspace in TwoD
+0: [] scale 1.0000
+## ctrl M in TwoD
+0: [] scale 1.0000
+## ctrl S in TwoD
+0: [] scale 1.0000
+3: [Save] scale 1.0000
+4: [] scale 1.0000
+## ctrl N in TwoD
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## ctrl O in TwoD
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## ctrl W in TwoD
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## ctrl Num0 in TwoD
+0: [] scale 1.0000
+## ctrl Plus in TwoD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl Equals in TwoD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl Minus in TwoD
+0: [] scale 1.0000
+4: [] scale 0.9000
+## ctrl shift Z in TwoD
+0: [] scale 1.0000
+## ctrl shift Y in TwoD
+0: [] scale 1.0000
+## ctrl shift Escape in TwoD
+0: [] scale 1.0000
+## ctrl shift Delete in TwoD
+0: [] scale 1.0000
+## ctrl shift Backspace in TwoD
+0: [] scale 1.0000
+## ctrl shift M in TwoD
+0: [] scale 1.0000
+## ctrl shift S in TwoD
+0: [] scale 1.0000
+3: [SaveAs] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift N in TwoD
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift O in TwoD
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift W in TwoD
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift Num0 in TwoD
+0: [] scale 1.0000
+## ctrl shift Plus in TwoD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl shift Equals in TwoD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl shift Minus in TwoD
+0: [] scale 1.0000
+4: [] scale 0.9000
+## ctrl alt Z in TwoD
+0: [] scale 1.0000
+## ctrl alt Y in TwoD
+0: [] scale 1.0000
+## ctrl alt Escape in TwoD
+0: [] scale 1.0000
+## ctrl alt Delete in TwoD
+0: [] scale 1.0000
+## ctrl alt Backspace in TwoD
+0: [] scale 1.0000
+## ctrl alt M in TwoD
+0: [] scale 1.0000
+## ctrl alt S in TwoD
+0: [] scale 1.0000
+3: [Save] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt N in TwoD
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt O in TwoD
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt W in TwoD
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt Num0 in TwoD
+0: [] scale 1.0000
+## ctrl alt Plus in TwoD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl alt Equals in TwoD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl alt Minus in TwoD
+0: [] scale 1.0000
+4: [] scale 0.9000
+## cmd Z in TwoD
+0: [] scale 1.0000
+## cmd Y in TwoD
+0: [] scale 1.0000
+## cmd Escape in TwoD
+0: [] scale 1.0000
+## cmd Delete in TwoD
+0: [] scale 1.0000
+## cmd Backspace in TwoD
+0: [] scale 1.0000
+## cmd M in TwoD
+0: [] scale 1.0000
+## cmd S in TwoD
+0: [] scale 1.0000
+3: [Save] scale 1.0000
+4: [] scale 1.0000
+## cmd N in TwoD
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## cmd O in TwoD
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## cmd W in TwoD
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## cmd Num0 in TwoD
+0: [] scale 1.0000
+## cmd Plus in TwoD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd Equals in TwoD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd Minus in TwoD
+0: [] scale 1.0000
+4: [] scale 0.9000
+## cmd shift Z in TwoD
+0: [] scale 1.0000
+## cmd shift Y in TwoD
+0: [] scale 1.0000
+## cmd shift Escape in TwoD
+0: [] scale 1.0000
+## cmd shift Delete in TwoD
+0: [] scale 1.0000
+## cmd shift Backspace in TwoD
+0: [] scale 1.0000
+## cmd shift M in TwoD
+0: [] scale 1.0000
+## cmd shift S in TwoD
+0: [] scale 1.0000
+3: [SaveAs] scale 1.0000
+4: [] scale 1.0000
+## cmd shift N in TwoD
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## cmd shift O in TwoD
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## cmd shift W in TwoD
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## cmd shift Num0 in TwoD
+0: [] scale 1.0000
+## cmd shift Plus in TwoD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd shift Equals in TwoD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd shift Minus in TwoD
+0: [] scale 1.0000
+4: [] scale 0.9000
+## mac ctrl Z in TwoD
+0: [] scale 1.0000
+## mac ctrl Y in TwoD
+0: [] scale 1.0000
+## mac ctrl Escape in TwoD
+0: [] scale 1.0000
+## mac ctrl Delete in TwoD
+0: [] scale 1.0000
+## mac ctrl Backspace in TwoD
+0: [] scale 1.0000
+## mac ctrl M in TwoD
+0: [] scale 1.0000
+## mac ctrl S in TwoD
+0: [] scale 1.0000
+## mac ctrl N in TwoD
+0: [] scale 1.0000
+## mac ctrl O in TwoD
+0: [] scale 1.0000
+## mac ctrl W in TwoD
+0: [] scale 1.0000
+## mac ctrl Num0 in TwoD
+0: [] scale 1.0000
+## mac ctrl Plus in TwoD
+0: [] scale 1.0000
+## mac ctrl Equals in TwoD
+0: [] scale 1.0000
+## mac ctrl Minus in TwoD
+0: [] scale 1.0000
+## Z in ThreeD
+0: [] scale 1.0000
+## Y in ThreeD
+0: [] scale 1.0000
+## Escape in ThreeD
+0: [] scale 1.0000
+## Delete in ThreeD
+0: [] scale 1.0000
+## Backspace in ThreeD
+0: [] scale 1.0000
+## M in ThreeD
+0: [] scale 1.0000
+## S in ThreeD
+0: [] scale 1.0000
+## N in ThreeD
+0: [] scale 1.0000
+## O in ThreeD
+0: [] scale 1.0000
+## W in ThreeD
+0: [] scale 1.0000
+## Num0 in ThreeD
+0: [] scale 1.0000
+## Plus in ThreeD
+0: [] scale 1.0000
+## Equals in ThreeD
+0: [] scale 1.0000
+## Minus in ThreeD
+0: [] scale 1.0000
+## shift Z in ThreeD
+0: [] scale 1.0000
+## shift Y in ThreeD
+0: [] scale 1.0000
+## shift Escape in ThreeD
+0: [] scale 1.0000
+## shift Delete in ThreeD
+0: [] scale 1.0000
+## shift Backspace in ThreeD
+0: [] scale 1.0000
+## shift M in ThreeD
+0: [] scale 1.0000
+## shift S in ThreeD
+0: [] scale 1.0000
+## shift N in ThreeD
+0: [] scale 1.0000
+## shift O in ThreeD
+0: [] scale 1.0000
+## shift W in ThreeD
+0: [] scale 1.0000
+## shift Num0 in ThreeD
+0: [] scale 1.0000
+## shift Plus in ThreeD
+0: [] scale 1.0000
+## shift Equals in ThreeD
+0: [] scale 1.0000
+## shift Minus in ThreeD
+0: [] scale 1.0000
+## alt Z in ThreeD
+0: [] scale 1.0000
+## alt Y in ThreeD
+0: [] scale 1.0000
+## alt Escape in ThreeD
+0: [] scale 1.0000
+## alt Delete in ThreeD
+0: [] scale 1.0000
+## alt Backspace in ThreeD
+0: [] scale 1.0000
+## alt M in ThreeD
+0: [] scale 1.0000
+## alt S in ThreeD
+0: [] scale 1.0000
+## alt N in ThreeD
+0: [] scale 1.0000
+## alt O in ThreeD
+0: [] scale 1.0000
+## alt W in ThreeD
+0: [] scale 1.0000
+## alt Num0 in ThreeD
+0: [] scale 1.0000
+## alt Plus in ThreeD
+0: [] scale 1.0000
+## alt Equals in ThreeD
+0: [] scale 1.0000
+## alt Minus in ThreeD
+0: [] scale 1.0000
+## ctrl Z in ThreeD
+0: [] scale 1.0000
+## ctrl Y in ThreeD
+0: [] scale 1.0000
+## ctrl Escape in ThreeD
+0: [] scale 1.0000
+## ctrl Delete in ThreeD
+0: [] scale 1.0000
+## ctrl Backspace in ThreeD
+0: [] scale 1.0000
+## ctrl M in ThreeD
+0: [] scale 1.0000
+## ctrl S in ThreeD
+0: [] scale 1.0000
+3: [Save] scale 1.0000
+4: [] scale 1.0000
+## ctrl N in ThreeD
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## ctrl O in ThreeD
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## ctrl W in ThreeD
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## ctrl Num0 in ThreeD
+0: [] scale 1.0000
+3: [FitView] scale 1.0000
+4: [] scale 1.0000
+## ctrl Plus in ThreeD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl Equals in ThreeD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl Minus in ThreeD
+0: [] scale 1.0000
+4: [] scale 0.9000
+## ctrl shift Z in ThreeD
+0: [] scale 1.0000
+## ctrl shift Y in ThreeD
+0: [] scale 1.0000
+## ctrl shift Escape in ThreeD
+0: [] scale 1.0000
+## ctrl shift Delete in ThreeD
+0: [] scale 1.0000
+## ctrl shift Backspace in ThreeD
+0: [] scale 1.0000
+## ctrl shift M in ThreeD
+0: [] scale 1.0000
+## ctrl shift S in ThreeD
+0: [] scale 1.0000
+3: [SaveAs] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift N in ThreeD
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift O in ThreeD
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift W in ThreeD
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift Num0 in ThreeD
+0: [] scale 1.0000
+## ctrl shift Plus in ThreeD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl shift Equals in ThreeD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl shift Minus in ThreeD
+0: [] scale 1.0000
+4: [] scale 0.9000
+## ctrl alt Z in ThreeD
+0: [] scale 1.0000
+## ctrl alt Y in ThreeD
+0: [] scale 1.0000
+## ctrl alt Escape in ThreeD
+0: [] scale 1.0000
+## ctrl alt Delete in ThreeD
+0: [] scale 1.0000
+## ctrl alt Backspace in ThreeD
+0: [] scale 1.0000
+## ctrl alt M in ThreeD
+0: [] scale 1.0000
+## ctrl alt S in ThreeD
+0: [] scale 1.0000
+3: [Save] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt N in ThreeD
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt O in ThreeD
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt W in ThreeD
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt Num0 in ThreeD
+0: [] scale 1.0000
+## ctrl alt Plus in ThreeD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl alt Equals in ThreeD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl alt Minus in ThreeD
+0: [] scale 1.0000
+4: [] scale 0.9000
+## cmd Z in ThreeD
+0: [] scale 1.0000
+## cmd Y in ThreeD
+0: [] scale 1.0000
+## cmd Escape in ThreeD
+0: [] scale 1.0000
+## cmd Delete in ThreeD
+0: [] scale 1.0000
+## cmd Backspace in ThreeD
+0: [] scale 1.0000
+## cmd M in ThreeD
+0: [] scale 1.0000
+## cmd S in ThreeD
+0: [] scale 1.0000
+3: [Save] scale 1.0000
+4: [] scale 1.0000
+## cmd N in ThreeD
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## cmd O in ThreeD
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## cmd W in ThreeD
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## cmd Num0 in ThreeD
+0: [] scale 1.0000
+3: [FitView] scale 1.0000
+4: [] scale 1.0000
+## cmd Plus in ThreeD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd Equals in ThreeD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd Minus in ThreeD
+0: [] scale 1.0000
+4: [] scale 0.9000
+## cmd shift Z in ThreeD
+0: [] scale 1.0000
+## cmd shift Y in ThreeD
+0: [] scale 1.0000
+## cmd shift Escape in ThreeD
+0: [] scale 1.0000
+## cmd shift Delete in ThreeD
+0: [] scale 1.0000
+## cmd shift Backspace in ThreeD
+0: [] scale 1.0000
+## cmd shift M in ThreeD
+0: [] scale 1.0000
+## cmd shift S in ThreeD
+0: [] scale 1.0000
+3: [SaveAs] scale 1.0000
+4: [] scale 1.0000
+## cmd shift N in ThreeD
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## cmd shift O in ThreeD
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## cmd shift W in ThreeD
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## cmd shift Num0 in ThreeD
+0: [] scale 1.0000
+## cmd shift Plus in ThreeD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd shift Equals in ThreeD
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd shift Minus in ThreeD
+0: [] scale 1.0000
+4: [] scale 0.9000
+## mac ctrl Z in ThreeD
+0: [] scale 1.0000
+## mac ctrl Y in ThreeD
+0: [] scale 1.0000
+## mac ctrl Escape in ThreeD
+0: [] scale 1.0000
+## mac ctrl Delete in ThreeD
+0: [] scale 1.0000
+## mac ctrl Backspace in ThreeD
+0: [] scale 1.0000
+## mac ctrl M in ThreeD
+0: [] scale 1.0000
+## mac ctrl S in ThreeD
+0: [] scale 1.0000
+## mac ctrl N in ThreeD
+0: [] scale 1.0000
+## mac ctrl O in ThreeD
+0: [] scale 1.0000
+## mac ctrl W in ThreeD
+0: [] scale 1.0000
+## mac ctrl Num0 in ThreeD
+0: [] scale 1.0000
+## mac ctrl Plus in ThreeD
+0: [] scale 1.0000
+## mac ctrl Equals in ThreeD
+0: [] scale 1.0000
+## mac ctrl Minus in ThreeD
+0: [] scale 1.0000
+## Z in Assembly
+0: [] scale 1.0000
+## Y in Assembly
+0: [] scale 1.0000
+## Escape in Assembly
+0: [] scale 1.0000
+## Delete in Assembly
+0: [] scale 1.0000
+## Backspace in Assembly
+0: [] scale 1.0000
+## M in Assembly
+0: [] scale 1.0000
+## S in Assembly
+0: [] scale 1.0000
+## N in Assembly
+0: [] scale 1.0000
+## O in Assembly
+0: [] scale 1.0000
+## W in Assembly
+0: [] scale 1.0000
+## Num0 in Assembly
+0: [] scale 1.0000
+## Plus in Assembly
+0: [] scale 1.0000
+## Equals in Assembly
+0: [] scale 1.0000
+## Minus in Assembly
+0: [] scale 1.0000
+## shift Z in Assembly
+0: [] scale 1.0000
+## shift Y in Assembly
+0: [] scale 1.0000
+## shift Escape in Assembly
+0: [] scale 1.0000
+## shift Delete in Assembly
+0: [] scale 1.0000
+## shift Backspace in Assembly
+0: [] scale 1.0000
+## shift M in Assembly
+0: [] scale 1.0000
+## shift S in Assembly
+0: [] scale 1.0000
+## shift N in Assembly
+0: [] scale 1.0000
+## shift O in Assembly
+0: [] scale 1.0000
+## shift W in Assembly
+0: [] scale 1.0000
+## shift Num0 in Assembly
+0: [] scale 1.0000
+## shift Plus in Assembly
+0: [] scale 1.0000
+## shift Equals in Assembly
+0: [] scale 1.0000
+## shift Minus in Assembly
+0: [] scale 1.0000
+## alt Z in Assembly
+0: [] scale 1.0000
+## alt Y in Assembly
+0: [] scale 1.0000
+## alt Escape in Assembly
+0: [] scale 1.0000
+## alt Delete in Assembly
+0: [] scale 1.0000
+## alt Backspace in Assembly
+0: [] scale 1.0000
+## alt M in Assembly
+0: [] scale 1.0000
+## alt S in Assembly
+0: [] scale 1.0000
+## alt N in Assembly
+0: [] scale 1.0000
+## alt O in Assembly
+0: [] scale 1.0000
+## alt W in Assembly
+0: [] scale 1.0000
+## alt Num0 in Assembly
+0: [] scale 1.0000
+## alt Plus in Assembly
+0: [] scale 1.0000
+## alt Equals in Assembly
+0: [] scale 1.0000
+## alt Minus in Assembly
+0: [] scale 1.0000
+## ctrl Z in Assembly
+0: [] scale 1.0000
+## ctrl Y in Assembly
+0: [] scale 1.0000
+## ctrl Escape in Assembly
+0: [] scale 1.0000
+## ctrl Delete in Assembly
+0: [] scale 1.0000
+## ctrl Backspace in Assembly
+0: [] scale 1.0000
+## ctrl M in Assembly
+0: [] scale 1.0000
+## ctrl S in Assembly
+0: [] scale 1.0000
+3: [Save] scale 1.0000
+4: [] scale 1.0000
+## ctrl N in Assembly
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## ctrl O in Assembly
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## ctrl W in Assembly
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## ctrl Num0 in Assembly
+0: [] scale 1.0000
+3: [FitView] scale 1.0000
+4: [] scale 1.0000
+## ctrl Plus in Assembly
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl Equals in Assembly
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl Minus in Assembly
+0: [] scale 1.0000
+4: [] scale 0.9000
+## ctrl shift Z in Assembly
+0: [] scale 1.0000
+## ctrl shift Y in Assembly
+0: [] scale 1.0000
+## ctrl shift Escape in Assembly
+0: [] scale 1.0000
+## ctrl shift Delete in Assembly
+0: [] scale 1.0000
+## ctrl shift Backspace in Assembly
+0: [] scale 1.0000
+## ctrl shift M in Assembly
+0: [] scale 1.0000
+## ctrl shift S in Assembly
+0: [] scale 1.0000
+3: [SaveAs] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift N in Assembly
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift O in Assembly
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift W in Assembly
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift Num0 in Assembly
+0: [] scale 1.0000
+## ctrl shift Plus in Assembly
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl shift Equals in Assembly
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl shift Minus in Assembly
+0: [] scale 1.0000
+4: [] scale 0.9000
+## ctrl alt Z in Assembly
+0: [] scale 1.0000
+## ctrl alt Y in Assembly
+0: [] scale 1.0000
+## ctrl alt Escape in Assembly
+0: [] scale 1.0000
+## ctrl alt Delete in Assembly
+0: [] scale 1.0000
+## ctrl alt Backspace in Assembly
+0: [] scale 1.0000
+## ctrl alt M in Assembly
+0: [] scale 1.0000
+## ctrl alt S in Assembly
+0: [] scale 1.0000
+3: [Save] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt N in Assembly
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt O in Assembly
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt W in Assembly
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## ctrl alt Num0 in Assembly
+0: [] scale 1.0000
+## ctrl alt Plus in Assembly
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl alt Equals in Assembly
+0: [] scale 1.0000
+4: [] scale 1.1000
+## ctrl alt Minus in Assembly
+0: [] scale 1.0000
+4: [] scale 0.9000
+## cmd Z in Assembly
+0: [] scale 1.0000
+## cmd Y in Assembly
+0: [] scale 1.0000
+## cmd Escape in Assembly
+0: [] scale 1.0000
+## cmd Delete in Assembly
+0: [] scale 1.0000
+## cmd Backspace in Assembly
+0: [] scale 1.0000
+## cmd M in Assembly
+0: [] scale 1.0000
+## cmd S in Assembly
+0: [] scale 1.0000
+3: [Save] scale 1.0000
+4: [] scale 1.0000
+## cmd N in Assembly
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## cmd O in Assembly
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## cmd W in Assembly
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## cmd Num0 in Assembly
+0: [] scale 1.0000
+3: [FitView] scale 1.0000
+4: [] scale 1.0000
+## cmd Plus in Assembly
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd Equals in Assembly
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd Minus in Assembly
+0: [] scale 1.0000
+4: [] scale 0.9000
+## cmd shift Z in Assembly
+0: [] scale 1.0000
+## cmd shift Y in Assembly
+0: [] scale 1.0000
+## cmd shift Escape in Assembly
+0: [] scale 1.0000
+## cmd shift Delete in Assembly
+0: [] scale 1.0000
+## cmd shift Backspace in Assembly
+0: [] scale 1.0000
+## cmd shift M in Assembly
+0: [] scale 1.0000
+## cmd shift S in Assembly
+0: [] scale 1.0000
+3: [SaveAs] scale 1.0000
+4: [] scale 1.0000
+## cmd shift N in Assembly
+0: [] scale 1.0000
+3: [New] scale 1.0000
+4: [] scale 1.0000
+## cmd shift O in Assembly
+0: [] scale 1.0000
+3: [Open] scale 1.0000
+4: [] scale 1.0000
+## cmd shift W in Assembly
+0: [] scale 1.0000
+3: [CloseActive] scale 1.0000
+4: [] scale 1.0000
+## cmd shift Num0 in Assembly
+0: [] scale 1.0000
+## cmd shift Plus in Assembly
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd shift Equals in Assembly
+0: [] scale 1.0000
+4: [] scale 1.1000
+## cmd shift Minus in Assembly
+0: [] scale 1.0000
+4: [] scale 0.9000
+## mac ctrl Z in Assembly
+0: [] scale 1.0000
+## mac ctrl Y in Assembly
+0: [] scale 1.0000
+## mac ctrl Escape in Assembly
+0: [] scale 1.0000
+## mac ctrl Delete in Assembly
+0: [] scale 1.0000
+## mac ctrl Backspace in Assembly
+0: [] scale 1.0000
+## mac ctrl M in Assembly
+0: [] scale 1.0000
+## mac ctrl S in Assembly
+0: [] scale 1.0000
+## mac ctrl N in Assembly
+0: [] scale 1.0000
+## mac ctrl O in Assembly
+0: [] scale 1.0000
+## mac ctrl W in Assembly
+0: [] scale 1.0000
+## mac ctrl Num0 in Assembly
+0: [] scale 1.0000
+## mac ctrl Plus in Assembly
+0: [] scale 1.0000
+## mac ctrl Equals in Assembly
+0: [] scale 1.0000
+## mac ctrl Minus in Assembly
+0: [] scale 1.0000

@@ -7251,6 +7251,28 @@ mod tests {
         assert!(w.app.docs[0].editor.selected_atoms.is_empty());
     }
 
+    /// The app's own keys with every modifier: the commands they give in each view, and what
+    /// they do to the UI scale.
+    #[test]
+    fn the_app_s_keys_do_as_recorded() {
+        use crate::ui::tests::{chords, key_script};
+        use chembuider_rs::feel::check;
+        let mut traces = Vec::new();
+        for view in [ViewMode::TwoD, ViewMode::ThreeD, ViewMode::Assembly] {
+            for (name, modifiers, key) in chords() {
+                let states = key_script(modifiers, key, |ui| {
+                    let mut out = Vec::new();
+                    OpenDrawApp::shortcuts(ui.ctx(), view, &mut out);
+                    ui_zoom_keys(ui.ctx());
+                    format!("{out:?} scale {:.4}", ui.ctx().zoom_factor())
+                });
+                traces.push((format!("{name} in {view:?}"), states));
+            }
+        }
+        let file = "tests/data/feel/app_keys.txt";
+        check(env!("CARGO_MANIFEST_DIR"), file, &traces);
+    }
+
     /// Ctrl+0 fits the view, in every view, and no longer puts the UI scale back to 100%;
     /// Ctrl++ (Ctrl+=) and Ctrl+- still scale the UI, and View ▸ UI at 100% resets it. The
     /// scale is remembered.

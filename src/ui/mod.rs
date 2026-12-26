@@ -362,8 +362,76 @@ pub enum Command {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
+
+    /// Every key the app's views and windows take, with every modifier, and a name for each:
+    /// `Cmd` is macOS's, and `Ctrl` alone what Ctrl is there.
+    pub(crate) fn chords() -> Vec<(String, egui::Modifiers, egui::Key)> {
+        use egui::{Key, Modifiers};
+        let ctrl = Modifiers::CTRL | Modifiers::COMMAND;
+        let cmd = Modifiers::MAC_CMD | Modifiers::COMMAND;
+        let shift = Modifiers::SHIFT;
+        let held = [
+            ("", Modifiers::NONE),
+            ("shift ", shift),
+            ("alt ", Modifiers::ALT),
+            ("ctrl ", ctrl),
+            ("ctrl shift ", ctrl | shift),
+            ("ctrl alt ", ctrl | Modifiers::ALT),
+            ("cmd ", cmd),
+            ("cmd shift ", cmd | shift),
+            ("mac ctrl ", Modifiers::CTRL),
+        ];
+        let keys = [
+            Key::Z,
+            Key::Y,
+            Key::Escape,
+            Key::Delete,
+            Key::Backspace,
+            Key::M,
+            Key::S,
+            Key::N,
+            Key::O,
+            Key::W,
+            Key::Num0,
+            Key::Plus,
+            Key::Equals,
+            Key::Minus,
+        ];
+        let mut chords = Vec::new();
+        for (name, modifiers) in held {
+            for key in keys {
+                chords.push((format!("{name}{key:?}"), modifiers, key));
+            }
+        }
+        chords
+    }
+
+    /// `key` pressed with `modifiers` and let go, in frames that run `ui`: what it returns for
+    /// each of them.
+    pub(crate) fn key_script(
+        modifiers: egui::Modifiers,
+        key: egui::Key,
+        mut ui: impl FnMut(&mut egui::Ui) -> String,
+    ) -> Vec<String> {
+        let ctx = egui::Context::default();
+        ctx.options_mut(|o| o.zoom_with_keyboard = false);
+        let screen = egui::Rect::from_min_size(egui::Pos2::ZERO, egui::vec2(800.0, 600.0));
+        let script = chembuider_rs::feel::Script::at(screen.center())
+            .hold(modifiers)
+            .key(key)
+            .wait(2);
+        let mut states = Vec::new();
+        for raw in script.play(screen) {
+            let mut state = String::new();
+            ctx.run_ui(raw, |root| state = ui(root))
+                .textures_delta
+                .clear();
+            states.push(state);
+        }
+        states
+    }
 
     /// The 2D＋3D split view is gone: a saved `Split` (or any mode this version does not know)
     /// loads as the drawing, and the modes that remain round-trip.

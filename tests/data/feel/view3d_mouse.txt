@@ -1,0 +1,637 @@
+## Wheel one notch up, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.8993
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.8322
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7871
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7567
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7361
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7221
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7126
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7062
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7018
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.6988
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.6925
+## Wheel one notch down, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.1033
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.1752
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.2249
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.2591
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.2826
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.2986
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.3096
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.3171
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.3222
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.3257
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.3331
+## Wheel quick notches, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.8993
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.8322
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.6917
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.5990
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3613
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2085
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.0301
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.9142
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.9112
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.9091
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.9046
+## ctrl Wheel one notch up, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7530
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.5935
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4887
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4191
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3725
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3411
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3199
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3055
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2957
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2891
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2749
+## ctrl Wheel one notch down, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.2633
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.4525
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.5862
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.6796
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.7443
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.7889
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.8195
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.8405
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.8548
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.8646
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.8856
+## ctrl Wheel quick notches, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7530
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.5935
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2733
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.0717
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.5894
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.3049
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 1.9978
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 1.8123
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 1.8075
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 1.8042
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 1.7973
+## shift Wheel one notch up, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Wheel one notch down, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Wheel quick notches, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Wheel tilted, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Wheel by the page, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+2: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7054
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.5173
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3946
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3135
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2593
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2229
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1984
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1818
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1705
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1628
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1576
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1541
+14: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1517
+15: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1465
+## Unknown one notch up, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.8993
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.8322
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7871
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7567
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7361
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7221
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7126
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7062
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7018
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.6988
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.6925
+## Unknown one notch down, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.1033
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.1752
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.2249
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.2591
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.2826
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.2986
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.3096
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.3171
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.3222
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.3257
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.3331
+## Unknown quick notches, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.8993
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.8322
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.6917
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.5990
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3613
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2085
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.0301
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.9142
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.9112
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.9091
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.9046
+## ctrl Unknown one notch up, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7530
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.5935
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4887
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4191
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3725
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3411
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3199
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3055
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2957
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2891
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2749
+## ctrl Unknown one notch down, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.2633
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.4525
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.5862
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.6796
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.7443
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.7889
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.8195
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.8405
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.8548
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.8646
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.8856
+## ctrl Unknown quick notches, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7530
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.5935
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2733
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.0717
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.5894
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 2.3049
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 1.9978
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 1.8123
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 1.8075
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 1.8042
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 1.7973
+## shift Unknown one notch up, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Unknown one notch down, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Unknown quick notches, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Unknown tilted, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Unknown by the page, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+2: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7054
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.5173
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3946
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.3135
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2593
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.2229
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1984
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1818
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1705
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1628
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1576
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1541
+14: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1517
+15: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.1465
+## Unknown notches in points after Start, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.6925
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4086
+## Unknown notches in points after Move, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.8993
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.8322
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7871
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.7567
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.6420
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.5659
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.5150
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4807
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4576
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4419
+13: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4312
+14: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4240
+15: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4191
+16: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4157
+17: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4134
+18: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 3.4086
+## Primary drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 0.9996 -0.0120 0.0270 0.0000 distance 4.0000
+6: centre 0.0000 0.0000 0.0000 turned 0.9959 0.0240 0.0869 -0.0017 distance 4.0000
+7: centre 0.0000 0.0000 0.0000 turned 0.9952 0.0687 0.0688 -0.0060 distance 4.0000
+## Primary click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Primary drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 0.9996 -0.0120 0.0270 0.0000 distance 4.0000
+6: centre 0.0000 0.0000 0.0000 turned 0.9959 0.0240 0.0869 -0.0017 distance 4.0000
+7: centre 0.0000 0.0000 0.0000 turned 0.9952 0.0687 0.0688 -0.0060 distance 4.0000
+## ctrl Primary click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Primary drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Primary click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Primary drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Primary click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Primary shaky click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Primary double click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Primary drag off the view, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned -0.2272 0.0000 0.9738 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned -0.1387 -0.0068 0.9899 -0.0292 distance 4.0000
+## Secondary drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Secondary click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Secondary drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Secondary click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Secondary drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Secondary click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Secondary drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Secondary click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Secondary shaky click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Secondary double click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Secondary drag off the view, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre -2.4000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre -2.2800 0.0400 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Middle drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Middle click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Middle drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Middle click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Middle drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Middle click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Middle drag, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Middle click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Middle shaky click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Middle double click, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Middle drag off the view, nothing claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre -2.4000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre -2.2800 0.0400 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Wheel one notch up, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Wheel one notch down, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Wheel quick notches, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 2.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Wheel one notch up, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Wheel one notch down, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Wheel quick notches, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 2.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Wheel one notch up, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Wheel one notch down, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Wheel quick notches, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 2.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Wheel tilted, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Wheel by the page, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+2: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Unknown one notch up, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Unknown one notch down, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Unknown quick notches, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 2.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Unknown one notch up, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Unknown one notch down, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Unknown quick notches, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 2.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Unknown one notch up, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Unknown one notch down, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Unknown quick notches, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 2.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+9: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+10: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+11: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches -1.0000
+12: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Unknown tilted, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Unknown by the page, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+2: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Unknown notches in points after Start, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Unknown notches in points after Move, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 notches 1.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Primary drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag 9.0000 -4.0000
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag 20.0000 12.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag -6.0000 15.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Primary click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Primary drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag 9.0000 -4.0000
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag 20.0000 12.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag -6.0000 15.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Primary click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Primary drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag 9.0000 -4.0000
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag 20.0000 12.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag -6.0000 15.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Primary click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Primary drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag 9.0000 -4.0000
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag 20.0000 12.0000
+7: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag -6.0000 15.0000
+8: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Primary click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Primary shaky click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Primary double click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 click Nothing
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Primary drag off the view, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag 600.0000 0.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 drag -30.0000 10.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Secondary drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Secondary click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Secondary drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Secondary click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Secondary drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Secondary click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Secondary drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Secondary click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Secondary shaky click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Secondary double click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+4: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000 right-click Nothing
+6: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Secondary drag off the view, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre -2.4000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre -2.2800 0.0400 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Middle drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Middle click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Middle drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## ctrl Middle click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Middle drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## shift Middle click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Middle drag, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+5: centre -0.0360 -0.0160 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+6: centre -0.1160 0.0320 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+7: centre -0.0920 0.0920 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## alt Middle click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Middle shaky click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Middle double click, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+## Middle drag off the view, wheel and drag claimed
+0: centre 0.0000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+3: centre -2.4000 0.0000 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000
+4: centre -2.2800 0.0400 0.0000 turned 1.0000 0.0000 0.0000 0.0000 distance 4.0000

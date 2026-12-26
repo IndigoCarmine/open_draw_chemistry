@@ -31,6 +31,8 @@ use crate::ole_server::model3d::Look3d;
 use crate::three_d::segments::{SegmentColor, SegmentStyle};
 use crate::three_d::{Atom3d, Bond3d, Model3d, Segments};
 
+#[cfg(test)]
+mod feel_tests;
 mod look;
 mod pick;
 

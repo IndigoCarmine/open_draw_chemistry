@@ -2519,6 +2519,39 @@ mod tests {
         })
     }
 
+    /// The keys of the assembly view with every modifier, on an assembly with an edit to undo
+    /// and one to redo and a molecule selected.
+    #[test]
+    fn the_keys_do_as_recorded() {
+        use crate::ui::tests::{chords, key_script};
+        use chembuider_rs::feel::check;
+        let mut traces = Vec::new();
+        for (name, modifiers, key) in chords() {
+            let mut state = ring_of_water();
+            let mut view = AssemblyView::default();
+            for _ in 0..2 {
+                state.select(Some(0));
+                remove_selected(&mut state, &mut view);
+            }
+            history(&mut state, &mut view, false);
+            state.select(Some(1));
+            let states = key_script(modifiers, key, |ui| {
+                shortcuts(ui, &mut state, &mut view);
+                format!(
+                    "molecules {} selected {} undo {} redo {} measuring {}",
+                    state.built().map_or(0, |b| b.molecule_count()),
+                    state.selection().len(),
+                    state.can_undo(),
+                    state.can_redo(),
+                    view.is_measuring()
+                )
+            });
+            traces.push((name, states));
+        }
+        let file = "tests/data/feel/assembly_keys.txt";
+        check(env!("CARGO_MANIFEST_DIR"), file, &traces);
+    }
+
     #[test]
     fn outside_measuring_a_click_selects_the_molecule() {
         let mut state = ring_of_water();

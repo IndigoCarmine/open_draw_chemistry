@@ -2598,6 +2598,73 @@ mod tests {
         }
     }
 
+    /// The keys of the 3D view with every modifier, on a model with an edit to undo and one to
+    /// redo, an atom picked and another selected; and the turn a wheel notch gives a picked bond.
+    #[test]
+    fn the_keys_and_the_wheel_steps_do_as_recorded() {
+        use crate::ui::tests::{chords, key_script};
+        use chembuider_rs::feel::check;
+        let mut traces = Vec::new();
+        for (name, modifiers, key) in chords() {
+            let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
+            doc.three_d = three_d::Job::with_model(pentane(), &doc.editor.molecule);
+            let (model, edit3d) = doc.three_d.model_and_edit().expect("a model");
+            for atom in [4, 3] {
+                assert!(edit::delete_atoms(model, edit3d, &[atom]));
+            }
+            history(model, edit3d, false);
+            edit3d.toggle_pick(0);
+            edit3d.toggle_selected(1);
+            let states = key_script(modifiers, key, |ui| {
+                shortcuts(ui, &mut doc);
+                let (model, edit3d) = doc.three_d.model_and_edit().expect("a model");
+                format!(
+                    "atoms {} picked {} selected {} undo {} redo {}",
+                    model.atoms.len(),
+                    edit3d.picked.len(),
+                    edit3d.selected.len(),
+                    edit3d.can_undo(),
+                    edit3d.can_redo()
+                )
+            });
+            traces.push((name, states));
+        }
+        for modifiers in held_keys() {
+            for notches in [1.0, -2.0, 0.25] {
+                let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
+                let mut model = molecules(true);
+                model.bonds.push(three_d::Bond3d {
+                    begin: 1,
+                    end: 2,
+                    order: 1,
+                });
+                model.atoms[0].pos[1] = 1.0;
+                model.atoms[3].pos[1] = 1.0;
+                doc.three_d = three_d::Job::with_model(model, &doc.editor.molecule);
+                let (_, edit3d) = doc.three_d.model_and_edit().expect("a model");
+                edit3d.picked = vec![1, 2];
+                let states = key_script(modifiers, egui::Key::F35, |ui| {
+                    let frame = Frame3d {
+                        rect: ui.max_rect(),
+                        primary: None,
+                        secondary: None,
+                        hovered: None,
+                        wheel_notches: notches,
+                        drag: None,
+                    };
+                    react(ui, &mut doc, &frame, Some((1, 2)), Vec::new());
+                    let atoms = &doc.three_d.model().expect("a model").atoms;
+                    let [_, y, z] = atoms[3].pos;
+                    let [_, y0, z0] = atoms[0].pos;
+                    format!("ends {y0:.4} {z0:.4} {y:.4} {z:.4}")
+                });
+                traces.push((format!("{modifiers:?} {notches} notches"), states));
+            }
+        }
+        let file = "tests/data/feel/view3d_keys.txt";
+        check(env!("CARGO_MANIFEST_DIR"), file, &traces);
+    }
+
     fn held_keys() -> Vec<egui::Modifiers> {
         use egui::Modifiers;
         vec![
