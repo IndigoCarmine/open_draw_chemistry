@@ -1649,6 +1649,15 @@ pub(crate) mod tests {
         }
     }
 
+    /// A pinch that is not a number, which macOS may give, leaves the view as it is.
+    #[test]
+    fn a_pinch_that_is_not_a_number_does_nothing() {
+        for claim in [false, true] {
+            let (moved, zoom, notches) = played(claim, vec![egui::Event::Zoom(f32::NAN)]);
+            assert_eq!((moved, zoom, notches), (egui::Vec2::ZERO, 1.0, 0.0));
+        }
+    }
+
     /// `events`, one a frame, with the pointer on a view, and what they did: how far the centre
     /// moved on the screen, the factor on the camera's distance, and the notches reported.
     fn played(claim_wheel: bool, events: Vec<egui::Event>) -> (egui::Vec2, f32, f32) {
