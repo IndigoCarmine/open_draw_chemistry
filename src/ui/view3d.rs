@@ -25,6 +25,7 @@
 //! and Spin follow the camera as the view turns; the plate keeps its slant. The model may not
 //! be edited while a push runs; Stop keeps the shape reached, one undoable step.
 
+use chembuider_rs::input::{Held, Step};
 use egui::{Color32, Pos2, RichText, Stroke, vec2};
 use serde::{Deserialize, Serialize};
 
@@ -33,10 +34,11 @@ use super::interactions::{self as contacts, ShowInteractions};
 use super::panel;
 use super::viewport3d::{
     CameraState, Display3d, Frame3d, Hit, OutlineMode, Outlines, Style3d, ViewLook, Viewport3d,
-    exclusive_groups, moves_or_turns,
+    exclusive_groups,
 };
 use crate::assembly::place::{self, ScreenBasis};
 use crate::document::Document;
+use crate::input::{self, ViewerKeys};
 use crate::theme::{self, dark};
 use crate::three_d::edit::{self, Measure, MoleculeDrag, Motion, Target};
 use crate::three_d::geom::{self, Clash, Goal};
@@ -270,14 +272,14 @@ struct Grab {
 /// the molecules holding the `selected` atoms (those selected for deletion, else the picked
 /// ones) — never the whole model, which would only look like the camera moving. `None` with
 /// Ctrl held (which selects), without Shift or Alt, or with nothing to move: such a drag then
-/// does nothing at all (see [`moves_or_turns`]).
+/// does nothing at all (see [`Held::moves_or_turns`]).
 fn grab_reach(
     model: &Model3d,
     hover: Option<Hit>,
-    modifiers: egui::Modifiers,
+    held: Held,
     selected: &[usize],
 ) -> Option<(usize, Vec<usize>)> {
-    if modifiers.command || !moves_or_turns(modifiers) {
+    if held.select || !held.moves_or_turns() {
         return None;
     }
     let on = match hover {
@@ -820,7 +822,7 @@ fn viewer(
         view.band = None;
         view.grab = None;
     }
-    let modifiers = ui.input(|i| i.modifiers);
+    let held_down = input::held(ui);
     let (down, pressed, pointer) = ui.input(|i| {
         (
             i.pointer.primary_down(),
@@ -831,7 +833,7 @@ fn viewer(
     if !down || pressed {
         view.over_plate = match (plate, view.shown_rect, pointer) {
             (Some(plate), Some(rect), Some(at)) => {
-                !modifiers.command
+                !held_down.select
                     && !matches!(view.hover, Some(Hit::Atom(_) | Hit::Bond(_)))
                     && plate_contains(&plate, at, |p| viewport.project(rect, p))
             }
@@ -843,14 +845,14 @@ fn viewer(
         && view.grab.is_none()
         && (view.plate_grab || view.over_plate);
     let reach = (editable && !plate_reach && view.band.is_none() && view.grab.is_none())
-        .then(|| grab_reach(model, view.hover, modifiers, &job.edit.delete_targets()))
+        .then(|| grab_reach(model, view.hover, held_down, &job.edit.delete_targets()))
         .flatten();
     viewport.claim_drag(
         plate_reach
             || editable
                 && (view.band.is_some()
                     || view.grab.is_some()
-                    || modifiers.command
+                    || held_down.select
                     || reach.is_some()),
     );
 
@@ -1007,7 +1009,7 @@ fn viewer(
         if let Some(grab) = &view.grab {
             motion = model.atoms.get(grab.handle).and_then(|atom| {
                 let basis = viewport.screen_basis(frame.rect, atom.pos);
-                drag_motion(&basis, delta, modifiers.alt)
+                drag_motion(&basis, delta, held_down.turn)
             });
         } else {
             let (origin, pointer) =
@@ -1298,7 +1300,7 @@ fn react(
     };
     edit3d.selected.extend(banded);
     // With Ctrl a click selects for deletion instead of picking for a measurement.
-    let select = ui.input(|i| i.modifiers.command);
+    let select = input::held(ui).select;
     match frame.primary {
         Some(Hit::Atom(i)) if select => edit3d.toggle_selected(i),
         Some(Hit::Bond(b)) if select => {
@@ -1329,13 +1331,10 @@ fn react(
         _ => {}
     }
     if rotor.is_some() && frame.wheel_notches.abs() > f32::EPSILON {
-        let modifiers = ui.input(|i| i.modifiers);
-        let step = if modifiers.shift {
-            STEP_FINE
-        } else if modifiers.command {
-            STEP_COARSE
-        } else {
-            STEP
+        let step = match input::held(ui).step() {
+            Step::Fine => STEP_FINE,
+            Step::Normal => STEP,
+            Step::Coarse => STEP_COARSE,
         };
         edit::rotate_picked(model, edit3d, step * f64::from(frame.wheel_notches));
     }
@@ -1478,23 +1477,17 @@ fn overlay(
 /// Undo/redo, deleting the selected atoms and clearing the selection from the keyboard while
 /// the pointer is over the panel.
 fn shortcuts(ui: &egui::Ui, doc: &mut Document) {
-    use egui::{Key, KeyboardShortcut, Modifiers};
     if doc.three_d.is_running() {
         return;
     }
     // A push stops for an undo or a deletion, which then act on the model it leaves.
     let pushing = doc.is_pushing();
-    let (redo, undo, escape, delete) = ui.input_mut(|i| {
-        let redo = i.consume_shortcut(&KeyboardShortcut::new(
-            Modifiers::COMMAND | Modifiers::SHIFT,
-            Key::Z,
-        )) || i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Y));
-        let undo = i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Z));
-        let escape = i.consume_key(Modifiers::NONE, Key::Escape);
-        let delete = i.consume_key(Modifiers::NONE, Key::Delete)
-            || i.consume_key(Modifiers::NONE, Key::Backspace);
-        (redo, undo, escape, delete)
-    });
+    let ViewerKeys {
+        undo,
+        redo,
+        escape,
+        delete,
+    } = ViewerKeys::take(ui.ctx());
     if pushing && (undo || redo || delete) {
         doc.finish_push();
     }
@@ -2663,6 +2656,16 @@ mod tests {
         }
         let file = "tests/data/feel/view3d_keys.txt";
         check(env!("CARGO_MANIFEST_DIR"), file, &traces);
+    }
+
+    /// [`super::grab_reach`] with these keys held.
+    fn grab_reach(
+        model: &Model3d,
+        hover: Option<Hit>,
+        modifiers: egui::Modifiers,
+        selected: &[usize],
+    ) -> Option<(usize, Vec<usize>)> {
+        super::grab_reach(model, hover, input::map().held(modifiers), selected)
     }
 
     fn held_keys() -> Vec<egui::Modifiers> {

@@ -13,8 +13,9 @@
 //! The renderer is the standard `OffscreenRenderer` unless another look is chosen ([`look`]):
 //! the presentation, schematic and sketch renderers take the same frames.
 
+use chembuider_rs::input::{View, ViewAction};
 use eframe::egui_wgpu;
-use egui::{MouseWheelSource, PointerButton, Pos2, Rect, Sense};
+use egui::{PointerButton, Pos2, Rect, Sense};
 use lin_alg::f32::{Vec2, Vec3};
 use moleucle_3dview_rs::{
     AdditionalRender, Atom, AtomGroup, AtomGroupRender, AtomGroupState, AtomMode, AtomPairRender,
@@ -254,14 +255,6 @@ pub struct Frame3d {
     /// This frame's primary drag in points, when the caller claimed the drag (see
     /// [`Viewport3d::claim_drag`]; the camera did not move).
     pub drag: Option<egui::Vec2>,
-}
-
-/// Whether a left drag with `modifiers` held is one that moves (Shift) or turns (Alt) what is
-/// selected, as in every view: one the caller does not take ([`Viewport3d::claim_drag`]),
-/// having nothing to move, then does nothing — it neither orbits nor pans the camera (the
-/// right and middle buttons pan).
-pub fn moves_or_turns(modifiers: egui::Modifiers) -> bool {
-    modifiers.shift || modifiers.alt
 }
 
 /// Everything a hover pick depends on, so a still pointer over a still scene reuses the last
@@ -1246,6 +1239,11 @@ impl Viewport3d {
         })
     }
 
+    /// Move what is seen by `by` points on the screen (about: the camera's own scale).
+    fn pan_by(&mut self, by: egui::Vec2) {
+        self.camera.pan(Vec2::new(by.x * 0.01, by.y * 0.01));
+    }
+
     /// Bring the camera nearer by `factor` (above 1; below 1 farther): a factor, so that it zooms
     /// as much on a small molecule as a large one.
     fn zoom_by(&mut self, factor: f32) {
@@ -1260,6 +1258,7 @@ impl Viewport3d {
         response: &egui::Response,
         claim_wheel: bool,
     ) -> Frame3d {
+        let map = crate::input::map();
         let rect = response.rect;
         let mut out = Frame3d {
             rect,
@@ -1287,23 +1286,18 @@ impl Viewport3d {
         }
 
         if response.hovered() {
-            if claim_wheel {
-                // Raw notches, not the smoothed delta: a stepped rotation would otherwise lose
-                // the tail of each notch's easing once the app stops repainting.
-                out.wheel_notches = wheel_notches(ctx);
-                self.zoom_by(pinch(ctx));
+            let actions = if claim_wheel {
+                let (notches, actions) = map.turn(ctx);
+                out.wheel_notches = notches;
+                actions
             } else {
-                let (scroll, source, zoom) =
-                    ctx.input(|i| (i.smooth_scroll_delta, i.scroll_source(), i.zoom_delta()));
-                // Fingers on a trackpad move the view (and so does the momentum after them), as
-                // in the 2D editor; a wheel zooms.
-                if let Some(MouseWheelSource::Trackpad | MouseWheelSource::Momentum) = source {
-                    self.camera.pan(Vec2::new(scroll.x * 0.01, scroll.y * 0.01));
-                } else {
-                    self.zoom_by((scroll.y * 0.002).exp());
+                map.scroll(ctx, View::Space)
+            };
+            for action in actions {
+                match action {
+                    ViewAction::Pan(by) => self.pan_by(by),
+                    ViewAction::Zoom(factor) => self.zoom_by(factor),
                 }
-                // A pinch, or a scroll with Ctrl (Cmd on macOS).
-                self.zoom_by(zoom);
             }
         }
 
@@ -1311,14 +1305,14 @@ impl Viewport3d {
         if response.dragged_by(PointerButton::Primary) && self.drag_claimed {
             out.drag = Some(delta);
         } else if response.dragged_by(PointerButton::Primary)
-            && !moves_or_turns(ctx.input(|i| i.modifiers))
+            && !map.held(ctx.input(|i| i.modifiers)).moves_or_turns()
         {
+            // Shift or Alt moves or turns what is selected, as in every view: with nothing that
+            // the caller took the drag for, it does nothing.
             self.camera.orbit(delta.x * 0.006, delta.y * 0.006);
         }
-        if response.dragged_by(PointerButton::Secondary)
-            || response.dragged_by(PointerButton::Middle)
-        {
-            self.camera.pan(Vec2::new(delta.x * 0.01, delta.y * 0.01));
+        if let Some(by) = map.drag_pan(response, View::Space) {
+            self.pan_by(by);
         }
 
         if response.double_clicked_by(PointerButton::Primary)
@@ -1518,44 +1512,6 @@ fn to_nm(p: [f64; 3]) -> Vec3 {
     )
 }
 
-/// This frame's pinch alone as a zoom factor, without the zoom egui makes of a scroll with Ctrl
-/// (Cmd on macOS).
-fn pinch(ctx: &egui::Context) -> f32 {
-    ctx.input(|i| {
-        let zooms = i.raw.events.iter().filter_map(|event| match event {
-            egui::Event::Zoom(factor) => Some(*factor),
-            _ => None,
-        });
-        zooms.product()
-    })
-}
-
-/// This frame's wheel travel in notches (lines), from the raw events. The momentum after a swipe
-/// on a trackpad does not count: what is turned stops when the fingers do.
-fn wheel_notches(ctx: &egui::Context) -> f32 {
-    let points_per_line = ctx
-        .options(|o| o.input_options.line_scroll_speed)
-        .max(f32::EPSILON);
-    ctx.input(|i| {
-        i.raw
-            .events
-            .iter()
-            .filter_map(|event| match event {
-                egui::Event::MouseWheel {
-                    source: MouseWheelSource::Momentum,
-                    ..
-                } => None,
-                egui::Event::MouseWheel { unit, delta, .. } => Some(match unit {
-                    egui::MouseWheelUnit::Line => delta.y,
-                    egui::MouseWheelUnit::Point => delta.y / points_per_line,
-                    egui::MouseWheelUnit::Page => delta.y * 20.0,
-                }),
-                _ => None,
-            })
-            .sum()
-    })
-}
-
 /// Group `roles` (each a set of atoms and a colour, most important first) so every atom is in
 /// one group only: overlapping groups would stack translucent spheres.
 pub fn exclusive_groups(roles: &[Role<'_>]) -> Vec<AtomGroup> {
@@ -1638,7 +1594,7 @@ pub(crate) mod tests {
     /// (a bond is picked) both turn the bond, without the momentum, and a pinch still zooms.
     #[test]
     fn swipes_pan_and_wheels_and_pinches_zoom() {
-        use MouseWheelSource::{Momentum, Trackpad, Wheel};
+        use egui::MouseWheelSource::{Momentum, Trackpad, Wheel};
         // The centre's move on the screen (points), the radius' factor, and the notches.
         let scroll = |claim: bool, source, delta, modifiers| {
             let events = [

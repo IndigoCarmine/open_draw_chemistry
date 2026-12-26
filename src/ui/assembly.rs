@@ -28,7 +28,6 @@ use style::Look;
 use super::panel;
 use super::viewport3d::{
     CellImages, Display3d, Frame3d, Hit, Paint, Scene, Style3d, Viewport3d, exclusive_groups,
-    moves_or_turns,
 };
 use super::{Command, ViewMode, view3d};
 use crate::assembly::measure::{self, AtomRef, MeasurePick};
@@ -38,6 +37,7 @@ use crate::assembly::model::{
 use crate::assembly::symop::{self, SymOp};
 use crate::assembly::{AssemblyExport, AssemblyState, Built, Component, Step};
 use crate::document::Document;
+use crate::input::{self, ViewerKeys};
 use crate::theme::{self, dark};
 use crate::three_d::Segments;
 use crate::three_d::edit::Measure;
@@ -438,32 +438,20 @@ fn measure_bar(ui: &mut egui::Ui, view: &mut AssemblyView, images_hidden: bool, 
 /// Undo, redo, M (measure), Escape (stop orienting or measuring, clear the selection) and
 /// Delete or Backspace (remove the selected molecules) from the keyboard.
 fn shortcuts(ui: &egui::Ui, state: &mut AssemblyState, view: &mut AssemblyView) {
-    use egui::{Key, KeyboardShortcut, Modifiers};
-    let (redo, undo, escape_pressed, measure, delete) = ui.input_mut(|i| {
-        let redo = i.consume_shortcut(&KeyboardShortcut::new(
-            Modifiers::COMMAND | Modifiers::SHIFT,
-            Key::Z,
-        )) || i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Y));
-        let undo = i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Z));
-        let escape = i.consume_key(Modifiers::NONE, Key::Escape);
-        let measure = i.consume_key(Modifiers::NONE, Key::M);
-        let delete = i.consume_key(Modifiers::NONE, Key::Delete)
-            || i.consume_key(Modifiers::NONE, Key::Backspace);
-        (redo, undo, escape, measure, delete)
-    });
-    if undo {
+    let keys = ViewerKeys::take(ui.ctx());
+    if keys.undo {
         history(state, view, false);
     }
-    if redo {
+    if keys.redo {
         history(state, view, true);
     }
-    if measure {
+    if input::take_measure_key(ui.ctx()) {
         view.set_measuring(!view.is_measuring());
     }
-    if escape_pressed {
+    if keys.escape {
         escape(state, view);
     }
-    if delete {
+    if keys.delete {
         remove_selected(state, view);
     }
 }
@@ -621,12 +609,12 @@ fn viewer(
             .selection()
             .iter()
             .any(|&m| state.design.manual_index(m).is_some());
-    let modifiers = ui.input(|i| i.modifiers);
+    let held = input::held(ui);
     if measuring {
         view.band = None;
     }
-    let banding = view.band.is_some() || (modifiers.command && !measuring);
-    viewport.claim_drag(banding || movable && moves_or_turns(modifiers));
+    let banding = view.band.is_some() || (held.select && !measuring);
+    viewport.claim_drag(banding || movable && held.moves_or_turns());
     let frame = match viewport.show(ui, render_state, false) {
         Ok(frame) => frame,
         Err(e) => return failed(ui, &e, ink.warn),
@@ -648,7 +636,7 @@ fn viewer(
                 None => origin.map(|start| (start, pointer.unwrap_or(start + delta))),
             };
         } else {
-            place::drag_selected(state, viewport, &frame, delta, modifiers.alt);
+            place::drag_selected(state, viewport, &frame, delta, held.turn);
         }
     } else if let Some((start, end)) = view.band.take() {
         let area = egui::Rect::from_two_pos(start, end);
@@ -659,7 +647,7 @@ fn viewer(
         view3d::draw_band(ui, frame.rect, band);
     }
     if let Some(hit) = frame.primary {
-        click(state, view, &built, hit, modifiers.command);
+        click(state, view, &built, hit, held.select);
     }
 }
 

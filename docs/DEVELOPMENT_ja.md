@@ -300,6 +300,26 @@ cargo install cargo-deb && cargo deb --no-build
 # さらに .dmg を作る場合は `brew install create-dmg` が必要です
 ```
 
+## 操作感
+
+各ビューは、マウス・トラックパッド・キーを直接は読みません。chembuider-rs の入力インターフェース（`chembuider_rs::input::InputMap`：移動、拡大・縮小、回転、選択、コマンド）に、ユーザーが何を求めているかを尋ねます。egui の入力からそれに答えるのが、推奨の `Recommended` です。アプリの全ビューが使うものは [`src/input.rs`](../src/input.rs) で決め、アプリ自身のショートカットもそこにあります。
+
+| 変えたいもの | 変える場所 |
+| --- | --- |
+| スワイプとピンチ | chembuider-rs の `src/input/trackpad.rs` |
+| トラックパッドとホイールの判別（どちらかを伝えてくるのは macOS だけ） | chembuider-rs の `src/input/device.rs` |
+| ホイールとボタン | chembuider-rs の `src/input/mouse.rs` |
+| このアプリだけの挙動 | `src/input.rs` に専用の `InputMap` を作る |
+
+テストは、決まった操作列を再生し、1 フレームごとにリポジトリ内の記録と比べます。
+
+```bash
+cargo test --lib as_recorded               # このリポジトリ: 3D、集合体、アプリのキー
+cargo test --lib -- input:: feel_tests     # chembuider-rs: レイヤ単体と 2D エディタ
+```
+
+記録は、このリポジトリでは `tests/data/feel/`、chembuider-rs では `src/widget/feel/` にあり、マウスとトラックパッドは別のファイルです。**トラックパッドのための変更で変えてよいのは、トラックパッドの記録だけです。** 記録を取り直すには、ファイルを消してテストを 2 回走らせ（1 回目は書き出して失敗します）、差分を確認します。
+
 ## act でワークフローを試す
 
 [`act`](https://github.com/nektos/act) を使うと Docker 上でワークフローをローカル実行できます。

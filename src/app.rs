@@ -62,15 +62,7 @@ fn sanitized_ui_zoom(zoom: f32) -> f32 {
 /// end of the frame like it so that whatever read them first keeps them. Ctrl+0 is not among
 /// them: it fits the view (see [`OpenDrawApp::prepare_context`]).
 fn ui_zoom_keys(ctx: &egui::Context) {
-    use egui::{Key, KeyboardShortcut, Modifiers};
-    let (larger, smaller) = ctx.input_mut(|i| {
-        let mut larger = false;
-        for key in [Key::Plus, Key::Equals] {
-            larger |= i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, key));
-        }
-        let smaller = i.consume_shortcut(&KeyboardShortcut::new(Modifiers::COMMAND, Key::Minus));
-        (larger, smaller)
-    });
+    let (larger, smaller) = crate::input::take_ui_zoom_keys(ctx);
     if larger {
         set_ui_zoom(ctx, ui::UiZoom::In);
     }
@@ -1464,47 +1456,6 @@ impl OpenDrawApp {
         }
     }
 
-    /// The app's own shortcuts. The editor handles the rest (undo, copy, paste, fit, cleanup,
-    /// drawing keys) on its canvas, which only the drawing shows: in the 3D and assembly views
-    /// its keys do nothing (their viewers take undo and redo), except Ctrl+0, which frames the
-    /// model there as 全体表示 does.
-    fn shortcuts(ctx: &egui::Context, view: ViewMode, out: &mut Vec<Command>) {
-        use egui::{Key, KeyboardShortcut, Modifiers};
-        // Ctrl+Shift+S before Ctrl+S: a shortcut without Shift also matches with it held.
-        let table = [
-            (
-                Modifiers::COMMAND | Modifiers::SHIFT,
-                Key::S,
-                Command::SaveAs,
-            ),
-            (Modifiers::COMMAND, Key::S, Command::Save),
-            (Modifiers::COMMAND, Key::N, Command::New),
-            (Modifiers::COMMAND, Key::O, Command::Open),
-            (Modifiers::COMMAND, Key::W, Command::CloseActive),
-        ];
-        ctx.input_mut(|i| {
-            for (modifiers, key, command) in table {
-                if i.consume_shortcut(&KeyboardShortcut::new(modifiers, key)) {
-                    out.push(command);
-                }
-            }
-        });
-        // Read, not taken, as the editor reads it in the drawing. (egui's own Ctrl+0, which
-        // put the UI scale back to 100% too, is off: see `prepare_context`.) Not while a field
-        // is being typed in.
-        let fit = !view.is_drawing()
-            && !ctx.text_edit_focused()
-            && ctx.input(|i| {
-                i.events.iter().any(|e| {
-                    matches!(e, egui::Event::Key { key: Key::Num0, pressed: true, modifiers, .. }
-                        if modifiers.command && !modifiers.shift && !modifiers.alt)
-                })
-            });
-        if fit {
-            out.push(Command::FitView);
-        }
-    }
-
     /// Whether the view shows something: the drawing of a document, its 3D model, or its
     /// assembly.
     fn view_has_content(&self) -> bool {
@@ -2467,7 +2418,7 @@ impl eframe::App for OpenDrawApp {
             crate::i18n::fonts::install(&ctx, lang);
             self.fonts_for = Some(lang);
         }
-        Self::shortcuts(&ctx, self.view, &mut commands);
+        crate::input::take_app_keys(&ctx, self.view, &mut commands);
         self.format_shortcuts(&ctx, &mut commands);
         // Ctrl+C (and Ctrl+X) in the 3D and assembly views copies the view, as Edit > Copy
         // does (the drawing's canvas takes its own).
@@ -6454,7 +6405,8 @@ mod tests {
                 events: vec![key(egui::Key::K), key(egui::Key::Num0)],
                 ..Default::default()
             };
-            let mut output = ctx.run_ui(input, |_| OpenDrawApp::shortcuts(&ctx, view, &mut out));
+            let mut output =
+                ctx.run_ui(input, |_| crate::input::take_app_keys(&ctx, view, &mut out));
             output.textures_delta.clear();
             let expected = if view.is_drawing() {
                 // The editor's own, on its canvas.
@@ -7262,7 +7214,7 @@ mod tests {
             for (name, modifiers, key) in chords() {
                 let states = key_script(modifiers, key, |ui| {
                     let mut out = Vec::new();
-                    OpenDrawApp::shortcuts(ui.ctx(), view, &mut out);
+                    crate::input::take_app_keys(ui.ctx(), view, &mut out);
                     ui_zoom_keys(ui.ctx());
                     format!("{out:?} scale {:.4}", ui.ctx().zoom_factor())
                 });
