@@ -3,7 +3,8 @@
 //! ([`chembuider_rs::molecule::layout`]).
 //!
 //! - A frame selected (made, or its border clicked): its kind, a grid's direction and columns,
-//!   the alignment, what is evenly spaced and how far apart, and 枠を解除.
+//!   the alignment, what is evenly spaced (in a grid, across the page and down it each) and how
+//!   far apart, and 枠を解除.
 //! - Structures selected: a button for each kind of frame to put them in.
 //! - Nothing: a hint.
 //!
@@ -40,7 +41,8 @@ pub enum LayoutChange {
     Columns(u32),
     AlignX(Align),
     AlignY(Align),
-    Spacing(Spacing),
+    SpacingX(Spacing),
+    SpacingY(Spacing),
     /// In molecule units.
     Gap(f32),
 }
@@ -53,7 +55,8 @@ impl LayoutChange {
             LayoutChange::Columns(n) => frame.columns = n.clamp(1, MAX_COLUMNS),
             LayoutChange::AlignX(align) => frame.align_x = align,
             LayoutChange::AlignY(align) => frame.align_y = align,
-            LayoutChange::Spacing(spacing) => frame.spacing = spacing,
+            LayoutChange::SpacingX(spacing) => frame.spacing_x = spacing,
+            LayoutChange::SpacingY(spacing) => frame.spacing_y = spacing,
             LayoutChange::Gap(gap) => frame.gap = gap,
         }
     }
@@ -262,10 +265,26 @@ fn frame_settings(ui: &mut egui::Ui, frame: &LayoutFrame, out: &mut Vec<Command>
             t!("layout_panel.even.box_center_tip"),
         ),
     });
-    if let Some(spacing) = choice(ui, frame.spacing, spacings) {
-        change(LayoutChange::Spacing(spacing), Change::STEP);
+    let axes = [(0, t!("layout_panel.across")), (1, t!("layout_panel.down"))];
+    for (axis, name) in axes.into_iter().filter(|a| frame.uses_spacing(a.0)) {
+        if frame.kind == LayoutKind::Grid {
+            ui.label(name);
+        }
+        let clicked = ui.push_id(("spacing", axis), |ui| {
+            choice(ui, frame.spacing(axis), spacings)
+        });
+        if let Some(spacing) = clicked.inner {
+            let to = if axis == 0 {
+                LayoutChange::SpacingX(spacing)
+            } else {
+                LayoutChange::SpacingY(spacing)
+            };
+            change(to, Change::STEP);
+        }
     }
-    let label = if frame.spacing == Spacing::Gap {
+    // Between points evenly spaced, it is between the nearest two alone.
+    let by_gap = |axis| !frame.uses_spacing(axis) || frame.spacing(axis) == Spacing::Gap;
+    let label = if by_gap(0) && by_gap(1) {
         t!("layout_panel.gap")
     } else {
         t!("layout_panel.least_gap")
@@ -359,6 +378,22 @@ pub(crate) mod tests {
         out
     }
 
+    /// Click the `n`th of the widgets labelled `label`.
+    fn click_nth(
+        h: &mut Harness,
+        editor: &ChemStructEditor,
+        label: &str,
+        n: usize,
+    ) -> Vec<Command> {
+        let mut out = Vec::new();
+        show(h, editor);
+        let at = h.all_pos(label)[n];
+        h.click_at(at, egui::PointerButton::Primary, |ui| {
+            in_panel(ui, editor, &mut out)
+        });
+        out
+    }
+
     fn has(h: &Harness, label: &str) -> bool {
         h.labels().iter().any(|l| l == label)
     }
@@ -400,7 +435,11 @@ pub(crate) mod tests {
         let mut h = Harness::new();
         let (mut editor, id) = framed(5, LayoutKind::Row);
         type Holds = fn(&LayoutFrame) -> bool;
-        let steps: [(&str, Holds); 9] = [
+        let steps: [(&str, Holds); 11] = [
+            (t!("layout_panel.even.visual"), |f| {
+                f.spacing_x == Spacing::Visual
+            }),
+            (t!("layout_panel.even.gap"), |f| f.spacing_x == Spacing::Gap),
             (t!("layout_panel.kind.grid"), |f| f.kind == LayoutKind::Grid),
             (t!("layout_panel.mode.columns"), |f| {
                 f.grid_mode == GridMode::Columns
@@ -415,16 +454,16 @@ pub(crate) mod tests {
                 f.align_y == Align::End
             }),
             (t!("layout_panel.even.centroid"), |f| {
-                f.spacing == Spacing::Centroid
-            }),
-            (t!("layout_panel.even.visual"), |f| {
-                f.spacing == Spacing::Visual
+                f.spacing_x == Spacing::Centroid
             }),
             (t!("layout_panel.even.box_center"), |f| {
-                f.spacing == Spacing::BoxCenter
+                f.spacing_x == Spacing::BoxCenter && f.spacing_y == Spacing::Gap
             }),
             (t!("layout_panel.kind.column"), |f| {
-                f.kind == LayoutKind::Column
+                f.kind == LayoutKind::Column && f.spacing_x == Spacing::BoxCenter
+            }),
+            (t!("layout_panel.even.centroid"), |f| {
+                f.spacing_y == Spacing::Centroid && f.spacing_x == Spacing::BoxCenter
             }),
         ];
         for (label, holds) in steps {
@@ -448,13 +487,63 @@ pub(crate) mod tests {
             assert!(editor.selected_layout().is_some(), "still selected");
             show(&mut h, &editor);
         }
-        let points = LayoutFrame {
-            kind: LayoutKind::Grid,
-            grid_mode: GridMode::Both,
-            spacing: Spacing::Centroid,
-            ..Default::default()
+    }
+
+    /// A row and a column have one choice of what is evenly spaced, for their axis; a grid one for
+    /// each, a step each. In a full grid, an axis spaced by its points has nothing to align, and
+    /// the other still has.
+    #[test]
+    fn a_grid_is_spaced_by_each_axis_alone() {
+        let mut h = Harness::new();
+        for kind in [LayoutKind::Row, LayoutKind::Column] {
+            let (editor, _) = framed(4, kind);
+            show(&mut h, &editor);
+            assert_eq!(h.all_pos(t!("layout_panel.even.gap")).len(), 1);
+            assert!(!has(&h, t!("layout_panel.across")) && !has(&h, t!("layout_panel.down")));
+        }
+        let (mut editor, id) = framed(5, LayoutKind::Grid);
+        let names = |s: Spacing| match s {
+            Spacing::Gap => t!("layout_panel.even.gap"),
+            Spacing::Centroid => t!("layout_panel.even.centroid"),
+            Spacing::Visual => t!("layout_panel.even.visual"),
+            Spacing::BoxCenter => t!("layout_panel.even.box_center"),
         };
-        assert!(!points.uses_align(0) && !points.uses_align(1));
+        for mode in GridMode::ALL {
+            editor.edit_layout(id, |f| {
+                (f.grid_mode, f.spacing_x, f.spacing_y) = (mode, Spacing::Gap, Spacing::Gap);
+            });
+            for (axis, to) in [
+                (0, Spacing::Visual),
+                (1, Spacing::Centroid),
+                (0, Spacing::Gap),
+                (1, Spacing::BoxCenter),
+            ] {
+                show(&mut h, &editor);
+                assert!(has(&h, t!("layout_panel.across")) && has(&h, t!("layout_panel.down")));
+                let was = editor.molecule.layout_by_id(id).unwrap().spacing(1 - axis);
+                let out = click_nth(&mut h, &editor, names(to), axis);
+                let [Command::Layout(_, change)] = out[..] else {
+                    panic!("{out:?}")
+                };
+                let before = (editor.molecule.clone(), editor.undo_stack.len());
+                run(&mut editor, id, change);
+                assert_eq!(editor.undo_stack.len(), before.1 + 1);
+                assert!(editor.undo_stack.back() == Some(&before.0));
+                let frame = editor.molecule.layout_by_id(id).unwrap();
+                assert_eq!((frame.spacing(axis), frame.spacing(1 - axis)), (to, was));
+
+                let aligned = |axis| mode != GridMode::Both || frame.spacing(axis) == Spacing::Gap;
+                let (across, down) = (aligned(0), aligned(1));
+                show(&mut h, &editor);
+                assert_eq!(
+                    has(&h, t!("layout_panel.align_to.left")),
+                    across,
+                    "{mode:?}"
+                );
+                assert_eq!(has(&h, t!("layout_panel.align_to.top")), down, "{mode:?}");
+                assert_eq!(has(&h, t!("layout_panel.align")), across || down);
+            }
+        }
     }
 
     /// The gap dragged is one undo step, though the frame is laid out at each value; and so is a

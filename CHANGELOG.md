@@ -11,7 +11,8 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   frame (also in the tool palette and the canvas's right-click menu). The frame lines them up,
   captions following their structures, and spaces them evenly: by the gaps between them, their
   centroids, their centroids as seen (darker and heavier parts count more) or the centers of their
-  boxes. A grid is spaced evenly across, down, or straight both ways. The frame stays: structures
+  boxes, chosen for a grid's two axes each. A grid is spaced evenly across, down, or straight both
+  ways. The frame stays: structures
   in it are arranged again when they change, and are dragged in, out and to another place in it.
   Its settings are the Layout tab of the right panel. Pictures and ChemDraw show no frame; versions
   before this one open the drawing without it, the structures in place.

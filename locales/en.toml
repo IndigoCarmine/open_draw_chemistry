@@ -2422,6 +2422,9 @@ columns = "Columns"
 align = "Align"
 # Heading above what is evenly spaced ([layout_panel.even]).
 spacing = "Space evenly by"
+# Which axis of a grid the choice below it is for.
+across = "Across"
+down = "Down"
 # The space between two structures (a length).
 gap = "Gap"
 least_gap = "Smallest gap"
