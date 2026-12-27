@@ -226,6 +226,7 @@ flip = "Voltear sobre el enlace de unión"
 rotate_3d = "Rotación 3D"
 bracket_sru = "Encerrar entre corchetes (unidad repetitiva)"
 bracket_kind = "Tipo y forma de corchetes"
+layout = "Disponer en un marco"
 
 [menu.format]
 title = "Formato"
@@ -661,6 +662,7 @@ fishhook_arrow = "Flecha de anzuelo"
 bracket = "Corchete"
 insert_reaction_table = "Insertar tabla de reacción"
 rotate_3d = "Rotación 3D"
+layout = "Disponer en un marco"
 bond = "Enlace"
 
 [palette.heading]
@@ -1835,6 +1837,60 @@ contrast = "Contraste de grosor"
 [design_panel.status]
 changed = "Diseño cambiado"
 unchanged = "El diseño no ha cambiado"
+
+[layout_panel]
+title = "Disposición"
+hint = "Seleccione estructuras para colocarlas en una fila, una columna o una cuadrícula"
+create = "Disponer las estructuras seleccionadas"
+frame = "Marco"
+grid_mode = "Espaciado de la cuadrícula"
+columns = "Columnas"
+align = "Alinear"
+spacing = "Espaciar por igual según"
+across = "Horizontal"
+down = "Vertical"
+gap = "Espacio"
+least_gap = "Espacio mínimo"
+release = "Quitar el marco"
+release_tip = "Quita el marco y deja las estructuras donde están"
+
+[layout_panel.kind]
+row = "Fila"
+column = "Columna"
+grid = "Cuadrícula"
+
+[layout_panel.mode]
+rows = "Horizontal primero"
+rows_tip = "Espacios iguales en cada fila; las columnas pueden no alinearse"
+columns = "Vertical primero"
+columns_tip = "Espacios iguales en cada columna; las filas pueden no alinearse"
+both = "Cuadrícula completa"
+both_tip = "Se alinean las filas y las columnas"
+
+[layout_panel.align_to]
+left = "Izquierda"
+center = "Centro"
+right = "Derecha"
+top = "Arriba"
+middle = "Medio"
+bottom = "Abajo"
+
+[layout_panel.even]
+gap = "Espacios"
+gap_tip = "Los espacios entre las estructuras, con sus etiquetas y leyendas"
+centroid = "Centroide"
+centroid_tip = "Las medias de las posiciones de los átomos"
+visual = "Centroide visual"
+visual_tip = "Los centroides de la imagen: lo más oscuro y grueso cuenta más"
+box_center = "Centro del recuadro"
+box_center_tip = "Los centros de los recuadros de las estructuras y sus leyendas"
+
+[layout_panel.status]
+added = "Dispuesto en un marco: {kind}"
+nothing = "Seleccione las estructuras que quiere disponer"
+changed = "Disposición cambiada"
+unchanged = "La disposición no cambió"
+released = "Marco quitado"
 
 [compare.view]
 heading = "Comparación"

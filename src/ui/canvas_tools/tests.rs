@@ -388,3 +388,35 @@ fn another_tool_turns_them_off() {
     assert_eq!(h.tools.active(), None, "Ctrl+1 is the Select tool");
     assert_eq!(h.editor.tool, Tool::Select);
 }
+
+/// The border of a layout frame is the frame's under the ring and chain tools too: a click
+/// selects it, and a drag moves it, and neither draws.
+#[test]
+fn a_layout_frame_s_border_draws_nothing() {
+    for tool in [CanvasTool::Ring(RingKind::Benzene), CanvasTool::Chain] {
+        let mut h = Harness::new(tool);
+        let (editor, id) =
+            crate::ui::layout_panel::tests::framed(3, chembuider_rs::molecule::LayoutKind::Row);
+        h.editor = editor;
+        h.tools.select(&mut h.editor, Some(tool));
+        // Something else selected, which the click leaves for the frame.
+        h.editor.selected_atoms = [h.editor.molecule.atoms[0].id].into();
+        h.frame(Vec::new());
+        let atoms = h.editor.molecule.atoms.len();
+        let edge = |h: &Harness| {
+            let rect = h.editor.layout_rect(id, h.canvas.center()).unwrap();
+            rect.left_center()
+        };
+        let at = edge(&h);
+        h.click(at);
+        assert_eq!(h.editor.molecule.atoms.len(), atoms, "{tool:?}");
+        assert!(h.editor.selected_layout().is_some(), "{tool:?}");
+        let before = h.editor.molecule.layouts[0].pos;
+        h.drag(at, at + egui::vec2(50.0, 40.0));
+        assert_eq!(h.editor.molecule.atoms.len(), atoms, "{tool:?}");
+        assert!(
+            h.editor.molecule.layouts[0].pos[0] > before[0] + 0.5,
+            "{tool:?}"
+        );
+    }
+}

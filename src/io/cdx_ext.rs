@@ -495,6 +495,7 @@ fn consistent(mol: &Molecule) -> bool {
         .map(|a| a.id)
         .chain(mol.bonds.iter().map(|b| b.id))
         .chain(mol.objects.iter().map(PageObject::id))
+        .chain(mol.layouts.iter().map(|f| f.id))
         .all(|id| ids.insert(id));
     let bonds_hold = mol
         .bonds
@@ -515,7 +516,11 @@ fn consistent(mol: &Molecule) -> bool {
         PageObject::Curly(c) => end_holds(&c.from) && end_holds(&c.to),
         _ => true,
     });
-    unique && bonds_hold && fills_hold && objects_hold
+    let objects: HashSet<u32> = mol.objects.iter().map(PageObject::id).collect();
+    let layouts_hold = mol.layouts.iter().flat_map(|f| &f.cells).all(|c| {
+        c.atoms.iter().all(|a| atoms.contains(a)) && c.objects.iter().all(|o| objects.contains(o))
+    });
+    unique && bonds_hold && fills_hold && objects_hold && layouts_hold
 }
 
 #[cfg(test)]
@@ -588,6 +593,37 @@ mod tests {
         let mut mol = Molecule::default();
         decorate(&mut mol);
         mol
+    }
+
+    /// Layout frames come back from every format of ours, and a tag whose frames name what is
+    /// not there is not used. ChemDraw's part of the file is as without them.
+    #[test]
+    fn layout_frames_come_back() {
+        let (editor, _) =
+            crate::ui::layout_panel::tests::framed(4, chembuider_rs::molecule::LayoutKind::Grid);
+        let mol = editor.molecule;
+        assert_eq!(mol.layouts[0].cells.len(), 4);
+        // As it is, and with a blank slot.
+        let mut blank = mol.clone();
+        blank.layouts[0].cells[1] = Default::default();
+        for (mol, format) in [&mol, &blank]
+            .into_iter()
+            .flat_map(|m| [Format::Cdx, Format::Cdxml, Format::Package].map(|f| (m, f)))
+        {
+            let bytes = encode(format, mol, None).unwrap();
+            assert_eq!(decode(format, &bytes).unwrap().molecule, *mol, "{format:?}");
+        }
+        let mut without = mol.clone();
+        without.layouts.clear();
+        assert_eq!(molecule_to_cdxml(&mol), molecule_to_cdxml(&without));
+
+        assert!(consistent(&mol));
+        let mut wrong = mol.clone();
+        wrong.layouts[0].cells[0].atoms.push(9999);
+        assert!(!consistent(&wrong));
+        let mut wrong = mol;
+        wrong.layouts[0].id = wrong.atoms[0].id;
+        assert!(!consistent(&wrong));
     }
 
     fn fixture(name: &str) -> PathBuf {

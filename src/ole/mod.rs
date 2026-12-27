@@ -35,17 +35,14 @@ pub fn copied_message() -> &'static str {
 }
 /// Copy the selection (or the whole drawing when nothing is selected) to the system clipboard:
 /// every format holds that and no more. `original` is the ChemDraw document the drawing was read
-/// from; it goes along with the whole drawing. Returns false when there is nothing to copy.
+/// from; it goes along with the whole drawing ([`document_to_copy`]). Returns false when there is nothing to copy.
 pub fn copy(editor: &ChemStructEditor, original: Option<&[u8]>, ctx: &egui::Context) -> bool {
     #[cfg(windows)]
     {
         let (Some(part), Some(text)) = (editor.copied_part(), editor.copy_to_string()) else {
             return false;
         };
-        let whole = editor.selected_atoms.is_empty()
-            && editor.selected_bonds.is_empty()
-            && editor.selected_objects.is_empty();
-        let original = original.filter(|_| whole);
+        let original = document_to_copy(editor, original);
         if clipboard::set(&part, original, &editor.config.style, &text).is_ok() {
             return true;
         }
@@ -65,6 +62,13 @@ pub fn copy(editor: &ChemStructEditor, original: Option<&[u8]>, ctx: &egui::Cont
         }
     }
     editor.copy(ctx)
+}
+
+/// The document a copy takes along of `original`, the one the drawing was read from: all of it when
+/// the whole drawing is copied, and none when a part is (a selected layout frame is one).
+#[cfg_attr(not(windows), allow(dead_code))]
+fn document_to_copy<'a>(editor: &ChemStructEditor, original: Option<&'a [u8]>) -> Option<&'a [u8]> {
+    original.filter(|_| crate::ui::appearance::nothing_selected(editor))
 }
 
 /// The ChemDraw document on the clipboard, read as an opened file is; `None` when there is none
@@ -330,6 +334,22 @@ impl PasteShortcut {
 #[cfg(test)]
 mod shortcut_tests {
     use super::*;
+
+    /// The document goes along with a copy of the whole drawing only.
+    #[test]
+    fn a_selected_frame_is_copied_without_the_whole_document() {
+        use chembuider_rs::molecule::LayoutKind;
+        let (mut editor, id) = crate::ui::layout_panel::tests::framed(3, LayoutKind::Row);
+        let document = Some(&b"the document"[..]);
+        assert_eq!(editor.selected_layout().map(|f| f.id), Some(id));
+        assert_eq!(document_to_copy(&editor, document), None, "a frame");
+        editor.select_layout(id);
+        editor.selected_atoms.insert(editor.molecule.atoms[0].id);
+        assert_eq!(document_to_copy(&editor, document), None, "an atom");
+        editor.selected_atoms.clear();
+        assert!(editor.remove_layout(id));
+        assert_eq!(document_to_copy(&editor, document), document, "nothing");
+    }
 
     #[test]
     fn the_views_copy_shortcut_is_taken_on_every_platform() {

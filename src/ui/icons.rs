@@ -40,6 +40,12 @@ pub enum Icon {
     Curly,
     /// An arc ending in half an arrowhead: the fish-hook (single-electron) arrow.
     FishHook,
+    /// Boxes side by side: structures in a row.
+    LayoutRow,
+    /// Boxes under each other: structures in a column.
+    LayoutColumn,
+    /// Two by two boxes: structures in a grid.
+    LayoutGrid,
     Bracket,
     /// A small grid: the reaction (stoichiometry) table.
     Table,

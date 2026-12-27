@@ -420,6 +420,12 @@ pub fn menu_bar(
                         ui.close();
                     }
                 });
+                ui.separator();
+                ui.menu_button(t!("menu.structure.layout"), |ui| {
+                    if super::layout_panel::menu(ui, out) {
+                        ui.close();
+                    }
+                });
             });
         });
 
@@ -1084,6 +1090,10 @@ pub(crate) mod tests {
             Command::FlipSelection,
             Command::Rotate3dTool,
             Command::Bracket(BracketUsage::Sru),
+            Command::AddLayout(chembuider_rs::molecule::LayoutKind::Row),
+            Command::Layout(1, crate::ui::layout_panel::LayoutChange::Gap(1.0)),
+            Command::ReleaseLayout(1),
+            Command::LayoutTab,
             Command::BracketShape(BracketShape::Round),
             Command::ArrowTool(ArrowKind::Reaction),
             Command::ArrowTool(ArrowKind::Equilibrium),

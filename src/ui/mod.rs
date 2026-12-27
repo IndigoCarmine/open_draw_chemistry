@@ -27,6 +27,7 @@ pub mod fragments;
 pub mod hover_slider;
 pub mod icons;
 pub mod interactions;
+pub mod layout_panel;
 pub mod live;
 pub mod look_picker;
 pub mod mechanism_preview;
@@ -132,6 +133,10 @@ impl ViewMode {
             | Command::RotateSelection
             | Command::FlipSelection
             | Command::Rotate3dTool
+            | Command::AddLayout(_)
+            | Command::Layout(..)
+            | Command::ReleaseLayout(_)
+            | Command::LayoutTab
             | Command::Bracket(_)
             | Command::BracketShape(_)
             | Command::ArrowTool(_)
@@ -312,6 +317,14 @@ pub enum Command {
     AssemblyOpen,
     /// Put a reaction (stoichiometry) table under the active document's reaction.
     InsertReactionTable,
+    /// 枠に並べる: put the selected structures in a row, a column or a grid.
+    AddLayout(chembuider_rs::molecule::LayoutKind),
+    /// Change this layout frame in the 配置 tab ([`layout_panel`]).
+    Layout(u32, layout_panel::LayoutChange),
+    /// 枠を解除: remove this layout frame and leave what is in it where it is.
+    ReleaseLayout(u32),
+    /// Show the 配置 tab in the right panel, if that is open: a layout frame was clicked.
+    LayoutTab,
     /// 括弧で囲む: put polymer / repeating-unit brackets of this usage around the selected
     /// atoms (or give the selected brackets this usage).
     Bracket(chembuider_rs::molecule::BracketUsage),
