@@ -210,9 +210,9 @@ impl AssemblyView {
     }
 
     /// Frame the whole assembly, as 視点をリセット does (nothing before the viewer has shown it).
-    pub fn reset_view(&mut self) {
+    pub fn fit_view(&mut self) {
         if let Some(viewport) = &mut self.viewport {
-            viewport.reset_view();
+            viewport.fit_view();
         }
     }
 
@@ -1261,7 +1261,7 @@ fn display_tab(
             .clicked()
             && let Some(viewport) = &mut view.viewport
         {
-            viewport.reset_view();
+            viewport.fit_view();
         }
     });
 

@@ -342,7 +342,7 @@ Shows and edits the 3D model. The keys work only while the cursor is not in a fi
 | Wheel | No rotatable bond is picked | Zoom |
 | Two-finger swipe (Mac) | Same | Pan. With `Cmd`, zoom |
 | Pinch | | Zoom |
-| Double-click | Empty space | Frame the whole model (same as `Ctrl`+`0`, Fit on the toolbar and View ▸ Fit to window) |
+| Double-click | Empty space | Frame the whole model, from its first direction (same as `Ctrl`+`0`, Fit on the toolbar and View ▸ Fit to window) |
 | `Shift`+drag, `Alt`+drag | There is nothing to move ([3.3](#33-moving-a-molecule-turning-a-bond)) | Nothing: they neither pan nor orbit |
 
 ### 3.2 Picking, selecting and fixing atoms
@@ -411,7 +411,7 @@ Builds an assembly out of molecules. The keys work only while the cursor is not 
 | Right drag, middle drag | | Pan |
 | Wheel, pinch | | Zoom |
 | Two-finger swipe (Mac) | | Pan. With `Cmd`, zoom |
-| Double-click | Empty space | Frame the whole assembly (same as `Ctrl`+`0`, Fit on the toolbar and Reset view in the Display tab) |
+| Double-click | Empty space | Frame the whole assembly, from its first direction (same as `Ctrl`+`0`, Fit on the toolbar and Reset view in the Display tab) |
 | Click | On an atom or bond, normally | Select its molecule, and only it (a click on a periodic image of a crystal selects the molecule it repeats) |
 | Click | Empty space, normally | Clear the selection |
 | `Ctrl`+click | On an atom or bond, normally | Add its molecule to the selection, or take it out |

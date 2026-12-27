@@ -422,12 +422,18 @@ impl CompareView {
                 });
             },
         );
-        if fit || self.linked != was_linked {
+        if self.linked != was_linked {
             // Linked again, the first pane's camera becomes every pane's.
             self.camera = None;
         }
         if fit {
-            self.frame = true;
+            // Linked, the others follow the first one.
+            let panes = if self.linked { 1 } else { n };
+            self.panes
+                .iter_mut()
+                .take(panes)
+                .for_each(Viewport3d::fit_view);
+            ui.ctx().request_repaint();
         }
 
         let area = Rect::from_min_max(egui::pos2(full.min.x, bar.max.y), full.max).shrink(GAP);

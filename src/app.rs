@@ -1118,8 +1118,8 @@ impl OpenDrawApp {
             }
             // 全体表示 in the 3D and assembly views frames the whole model.
             Command::FitView if !self.view.is_drawing() => match self.view {
-                ViewMode::Assembly => self.assembly_view.reset_view(),
-                _ => self.view3d.reset_view(),
+                ViewMode::Assembly => self.assembly_view.fit_view(),
+                _ => self.view3d.fit_view(),
             },
             // The 3D and the assembly views share these, from either view.
             Command::SetStyle3d(style) => self.view3d.style = style,
@@ -1240,6 +1240,7 @@ impl OpenDrawApp {
                     },
                     Command::FitView => {
                         editor.request_fit();
+                        doc.fit_asked = true;
                         None
                     }
                     Command::ToggleCleanup => {
@@ -7466,6 +7467,79 @@ mod tests {
         check(env!("CARGO_MANIFEST_DIR"), file, &traces);
     }
 
+    /// Fitting the drawing (the toolbar's button, Ctrl+0, a double-click on empty canvas) glides
+    /// there: the frame it is asked for in still shows the view as it was, and it ends where the
+    /// editor's own fit is. A press on the way stops it.
+    #[test]
+    fn fitting_the_drawing_glides_there() {
+        use egui::{Key, Modifiers};
+        let ctrl = Modifiers::CTRL | Modifiers::COMMAND;
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let mut w = Window::new(app);
+        let view = |w: &Window| (w.app.docs[0].editor.zoom, w.app.docs[0].editor.pan);
+        let settle = |w: &mut Window| (0..40).for_each(|_| w.frame(Vec::new()));
+        settle(&mut w);
+        w.app.docs[0].editor.request_fit();
+        w.frame(Vec::new());
+        let fit = view(&w);
+        let away = (fit.0 * 4.0, egui::vec2(900.0, 700.0));
+        let empty = w.h.pos(t!("toolbar.fit")) + egui::vec2(300.0, 300.0);
+        let press = |pressed| egui::Event::PointerButton {
+            pos: empty,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: Modifiers::NONE,
+        };
+        for asked in ["button", "key", "double-click"] {
+            let editor = &mut w.app.docs[0].editor;
+            (editor.zoom, editor.pan) = away;
+            editor.tool = chembuider_rs::Tool::Select;
+            w.frame(vec![egui::Event::PointerMoved(empty)]);
+            w.frame(Vec::new());
+            assert_eq!(view(&w), away, "{asked}");
+            match asked {
+                "button" => w.click(t!("toolbar.fit")),
+                "key" => {
+                    let passes = w.h.ctx.cumulative_pass_nr();
+                    w.key(Key::Num0, ctrl);
+                    // Three frames, and the pass that showed the fit, not painted.
+                    assert_eq!(w.h.ctx.cumulative_pass_nr() - passes, 3 + 1);
+                }
+                _ => {
+                    for pressed in [true, false, true, false] {
+                        w.frame(vec![press(pressed)]);
+                    }
+                }
+            }
+            let mut zooms = vec![away.0];
+            for _ in 0..40 {
+                zooms.push(view(&w).0);
+                w.frame(Vec::new());
+            }
+            assert_eq!(view(&w), fit, "{asked}: arrived");
+            assert!(zooms.is_sorted_by(|a, b| a >= b), "{asked}: {zooms:?}");
+            // No step is a jump: at most a fifth of the way in one frame.
+            let longest = zooms
+                .windows(2)
+                .map(|z| (z[0] / z[1]).ln())
+                .fold(0.0, f32::max);
+            assert!(longest < 4f32.ln() / 5.0, "{asked}: {zooms:?}");
+        }
+
+        (w.app.docs[0].editor.zoom, w.app.docs[0].editor.pan) = away;
+        w.key(Key::Num0, ctrl);
+        for _ in 0..5 {
+            w.frame(Vec::new());
+        }
+        w.frame(vec![press(true)]);
+        w.frame(vec![press(false)]);
+        let stopped = view(&w);
+        settle(&mut w);
+        assert_eq!(view(&w), stopped);
+        assert!(stopped != away && stopped != fit);
+    }
+
     /// Ctrl+0 fits the view, in every view, and no longer puts the UI scale back to 100%;
     /// Ctrl++ (Ctrl+=) and Ctrl+- still scale the UI, and View ▸ UI at 100% resets it. The
     /// scale is remembered.
@@ -7484,7 +7558,10 @@ mod tests {
         // The drawing, zoomed far in, is fitted again.
         w.app.docs[0].editor.zoom = 40.0;
         w.key(Key::Num0, ctrl);
-        assert!(w.app.docs[0].editor.zoom < 40.0, "fitted");
+        for _ in 0..3 {
+            w.frame(Vec::new());
+        }
+        assert!(w.app.docs[0].editor.zoom < 40.0, "on its way to the fit");
         assert_eq!((w.h.ctx.zoom_factor(), w.app.ui_zoom), (1.5, 1.5));
         for view in [ViewMode::ThreeD, ViewMode::Assembly] {
             w.app.view = view;
