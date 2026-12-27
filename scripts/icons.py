@@ -197,6 +197,23 @@ def draw_marks():
     icon("curly-arrow", "Curly", arc(-30), head(at(12), at(-30)))
     icon("fishhook-arrow", "FishHook", arc(12), accent(line(poly([at(12), at(-28, 3.6)]))))
 
+    # Boxes side by side, under each other and both ways, on the line they are lined up on.
+    def box(x, y, w, h):
+        return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" rx="1"/>'
+
+    icon("layout-row", "LayoutRow", accent(line("M1.8 10H18.2")), box(3, 5, 5, 10), box(12, 7, 5, 6))
+    icon(
+        "layout-column", "LayoutColumn", accent(line("M10 1.8V18.2")), box(5, 3, 10, 5), box(7, 12, 6, 5)
+    )
+    icon(
+        "layout-grid",
+        "LayoutGrid",
+        box(3, 3, 5.5, 5.5),
+        accent(box(11.5, 3, 5.5, 5.5)),
+        accent(box(3, 11.5, 5.5, 5.5)),
+        box(11.5, 11.5, 5.5, 5.5),
+    )
+
     icon("bracket", "Bracket", line("M6.8 3H3.5V17H6.8M13.2 3H16.5V17H13.2"))
     icon(
         "table",
