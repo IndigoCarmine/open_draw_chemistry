@@ -30,7 +30,7 @@ const PT_PER_UNIT: f32 = PT_PER_PX * SCALE_FACTOR;
 /// The width of a number field.
 const FIELD: f32 = 110.0;
 
-/// The most columns a grid can be given.
+/// The most columns a grid can be given; it can grow past that by itself.
 const MAX_COLUMNS: u32 = 50;
 
 /// One change the 配置 tab makes to a frame.
@@ -208,7 +208,7 @@ fn frame_settings(ui: &mut egui::Ui, frame: &LayoutFrame, out: &mut Vec<Command>
             ui.label(t!("layout_panel.columns"));
             let mut columns = frame.columns;
             let field = egui::DragValue::new(&mut columns)
-                .range(1..=MAX_COLUMNS)
+                .range(1..=MAX_COLUMNS.max(frame.columns))
                 .speed(0.05);
             if ui.add(field).changed() {
                 change(LayoutChange::Columns(columns), Change::by_press(ui));
@@ -396,6 +396,25 @@ pub(crate) mod tests {
 
     fn has(h: &Harness, label: &str) -> bool {
         h.labels().iter().any(|l| l == label)
+    }
+
+    /// The columns field has the grid's own count, which follows what is in the grid: one past
+    /// what the field can give is left alone, and one the grid has no use for comes down.
+    #[test]
+    fn the_columns_follow_the_grid() {
+        let (mut editor, id) = framed(MAX_COLUMNS as usize + 2, LayoutKind::Grid);
+        editor.edit_layout(id, |f| f.columns = MAX_COLUMNS + 2);
+        assert_eq!(editor.selected_layout().unwrap().columns, MAX_COLUMNS + 2);
+        let mut h = Harness::new();
+        for _ in 0..3 {
+            assert_eq!(show(&mut h, &editor), []);
+        }
+
+        let (mut editor, id) = framed(5, LayoutKind::Grid);
+        for (asked, columns) in [(4, 4), (9, 5), (1, 1), (2, 2)] {
+            editor.edit_layout(id, |f| LayoutChange::Columns(asked).apply(f));
+            assert_eq!(editor.selected_layout().unwrap().columns, columns);
+        }
     }
 
     /// Nothing selected: the hint. Structures: the kinds of frame. A frame: its settings.

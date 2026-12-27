@@ -14,6 +14,8 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   boxes, chosen for a grid's two axes each. A grid is spaced evenly across, down, or straight both
   ways. The frame stays: structures
   in it are arranged again when they change, and are dragged in, out and to another place in it.
+  In a grid only the row dropped into moves (or the column, in a grid spaced down), its columns are
+  added as needed, a drop between two rows makes a new one, and slots can stay blank.
   Its settings are the Layout tab of the right panel. Pictures and ChemDraw show no frame; versions
   before this one open the drawing without it, the structures in place.
 - **AM1 structure optimization**, chosen where the force fields are: the 3D panel, the parameter

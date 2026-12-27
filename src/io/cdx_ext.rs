@@ -603,9 +603,15 @@ mod tests {
             crate::ui::layout_panel::tests::framed(4, chembuider_rs::molecule::LayoutKind::Grid);
         let mol = editor.molecule;
         assert_eq!(mol.layouts[0].cells.len(), 4);
-        for format in [Format::Cdx, Format::Cdxml, Format::Package] {
-            let bytes = encode(format, &mol, None).unwrap();
-            assert_eq!(decode(format, &bytes).unwrap().molecule, mol, "{format:?}");
+        // As it is, and with a blank slot.
+        let mut blank = mol.clone();
+        blank.layouts[0].cells[1] = Default::default();
+        for (mol, format) in [&mol, &blank]
+            .into_iter()
+            .flat_map(|m| [Format::Cdx, Format::Cdxml, Format::Package].map(|f| (m, f)))
+        {
+            let bytes = encode(format, mol, None).unwrap();
+            assert_eq!(decode(format, &bytes).unwrap().molecule, *mol, "{format:?}");
         }
         let mut without = mol.clone();
         without.layouts.clear();
