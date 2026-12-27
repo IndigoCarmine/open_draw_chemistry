@@ -1026,6 +1026,11 @@ carried_and_dropped = "Mantenuto dal modello precedente: {kept}. Rimosso perché
 note_polymer_unit = "Generazione 3D di una unità ripetitiva (n = 1, con i gruppi terminali)"
 note_written_out = "Generazione 3D con le ripetizioni delle parentesi esplicitate"
 
+[three_d.caveat]
+left_out = "{force_field} non ha un tipo di atomo per {elements}: quegli atomi vengono esclusi, quindi nulla li tiene al loro posto e l'energia non li comprende"
+gaff_water = "I parametri di {force_field} per l'acqua sono fatti per le cariche del modello TIP3P, non per le cariche AM1-BCC usate qui: le energie con acqua sono approssimative"
+gaff_conjugated = "I tipi di atomo di {force_field} non distinguono i legami singoli dai doppi in parte di questo sistema coniugato: lì forma ed energia possono essere imprecise"
+
 [three_d.error]
 empty = "Nessuna struttura disegnata"
 unknown_labels = "Alcune etichette non possono essere convertite in 3D: {labels}"

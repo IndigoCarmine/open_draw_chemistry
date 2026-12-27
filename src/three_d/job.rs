@@ -836,6 +836,11 @@ impl Job {
             Some(note) => format!("{message} — {note}"),
             None => message,
         };
+        if let Ok(model) = &outcome {
+            for caveat in super::caveats(&model.molfile, model.force_field) {
+                message = format!("{message} — {caveat}");
+            }
+        }
         self.state = match (outcome, task, previous) {
             (Ok(model), Task::Optimize, Some(before)) => {
                 self.edit
@@ -1052,6 +1057,24 @@ mod tests {
         let message = finish(&mut job);
         assert!(!message.contains(&note), "no second note: {message}");
         assert_eq!(job.model().unwrap().formula, "FeH3N");
+    }
+
+    /// The status says what to know about the energy of a model just made.
+    #[test]
+    fn a_model_of_water_under_gaff_says_its_energy_is_approximate() {
+        let mut drawing = Molecule::default();
+        drawing.add_atom("O".to_owned(), [0.0, 0.0], 0);
+        for force_field in [ForceField::Gaff, ForceField::Mmff94] {
+            let mut job = Job {
+                force_field,
+                ..Job::default()
+            };
+            job.generate(&drawing, &Config::default());
+            let message = finish(&mut job);
+            assert_eq!(job.model().unwrap().force_field, force_field, "{message}");
+            let note = t!("three_d.caveat.gaff_water", force_field = force_field);
+            assert_eq!(message.ends_with(&note), force_field == ForceField::Gaff);
+        }
     }
 
     #[test]

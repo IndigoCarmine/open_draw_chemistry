@@ -512,9 +512,10 @@ fn optimize_unless(
 /// The minimiser behind [`optimize_with`]: a relaxed scan minimises each point with it (see
 /// `scan::energy`).
 pub(crate) use engine::{
-    ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, check, descend, field, field_for_job, formula,
-    fragment_count, minimizer, model as checked_model, molblock, push_live, read as read_molfile,
-    relax, restrained_builder, restraint_energy, sdf_record, soft_core, start_for,
+    ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, caveats, check, descend, field, field_for_job,
+    formula, fragment_count, minimizer, model as checked_model, molblock, push_live,
+    read as read_molfile, relax, restrained_builder, restraint_energy, sdf_record, soft_core,
+    start_for,
 };
 
 #[cfg(feature = "mace")]

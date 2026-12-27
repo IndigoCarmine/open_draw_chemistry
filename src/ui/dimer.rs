@@ -248,6 +248,10 @@ fn setup(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) {
             });
     });
 
+    if let Some(m) = doc.three_d.model() {
+        crate::ui::view3d::caveats_of_model(ui, m, win.settings.force_field);
+    }
+
     let kind = match doc.three_d.model() {
         None => Err(t!("dimer.window.no_model").to_owned()),
         Some(model) => crate::dimer::kind_of(model),

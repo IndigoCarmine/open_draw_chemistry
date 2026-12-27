@@ -1023,6 +1023,11 @@ carried_and_dropped = "Vom vorigen Modell übernommen: {kept}. Aufgehoben, da ih
 note_polymer_unit = "Eine Wiederholeinheit wird 3D (n = 1, mit Endgruppen)"
 note_written_out = "3D mit ausgeschriebenen Klammerwiederholungen"
 
+[three_d.caveat]
+left_out = "{force_field} hat keinen Atomtyp für {elements}: Diese Atome werden ausgelassen, nichts hält sie an ihrem Platz, und sie fehlen in der Energie"
+gaff_water = "Die Wasserparameter von {force_field} gehören zu den Ladungen des TIP3P-Modells, nicht zu den hier verwendeten AM1-BCC-Ladungen: Energien mit Wasser sind nur Näherungen"
+gaff_conjugated = "Die Atomtypen von {force_field} können in einem Teil dieses konjugierten Systems Einfach- und Doppelbindungen nicht unterscheiden: Form und Energie können dort ungenau sein"
+
 [three_d.error]
 empty = "Es ist keine Struktur gezeichnet"
 unknown_labels = "Einige Beschriftungen lassen sich nicht in 3D umwandeln: {labels}"

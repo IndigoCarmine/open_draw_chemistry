@@ -29,6 +29,10 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **Generating and optimizing the 3D model can be cancelled**, under every force field: while one
   runs, the button that started it (or its item in the 3D menu) is Cancel. The model stays as it
   was, with nothing to undo.
+- **What a force field's energies leave out is said** in the 3D panel, the scan, and the conformer
+  and dimer searches, and in the status bar: an element UFF has no type for, water under GAFF
+  (its parameters were made for other charges), and conjugated systems GAFF's atom types can't
+  tell the bonds of.
 
 ### Changed
 
@@ -51,9 +55,16 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **Buttons stay put while something runs**: one that turns into Stop or Cancel (Clean up, Optimize
   structure, Regenerate from 2D, the searches, the scan and the assembly's soft-core optimization)
   has room for both from the start, and the 3D panel keeps a row for what is running.
+- **3D generation and AM1 follow the newest version of the calculation engine**
+  (molecule_optimizer_rs 0.5.0): a structure generated or searched again can come out in a
+  slightly different shape. GAFF and GAFF2 are faster on large structures.
 
 ### Fixed
 
+- **GAFF no longer pulls an OH hydrogen onto another atom**, which gave energies millions of
+  kcal/mol too low. Other GAFF energies of molecules with OH change slightly, typically by
+  0.03 kcal/mol, so ones from before are not to be compared with new ones.
+- **GAFF's and GAFF2's charges** could be computed for an excited state of the molecule, or fail.
 - **A greyed-out button of the format section says why** when the pointer is on it: the colours,
   line width and ring fill did not.
 - The colour, line width, ring fill and shadow buttons line up with the rest of the toolbar.
