@@ -3,12 +3,15 @@
 //!
 //! The search itself is molecule_optimizer_rs's (`calc::conformer`), run on its engine's thread
 //! pool, cancellable, with the conformers found so far readable while it runs. The starting
-//! geometries come from one of two [`Method`]s:
+//! geometries come from one of the first two [`Method`]s, or it walks from the model:
 //!
 //! - [`Method::Etkdg`]: the structure embedded afresh with ETKDG, as RDKit's
 //!   `EmbedMultipleConfs` does — rings and all are sampled, the stereo of the model kept;
 //! - [`Method::RandomTorsion`]: the model's own geometry with every rotatable bond turned to a
-//!   random angle — the rings stay as they are (the first start is the model itself).
+//!   random angle — the rings stay as they are (the first start is the model itself);
+//! - [`Method::MonteCarlo`]: independent chains of hops from the model, each a random change,
+//!   minimised, and kept or not by the Metropolis criterion (see [`hopping`]). The conformers
+//!   can be read once it has ended; until then the lowest energy reached is ([`Run::best`]).
 //!
 //! Every conformer is superposed (Kabsch, heavy atoms) on the model the search started from,
 //! so putting one into the 3D view leaves the molecule where it was.
@@ -17,29 +20,36 @@
 //! minimisation holds them, the energies are the molecule's own (the restraints' penalty left
 //! out). Fixed atoms stay where they are in the model — the starts are placed so, and the
 //! conformers are not superposed then — and a random-torsion start turns no bond that would
-//! move a fixed atom or change a restrained length, angle or dihedral.
+//! move a fixed atom or change a restrained length, angle or dihedral. (Monte Carlo hops: see
+//! [`hopping`].)
+//!
+//! Of several molecules, the first two methods keep each about where it is against the others;
+//! Monte Carlo moves them too, which is how the packing of three or more is searched (of two,
+//! `crate::dimer` does it more thoroughly).
 //!
 //! The 3D view's dihedral interactions (when in use, see [`three_d::PeriodicTorsion`]) are part
 //! of the energy every conformer is minimised under, and of the energies listed.
 
 use std::sync::Arc;
-use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
-use molecule_optimizer_rs::Molecule;
 use molecule_optimizer_rs::calc::conformer::{ConformerGenerator, RandomTorsionGenerator};
 use molecule_optimizer_rs::calc::{
-    ConformerSearchOptions, ConformerSearchResult, ConformerSearchSnapshot,
+    BasinHoppingResult, BasinHoppingSnapshot, Conformer, ConformerSearchOptions,
+    ConformerSearchResult, ConformerSearchSnapshot, SharedBuilder,
 };
 use molecule_optimizer_rs::core::geometry::kabsch;
 use molecule_optimizer_rs::core::geometry::rotate_about_axis;
 use molecule_optimizer_rs::distgeom::EmbedParams;
 use molecule_optimizer_rs::optim::{MinimizeStatus, Observer};
 use molecule_optimizer_rs::tasks::{Engine, JobHandle};
+use molecule_optimizer_rs::{Error as MoError, Molecule};
 
 use crate::three_d::geom::Vec3;
 use crate::three_d::{self, Constraint, ForceField, Model3d, PeriodicTorsion, Solvation};
 
+pub mod hopping;
 pub mod saved;
 
 pub use saved::SavedConformers;
@@ -58,16 +68,20 @@ pub enum Method {
     Etkdg,
     /// The model with its rotatable bonds turned at random (rings kept).
     RandomTorsion,
+    /// Chains of random hops from the model, each minimised and kept or not by the Metropolis
+    /// criterion.
+    MonteCarlo,
 }
 crate::serde_compat::lenient_unit_enum!(Method);
 
 impl Method {
-    pub const ALL: [Method; 2] = [Method::Etkdg, Method::RandomTorsion];
+    pub const ALL: [Method; 3] = [Method::Etkdg, Method::RandomTorsion, Method::MonteCarlo];
 
     pub fn label(self) -> &'static str {
         match self {
             Method::Etkdg => t!("conformer.method.etkdg"),
             Method::RandomTorsion => t!("conformer.method.random_torsion"),
+            Method::MonteCarlo => t!("conformer.method.monte_carlo"),
         }
     }
 
@@ -75,6 +89,7 @@ impl Method {
         match self {
             Method::Etkdg => t!("conformer.method.etkdg_tip"),
             Method::RandomTorsion => t!("conformer.method.random_torsion_tip"),
+            Method::MonteCarlo => t!("conformer.method.monte_carlo_tip"),
         }
     }
 }
@@ -85,8 +100,15 @@ impl Method {
 #[serde(default)]
 pub struct Settings {
     pub method: Method,
-    /// How many starting geometries (at least 1).
+    /// How many starting geometries (at least 1); for [`Method::MonteCarlo`] how many of the
+    /// minima found are minimised under a slow force field (see [`hopping`]), else nothing.
     pub starts: usize,
+    /// [`Method::MonteCarlo`]: how many independent chains (at least 1).
+    pub chains: usize,
+    /// [`Method::MonteCarlo`]: how many hops each chain makes.
+    pub hops: usize,
+    /// [`Method::MonteCarlo`]: the temperature (K) of the Metropolis criterion.
+    pub temperature: f64,
     /// Conformers whose heavy atoms superpose within this (Å) are one.
     pub rmsd_threshold: f64,
     /// Keep conformers at most this far (kcal/mol) above the lowest; not finite keeps all
@@ -106,6 +128,9 @@ impl Default for Settings {
         Self {
             method: Method::default(),
             starts: 50,
+            chains: 24,
+            hops: 50,
+            temperature: 400.0,
             rmsd_threshold: 0.5,
             energy_window: 10.0,
             force_field: ForceField::default(),
@@ -116,6 +141,21 @@ impl Default for Settings {
 }
 
 impl Settings {
+    /// The hops of every chain together.
+    fn hop_count(&self) -> usize {
+        self.chains.max(1).saturating_mul(self.hops)
+    }
+
+    /// How many minimisations under the force field are asked for: the starts, or every chain's
+    /// hops (under a slow one, at most so many of the minima they find: see [`hopping`]).
+    pub fn total(&self) -> usize {
+        match self.method {
+            Method::Etkdg | Method::RandomTorsion => self.starts.max(1),
+            Method::MonteCarlo if hopping::is_slow(self.force_field) => self.starts.max(1),
+            Method::MonteCarlo => self.hop_count(),
+        }
+    }
+
     fn options(&self) -> ConformerSearchOptions {
         let mut options = match self.method {
             Method::Etkdg => {
@@ -125,7 +165,8 @@ impl Settings {
                 };
                 ConformerSearchOptions::etkdg(params, 0)
             }
-            Method::RandomTorsion => {
+            // Monte Carlo takes the rest of the options from here ([`hopping::options`]).
+            Method::RandomTorsion | Method::MonteCarlo => {
                 ConformerSearchOptions::new(Arc::new(RandomTorsionGenerator { seed: self.seed }))
             }
         };
@@ -145,7 +186,7 @@ impl Settings {
 /// One conformer found: its geometry (superposed on the starting model) and energy.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct Found {
-    /// The starting geometry it came from.
+    /// The starting geometry (or the Monte Carlo chain) it came from.
     pub start: usize,
     pub coords: Vec<Vec3>,
     /// The force field's energy (kcal/mol).
@@ -157,7 +198,7 @@ pub struct Found {
 /// How far a search has got.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Progress {
-    /// Starts minimised, or failed.
+    /// Starts minimised, or failed; hops made, or refused.
     pub done: usize,
     pub failed: usize,
     pub total: usize,
@@ -166,7 +207,36 @@ pub struct Progress {
     pub left: Option<Duration>,
 }
 
-type Handle = JobHandle<ConformerSearchResult, ConformerSearchSnapshot>;
+/// The library's job.
+enum Handle {
+    Starts(JobHandle<ConformerSearchResult, ConformerSearchSnapshot>),
+    Hops {
+        job: JobHandle<BasinHoppingResult, BasinHoppingSnapshot>,
+        /// Stops the force field's setting up (GAFF's charges).
+        stop: Arc<AtomicBool>,
+        /// The force field the minima found are minimised under then, if not the hops' own.
+        then: Option<SharedBuilder>,
+    },
+}
+
+impl Handle {
+    fn cancel(&self) {
+        match self {
+            Handle::Starts(job) => job.cancel(),
+            Handle::Hops { job, stop, .. } => {
+                job.cancel();
+                stop.store(true, Ordering::Relaxed);
+            }
+        }
+    }
+
+    fn is_finished(&self) -> bool {
+        match self {
+            Handle::Starts(job) => job.is_finished(),
+            Handle::Hops { job, .. } => job.is_finished(),
+        }
+    }
+}
 
 /// Each run's [`Run::id`], counted from the start of the process.
 static RUNS: AtomicU64 = AtomicU64::new(0);
@@ -188,6 +258,8 @@ pub struct Run {
     pub conformers: Vec<Found>,
     completed: usize,
     failed: usize,
+    /// The lowest energy a running Monte Carlo search has reached.
+    best: Option<f64>,
     cancelled: bool,
     error: Option<String>,
     started: Instant,
@@ -195,6 +267,8 @@ pub struct Run {
     elapsed: Option<Duration>,
     /// The snapshot version last read.
     seen: u64,
+    /// How many starts there are, when it is not what the settings say.
+    total: Option<usize>,
 }
 
 impl Run {
@@ -217,37 +291,19 @@ impl Run {
             .copied()
             .collect();
         three_d::check(&mol, settings.force_field).map_err(|e| e.to_string())?;
-        let mut options = settings.options();
-        if !constraints.is_empty() {
-            options.generator = match settings.method {
-                Method::RandomTorsion => Arc::new(HeldTorsions {
-                    seed: settings.seed,
-                    constraints: constraints.clone(),
-                }),
-                Method::Etkdg => Arc::new(Anchored {
-                    inner: options.generator,
-                    fixed: fixed_atoms(&constraints),
-                }),
-            };
-        }
-        if settings.force_field == ForceField::Am1 {
-            options.generator = Arc::new(Untangled {
-                inner: options.generator,
-                force_field: settings.force_field,
-                constraints: constraints.clone(),
-            });
-        }
-        let handle = Engine::global().conformer_search(
-            Arc::new(mol.clone()),
-            three_d::restrained_builder(
-                settings.force_field,
-                settings.solvation,
-                &constraints,
-                terms,
-                mol.num_atoms(),
-            ),
-            options,
+        let builder = three_d::restrained_builder(
+            settings.force_field,
+            settings.solvation,
+            &constraints,
+            terms,
+            mol.num_atoms(),
         );
+        let handle = match settings.method {
+            Method::Etkdg | Method::RandomTorsion => {
+                Self::start_starts(&mol, &settings, &constraints, builder)
+            }
+            Method::MonteCarlo => Self::start_hops(&mol, &settings, &constraints, terms, builder)?,
+        };
         Ok(Run {
             id: RUNS.fetch_add(1, Ordering::Relaxed),
             handle: Some(handle),
@@ -259,12 +315,82 @@ impl Run {
             conformers: Vec::new(),
             completed: 0,
             failed: 0,
+            best: None,
             cancelled: false,
             error: None,
             started: Instant::now(),
             elapsed: None,
             seen: 0,
+            total: None,
         })
+    }
+
+    /// Start the minimisations of [`Method::Etkdg`] or [`Method::RandomTorsion`].
+    fn start_starts(
+        mol: &Molecule,
+        settings: &Settings,
+        constraints: &[Constraint],
+        builder: SharedBuilder,
+    ) -> Handle {
+        let mut options = settings.options();
+        if !constraints.is_empty() {
+            options.generator = match settings.method {
+                Method::RandomTorsion | Method::MonteCarlo => Arc::new(HeldTorsions {
+                    seed: settings.seed,
+                    constraints: constraints.to_vec(),
+                }),
+                Method::Etkdg => Arc::new(Anchored {
+                    inner: options.generator,
+                    fixed: fixed_atoms(constraints),
+                }),
+            };
+        }
+        if settings.force_field == ForceField::Am1 {
+            options.generator = Arc::new(Untangled {
+                inner: options.generator,
+                force_field: settings.force_field,
+                constraints: constraints.to_vec(),
+            });
+        }
+        Handle::Starts(Engine::global().conformer_search(Arc::new(mol.clone()), builder, options))
+    }
+
+    /// Start the hops of [`Method::MonteCarlo`] (see [`hopping`]).
+    fn start_hops(
+        mol: &Molecule,
+        settings: &Settings,
+        constraints: &[Constraint],
+        terms: &[PeriodicTorsion],
+        builder: SharedBuilder,
+    ) -> Result<Handle, String> {
+        let options = hopping::options(settings, mol);
+        let fixed = fixed_atoms(constraints);
+        hopping::can_hop(mol, &options, &fixed).map_err(|stuck| match stuck {
+            hopping::Stuck::Rigid => t!("conformer.window.nothing_to_move"),
+            hopping::Stuck::Fixed => t!("conformer.window.all_held"),
+        })?;
+        let stop = Arc::new(AtomicBool::new(false));
+        let walker = hopping::walker(settings.force_field, mol);
+        let (inner, then) = if walker == settings.force_field {
+            (builder, None)
+        } else {
+            let inner = three_d::restrained_builder(
+                walker,
+                Solvation::default(),
+                constraints,
+                terms,
+                mol.num_atoms(),
+            );
+            (inner, Some(builder))
+        };
+        let guarded = hopping::GuardedBuilder {
+            inner,
+            force_field: walker,
+            fixed,
+            stop: stop.clone(),
+        };
+        let job = Engine::global().basin_hopping(Arc::new(mol.clone()), Arc::new(guarded), options);
+        Ok(Handle::Hops { job, stop, then })
     }
 
     /// Which run this is: no other in the process has the same (a search opened from a file is
@@ -301,26 +427,131 @@ impl Run {
         if handle.is_finished() {
             let handle = self.handle.take().expect("running");
             self.elapsed = Some(self.started.elapsed());
-            match handle.wait_blocking() {
-                Ok(result) => {
-                    self.cancelled = result.cancelled;
-                    self.failed = result.failed;
-                    self.completed = result.all.len();
-                    self.conformers = self.superposed(&result.conformers);
-                }
-                Err(e) => self.error = Some(e.to_string()),
+            self.best = None;
+            match handle {
+                Handle::Starts(job) => match job.wait_blocking() {
+                    Ok(result) => {
+                        self.cancelled = result.cancelled;
+                        self.failed = result.failed;
+                        self.completed = result.all.len();
+                        self.conformers = self.superposed(&result.conformers);
+                    }
+                    Err(e) => self.error = Some(e.to_string()),
+                },
+                Handle::Hops { job, stop, then } => match (job.wait_blocking(), then) {
+                    // Cancelled when the hops were just done.
+                    (Ok(_), Some(_)) if stop.load(Ordering::Relaxed) => {
+                        self.completed = 0;
+                        self.cancelled = true;
+                    }
+                    (Ok(result), None) => self.take_hops(result),
+                    (Ok(result), Some(builder)) => self.minimise_hops(result, builder),
+                    // Before there was anything to keep.
+                    (Err(MoError::Cancelled), _) => self.cancelled = true,
+                    (Err(e), _) => self.error = Some(e.to_string()),
+                },
             }
             return true;
         }
-        let snapshot = handle.snapshot();
-        if snapshot.version == self.seen {
+        let version = match handle {
+            Handle::Starts(job) => job.snapshot().version,
+            Handle::Hops { job, .. } => job.snapshot().version,
+        };
+        if version == self.seen {
             return false;
         }
-        self.seen = snapshot.version;
-        self.completed = snapshot.data.completed;
-        self.failed = snapshot.data.failed;
-        self.conformers = self.superposed(&snapshot.data.found);
+        self.seen = version;
+        match handle {
+            Handle::Starts(job) => {
+                let snapshot = job.snapshot();
+                self.completed = snapshot.data.completed;
+                self.failed = snapshot.data.failed;
+                self.conformers = self.superposed(&snapshot.data.found);
+            }
+            Handle::Hops { job, then, .. } => {
+                let snapshot = job.snapshot();
+                self.completed = snapshot.data.hops;
+                // With a restraint its penalty would be in it.
+                let own = then.is_none()
+                    && self
+                        .constraints
+                        .iter()
+                        .all(|c| matches!(c, Constraint::Fix(_)));
+                self.best = Some(snapshot.data.best_energy).filter(|e| own && e.is_finite());
+            }
+        }
         true
+    }
+
+    /// Take in what a Monte Carlo search ended with.
+    fn take_hops(&mut self, result: BasinHoppingResult) {
+        self.cancelled = result.cancelled;
+        self.failed = result.rejected_failed + result.rejected_structure;
+        self.completed = result.hops - self.failed;
+        let found = self.placed(result);
+        self.conformers = self.superposed(&found);
+        if self.conformers.is_empty() && !self.cancelled {
+            self.error = Some(t!("conformer.window.no_minimum").to_owned());
+        }
+    }
+
+    /// The minima of the hops, put on the fixed atoms.
+    fn placed(&self, result: BasinHoppingResult) -> Vec<Conformer> {
+        let fixed = fixed_atoms(&self.constraints);
+        result
+            .minima
+            .into_iter()
+            .map(|m| Conformer {
+                id: m.chain,
+                coords: if fixed.is_empty() {
+                    m.coords
+                } else {
+                    hopping::on_fixed(&self.mol, &fixed, &m.coords)
+                },
+                energy: m.energy,
+                status: m.status,
+                iterations: 0,
+            })
+            .collect()
+    }
+
+    /// The hops have ended: minimise what they found under the slow force field `builder` sets
+    /// up. The search goes on, unless there is nothing to minimise.
+    fn minimise_hops(&mut self, result: BasinHoppingResult, builder: SharedBuilder) {
+        self.completed = 0;
+        let minima: Vec<Vec<Vec3>> = self.placed(result).into_iter().map(|c| c.coords).collect();
+        if minima.is_empty() {
+            self.error = Some(t!("conformer.window.no_minimum").to_owned());
+            return;
+        }
+        self.total = Some(minima.len());
+        self.seen = 0;
+        self.elapsed = None;
+        let mut options = self.settings.options();
+        options.num_conformers = minima.len();
+        options.generator = Arc::new(hopping::Minima(minima));
+        let job = Engine::global().conformer_search(Arc::new(self.mol.clone()), builder, options);
+        self.handle = Some(Handle::Starts(job));
+    }
+
+    /// Whether [`Run::progress`] counts hops now, not starting geometries.
+    pub fn counts_hops(&self) -> bool {
+        match &self.handle {
+            Some(Handle::Hops { .. }) => true,
+            Some(Handle::Starts(_)) => false,
+            None => {
+                self.settings.method == Method::MonteCarlo
+                    && !hopping::is_slow(self.settings.force_field)
+            }
+        }
+    }
+
+    /// The lowest energy (kcal/mol) a Monte Carlo search has reached so far, before its last
+    /// minimisation; `None` once it has ended (see [`Run::lowest`]), for the other methods, while
+    /// restraints are held, whose penalty would be in it, and where the hops are made under
+    /// another force field.
+    pub fn best(&self) -> Option<f64> {
+        self.best
     }
 
     /// Block until the search ends (tests).
@@ -334,7 +565,7 @@ impl Run {
     /// `found` superposed on the starting model (unless atoms are fixed: then they are already
     /// in its place), with the molecule's own energies, lowest first, those past the energy
     /// window left out.
-    fn superposed(&self, found: &[molecule_optimizer_rs::calc::Conformer]) -> Vec<Found> {
+    fn superposed(&self, found: &[Conformer]) -> Vec<Found> {
         let heavy = self.mol.heavy_atoms();
         let reference: Vec<Vec3> = heavy.iter().map(|&i| self.mol.coords[i]).collect();
         let superpose = fixed_atoms(&self.constraints).is_empty();
@@ -368,10 +599,16 @@ impl Run {
     }
 
     pub fn progress(&self) -> Progress {
-        let total = self.settings.starts.max(1);
+        // Hops under another force field first: how long the rest takes is not known yet.
+        let first = matches!(&self.handle, Some(Handle::Hops { then: Some(_), .. }));
+        let total = if first {
+            self.settings.hop_count()
+        } else {
+            self.total.unwrap_or_else(|| self.settings.total())
+        };
         let done = (self.completed + self.failed).min(total);
         let elapsed = self.elapsed.unwrap_or_else(|| self.started.elapsed());
-        let left = (self.is_running() && done > 0 && done < total)
+        let left = (self.is_running() && !first && done > 0 && done < total)
             .then(|| elapsed.mul_f64((total - done) as f64 / done as f64));
         Progress {
             done,
@@ -475,34 +712,41 @@ impl ConformerGenerator for Anchored {
         if self.fixed.is_empty() || coords.len() != mol.coords.len() {
             return Ok(coords);
         }
-        let heavy = mol.heavy_atoms();
-        let by = if self.fixed.len() >= 3 || heavy.len() < 3 {
-            &self.fixed
-        } else {
-            &heavy
-        };
-        if by.len() >= 3 {
-            let reference: Vec<Vec3> = by.iter().map(|&i| mol.coords[i]).collect();
-            let moving: Vec<Vec3> = by.iter().map(|&i| coords[i]).collect();
-            let (_, r, t) = kabsch(&reference, &moving);
-            for p in &mut coords {
-                *p = transform(&r, t, *p);
-            }
-        }
-        let centre = |c: &[Vec3]| -> Vec3 {
-            std::array::from_fn(|k| {
-                self.fixed.iter().map(|&i| c[i][k]).sum::<f64>() / self.fixed.len() as f64
-            })
-        };
-        let (want, have) = (centre(&mol.coords), centre(&coords));
-        for p in &mut coords {
-            *p = std::array::from_fn(|k| p[k] + want[k] - have[k]);
-        }
+        coords = onto_fixed(mol, &self.fixed, &coords);
         for &i in &self.fixed {
             coords[i] = mol.coords[i];
         }
         Ok(coords)
     }
+}
+
+/// `coords` moved as a whole to where `mol` is: turned onto its atoms `fixed` (at least one;
+/// onto its heavy atoms when fewer than three), then moved so the fixed atoms' centre is the
+/// model's.
+fn onto_fixed(mol: &Molecule, fixed: &[usize], coords: &[Vec3]) -> Vec<Vec3> {
+    let mut coords = coords.to_vec();
+    let heavy = mol.heavy_atoms();
+    let by = if fixed.len() >= 3 || heavy.len() < 3 {
+        fixed
+    } else {
+        &heavy
+    };
+    if by.len() >= 3 {
+        let reference: Vec<Vec3> = by.iter().map(|&i| mol.coords[i]).collect();
+        let moving: Vec<Vec3> = by.iter().map(|&i| coords[i]).collect();
+        let (_, r, t) = kabsch(&reference, &moving);
+        for p in &mut coords {
+            *p = transform(&r, t, *p);
+        }
+    }
+    let centre = |c: &[Vec3]| -> Vec3 {
+        std::array::from_fn(|k| fixed.iter().map(|&i| c[i][k]).sum::<f64>() / fixed.len() as f64)
+    };
+    let (want, have) = (centre(&mol.coords), centre(&coords));
+    for p in &mut coords {
+        *p = std::array::from_fn(|k| p[k] + want[k] - have[k]);
+    }
+    coords
 }
 
 /// Starts from `inner` made fit for a force field that cannot start from just any (see
@@ -666,7 +910,7 @@ pub(crate) mod tests {
         molecule_optimizer_rs::core::geometry::kabsch_rmsd(&p, &q)
     }
 
-    /// Butane has two conformers, anti and gauche (twice, mirror images): both methods find
+    /// Butane has two conformers, anti and gauche (twice, mirror images): every method finds
     /// anti as the lowest, gauche above it, sorted, without duplicates.
     #[test]
     fn butane_has_anti_and_gauche() {
@@ -704,7 +948,7 @@ pub(crate) mod tests {
                 }
             }
             assert!(!run.was_cancelled());
-            assert_eq!(run.progress().done, 20);
+            assert_eq!(run.progress().done, run.settings.total());
         }
     }
 

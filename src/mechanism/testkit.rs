@@ -8,7 +8,7 @@ use chembuider_rs::molecule::cleanup::cleanup_2d;
 use chembuider_rs::molecule::{ArrowKind, Molecule};
 
 /// One molecule, laid out.
-fn molecule(smiles: &str) -> Molecule {
+pub(crate) fn molecule(smiles: &str) -> Molecule {
     let mut m = Molecule::default();
     let chars: Vec<char> = smiles.chars().collect();
     let mut at: Option<u32> = None;
