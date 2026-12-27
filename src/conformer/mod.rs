@@ -214,6 +214,8 @@ enum Handle {
         job: JobHandle<BasinHoppingResult, BasinHoppingSnapshot>,
         /// Stops the force field's setting up (GAFF's charges).
         stop: Arc<AtomicBool>,
+        /// The force field of the hops.
+        walker: SharedBuilder,
         /// The force field the minima found are minimised under then, if not the hops' own.
         then: Option<SharedBuilder>,
     },
@@ -384,13 +386,18 @@ impl Run {
             (inner, Some(builder))
         };
         let guarded = hopping::GuardedBuilder {
-            inner,
+            inner: inner.clone(),
             force_field: walker,
             fixed,
             stop: stop.clone(),
         };
         let job = Engine::global().basin_hopping(Arc::new(mol.clone()), Arc::new(guarded), options);
-        Ok(Handle::Hops { job, stop, then })
+        Ok(Handle::Hops {
+            job,
+            stop,
+            walker: inner,
+            then,
+        })
     }
 
     /// Which run this is: no other in the process has the same (a search opened from a file is
@@ -438,13 +445,24 @@ impl Run {
                     }
                     Err(e) => self.error = Some(e.to_string()),
                 },
-                Handle::Hops { job, stop, then } => match (job.wait_blocking(), then) {
+                Handle::Hops {
+                    job,
+                    stop,
+                    walker,
+                    then,
+                } => match (job.wait_blocking(), then) {
                     // Cancelled when the hops were just done.
                     (Ok(_), Some(_)) if stop.load(Ordering::Relaxed) => {
                         self.completed = 0;
                         self.cancelled = true;
                     }
-                    (Ok(result), None) => self.take_hops(result),
+                    (Ok(mut result), None) => {
+                        if result.cancelled {
+                            let minima = std::mem::take(&mut result.minima);
+                            result.minima = hopping::relaxed(&self.mol, &*walker, minima);
+                        }
+                        self.take_hops(result);
+                    }
                     (Ok(result), Some(builder)) => self.minimise_hops(result, builder),
                     // Before there was anything to keep.
                     (Err(MoError::Cancelled), _) => self.cancelled = true,

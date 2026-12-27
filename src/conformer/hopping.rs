@@ -13,6 +13,11 @@
 //! Restrained lengths, angles and dihedrals need nothing: they are terms of the energy the hops
 //! are minimised and judged by, so a hop that breaks one is pulled back.
 //!
+//! A cancelled search ends its chains only once each has minimised its hop, and then minimises
+//! what they found to the end: of hundreds of atoms that takes many seconds. So once it is
+//! cancelled the force field is flat ([`Guarded`]): every minimisation ends where it is, and what
+//! had not reached a minimum by then is left out ([`relaxed`]).
+//!
 //! AM1 and MACE ([`is_slow`]) do not make the hops themselves. They know nothing of the bonds
 //! drawn, so from a ring distorted by a hop, or atoms pushed together, they end in another
 //! molecule or where the hop began (every ring hop of methylcyclohexane and cyclooctane did
@@ -21,14 +26,15 @@
 //! of an ordinary search ([`Minima`]).
 
 use std::sync::Arc;
-use std::sync::atomic::AtomicBool;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use molecule_optimizer_rs::calc::conformer::ConformerGenerator;
-use molecule_optimizer_rs::calc::{BasinHoppingOptions, HoppingStart, basin_hopping};
+use molecule_optimizer_rs::calc::{BasinHoppingOptions, BasinMinimum, HoppingStart, basin_hopping};
 use molecule_optimizer_rs::core::geometry::{kabsch_rmsd, rotate_about_axis};
 use molecule_optimizer_rs::ff::{self, ContribForceField, ForceField as Field, ForceFieldBuilder};
 use molecule_optimizer_rs::optim::Observer;
 use molecule_optimizer_rs::{Error as MoError, Molecule};
+use rayon::prelude::*;
 
 use super::{ENERGY_TOLERANCE, Settings};
 use crate::three_d::geom::{self, Vec3};
@@ -295,7 +301,7 @@ pub(super) struct GuardedBuilder {
     pub inner: Arc<dyn ForceFieldBuilder>,
     pub force_field: ForceField,
     pub fixed: Vec<usize>,
-    /// Raised to stop setting up.
+    /// Raised to stop setting up, and then minimising.
     pub stop: Arc<AtomicBool>,
 }
 
@@ -323,21 +329,47 @@ impl ForceFieldBuilder for GuardedBuilder {
             Ok(false) => return Err(MoError::Cancelled),
             Err(e) => return Err(MoError::ForceField(e.to_string())),
         }
-        let inner = self.inner.build_dyn(mol, constraints)?;
-        if self.fixed.len() < 2 {
-            return Ok(inner);
-        }
         Ok(Box::new(Guarded {
-            inner,
+            inner: self.inner.build_dyn(mol, constraints)?,
             fixed: FixedGroup::new(mol, &self.fixed),
+            stop: self.stop.clone(),
         }))
     }
 }
 
-/// A force field that refuses hops (see the module).
+/// A force field that refuses hops, and is flat once stopped (see the module).
 struct Guarded {
     inner: Box<dyn Field>,
     fixed: FixedGroup,
+    stop: Arc<AtomicBool>,
+}
+
+/// Of the `minima` of a cancelled search under `inner`, those that are minima as far as the hops
+/// go (see the module): the largest force on an atom that is not fixed is within the hops'
+/// tolerance.
+pub(super) fn relaxed(
+    mol: &Molecule,
+    inner: &dyn ForceFieldBuilder,
+    minima: Vec<BasinMinimum>,
+) -> Vec<BasinMinimum> {
+    let Ok(field) = inner.build_dyn(mol, &[]) else {
+        return Vec::new();
+    };
+    // Single precision and a last step come on top of the tolerance.
+    let most = 2.0 * BasinHoppingOptions::default().hop_grad_tol;
+    minima
+        .into_par_iter()
+        .filter(|m| {
+            let at: Vec<f64> = m.coords.iter().flatten().copied().collect();
+            let mut slope = vec![0.0; at.len()];
+            field.energy_grad(&at, &mut slope);
+            let free = |i: usize| !field.fixed_points().contains(&(i / 3));
+            slope
+                .iter()
+                .enumerate()
+                .all(|(i, g)| g.abs() <= most || !free(i))
+        })
+        .collect()
 }
 
 impl Field for Guarded {
@@ -359,11 +391,18 @@ impl Field for Guarded {
             grad.fill(0.0);
             return f64::NAN;
         }
-        self.inner.energy_grad(pos, grad)
+        let energy = self.inner.energy_grad(pos, grad);
+        if self.stop.load(Ordering::Relaxed) {
+            grad.fill(0.0);
+        }
+        energy
     }
 
     fn gradient(&self, pos: &[f64], grad: &mut [f64]) {
         self.inner.gradient(pos, grad);
+        if self.stop.load(Ordering::Relaxed) {
+            grad.fill(0.0);
+        }
     }
 
     fn fixed_points(&self) -> &[usize] {
@@ -427,6 +466,49 @@ mod tests {
         let mut placed = model.clone();
         three_d::edit::set_coords(&mut placed, coords);
         three_d::energy(&placed, settings.force_field, settings.solvation).expect("energy")
+    }
+
+    /// 26 benzenes: minimising one hop takes a processor seconds.
+    #[test]
+    fn cancelling_a_large_model_answers_soon_and_keeps_only_minima() {
+        let ff = ForceField::Mmff94;
+        let one = model("C1=CC=CC=C1", ff);
+        let single = three_d::read_molfile(&one.molfile).unwrap();
+        let mut mol = single.clone();
+        for k in 1..26 {
+            let at = [k % 3, k / 3 % 3, k / 9].map(|x| 6.0 * x as f64);
+            for (atom, p) in single.atoms().iter().zip(&single.coords) {
+                mol.add_atom(atom.clone(), [p[0] + at[0], p[1] + at[1], p[2] + at[2]]);
+            }
+            for bond in single.bonds() {
+                let n = k * single.num_atoms();
+                mol.add_bond(bond.begin + n, bond.end + n, bond.order);
+            }
+        }
+        let grid = three_d::assemble(&mol, &mol.coords, ff, Solvation::default(), 0.0);
+        let model = three_d::optimize_with(&grid, ff, Solvation::default(), &[], &[]).unwrap();
+        let mut run = Run::start(&model, settings(ff), &[], &[]).unwrap();
+        while run.progress().done < 6 {
+            run.poll();
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        let begun = Instant::now();
+        run.cancel();
+        run.wait();
+        let took = begun.elapsed();
+        println!("{took:?}, {} found", run.conformers.len());
+        assert!(run.was_cancelled() && !run.conformers.is_empty());
+        assert!(took < Duration::from_secs(2), "{took:?}");
+        let field =
+            three_d::restrained_builder(ff, Solvation::default(), &[], &[], mol.num_atoms())
+                .build_dyn(&mol, &[])
+                .unwrap();
+        for found in &run.conformers {
+            let at: Vec<f64> = found.coords.iter().flatten().copied().collect();
+            let mut slope = vec![0.0; at.len()];
+            field.energy_grad(&at, &mut slope);
+            assert!(slope.iter().all(|g| g.abs() < 0.2), "not a minimum");
+        }
     }
 
     /// Butane's lowest conformer is anti (C–C–C–C 180°), found from the gauche one too, and the
