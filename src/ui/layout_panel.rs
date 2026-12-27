@@ -13,7 +13,6 @@
 //! out by [`run`].
 
 use chembuider_rs::ChemStructEditor;
-use chembuider_rs::molecule::image::PT_PER_PX;
 use chembuider_rs::molecule::{Align, GridMode, LayoutFrame, LayoutKind, Spacing};
 use chembuider_rs::widget::SCALE_FACTOR;
 
@@ -25,7 +24,7 @@ use crate::ui::button::Button;
 use crate::ui::icons::Icon;
 
 /// Points in print per molecule unit, as in the exported pictures.
-const PT_PER_UNIT: f32 = PT_PER_PX * SCALE_FACTOR;
+const PT_PER_UNIT: f32 = crate::acauda::PT_PER_PX * SCALE_FACTOR;
 
 /// The width of a number field.
 const FIELD: f32 = 110.0;
