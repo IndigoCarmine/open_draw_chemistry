@@ -597,7 +597,7 @@ impl Run {
                 setup.a,
                 setup.b,
                 setup.identical,
-                fields,
+                (settings.force_field, fields),
                 search::Held {
                     field: held,
                     fixed,
@@ -896,6 +896,7 @@ pub(crate) mod tests {
             (ForceField::Uff, Mode::Rigid),
             (ForceField::Uff, Mode::Alternating),
             (ForceField::Gaff2, Mode::Rigid),
+            (ForceField::Am1, Mode::Rigid),
         ] {
             let model = molecule("acetic_acid", ff);
             let run = search(&model, quick(mode, ff));

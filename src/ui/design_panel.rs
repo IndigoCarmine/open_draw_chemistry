@@ -29,6 +29,7 @@ use super::color_edit::ColorChoice;
 use super::eyedropper::ColorTarget;
 use super::format_bar::Value;
 use super::hover_slider::HoverSlider;
+use crate::ui::button::Button;
 
 /// The fonts offered for the labels, after the document's own.
 const FONTS: [&str; 8] = [
@@ -431,7 +432,7 @@ fn line_section(
         if style.varies() {
             ui.label(t!("design_panel.variation", n = draft.params.variation + 1));
             if ui
-                .button(t!("design_panel.reroll"))
+                .add(Button::new(t!("design_panel.reroll")))
                 .on_hover_text(t!("design_panel.reroll_tip"))
                 .clicked()
             {
@@ -439,7 +440,7 @@ fn line_section(
                 out.push(Command::Design(DesignChange::Params(draft.params)));
             }
         }
-        if !draft.params.is_default() && ui.button(t!("design_panel.reset")).clicked() {
+        if !draft.params.is_default() && ui.add(Button::new(t!("design_panel.reset"))).clicked() {
             draft.params = LineParams::default();
             out.push(Command::Design(DesignChange::Params(draft.params)));
         }
@@ -507,7 +508,10 @@ fn colour_section(
             eyedropper,
         );
         let _ = (from, to);
-        if ui.button(t!("design_panel.gradient_apply")).clicked() {
+        if ui
+            .add(Button::new(t!("design_panel.gradient_apply")))
+            .clicked()
+        {
             out.push(Command::Design(DesignChange::Gradient(
                 draft.from.rgba,
                 draft.to.rgba,

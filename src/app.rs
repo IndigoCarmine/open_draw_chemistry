@@ -18,6 +18,7 @@ use crate::softcore;
 use crate::theme;
 use crate::three_d::read::Format3d;
 use crate::three_d::{self, Export3d};
+use crate::ui::button::Button;
 use crate::ui::fragments::{FragmentAction, FragmentManager, ManagerContext};
 use crate::ui::{self, Command, ViewMode, menu::MenuState};
 use crate::update::flow::{Event, UpdateFlow};
@@ -311,6 +312,19 @@ impl OpenDrawApp {
     /// it each time a view is fitted.
     fn prepare_context(&self, ctx: &egui::Context) {
         ctx.options_mut(|o| o.zoom_with_keyboard = false);
+    }
+
+    /// Start compiling the shaders of the 3D view and the assembly view, off the UI thread, so
+    /// that they are ready when either is first opened. Only a normal start does this: an OLE
+    /// server may show nothing in 3D.
+    pub fn with_shaders(mut self, cc: &eframe::CreationContext<'_>) -> Self {
+        if let Some(render_state) = &cc.wgpu_render_state {
+            let ctx = &cc.egui_ctx;
+            self.view3d.compile_shaders(render_state, ctx);
+            let look = self.view3d.display().look;
+            self.assembly_view.compile_shaders(look, render_state, ctx);
+        }
+        self
     }
 
     /// Start this run's one update check, unless the user has turned it off. Only a normal start
@@ -963,6 +977,13 @@ impl OpenDrawApp {
                     doc.three_d.optimize();
                 }
             }
+            Command::Cancel3d => {
+                if let Some(doc) = self.docs.get_mut(self.active)
+                    && doc.three_d.cancel(&doc.editor.molecule)
+                {
+                    self.status = t!("three_d.job.cancelled").to_owned();
+                }
+            }
             Command::Export3d(export) => self.export_3d(export),
             Command::Export3dImage => self.export_view_image(ViewMode::ThreeD),
             Command::Copy3d => self.copy_3d(ctx),
@@ -1530,6 +1551,7 @@ impl OpenDrawApp {
             suggest_mechanism: self.suggest_mechanism,
             view: self.view,
             recent: &self.recent,
+            running_3d: job.and_then(|j| j.task()),
             can_generate_3d: job.is_some() && !running,
             can_optimize_3d: has_model && !running,
             optimize_constraints: job.map_or(0, |j| {
@@ -1877,24 +1899,30 @@ impl OpenDrawApp {
             ui.horizontal_wrapped(|ui| {
                 match tab_work {
                     None => {
-                        if ui.button(t!("dialog.unsaved.save")).clicked() {
+                        if ui.add(Button::new(t!("dialog.unsaved.save"))).clicked() {
                             choice = Some(Choice::Save);
                         }
                     }
                     Some(drawing_changed) => {
-                        if ui.button(t!("dialog.unsaved.save_package")).clicked() {
+                        if ui
+                            .add(Button::new(t!("dialog.unsaved.save_package")))
+                            .clicked()
+                        {
                             choice = Some(Choice::SavePackage);
                         }
-                        if drawing_changed && ui.button(t!("dialog.unsaved.save_drawing")).clicked()
+                        if drawing_changed
+                            && ui
+                                .add(Button::new(t!("dialog.unsaved.save_drawing")))
+                                .clicked()
                         {
                             choice = Some(Choice::SaveDrawing);
                         }
                     }
                 }
-                if ui.button(t!("dialog.unsaved.discard")).clicked() {
+                if ui.add(Button::new(t!("dialog.unsaved.discard"))).clicked() {
                     choice = Some(Choice::Discard);
                 }
-                if ui.button(t!("common.cancel")).clicked() {
+                if ui.add(Button::new(t!("common.cancel"))).clicked() {
                     choice = Some(Choice::Cancel);
                 }
             });
@@ -2043,7 +2071,10 @@ impl OpenDrawApp {
                     license = env!("CARGO_PKG_LICENSE")
                 ));
                 ui.hyperlink(env!("CARGO_PKG_REPOSITORY"));
-                if ui.button(t!("dialog.about.third_party")).clicked() {
+                if ui
+                    .add(Button::new(t!("dialog.about.third_party")))
+                    .clicked()
+                {
                     self.show_licenses = true;
                 }
             });
@@ -2208,10 +2239,7 @@ fn editor_canvas(
             clicked,
         );
         if ui
-            .add_enabled(
-                target.is_some(),
-                egui::Button::new(t!("app.canvas.make_3d")),
-            )
+            .add_enabled(target.is_some(), Button::new(t!("app.canvas.make_3d")))
             .on_hover_text(make_3d_tip(editor, clicked))
             .on_disabled_hover_text(t!("app.canvas.drawing_empty"))
             .clicked()
@@ -2254,10 +2282,10 @@ fn welcome(ui: &mut egui::Ui, out: &mut Vec<Command>) {
             ui.add_space(ui.available_height() / 3.0);
             ui.heading(crate::APP_NAME);
             ui.add_space(12.0);
-            if ui.button(t!("app.welcome.new")).clicked() {
+            if ui.add(Button::new(t!("app.welcome.new"))).clicked() {
                 out.push(Command::New);
             }
-            if ui.button(t!("app.welcome.open")).clicked() {
+            if ui.add(Button::new(t!("app.welcome.open"))).clicked() {
                 out.push(Command::Open);
             }
             ui.add_space(8.0);
@@ -5248,6 +5276,35 @@ mod tests {
         assert_eq!(h.toggled(t!("text_format.bold")), Some(Toggled::False));
     }
 
+    /// A greyed-out button of the format section tells why when pointed at, toggle or menu.
+    #[test]
+    fn the_toolbar_says_why_a_format_button_is_greyed_out() {
+        let mut app = app_with_one_untitled();
+        let (_, o, _) = ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        app.docs[0].editor.selected_atoms = [o].into();
+        let mut h = ui::appearance::tests::Harness::new();
+        let mut bars = Bars::default();
+        let subscript = t!("text_format.subscript");
+        let not_for_labels = format!("{subscript}\n{}", t!("text_format.not_for_labels"));
+        for (button, reason) in [
+            (
+                t!("format.line_color"),
+                t!("format_bar.line_color_needs").to_owned(),
+            ),
+            (subscript, not_for_labels),
+        ] {
+            on_toolbar(&mut h, &mut app, &mut bars, |h, show| {
+                let pos = h.pos(button);
+                h.frame(vec![egui::Event::PointerMoved(pos)], &mut *show);
+                // The tooltip waits for the pointer to rest.
+                for _ in 0..90 {
+                    h.frame(Vec::new(), &mut *show);
+                }
+                h.text_pos(&reason);
+            });
+        }
+    }
+
     /// Bold and italic from the toolbar go to the selected atoms' labels whole (phenol's OH) and
     /// to the selected texts, each press one undo step, toggling off once all of it has the
     /// style; the labels mean what they meant. Sub- and superscript and Symbol, which never
@@ -6540,6 +6597,46 @@ mod tests {
         assert_eq!(color, Some(ui::appearance::Appearance::default().text.rgba));
     }
 
+    /// In a narrow window the buttons with a label show the icon alone, from the last on, so
+    /// that the toolbar ends before the language button; they keep their names and work.
+    #[test]
+    fn a_narrow_toolbar_takes_labels_off_its_buttons() {
+        let mut app = app_with_one_untitled();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        let language = |h: &ui::appearance::tests::Harness| {
+            let start = t!("language.tooltip");
+            let labels = h.labels();
+            let globe = labels.iter().find(|l| l.starts_with(start)).unwrap();
+            h.pos(globe).x
+        };
+        let half = 16.0;
+
+        // The smallest window (see main.rs) for the drawing, the default one for the 3D view.
+        for (view, width, last) in [
+            (ViewMode::TwoD, 640.0, t!("format_bar.more")),
+            (ViewMode::ThreeD, 1280.0, t!("toolbar.save_image")),
+        ] {
+            app.view = view;
+            let mut h = ui::appearance::tests::Harness::new();
+            h.size = egui::vec2(width, 900.0);
+            on_toolbar(&mut h, &mut app, &mut Bars::default(), |_, _| {});
+            assert!(h.pos(last).x + half <= language(&h) - half, "{view:?}");
+            // The first keeps its label.
+            assert!(h.labels().iter().any(|l| l == t!("toolbar.fit")));
+        }
+
+        app.view = ViewMode::TwoD;
+        app.docs[0].editor.molecule = Default::default();
+        ui::appearance::tests::phenol(&mut app.docs[0].editor);
+        let mut h = ui::appearance::tests::Harness::new();
+        h.size = egui::vec2(640.0, 900.0);
+        on_toolbar(&mut h, &mut app, &mut Bars::default(), |h, show| {
+            h.click(t!("toolbar.cleanup"), show)
+        });
+        assert!(app.menu_state().cleaning);
+    }
+
     /// `act` on the top of the window and the drawing as `ui` draws them: the toolbar, then
     /// [`after_bars`], then the canvas, each frame's commands run after it.
     fn on_window(
@@ -7084,6 +7181,128 @@ mod tests {
         );
     }
 
+    /// While the 3D model is generated or optimised, the button (and the 3D menu's item) that
+    /// started it cancels it, as wide as before; the other one stays greyed out. The second
+    /// click of a double click does not cancel what the first started.
+    #[test]
+    fn the_button_that_starts_3d_work_cancels_it_while_it_runs() {
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        app.docs[0].three_d.force_field = three_d::ForceField::Uff;
+        app.run(&ctx, Command::Generate3d);
+        let mut w = Window::new(app);
+        finish_3d(&mut w);
+        let before = w.app.docs[0].three_d.model().expect("generated").clone();
+        let (regenerate, optimize, cancel) = (
+            t!("three_d.view.regenerate"),
+            t!("three_d.view.optimize"),
+            t!("common.cancel"),
+        );
+        w.app.view3d.tab = ui::view3d::Tab3d::Model;
+        w.frame(Vec::new());
+        w.frame(Vec::new());
+        let has = |w: &Window, label: &str| w.h.labels().iter().any(|l| l == label);
+        assert!(!has(&w, cancel) && w.h.enabled(regenerate) && w.h.enabled(optimize));
+
+        // The third time the drawing has changed since, which the panel says in the same row.
+        for (stale, task, own, other) in [
+            (false, three_d::Task::Generate, regenerate, optimize),
+            (false, three_d::Task::Optimize, optimize, regenerate),
+            (true, three_d::Task::Optimize, optimize, regenerate),
+        ] {
+            if stale {
+                // Cancelled with the drawing as it is now, it is not regenerated by itself.
+                w.app.docs[0].three_d.run_for_test(three_d::Task::Generate);
+                draw_two_molecules(&mut w.app);
+                w.frame(Vec::new());
+                w.click(cancel);
+                w.frame(Vec::new());
+                assert!(has(&w, t!("three_d.view.stale")));
+            }
+            // Two atoms picked, which the panel names and measures above its tabs.
+            w.app.docs[0].three_d.edit.picked = vec![0, 1];
+            w.frame(Vec::new());
+            w.frame(Vec::new());
+            let (place, beside) = (w.h.pos(own), w.h.pos(other));
+            let last = w.h.pos(t!("toolbar.save_image"));
+            // Running until it is cancelled.
+            w.app.docs[0].three_d.run_for_test(task);
+            w.frame(Vec::new());
+            assert!(!has(&w, own) && !w.h.enabled(other), "{task:?}");
+            assert!(w.h.enabled(cancel), "{task:?}");
+            assert_eq!(w.h.pos(cancel), place, "{task:?}: in the same place");
+            assert_eq!(w.h.pos(other), beside, "{task:?}: the other stays put");
+            assert_eq!(w.h.pos(t!("toolbar.save_image")), last, "{task:?}");
+            let menu_item = match task {
+                three_d::Task::Generate => t!("menu.three_d.optimize"),
+                three_d::Task::Optimize => t!("menu.three_d.generate"),
+            };
+            with_menu_open(&w.app, "3D", |h| {
+                assert!(item_enabled(h, cancel) && !item_enabled(h, menu_item));
+            });
+            // The commands that start work do nothing meanwhile.
+            w.app.run(&ctx, Command::Generate3d);
+            w.app.run(&ctx, Command::Optimize3d);
+            assert_eq!(w.app.docs[0].three_d.task(), Some(task));
+
+            w.click(cancel);
+            let doc = &w.app.docs[0];
+            assert!(!doc.three_d.is_running(), "{task:?}");
+            assert_eq!(doc.three_d.model(), Some(&before));
+            assert_eq!(w.app.status, t!("three_d.job.cancelled"));
+            w.frame(Vec::new());
+            assert!(!has(&w, cancel) && w.h.enabled(own) && w.h.enabled(other));
+        }
+    }
+
+    /// Clean up and what follows it on the toolbar stay put while it runs, though it says more.
+    #[test]
+    fn the_toolbar_does_not_move_while_cleaning_up() {
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let mut w = Window::new(app);
+        w.frame(Vec::new());
+        w.frame(Vec::new());
+        let after = |w: &Window| w.h.pos(t!("text_format.bold"));
+        let was = (w.h.pos(t!("toolbar.cleanup")), after(&w));
+        w.click(t!("toolbar.cleanup"));
+        assert!(w.app.docs[0].editor.is_cleaning());
+        w.frame(Vec::new());
+        assert_eq!((w.h.pos(t!("toolbar.stop_cleanup")), after(&w)), was);
+    }
+
+    /// The second click of a double click on a button that starts 3D work does not cancel it.
+    #[test]
+    fn a_double_click_does_not_cancel_what_it_started() {
+        let mut app = app_with_one_untitled();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.view = ViewMode::ThreeD;
+        let mut w = Window::new(app);
+        let optimize = w.h.pos(t!("three_d.view.optimize"));
+        let press = |pressed| egui::Event::PointerButton {
+            pos: optimize,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::NONE,
+        };
+        w.frame(vec![egui::Event::PointerMoved(optimize)]);
+        w.frame(vec![press(true)]);
+        w.frame(vec![press(false)]);
+        // However soon the real one is done.
+        if w.app.docs[0].three_d.is_running() {
+            w.app.docs[0].three_d.cancel(&drawing);
+        }
+        w.app.docs[0].three_d.run_for_test(three_d::Task::Optimize);
+        w.frame(Vec::new());
+        w.frame(vec![press(true)]);
+        w.frame(vec![press(false)]);
+        assert!(w.app.docs[0].three_d.is_running());
+        w.click(t!("common.cancel"));
+        assert!(!w.app.docs[0].three_d.is_running());
+    }
+
     /// A package saved in the 3D view with a model the drawing has changed since is opened in
     /// that view, and the model is regenerated there.
     #[test]
@@ -7468,6 +7687,10 @@ mod tests {
             )),
             ..Default::default()
         };
+        let look = app.view3d.display().look;
+        while !(app.assembly_view).compile_shaders(look, &render_state, &ctx) {
+            std::thread::yield_now();
+        }
         let mut copy = false;
         for _ in 0..2 {
             let mut output = ctx.run_ui(raw(), |ui| {

@@ -21,6 +21,7 @@ use crate::scan::{self, Axis, Param, Reduce, Run, Scan};
 use crate::theme;
 use crate::three_d::RESTRAINED_OPTIMIZE_STEPS;
 use crate::three_d::{ForceField, Solvation, edit};
+use crate::ui::button::{Button, Press};
 
 /// What a scan varies, following the view it is opened from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -529,7 +530,7 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanPanel, doc: &mut Document, target: Tar
                     if ui
                         .add_enabled(
                             picked.is_some(),
-                            egui::Button::new(t!("scan.window.use_picked")).small(),
+                            Button::new(t!("scan.window.use_picked")).small(),
                         )
                         .on_hover_text(t!("scan.window.use_picked_tip"))
                         .on_disabled_hover_text(t!("scan.window.use_picked_disabled_tip"))
@@ -549,7 +550,7 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanPanel, doc: &mut Document, target: Tar
 
     ui.horizontal_wrapped(|ui| {
         if ui
-            .button(t!("scan.window.add_axis"))
+            .add(Button::new(t!("scan.window.add_axis")))
             .on_hover_text(t!("scan.window.add_axis_tip"))
             .clicked()
         {
@@ -598,7 +599,7 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanPanel, doc: &mut Document, target: Tar
             }
             if win.max_steps.is_some()
                 && ui
-                    .small_button(t!("scan.window.max_iterations_reset"))
+                    .add(Button::new(t!("scan.window.max_iterations_reset")).small())
                     .clicked()
             {
                 win.max_steps = None;
@@ -640,22 +641,17 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanPanel, doc: &mut Document, target: Tar
         ui.label(relax_estimate(ui, atoms, total, win.steps()));
     }
 
-    ui.horizontal(|ui| {
-        let ready = all_set && refused.is_none();
-        if running {
-            if ui.button(t!("common.cancel")).clicked()
-                && let Some(run) = &mut doc.scan
-            {
-                run.cancel();
-            }
-        } else if ui
-            .add_enabled(ready, egui::Button::new(t!("scan.window.start")))
-            .on_disabled_hover_text(t!("scan.window.start_disabled_tip"))
-            .clicked()
-        {
-            start(win, doc, target, &axes, force_field, solvation, relax);
-        }
-    });
+    let ready = all_set && refused.is_none();
+    let (button, run) = Button::new(t!("scan.window.start"))
+        .enabled(ready)
+        .stops(t!("common.cancel"), running)
+        .show(ui);
+    button.on_disabled_hover_text(t!("scan.window.start_disabled_tip"));
+    match (run, &mut doc.scan) {
+        (Some(Press::Start), _) => start(win, doc, target, &axes, force_field, solvation, relax),
+        (Some(Press::Stop), Some(run)) => run.cancel(),
+        _ => {}
+    }
 }
 
 /// Axis `k` of `count`'s row: the parameter (drawn by `param`), its range, and its number of
@@ -832,7 +828,7 @@ fn results(
         if ui
             .add_enabled(
                 run.scan.done() > 0,
-                egui::Button::new(t!("scan.window.export_csv")),
+                Button::new(t!("scan.window.export_csv")),
             )
             .clicked()
         {
@@ -1189,7 +1185,7 @@ fn view_controls(
         .any(|k| !shown.contains(&k) && matches!(view.reduce[k], Reduce::Slice(_)));
     if let Some(at) = at_minimum.filter(|_| sliced)
         && ui
-            .small_button(t!("scan.window.slice_at_minimum"))
+            .add(Button::new(t!("scan.window.slice_at_minimum")).small())
             .on_hover_text(t!("scan.window.slice_at_minimum_tip"))
             .clicked()
     {

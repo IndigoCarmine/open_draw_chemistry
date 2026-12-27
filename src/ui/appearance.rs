@@ -825,7 +825,8 @@ pub(crate) mod tests {
             Self {
                 ctx,
                 last: None,
-                size: vec2(1200.0, 900.0),
+                // As wide as the app's window opens: room for the whole format section.
+                size: vec2(1280.0, 900.0),
             }
         }
 

@@ -59,8 +59,9 @@ lin_alg = { version = "1.4.3", features = ["computer_graphics"] }
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80", default-features = false }
 
 # Molecular mechanics (see `src/three_d/engine.rs` and `src/scan/energy.rs`): UFF, MMFF94/94s
-# and GAFF/GAFF2 (with AM1-BCC charges) energies and minimisation, and the ETKDG embedding that builds 3D models from the
-# drawing; also reading 3D files and laying a read structure out in 2D (`src/three_d/read.rs`).
+# and GAFF/GAFF2 (with AM1-BCC charges) energies and minimisation, AM1's too, and the ETKDG
+# embedding that builds 3D models from the drawing; also reading 3D files and laying a read
+# structure out in 2D (`src/three_d/read.rs`).
 # Pure Rust (ports of RDKit's, BSD-3-Clause; the AM1 part from OpenMOPAC, Apache-2.0, and
 # openff-recharge, MIT). Not on crates.io. Pinned to a commit of its master after v0.4.0 (which
 # has no GAFF charges), like the forks in [patch.crates-io].

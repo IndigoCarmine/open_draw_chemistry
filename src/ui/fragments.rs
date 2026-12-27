@@ -13,6 +13,7 @@ use chembuider_rs::widget::{DEFAULT_BOND_LENGTH, SCALE_FACTOR};
 use egui::{Color32, Rect, Stroke, vec2};
 
 use crate::fragments::{Entry, Source, check_name};
+use crate::ui::button::Button;
 
 /// What the user asked the manager to do.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,7 +104,7 @@ impl FragmentManager {
                 } else {
                     t!("fragments.manager.add")
                 };
-                if ui.add_enabled(can_add, egui::Button::new(label)).clicked() {
+                if ui.add_enabled(can_add, Button::new(label)).clicked() {
                     action = Some(FragmentAction::AddFromSelection(name.to_owned()));
                 }
             });
@@ -153,7 +154,7 @@ impl FragmentManager {
             );
             if let Some(dir) = cx.dir
                 && ui
-                    .button(t!("fragments.manager.open_folder"))
+                    .add(Button::new(t!("fragments.manager.open_folder")))
                     .on_hover_text(dir.display().to_string())
                     .clicked()
             {
@@ -204,13 +205,17 @@ impl FragmentManager {
                         let edit = ui.add(egui::TextEdit::singleline(new).desired_width(120.0));
                         let enter =
                             edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-                        if ui.button(t!("fragments.manager.rename_apply")).clicked() || enter {
+                        if ui
+                            .add(Button::new(t!("fragments.manager.rename_apply")))
+                            .clicked()
+                            || enter
+                        {
                             action = Some(FragmentAction::Rename {
                                 from: old.clone(),
                                 to: new.trim().to_owned(),
                             });
                         }
-                        cancel = ui.button(t!("common.cancel")).clicked();
+                        cancel = ui.add(Button::new(t!("common.cancel"))).clicked();
                     });
                 } else {
                     ui.strong(name);
@@ -230,7 +235,7 @@ impl FragmentManager {
             }
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                 if self.confirm_delete.as_deref() == Some(name.as_str()) {
-                    if ui.button(t!("common.cancel")).clicked() {
+                    if ui.add(Button::new(t!("common.cancel"))).clicked() {
                         self.confirm_delete = None;
                     }
                     let delete = egui::Button::new(
@@ -242,11 +247,17 @@ impl FragmentManager {
                     }
                     ui.label(t!("fragments.manager.delete_question"));
                 } else {
-                    if ui.button(t!("fragments.manager.delete")).clicked() {
+                    if ui
+                        .add(Button::new(t!("fragments.manager.delete")))
+                        .clicked()
+                    {
                         self.confirm_delete = Some(name.clone());
                         self.renaming = None;
                     }
-                    if ui.button(t!("fragments.manager.rename")).clicked() {
+                    if ui
+                        .add(Button::new(t!("fragments.manager.rename")))
+                        .clicked()
+                    {
                         self.renaming = Some((name.clone(), name.clone()));
                         self.confirm_delete = None;
                     }

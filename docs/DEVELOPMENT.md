@@ -92,6 +92,24 @@ and curly brackets nest to any depth; full-width brackets and digits read as ASC
 with a group that is not known, or with brackets that do not match, has no weight, and the
 status bar says which.
 
+## Icons
+
+Every icon is drawn once, in [`scripts/icons.py`](../scripts/icons.py), on a 20 × 20 grid in two
+roles, the ink and the accent. To change or add one, edit that file and run
+`python scripts/icons.py` (Python 3, nothing to install): it writes the SVGs in
+[`assets/icons/`](../assets/icons) and the table the app paints from, `src/ui/icons/data.rs`. A new
+one also needs its variant in `Icon` (`src/ui/icons.rs`). `cargo test` fails when the SVGs and the
+table do not belong together. Hovered, selected and disabled icons are never drawn: their colours,
+for every icon and both themes, are `button_colors` in `src/ui/icons.rs`. The page
+`python scripts/icons.py --preview icons.html` writes shows them all.
+
+## Buttons
+
+A push button with a label is a `Button` of `src/ui/button.rs`, not egui's: `.icon(…)` puts an icon
+before the label, `.or(…)` makes room for what it says at other times, and `.stops(…)` turns it into
+the button that stops what it started, in the same place and as wide. Icons alone are
+`icons::icon_button`; menu items and the cells of lists stay egui's.
+
 ## File formats
 
 A document is saved in three layers, each holding the one before it:

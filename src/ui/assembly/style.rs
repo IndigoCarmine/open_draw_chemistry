@@ -7,7 +7,7 @@ use egui::{
 };
 
 use crate::theme::{self, dark, light};
-use crate::ui::icons::{self, Icon};
+use crate::ui::icons::{self, Icon, State};
 
 /// Corner radius of the cards.
 pub(super) const CARD_RADIUS: u8 = 8;
@@ -28,8 +28,6 @@ pub(super) struct Look {
     pub line: Color32,
     /// The panel's own background.
     pub back: Color32,
-    /// An icon button under the pointer.
-    pub hover: Color32,
     /// A delete button under the pointer.
     pub danger: Color32,
 }
@@ -59,7 +57,7 @@ impl Look {
             ink: v.widgets.noninteractive.fg_stroke.color,
             muted,
             accent,
-            node: mix(
+            node: theme::mix(
                 muted,
                 if dark_mode {
                     accent
@@ -72,7 +70,6 @@ impl Look {
             border,
             line,
             back: v.panel_fill,
-            hover: v.widgets.hovered.weak_bg_fill,
             danger,
         }
     }
@@ -84,12 +81,6 @@ impl Look {
     pub fn mono(&self, text: impl Into<String>, color: Color32) -> RichText {
         RichText::new(text).monospace().size(11.5).color(color)
     }
-}
-
-/// `a` moved towards `b` by `t` (0 to 1), in gamma space.
-fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
-    let m = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8;
-    Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
 }
 
 /// A white card with a subtle border (the accent when `selected`), as wide as the panel.
@@ -146,8 +137,8 @@ pub(super) fn dashed_box(ui: &Ui, rect: Rect, color: Color32) {
     ));
 }
 
-/// A small flat button showing `icon`: muted, darker on hover (red for `danger`), the accent
-/// when `on`.
+/// A small flat button showing `icon`: muted all over until hovered (then red for `danger`), so
+/// that of a card's buttons only the one that is `on` has its accent.
 pub(super) fn tool(
     ui: &mut Ui,
     look: &Look,
@@ -165,22 +156,26 @@ pub(super) fn tool(
     let (rect, response) = ui.allocate_exact_size(vec2(20.0, 20.0), sense);
     if ui.is_rect_visible(rect) {
         let hovered = enabled && response.hovered();
-        if hovered {
-            ui.painter().rect_filled(rect, 5.0, look.hover);
-        }
-        let color = if !enabled {
-            look.muted.gamma_multiply(0.4)
-        } else if hovered && danger {
-            look.danger
-        } else if on {
-            look.accent
+        let state = if !enabled {
+            State::Disabled
         } else if hovered {
-            look.ink
+            State::Hover
         } else {
-            look.muted
+            State::Normal
+        };
+        let colors = icons::button_colors(ui.visuals().dark_mode, state);
+        if hovered {
+            ui.painter().rect_filled(rect, 5.0, colors.ground);
+        }
+        let (ink, accent) = if hovered && danger {
+            (look.danger, look.danger)
+        } else if enabled && !hovered && !on {
+            (look.muted, look.muted)
+        } else {
+            (colors.ink, colors.accent)
         };
         let icon_rect = Rect::from_center_size(rect.center(), vec2(13.0, 13.0));
-        icons::paint(ui.painter(), icon_rect, icon, color);
+        icons::paint(ui.painter(), icon_rect, icon, ink, accent);
     }
     response.on_hover_text(tooltip)
 }

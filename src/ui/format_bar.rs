@@ -15,11 +15,11 @@
 
 use chembuider_rs::ChemStructEditor;
 use chembuider_rs::widget::text_format::FormatChange;
-use egui::{Color32, PopupCloseBehavior, Rect, Sense, Stroke, Ui, pos2, vec2};
+use egui::{Color32, PopupCloseBehavior, Rect, Ui, vec2};
 
 use super::Command;
 use super::appearance::{self, Appearance, Colors, Selection};
-use super::icons::{self, Frame, Icon};
+use super::icons::{self, Frame, Icon, State};
 use super::text_format::{self, TextFormatBar, TextSummary};
 
 /// One value over the selection: the same throughout it, or differing.
@@ -102,9 +102,11 @@ impl Group {
 }
 
 /// The side of the "…" button.
-const MORE: f32 = 32.0;
+pub(super) const MORE: f32 = 32.0;
 /// A colour, fill or shadow button.
 const BUTTON: egui::Vec2 = vec2(34.0, 32.0);
+/// The side of the section's icons.
+pub(super) const GLYPH: f32 = 18.0;
 
 /// How many of the groups, `widths` wide in order with `spacing` between them, fit in
 /// `available`: all, or as many as leave room for the "…" button.
@@ -151,7 +153,11 @@ pub fn show(
     let mut changes = Vec::new();
     let rect = ui
         .add_enabled_ui(enabled, |ui| {
+            // The rows of buttons as high as the toolbar's own, or they would hang below it.
+            let line = ui.spacing().interact_size.y;
             for (k, &group) in GROUPS[..shown].iter().enumerate() {
+                let buttons = matches!(group, Group::Colors | Group::Structure);
+                ui.spacing_mut().interact_size.y = if buttons { BUTTON.y } else { line };
                 let response = ui
                     .horizontal(|ui| {
                         group_ui(ui, group, false, state, bar, appearance, &mut changes, out)
@@ -228,7 +234,7 @@ fn group_ui(
                 t!("format.text_color"),
                 colors.text.map(Shown::Color),
                 (colors.text.is_none()).then(|| t!("format_bar.text_color_needs")),
-                Glyph::Text,
+                Icon::TextColor,
                 |ui| appearance::text_color_items(ui, appearance, Some(state.selection), out),
             );
             dropdown(
@@ -237,7 +243,7 @@ fn group_ui(
                 t!("format.line_color"),
                 colors.line.map(Shown::Color),
                 (colors.line.is_none()).then(|| t!("format_bar.line_color_needs")),
-                Glyph::Line,
+                Icon::LineColor,
                 |ui| appearance::line_color_items(ui, appearance, Some(state.selection), out),
             );
             dropdown(
@@ -246,7 +252,7 @@ fn group_ui(
                 t!("format.line_width"),
                 colors.width.map(Shown::Width),
                 (colors.width.is_none()).then(|| t!("format_bar.line_width_needs")),
-                Glyph::Width,
+                Icon::LineWidth,
                 |ui| appearance::line_width_items(ui, appearance, Some(state.selection), out),
             );
         }
@@ -258,7 +264,7 @@ fn group_ui(
                 t!("format.fill_ring"),
                 None,
                 (!selection.structure).then(|| t!("format.ring_needs_selection")),
-                Glyph::Ring,
+                Icon::RingFill,
                 |ui| {
                     appearance::fill_ring_items(ui, appearance, Some(state.selection), out);
                     appearance::clear_fill_item(ui, out);
@@ -270,21 +276,11 @@ fn group_ui(
                 t!("format.shadow"),
                 None,
                 None,
-                Glyph::Shadow,
+                Icon::Shadow,
                 |ui| appearance::shadow_items(ui, appearance, Some(selection), out),
             );
         }
     }
-}
-
-/// What a colour, width, fill or shadow button shows.
-#[derive(Clone, Copy)]
-enum Glyph {
-    Text,
-    Line,
-    Width,
-    Ring,
-    Shadow,
 }
 
 /// The selection's value a button shows: a colour (`None` the style's) or a line width.
@@ -294,8 +290,8 @@ enum Shown {
     Width(Value<Option<f32>>),
 }
 
-/// A button named `label` opening `content`: in the toolbar a glyph with the selection's
-/// value (`value`; a colour as a bar under the glyph), in the "…" menu a submenu. Greyed out
+/// A button named `label` opening `content`: in the toolbar an icon with the selection's
+/// value (`value`; a colour as the icon's bar), in the "…" menu a submenu. Greyed out
 /// with `disabled` as the reason.
 fn dropdown(
     ui: &mut Ui,
@@ -303,7 +299,7 @@ fn dropdown(
     label: &str,
     value: Option<Shown>,
     disabled: Option<&str>,
-    glyph: Glyph,
+    icon: Icon,
     content: impl FnOnce(&mut Ui),
 ) {
     let enabled = disabled.is_none() && ui.is_enabled();
@@ -318,37 +314,21 @@ fn dropdown(
         }
         return;
     }
-    let sense = if enabled {
-        Sense::click()
-    } else {
-        Sense::hover()
-    };
-    let (rect, response) = ui.allocate_exact_size(BUTTON, sense);
+    let response = icons::button_cell(ui, BUTTON, enabled);
     response.widget_info(|| egui::WidgetInfo::labeled(egui::Role::Button, enabled, label));
-    if ui.is_rect_visible(rect) {
-        let visuals = ui.visuals();
-        let ink = visuals.widgets.inactive.fg_stroke.color;
-        let ink = if enabled {
-            ink
-        } else {
-            ink.gamma_multiply(0.35)
-        };
-        let painter = ui.painter();
-        if response.hovered() && enabled {
-            let w = &visuals.widgets.hovered;
-            painter.rect(
-                rect,
-                6.0,
-                w.weak_bg_fill,
-                Stroke::new(1.0, w.bg_stroke.color),
-                egui::StrokeKind::Inside,
-            );
-        }
-        paint_glyph(painter, rect, glyph, ink);
-        if let Some(Shown::Color(color)) = value {
-            paint_color_bar(painter, rect, color, ink);
-        }
-    }
+    let state = if !enabled {
+        State::Disabled
+    } else if response.hovered() {
+        State::Hover
+    } else {
+        State::Normal
+    };
+    let colors = match value {
+        Some(Shown::Color(color)) => bar_colors(color),
+        _ => Vec::new(),
+    };
+    let glyph = (icon, GLYPH);
+    icons::paint_button(ui, response.rect, glyph, Frame::Flat, state, &colors);
     let shown = match value {
         Some(Shown::Color(Value::Same(Some(rgba)))) => {
             format!("{label} — {}", appearance::hex(rgba))
@@ -374,89 +354,12 @@ fn dropdown(
         .show(content);
 }
 
-/// The glyph of a button, in the top of `rect`.
-fn paint_glyph(painter: &egui::Painter, rect: Rect, glyph: Glyph, ink: Color32) {
-    let c = rect.center() - vec2(0.0, 3.0);
-    let stroke = Stroke::new(1.6, ink);
-    match glyph {
-        Glyph::Text => {
-            painter.text(
-                c,
-                egui::Align2::CENTER_CENTER,
-                "A",
-                egui::FontId::proportional(15.0),
-                ink,
-            );
-        }
-        Glyph::Line => {
-            painter.line_segment([c + vec2(-7.0, 6.0), c + vec2(7.0, -6.0)], stroke);
-        }
-        Glyph::Width => {
-            // Three lines, each wider than the one above.
-            for (k, width) in [1.0, 2.0, 3.5].into_iter().enumerate() {
-                let y = c.y - 6.0 + 5.5 * k as f32;
-                painter.line_segment(
-                    [pos2(c.x - 8.0, y), pos2(c.x + 8.0, y)],
-                    Stroke::new(width, ink),
-                );
-            }
-        }
-        Glyph::Ring | Glyph::Shadow => {
-            let hexagon = |at: egui::Pos2| -> Vec<egui::Pos2> {
-                (0..6)
-                    .map(|k| {
-                        let a =
-                            std::f32::consts::FRAC_PI_6 + k as f32 * std::f32::consts::FRAC_PI_3;
-                        at + 7.5 * vec2(a.cos(), a.sin())
-                    })
-                    .collect()
-            };
-            if let Glyph::Ring = glyph {
-                painter.add(egui::Shape::convex_polygon(
-                    hexagon(c),
-                    ink.gamma_multiply(0.35),
-                    stroke,
-                ));
-            } else {
-                painter.add(egui::Shape::convex_polygon(
-                    hexagon(c + vec2(2.5, 2.5)),
-                    ink.gamma_multiply(0.3),
-                    Stroke::NONE,
-                ));
-                painter.add(egui::Shape::closed_line(hexagon(c), stroke));
-            }
-        }
-    }
-}
-
-/// The selection's colour as a bar under the glyph: the style's ink for none, three colours
-/// for mixed.
-fn paint_color_bar(
-    painter: &egui::Painter,
-    rect: Rect,
-    value: Value<Option<[u8; 4]>>,
-    ink: Color32,
-) {
-    let bar = Rect::from_min_max(
-        pos2(rect.left() + 8.0, rect.bottom() - 8.0),
-        pos2(rect.right() - 8.0, rect.bottom() - 5.0),
-    );
+/// The colours of an icon's bar for the selection's: none for the style's ink, three for mixed.
+fn bar_colors(value: Value<Option<[u8; 4]>>) -> Vec<Color32> {
     match value {
-        Value::Same(rgba) => {
-            let color = rgba.map_or(ink, |[r, g, b, _]| Color32::from_rgb(r, g, b));
-            painter.rect_filled(bar, 1.0, color);
-        }
-        Value::Mixed => {
-            let third = bar.width() / 3.0;
-            for (k, color) in [Color32::RED, Color32::GREEN, Color32::BLUE]
-                .into_iter()
-                .enumerate()
-            {
-                let x = bar.left() + k as f32 * third;
-                let part = Rect::from_min_max(pos2(x, bar.top()), pos2(x + third, bar.bottom()));
-                painter.rect_filled(part, 0.0, color);
-            }
-        }
+        Value::Same(None) => Vec::new(),
+        Value::Same(Some([r, g, b, _])) => vec![Color32::from_rgb(r, g, b)],
+        Value::Mixed => vec![Color32::RED, Color32::GREEN, Color32::BLUE],
     }
 }
 
@@ -470,6 +373,15 @@ mod tests {
         assert_eq!(Value::<u8>::of([]), None);
         assert_eq!(Value::of([1, 1]), Some(Value::Same(1)));
         assert_eq!(Value::of([1, 2, 1]), Some(Value::Mixed));
+    }
+
+    /// The bar shows the selection's own colour, whatever the button's state; several for mixed.
+    #[test]
+    fn the_bar_is_in_the_selection_s_colour() {
+        assert_eq!(bar_colors(Value::Same(None)), []);
+        let red = Color32::from_rgb(220, 38, 38);
+        assert_eq!(bar_colors(Value::Same(Some([220, 38, 38, 255]))), [red]);
+        assert_eq!(bar_colors(Value::Mixed).len(), 3);
     }
 
     /// Groups that do not all fit leave room for the "…" button; the first ones stay.

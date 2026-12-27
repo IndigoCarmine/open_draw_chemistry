@@ -3,6 +3,46 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
+## Unreleased
+
+### Added
+
+- **AM1 structure optimization**, chosen where the force fields are: the 3D panel, the parameter
+  scan, and the conformer and dimer searches. AM1 is a semi-empirical quantum method, so it is far
+  slower than a force field, and more so the larger the structure (about a second for 30 atoms,
+  five for 50, minutes for 100). It takes closed-shell molecules of H, C, N, O, F, Si, P, S, Cl,
+  Br and I in the gas phase, without a solvent; anything else is relaxed under UFF, as with
+  MMFF94. Its energy is the heat of formation, and the 3D panel says so. It has no dispersion and
+  describes hydrogen bonds and stacking poorly, which matters for dimers. As with GAFF, a
+  soft-core optimization brings the molecules together under MMFF94 first.
+- **Generating and optimizing the 3D model can be cancelled**, under every force field: while one
+  runs, the button that started it (or its item in the 3D menu) is Cancel. The model stays as it
+  was, with nothing to undo.
+
+### Changed
+
+- **New icons, in two colours**: the lines in the text colour, the part that matters in orange.
+  The palette, the toolbars, the panels and the format section (bold, italic, sub- and
+  superscript, Symbol, colours, line width, ring fill and shadow, until now letters and shapes
+  of their own) are one set, slightly larger on the toolbars and panels. A selected tool is
+  tinted and edged in orange, its icon keeping its two colours.
+- **The toolbar's buttons with words have an icon too**: Fit to window, Clean up, Optimize
+  structure, Conformer search, To 2D and Save image. Where the window is too narrow for them all,
+  the last ones show the icon alone, with the words as a tooltip.
+- The text and line colour buttons show the selection's colour as part of the icon.
+- **The first 3D view no longer freezes the window**: its shaders are compiled in the background
+  from the start of the app (and of a look, when it is first chosen), and the view says so if it is
+  opened before they are ready.
+- **Buttons stay put while something runs**: one that turns into Stop or Cancel (Clean up, Optimize
+  structure, Regenerate from 2D, the searches, the scan and the assembly's soft-core optimization)
+  has room for both from the start, and the 3D panel keeps a row for what is running.
+
+### Fixed
+
+- **A greyed-out button of the format section says why** when the pointer is on it: the colours,
+  line width and ring fill did not.
+- The colour, line width, ring fill and shadow buttons line up with the rest of the toolbar.
+
 ## 0.18.3
 
 ### Fixed

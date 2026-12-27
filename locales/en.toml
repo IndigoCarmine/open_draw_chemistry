@@ -949,6 +949,7 @@ background_tip = "Background color of the 3D and assembly views, in any look (on
 background_look = "Look's default"
 background_look_tip = "Back to the look's own background"
 # {error} is the renderer's error message.
+compiling_shaders = "Compiling shaders…"
 render_failed = "The 3D view failed: {error}"
 # Short tag next to an atom fixed in place (anchor), and the label of that atom in the panel.
 fixed = "Fixed"
@@ -1049,10 +1050,13 @@ solvent_tip = "Screen the charges by the solvent's dielectric constant ε (MMFF 
 # Check box: the dielectric grows with the distance between the charges (ε·r).
 distance_dependent = "Distance-dependent (ε·r)"
 distance_dependent_tip = "Use a distance-dependent dielectric ε·r instead of a constant ε, so charges far apart are screened more"
-# Shown on the greyed-out solvent controls while UFF or MACE is chosen.
-solvent_uff_hint = "UFF and MACE have no charges to screen, so the solvent has no effect; choose MMFF94, MMFF94s, GAFF or GAFF2"
+# Shown on the greyed-out solvent controls while UFF, MACE or AM1 is chosen.
+solvent_uff_hint = "UFF and MACE have no charges to screen and AM1 is computed in the gas phase, so the solvent has no effect; choose MMFF94, MMFF94s, GAFF or GAFF2"
 distance_dependent_mmff_hint = "Only MMFF94 and MMFF94s take a distance-dependent dielectric"
 gaff_tip = "The charges are AM1-BCC, computed the first time a molecule is met: seconds for a small one, a minute or more for about 90 atoms"
+am1_tip = "A semi-empirical quantum method, not a force field: much slower, and slower still the larger the structure. Gas phase only (no solvent); closed-shell molecules of H, C, N, O, F, Si, P, S, Cl, Br and I. Weak on hydrogen bonds and stacking"
+# After an AM1 energy, and as its row's label: what that energy is.
+heat_of_formation = "heat of formation"
 mace_model = "MACE model file…"
 mace_model_tip = "Pick a MACE model exported as TorchScript (.pt). No model comes with the app; each has its own license"
 # Button: build the 3D model again from the 2D drawing.
@@ -1304,6 +1308,8 @@ start_failed = "Couldn't start: {error}"
 generated = { one = "Generated the 3D model ({formula}, {n} atom)", other = "Generated the 3D model ({formula}, {n} atoms)" }
 # {energy} is a number, {unit} the energy unit.
 optimized = "Optimized the structure (E = {energy} {unit})"
+# Status bar: the generation or optimization running was cancelled; the 3D model is as before.
+cancelled = "Calculation cancelled"
 # Name of the step in the undo history.
 undo_optimize = "Structure optimization"
 # Name of the step in the undo history: the 3D model replaced by one generated again from the drawing.

@@ -15,6 +15,7 @@ use crate::document::Document;
 use crate::scan::run::format_duration;
 use crate::theme;
 use crate::three_d::ENERGY_UNIT;
+use crate::ui::button::{Button, Press};
 
 /// The panel's state (not saved).
 #[derive(Debug, Default)]
@@ -258,24 +259,17 @@ fn setup(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) {
         ui.label(muted(ui, t!("conformer.window.summary", atoms = n)));
     }
 
-    ui.horizontal(|ui| {
-        if running {
-            if ui.button(t!("common.cancel")).clicked()
-                && let Some(run) = &mut doc.conformers
-            {
-                run.cancel();
-            }
-        } else {
-            let ready = refused.is_none() && !doc.three_d.is_running();
-            if ui
-                .add_enabled(ready, egui::Button::new(t!("conformer.window.start")))
-                .on_disabled_hover_text(t!("conformer.window.start_disabled_tip"))
-                .clicked()
-            {
-                start(win, doc);
-            }
-        }
-    });
+    let ready = refused.is_none() && !doc.three_d.is_running();
+    let (button, run) = Button::new(t!("conformer.window.start"))
+        .enabled(ready)
+        .stops(t!("common.cancel"), running)
+        .show(ui);
+    button.on_disabled_hover_text(t!("conformer.window.start_disabled_tip"));
+    match (run, &mut doc.conformers) {
+        (Some(Press::Start), _) => start(win, doc),
+        (Some(Press::Stop), Some(run)) => run.cancel(),
+        _ => {}
+    }
 }
 
 fn start(win: &mut ConformerPanel, doc: &mut Document) {
@@ -364,7 +358,7 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
             if ui
                 .add_enabled(
                     !run.is_running(),
-                    egui::Button::new(t!("conformer.window.save_sdf")),
+                    Button::new(t!("conformer.window.save_sdf")),
                 )
                 .on_hover_text(t!("conformer.window.save_sdf_tip"))
                 .clicked()

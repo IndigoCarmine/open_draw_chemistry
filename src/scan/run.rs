@@ -2668,7 +2668,11 @@ mod energy_tests {
         };
         let source = Source::assembly(&design, vec![rise]);
         let reference = source.reference().unwrap();
-        for ff in ForceField::ALL {
+        // Not AM1, which takes far too long over this many atoms.
+        for ff in ForceField::ALL
+            .into_iter()
+            .filter(|&ff| ff != ForceField::Am1)
+        {
             let t = Instant::now();
             let mut ev =
                 energy::Evaluator::new(&reference.molfile, ff, Solvation::default()).unwrap();

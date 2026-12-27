@@ -45,8 +45,9 @@ use crate::three_d::geom::{self, Clash, Goal};
 use crate::three_d::interactions::{self, Interactions};
 use crate::three_d::push::{Plate, PushKind};
 use crate::three_d::{
-    self, Constraint, ForceField, JobState, Model3d, PeriodicTorsion, Solvation, Solvent,
+    self, Constraint, ForceField, JobState, Model3d, PeriodicTorsion, Solvation, Solvent, Task,
 };
+use crate::ui::button::{Button, Press};
 use eframe::egui_wgpu::RenderState;
 
 mod segments;
@@ -187,6 +188,14 @@ impl View3d {
             outlines: self.outlines,
             background: self.background,
         }
+    }
+
+    /// Compile the shaders of the chosen look, unless they are: whether they are (see
+    /// [`Viewport3d::compile_shaders`]).
+    pub fn compile_shaders(&mut self, render_state: &RenderState, ctx: &egui::Context) -> bool {
+        let viewport = self.viewport.get_or_insert_with(Viewport3d::new);
+        viewport.set_look(self.look);
+        viewport.compile_shaders(render_state, ctx)
     }
 
     /// Change the display settings both views share.
@@ -688,56 +697,62 @@ pub fn edit_panel(
 /// what the picked atoms measure, and what the last edit reported.
 fn status(ui: &mut egui::Ui, doc: Option<&mut Document>, ink: &Ink, out: &mut Vec<Command>) {
     let Some(doc) = doc else { return };
-    match &doc.three_d.state {
-        JobState::Running(task) => {
-            ui.horizontal_wrapped(|ui| {
-                ui.spinner();
-                ui.label(ink.muted(task.running_label()));
-            });
+    // One row for these, there also while it says nothing: what is under it stays put when work
+    // starts and ends.
+    let top = ui.cursor().top();
+    ui.horizontal_wrapped(|ui| {
+        let mut working = false;
+        if let JobState::Running(task) = &doc.three_d.state {
+            working = true;
+            ui.spinner();
+            ui.label(ink.muted(task.running_label()));
         }
-        JobState::Failed(message) => {
-            ui.label(RichText::new(message).size(11.0).color(ink.warn));
-        }
-        _ => {}
-    }
-    if let Some(run) = doc
-        .softcore
-        .as_ref()
-        .filter(|r| r.is_running() && r.target == crate::softcore::Target::Model)
-    {
-        ui.horizontal_wrapped(|ui| {
+        if let Some(run) = doc
+            .softcore
+            .as_ref()
+            .filter(|r| r.is_running() && r.target == crate::softcore::Target::Model)
+        {
+            working = true;
             ui.spinner();
             ui.label(ink.muted(&t!("softcore.running", stage = run.stage_label())));
-            if ui.small_button(t!("common.cancel")).clicked() {
+            if ui.add(Button::new(t!("common.cancel")).small()).clicked() {
                 out.push(Command::CancelSoftCore);
             }
-        });
-    }
-    if let Some(run) = doc.push.as_ref().filter(|r| r.is_running()) {
-        ui.horizontal_wrapped(|ui| {
+        }
+        if let Some(run) = doc.push.as_ref().filter(|r| r.is_running()) {
+            working = true;
             ui.spinner();
             ui.label(ink.muted(&t!("three_d.push.status.started", kind = run.kind.label())));
             if ui
-                .small_button(t!("three_d.push.stop"))
+                .add(Button::new(t!("three_d.push.stop")).small())
                 .on_hover_text(t!("three_d.push.stop_tip"))
                 .clicked()
             {
                 out.push(Command::StopPush);
             }
-        });
-    }
-    if doc.three_d.shown_model().is_some() && doc.three_d.is_stale(&doc.editor.molecule) {
-        ui.label(
-            RichText::new(t!("three_d.view.stale"))
-                .size(11.0)
-                .color(ink.warn),
-        )
-        .on_hover_text(t!("three_d.view.stale_tip"));
-    }
-    // Not while a push moves the model.
-    let pushing = doc.is_pushing();
-    if let Some((model, edit3d)) = doc.three_d.model_and_edit() {
-        ui.add_enabled_ui(!pushing, |ui| {
+        }
+        if working {
+            return;
+        }
+        if let JobState::Failed(message) = &doc.three_d.state {
+            ui.label(RichText::new(message).size(11.0).color(ink.warn));
+        }
+        if doc.three_d.shown_model().is_some() && doc.three_d.is_stale(&doc.editor.molecule) {
+            ui.label(
+                RichText::new(t!("three_d.view.stale"))
+                    .size(11.0)
+                    .color(ink.warn),
+            )
+            .on_hover_text(t!("three_d.view.stale_tip"));
+        }
+    });
+    // An empty row, or one of small text alone, is lower than one with a spinner.
+    let full = top + ui.spacing().interact_size.y + ui.spacing().item_spacing.y;
+    ui.add_space((full - ui.cursor().top()).max(0.0));
+    // Greyed out, but there, while a push or a job works on the model.
+    let editable = !doc.is_pushing() && !doc.three_d.is_running();
+    if let Some((model, edit3d)) = doc.three_d.picked_model_and_edit() {
+        ui.add_enabled_ui(editable, |ui| {
             selection_row(ui, model, edit3d, ink);
             measure_row(ui, model, &edit3d.picked, ink);
         });
@@ -814,6 +829,9 @@ fn viewer(
     let display = view.display();
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
     viewport.set_display(&display, ground);
+    if viewport.show_compiling(ui, render_state) {
+        return;
+    }
     viewport.sync(Some(model));
     viewport.set_segments(&job.edit.segments);
     // With Ctrl held a drag draws the selection rectangle instead of turning the view; with
@@ -1178,10 +1196,7 @@ fn context_menu(
     .show(|ui| {
         if let Some((a, b)) = on_bond {
             let split = ui
-                .add_enabled(
-                    editable,
-                    egui::Button::new(t!("three_d.segments.split_here")),
-                )
+                .add_enabled(editable, Button::new(t!("three_d.segments.split_here")))
                 .on_hover_text(t!("three_d.segments.split_here_tip"));
             if split.clicked() {
                 out.push(Command::Segments(three_d::segments::Action::Split(a, b)));
@@ -1192,10 +1207,7 @@ fn context_menu(
         }
         if has_selection
             && ui
-                .add_enabled(
-                    editable,
-                    egui::Button::new(t!("three_d.segments.from_selection")),
-                )
+                .add_enabled(editable, Button::new(t!("three_d.segments.from_selection")))
                 .on_hover_text(t!("three_d.segments.from_selection_tip"))
                 .clicked()
         {
@@ -1216,10 +1228,7 @@ fn conformation_to_2d_button(
     refusal: Option<three_d::to_2d::Refusal>,
     out: &mut Vec<Command>,
 ) {
-    let button = ui.add_enabled(
-        refusal.is_none(),
-        egui::Button::new(t!("three_d.to_2d.menu")),
-    );
+    let button = ui.add_enabled(refusal.is_none(), Button::new(t!("three_d.to_2d.menu")));
     if conformation_to_2d_tip(button, refusal).clicked() {
         out.push(Command::ConformationTo2d);
         ui.close();
@@ -1592,7 +1601,7 @@ fn push_section(
         let button = ui
             .add_enabled(
                 can && refusal.is_none(),
-                egui::Button::new(t!("three_d.push.start")),
+                Button::new(t!("three_d.push.start")),
             )
             .on_hover_text(kind.tip());
         let button = match refusal {
@@ -1751,7 +1760,10 @@ fn selection_row(ui: &mut egui::Ui, model: &Model3d, edit3d: &mut three_d::Edit3
                     .color(ink.muted),
             );
             ui.label(RichText::new(names.join(" – ")).size(12.0).color(ink.pick));
-            if ui.small_button(t!("three_d.view.clear")).clicked() {
+            if ui
+                .add(Button::new(t!("three_d.view.clear")).small())
+                .clicked()
+            {
                 edit3d.clear_picks();
                 edit3d.report = None;
             }
@@ -1768,7 +1780,10 @@ fn selection_row(ui: &mut egui::Ui, model: &Model3d, edit3d: &mut three_d::Edit3
                     .color(ink.anchor),
             )
             .on_hover_text(t!("three_d.view.anchor_tip"));
-            if ui.small_button(t!("three_d.view.clear")).clicked() {
+            if ui
+                .add(Button::new(t!("three_d.view.clear")).small())
+                .clicked()
+            {
                 edit3d.anchor = None;
             }
         }
@@ -1790,17 +1805,21 @@ fn delete_row(ui: &mut egui::Ui, model: &mut Model3d, edit3d: &mut three_d::Edit
                 .color(ink.select),
         );
         if ui
-            .small_button(t!("three_d.view.select_molecule"))
+            .add(Button::new(t!("three_d.view.select_molecule")).small())
             .on_hover_text(t!("three_d.view.select_molecule_tip"))
             .clicked()
         {
             edit3d.selected = edit::molecules_of(model, targets.iter().copied());
         }
-        if !edit3d.selected.is_empty() && ui.small_button(t!("three_d.view.clear")).clicked() {
+        if !edit3d.selected.is_empty()
+            && ui
+                .add(Button::new(t!("three_d.view.clear")).small())
+                .clicked()
+        {
             edit3d.selected.clear();
         }
         delete = ui
-            .small_button(t!("three_d.view.delete"))
+            .add(Button::new(t!("three_d.view.delete")).small())
             .on_hover_text(t!("three_d.view.delete_tip"))
             .clicked();
     });
@@ -1878,7 +1897,7 @@ fn value_row(
             );
             ui.label(RichText::new(unit).size(11.0));
             let entered = field.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if ui.button(t!("three_d.view.set")).clicked() || entered {
+            if ui.add(Button::new(t!("three_d.view.set"))).clicked() || entered {
                 match parse_value(&value.1) {
                     Some(v) => apply = Some(v),
                     None => {
@@ -1905,7 +1924,7 @@ fn value_row(
     if !presets.is_empty() {
         ui.horizontal_wrapped(|ui| {
             for &(label, v) in &presets {
-                if ui.small_button(label).clicked() {
+                if ui.add(Button::new(label).small()).clicked() {
                     value.1 = format!("{v}");
                     apply = Some(v);
                 }
@@ -1918,10 +1937,16 @@ fn value_row(
     {
         ui.horizontal_wrapped(|ui| {
             ui.label(muted(t!("three_d.view.turn_between")));
-            if ui.small_button(t!("three_d.view.farthest")).clicked() {
+            if ui
+                .add(Button::new(t!("three_d.view.farthest")).small())
+                .clicked()
+            {
                 edit::solve(model, edit3d, a, b, Goal::Farthest);
             }
-            if ui.small_button(t!("three_d.view.closest")).clicked() {
+            if ui
+                .add(Button::new(t!("three_d.view.closest")).small())
+                .clicked()
+            {
                 edit::solve(model, edit3d, a, b, Goal::Closest);
             }
         });
@@ -1934,7 +1959,7 @@ fn value_row(
                     .color(ink.muted),
             );
             for step in [-STEP_COARSE, -STEP, STEP, STEP_COARSE] {
-                if ui.small_button(format!("{step:+}°")).clicked() {
+                if ui.add(Button::new(format!("{step:+}°")).small()).clicked() {
                     edit::rotate_picked(model, edit3d, step);
                 }
             }
@@ -1953,7 +1978,7 @@ fn value_row(
         )
         .on_hover_text(t!("three_d.view.lock_on_set_tip"));
         if ui
-            .small_button(t!("three_d.view.constrain_current"))
+            .add(Button::new(t!("three_d.view.constrain_current")).small())
             .on_hover_text(t!("three_d.view.constrain_current_tip"))
             .clicked()
         {
@@ -1977,10 +2002,13 @@ fn constraints_section(
 ) {
     if let [atom] = edit3d.picked[..]
         && ui
-            .small_button(t!(
-                "three_d.view.fix_atom",
-                atom = edit::atom_label(model, atom)
-            ))
+            .add(
+                Button::new(t!(
+                    "three_d.view.fix_atom",
+                    atom = edit::atom_label(model, atom)
+                ))
+                .small(),
+            )
             .clicked()
     {
         edit3d.constrain(&[atom], 0.0);
@@ -2087,7 +2115,7 @@ fn torsion_terms_section(
                 (&mut draft.barrier, &mut draft.periodicity, &mut draft.phase),
             );
             if ui
-                .small_button(t!("three_d.view.torsion_term_hold_current"))
+                .add(Button::new(t!("three_d.view.torsion_term_hold_current")).small())
                 .on_hover_text(t!("three_d.view.torsion_term_hold_current_tip"))
                 .clicked()
             {
@@ -2095,7 +2123,7 @@ fn torsion_terms_section(
                 draft.phase = PeriodicTorsion::with_minimum_at(atoms, draft.barrier, n, phi).phase;
             }
             add = ui
-                .button(t!("three_d.view.torsion_term_add"))
+                .add(Button::new(t!("three_d.view.torsion_term_add")))
                 .on_hover_text(t!("three_d.view.torsion_term_add_tip"))
                 .clicked();
         });
@@ -2304,14 +2332,24 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
                 out.push(Command::SetSolvation(solvation));
             }
         });
+    });
+    // Not greyed out as a whole while it works: the button that started it then cancels it.
+    ui.add_enabled_ui(doc.is_some(), |ui| {
         ui.horizontal_wrapped(|ui| {
-            if ui
-                .button(t!("three_d.view.regenerate"))
-                .on_hover_text(t!("three_d.view.regenerate_tip"))
-                .clicked()
-            {
-                out.push(Command::Generate3d);
-            }
+            let generating = job.and_then(|j| j.task()) == Some(Task::Generate);
+            let (button, run) = Button::new(t!("three_d.view.regenerate"))
+                .enabled(!running)
+                .stops(t!("common.cancel"), generating)
+                .show(ui);
+            button.on_hover_text(if generating {
+                Task::Generate.running_label()
+            } else {
+                t!("three_d.view.regenerate_tip")
+            });
+            out.extend(run.map(|run| match run {
+                Press::Start => Command::Generate3d,
+                Press::Stop => Command::Cancel3d,
+            }));
             let softcore_running = doc
                 .and_then(|d| d.softcore.as_ref())
                 .is_some_and(|r| r.is_running());
@@ -2324,7 +2362,7 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
             let button = ui
                 .add_enabled(
                     refused.is_none() && !softcore_running,
-                    egui::Button::new(t!("softcore.model_button")),
+                    Button::new(t!("softcore.model_button")),
                 )
                 .on_hover_text(t!("softcore.model_tip"));
             let button = match &refused {
@@ -2358,6 +2396,10 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
     } else {
         format!("{energy} · {}", solvation_text(m.solvation))
     };
+    let energy = match heat_of_formation(m.force_field) {
+        Some(what) => format!("{energy} · {what}"),
+        None => energy,
+    };
     ui.label(RichText::new(energy).monospace().size(12.0));
     let mut about = tn!(
         "three_d.view.about",
@@ -2369,6 +2411,12 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
         about += t!("three_d.view.about_part");
     }
     ui.label(ink.muted(&about));
+}
+
+/// What the energy of `force_field` is where it is not a molecular mechanics energy: AM1's is
+/// the heat of formation.
+fn heat_of_formation(force_field: ForceField) -> Option<&'static str> {
+    (force_field == ForceField::Am1).then(|| t!("three_d.view.heat_of_formation"))
 }
 
 /// `solvent` as the solvent pickers show it: its name in the UI language and its ε, "water
@@ -2409,8 +2457,14 @@ pub(crate) fn force_field_picker(
             }
         })
         .response;
-    if matches!(force_field, ForceField::Gaff | ForceField::Gaff2) {
-        shown.on_hover_text(t!("three_d.view.gaff_tip"));
+    match force_field {
+        ForceField::Gaff | ForceField::Gaff2 => {
+            shown.on_hover_text(t!("three_d.view.gaff_tip"));
+        }
+        ForceField::Am1 => {
+            shown.on_hover_text(t!("three_d.view.am1_tip"));
+        }
+        _ => {}
     }
     #[cfg(feature = "mace")]
     if *force_field == ForceField::Mace {
@@ -2422,12 +2476,14 @@ pub(crate) fn force_field_picker(
 /// The button that picks MACE's model file.
 #[cfg(feature = "mace")]
 fn mace_model_button(ui: &mut egui::Ui) {
-    let button = ui.button(t!("three_d.view.mace_model")).on_hover_ui(|ui| {
-        ui.label(t!("three_d.view.mace_model_tip"));
-        if let Some(path) = crate::three_d::mace_model_path() {
-            ui.label(path.display().to_string());
-        }
-    });
+    let button = ui
+        .add(Button::new(t!("three_d.view.mace_model")))
+        .on_hover_ui(|ui| {
+            ui.label(t!("three_d.view.mace_model_tip"));
+            if let Some(path) = crate::three_d::mace_model_path() {
+                ui.label(path.display().to_string());
+            }
+        });
     if button.clicked()
         && let Some(path) = rfd::FileDialog::new()
             .add_filter("TorchScript", &["pt"])
@@ -2441,8 +2497,8 @@ fn mace_model_button(ui: &mut egui::Ui) {
 /// The solvent picker the 3D panel, the scan window and the conformer search share: a list of
 /// the solvents (`id_salt` tells this one apart) and the distance-dependent (ε·r) box, laid
 /// out in `ui` as it lays out. Greyed out, saying why, where `force_field` has no use for it:
-/// all of it without charges to screen (UFF, MACE), the box under GAFF. Whether `solvation` was
-/// changed.
+/// all of it without charges to screen (UFF, MACE, AM1), the box under GAFF. Whether
+/// `solvation` was changed.
 pub(crate) fn solvation_picker(
     ui: &mut egui::Ui,
     id_salt: &str,
@@ -2530,7 +2586,7 @@ fn summary(
                     );
                     row(
                         ui,
-                        t!("three_d.view.energy"),
+                        heat_of_formation(model.force_field).unwrap_or(t!("three_d.view.energy")),
                         format!("{:.1} {}", model.energy, model.energy_unit),
                     );
                     row(
@@ -2911,6 +2967,9 @@ mod tests {
         /// One frame of the viewer (and of the job's polling, as the app does).
         fn frame(&mut self, events: Vec<egui::Event>, modifiers: egui::Modifiers) {
             self.time += 0.05;
+            while !self.view.compile_shaders(&self.render_state, &self.ctx) {
+                std::thread::yield_now();
+            }
             let raw = egui::RawInput {
                 screen_rect: Some(Self::SCREEN),
                 time: Some(self.time),

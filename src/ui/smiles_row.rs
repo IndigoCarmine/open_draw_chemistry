@@ -11,6 +11,7 @@ use std::sync::{Arc, Mutex};
 use chembuider_rs::{Config, Molecule};
 
 use crate::smiles;
+use crate::ui::button::Button;
 
 #[derive(Default)]
 struct State {
@@ -78,7 +79,7 @@ pub fn show(ui: &mut egui::Ui, mol: &Molecule, selection: &HashSet<u32>, config:
                     ui.horizontal_wrapped(|ui| {
                         ui.add(egui::Label::new(egui::RichText::new(&text).monospace()).wrap());
                         let copy = ui
-                            .small_button("📋")
+                            .add(Button::new("📋").small())
                             .on_hover_text(t!("smiles.row.copy_tip"));
                         if copy.clicked() {
                             ui.ctx().copy_text(text.clone());
