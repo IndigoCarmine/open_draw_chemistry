@@ -290,6 +290,7 @@ A layout frame (Structure > Arrange in a frame) works alike in every tool:
 | Drag | From the frame's border | Move the frame with everything in it |
 | `Delete` | Frame selected | Release the frame; its structures stay. Cut and Copy take them along |
 | Drag a structure or text | Into, within or out of the frame | Put it in at the place the line shows, move it to another place, or take it out |
+| `Shift`+arrow or `Ctrl`+arrow | Structures in the frame selected | A structure moved goes back to its place, its caption with it: only a drag takes it out. With every structure of the frame selected, the frame moves |
 
 ### 2.5 Eraser, Arrow tool, Curly arrow tool, Text tool, 3D rotate tool
 

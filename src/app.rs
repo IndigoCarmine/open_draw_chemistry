@@ -1235,20 +1235,14 @@ impl OpenDrawApp {
                     }),
                     // The selection copied, then deleted (one undo step); nothing is cut without
                     // a selection.
-                    Command::Cut => Some(
-                        if editor.selected_atoms.is_empty()
-                            && editor.selected_bonds.is_empty()
-                            && editor.selected_objects.is_empty()
-                            && editor.selected_layout().is_none()
-                        {
-                            t!("app.status.nothing_to_cut")
-                        } else if crate::ole::copy(editor, original.as_deref(), ctx) {
-                            editor.delete_copied();
-                            t!("app.status.cut")
-                        } else {
-                            t!("app.status.nothing_to_copy")
-                        },
-                    ),
+                    Command::Cut => Some(if ui::appearance::nothing_selected(editor) {
+                        t!("app.status.nothing_to_cut")
+                    } else if crate::ole::copy(editor, original.as_deref(), ctx) {
+                        editor.delete_copied();
+                        t!("app.status.cut")
+                    } else {
+                        t!("app.status.nothing_to_copy")
+                    }),
                     Command::Paste => match crate::ole::paste(editor) {
                         Ok(true) => Some(t!("app.status.pasted")),
                         Ok(false) => Some(t!("app.status.no_structure_on_clipboard")),
@@ -1553,11 +1547,7 @@ impl OpenDrawApp {
         MenuState {
             has_document: editor.is_some(),
             can_cut: self.view.is_drawing()
-                && editor.is_some_and(|e| {
-                    !(e.selected_atoms.is_empty()
-                        && e.selected_bonds.is_empty()
-                        && e.selected_objects.is_empty())
-                }),
+                && editor.is_some_and(|e| !ui::appearance::nothing_selected(e)),
             can_undo,
             can_redo,
             undo_tip,
@@ -3037,6 +3027,17 @@ mod tests {
         assert_eq!(app.properties_tab, Tab::Layout);
         assert!(!app.show_properties);
         let id = app.docs[0].editor.selected_layout().unwrap().id;
+        assert!(app.menu_state().can_cut, "a frame is cut whole");
+
+        // A setting tried and undone: the frame stays selected, and its tab has its settings.
+        let gap = ui::layout_panel::LayoutChange::Gap(5.0);
+        app.run(&ctx, Command::Layout(id, gap));
+        for back in [Command::Undo, Command::Redo, Command::Undo] {
+            app.run(&ctx, back);
+            let selected = app.docs[0].editor.selected_layout();
+            assert_eq!(selected.map(|f| f.id), Some(id));
+            assert_eq!(app.properties_tab, Tab::Layout);
+        }
 
         // Another tab, then a click on the border.
         app.properties_tab = Tab::Design;
