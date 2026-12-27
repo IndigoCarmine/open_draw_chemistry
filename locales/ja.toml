@@ -1014,6 +1014,11 @@ carried_and_dropped = "前のモデルから引き継ぎました：{kept}。原
 note_polymer_unit = "繰り返し単位 1 つ分（n = 1、末端基を含む構造）で 3D 化します"
 note_written_out = "括弧の繰り返しを描き出した構造で 3D 化します"
 
+[three_d.caveat]
+left_out = "{force_field} には {elements} の原子タイプがありません。その原子は計算から除かれるため、位置が保たれず、エネルギーにも含まれません"
+gaff_water = "{force_field} の水のパラメータは TIP3P モデルの電荷用で、ここで使う AM1-BCC 電荷用ではありません。水を含むエネルギーは目安です"
+gaff_conjugated = "{force_field} の原子タイプでは、この共役系の一部で単結合と二重結合を区別できません。その部分の形とエネルギーは不正確な場合があります"
+
 [three_d.error]
 empty = "構造が描かれていません"
 unknown_labels = "3D に変換できないラベルがあります: {labels}"

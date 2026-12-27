@@ -2401,6 +2401,7 @@ fn model_section(ui: &mut egui::Ui, doc: Option<&Document>, ink: &Ink, out: &mut
         None => energy,
     };
     ui.label(RichText::new(energy).monospace().size(12.0));
+    caveats_of_model(ui, m, m.force_field);
     let mut about = tn!(
         "three_d.view.about",
         m.atoms.len(),
@@ -2471,6 +2472,97 @@ pub(crate) fn force_field_picker(
         mace_model_button(ui);
     }
     *force_field != before
+}
+
+/// A structure and a force field, as [`show_caveats`] depends on them: not on where the atoms are,
+/// so moving them does not have the structure typed again.
+#[derive(Clone, Copy)]
+struct Typed<'a> {
+    atoms: &'a [three_d::Atom3d],
+    bonds: &'a [three_d::Bond3d],
+    force_field: ForceField,
+    molfile: Option<&'a str>,
+}
+
+impl std::hash::Hash for Typed<'_> {
+    fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
+        for a in self.atoms {
+            a.element.hash(state);
+        }
+        for b in self.bonds {
+            (b.begin, b.end, b.order).hash(state);
+        }
+        self.force_field.id().hash(state);
+        // The text is in the UI's language.
+        crate::i18n::language().hash(state);
+    }
+}
+
+#[derive(Default)]
+struct Caveats;
+
+impl egui::cache::ComputerMut<Typed<'_>, Vec<String>> for Caveats {
+    fn compute(&mut self, of: Typed<'_>) -> Vec<String> {
+        match of.molfile {
+            Some(molfile) => crate::three_d::caveats(molfile, of.force_field),
+            None => {
+                let molfile = crate::scan::energy::molfile(of.atoms, of.bonds);
+                crate::three_d::caveats(&molfile, of.force_field)
+            }
+        }
+    }
+}
+
+/// What to know about `force_field`'s energies of `model` (see [`crate::three_d::caveats`]), a
+/// line each, beside where they are shown or asked for.
+pub(crate) fn caveats_of_model(ui: &mut egui::Ui, model: &Model3d, force_field: ForceField) {
+    let of = Typed {
+        atoms: &model.atoms,
+        bonds: &model.bonds,
+        force_field,
+        molfile: Some(&model.molfile),
+    };
+    show_caveats(ui, [of]);
+}
+
+/// [`caveats_of_model`] for an assembly of `components`: its monomers', whatever the number of
+/// their copies.
+pub(crate) fn caveats_of_assembly(
+    ui: &mut egui::Ui,
+    components: &[crate::assembly::Component],
+    force_field: ForceField,
+) {
+    let of = components.iter().map(|c| Typed {
+        atoms: &c.atoms,
+        bonds: &c.bonds,
+        force_field,
+        molfile: None,
+    });
+    show_caveats(ui, of);
+}
+
+fn show_caveats<'a>(ui: &mut egui::Ui, structures: impl IntoIterator<Item = Typed<'a>>) {
+    let mut lines: Vec<String> = Vec::new();
+    ui.memory_mut(|m| {
+        let cache = m
+            .caches
+            .cache::<egui::cache::FrameCache<Vec<String>, Caveats>>();
+        for of in structures {
+            for line in cache.get(of) {
+                if !lines.contains(line) {
+                    lines.push(line.clone());
+                }
+            }
+        }
+    });
+    let color = if ui.visuals().dark_mode {
+        theme::ORANGE_ON_DARK
+    } else {
+        theme::ORANGE_TEXT
+    };
+    for line in lines {
+        ui.label(RichText::new(line).size(11.0).color(color));
+    }
 }
 
 /// The button that picks MACE's model file.

@@ -1040,6 +1040,11 @@ carried_and_dropped = "已從先前的模型保留：{kept}。因相關原子已
 note_polymer_unit = "將一個重複單元轉為 3D（n = 1，含末端基）"
 note_written_out = "將括號內的重複展開後轉為 3D"
 
+[three_d.caveat]
+left_out = "{force_field} 沒有 {elements} 的原子類型：這些原子不參與計算，位置不受約束，能量中也不包含它們"
+gaff_water = "{force_field} 的水參數是為 TIP3P 模型的電荷制定的，而不是這裡使用的 AM1-BCC 電荷：含水的能量僅供參考"
+gaff_conjugated = "{force_field} 的原子類型無法區分此共軛體系中部分單鍵和雙鍵：該處的形狀和能量可能不準確"
+
 [three_d.error]
 empty = "尚未繪製任何結構"
 unknown_labels = "部分標籤無法轉換為 3D：{labels}"

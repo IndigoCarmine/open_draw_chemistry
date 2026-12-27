@@ -2526,8 +2526,8 @@ dependencies = [
 
 [[package]]
 name = "molecule_optimizer_rs"
-version = "0.4.0"
-source = "git+https://github.com/IndigoCarmine/molecule_optimizer_rs?rev=30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e#30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e"
+version = "0.5.0"
+source = "git+https://github.com/IndigoCarmine/molecule_optimizer_rs?rev=210d3d9f02682fee1adaaecb349d13e4621d24d7#210d3d9f02682fee1adaaecb349d13e4621d24d7"
 dependencies = [
  "arc-swap",
  "futures",
@@ -4768,7 +4768,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 [[package]]
 name = "torch-sys"
 version = "0.27.0"
-source = "git+https://github.com/IndigoCarmine/molecule_optimizer_rs?rev=30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e#30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e"
+source = "git+https://github.com/IndigoCarmine/molecule_optimizer_rs?rev=210d3d9f02682fee1adaaecb349d13e4621d24d7#210d3d9f02682fee1adaaecb349d13e4621d24d7"
 dependencies = [
  "anyhow",
  "cc",

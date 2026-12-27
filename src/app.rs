@@ -3014,6 +3014,64 @@ mod tests {
         assert!(app.wide_panel());
     }
 
+    /// What a force field leaves out or is not made for is said beside the model's energy and
+    /// where a search or a scan under that force field is set up, the assembly's scan included.
+    #[test]
+    fn the_panels_say_what_to_know_about_a_force_field() {
+        use ui::view3d::Tab3d;
+        let gaff = three_d::ForceField::Gaff;
+        let said = t!("three_d.caveat.gaff_water", force_field = gaff);
+        // The search of two molecules is the dimer search.
+        for (force_field, two) in [
+            (gaff, false),
+            (gaff, true),
+            (three_d::ForceField::Mmff94, false),
+        ] {
+            let mut app = app_with_one_untitled();
+            let drawing = app.docs[0].editor.molecule.clone();
+            let mut model = water_model();
+            if two {
+                for i in 0..3 {
+                    let mut atom = model.atoms[i].clone();
+                    atom.pos[2] += 3.0;
+                    model.atoms.push(atom);
+                }
+                for mut bond in model.bonds.clone() {
+                    bond.begin += 3;
+                    bond.end += 3;
+                    model.bonds.push(bond);
+                }
+            }
+            model.molfile = crate::scan::energy::molfile(&model.atoms, &model.bonds);
+            model.force_field = force_field;
+            app.docs[0].assembly.design.components =
+                vec![crate::assembly::Component::from_model("water", &model); 2];
+            app.docs[0].three_d = three_d::Job::with_model(model, &drawing);
+            app.docs[0].three_d.force_field = force_field;
+            app.assembly_view.tab = ui::assembly::PanelTab::Scan;
+            for (view, tab) in [
+                (ViewMode::ThreeD, Tab3d::Model),
+                (ViewMode::ThreeD, Tab3d::Conformers),
+                (ViewMode::ThreeD, Tab3d::Scan),
+                (ViewMode::Assembly, Tab3d::Model),
+            ] {
+                app.view = view;
+                app.view3d.tab = tab;
+                let mut h = ui::appearance::tests::Harness::new();
+                let mut commands = Vec::new();
+                h.frame(Vec::new(), &mut |ui: &mut egui::Ui| {
+                    app.right_panel(ui, &mut commands);
+                });
+                let shown = h.labels().contains(&said);
+                assert_eq!(
+                    shown,
+                    force_field == gaff,
+                    "{force_field}: {view:?} {tab:?}"
+                );
+            }
+        }
+    }
+
     /// The 表示 tab's Segments section stays out of the way: collapsed at the end of the tab,
     /// and opened without segments only a line and the buttons that make them. A button makes
     /// segments in one undoable step with a message in the status bar; a segment's row shows it

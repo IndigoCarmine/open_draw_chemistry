@@ -185,7 +185,7 @@ to be released:
 3. **Pin every git dependency by `rev`** to a commit reachable from that repository's default
    branch: never a `branch` or a `tag`, nor a commit only on an unmerged branch, since a branch
    can be force-pushed or deleted, a tag moved, and a released tag must still build from source
-   (`molecule_optimizer_rs` is pinned to the commit of its tag `v0.4.0`). That includes the forks in
+   (`molecule_optimizer_rs` is pinned to the commit of its tag `v0.5.0`). That includes the forks in
    `[patch.crates-io]` and the git dependencies of the dependencies (`cdx_file_rs`, through
    chembuider-rs): `Cargo.lock` lists every `git+` source with its commit.
 4. **Make sure the `UPDATE_SIGNING_KEY` secret is set.** `resources/update-signing.pub` holds a

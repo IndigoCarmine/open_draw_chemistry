@@ -1338,6 +1338,15 @@ carried_and_dropped = "Kept from the previous model: {kept}. Let go, as their at
 note_polymer_unit = "Making one repeat unit 3D (n = 1, with the end groups)"
 note_written_out = "Making 3D with the bracket repeats written out"
 
+[three_d.caveat]
+# 3D panel, scan, conformer and dimer panels, and the status bar: what to know about an energy.
+# {force_field} is a force field name such as UFF, {elements} a list of element symbols.
+left_out = "{force_field} has no type for {elements}: those atoms are left out, so nothing holds them in place and the energy lacks them"
+# {force_field} is GAFF.
+gaff_water = "{force_field}'s parameters for water were made for the charges of the TIP3P model, not the AM1-BCC charges used here: take energies with water as approximate"
+# {force_field} is GAFF or GAFF2.
+gaff_conjugated = "{force_field}'s atom types can't tell the single from the double bonds in part of this conjugated system: its shape and energy there may be off"
+
 [three_d.error]
 empty = "No structure is drawn"
 # {labels} is a list of atom labels.

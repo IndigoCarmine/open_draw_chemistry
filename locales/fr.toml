@@ -1021,6 +1021,11 @@ carried_and_dropped = "Repris du modèle précédent : {kept}. Abandonné, car l
 note_polymer_unit = "Passage en 3D d'un seul motif de répétition (n = 1, avec les groupes terminaux)"
 note_written_out = "Passage en 3D avec les répétitions des crochets développées"
 
+[three_d.caveat]
+left_out = "{force_field} n'a pas de type d'atome pour {elements} : ces atomes sont laissés de côté, rien ne les maintient en place et l'énergie ne les compte pas"
+gaff_water = "Les paramètres de {force_field} pour l'eau correspondent aux charges du modèle TIP3P, pas aux charges AM1-BCC utilisées ici : les énergies avec de l'eau sont approximatives"
+gaff_conjugated = "Les types d'atomes de {force_field} ne distinguent pas les liaisons simples des doubles dans une partie de ce système conjugué : sa forme et son énergie peuvent y être inexactes"
+
 [three_d.error]
 empty = "Aucune structure dessinée"
 unknown_labels = "Certaines étiquettes ne peuvent pas être converties en 3D : {labels}"
