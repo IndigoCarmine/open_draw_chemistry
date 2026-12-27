@@ -23,7 +23,8 @@ use chembuider_rs::widget::text_format::{FormatChange, FormatTarget, text_range}
 use chembuider_rs::{ChemStructEditor, RichText, Script, SpanStyle};
 use serde::{Deserialize, Serialize};
 
-use super::format_bar::Value;
+use super::format_bar::{GLYPH, Value};
+use super::icons::{self, Frame, Icon, State};
 
 /// Sizes offered, in points (ChemDraw's text is 10 pt).
 const SIZES: [f32; 10] = [8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 24.0, 36.0];
@@ -329,24 +330,35 @@ fn size_list(
     }
 }
 
-/// A toggle for `value`: pressed when all of the text has it, half-lit when some has, and
-/// named (for screen readers and the tests) `name`, with its state; its tooltip adds its
-/// `shortcut`. Greyed out with the reason `unavailable`. Returns whether it was clicked.
+/// A toggle showing `icon` for `value`: pressed when all of the text has it, half-lit when some
+/// has, and named (for screen readers and the tests) `name`, with its state; its tooltip adds
+/// its `shortcut`. Greyed out with the reason `unavailable`. Returns whether it was clicked.
 fn toggle(
     ui: &mut egui::Ui,
     value: Value<bool>,
-    text: egui::RichText,
+    icon: Icon,
     name: &str,
     shortcut: Option<&str>,
     unavailable: Option<&str>,
 ) -> bool {
-    let on = value == Value::Same(true);
-    let mut button = egui::Button::selectable(on, text).min_size(egui::vec2(24.0, 0.0));
-    if value == Value::Mixed {
-        button = button.fill(ui.visuals().selection.bg_fill.gamma_multiply(0.4));
-    }
-    let response = ui.add_enabled(unavailable.is_none(), button);
+    // As high as the bar's other controls (a line of the "…" menu when there).
+    let line = ui.text_style_height(&egui::TextStyle::Button) + 2.0 * ui.spacing().button_padding.y;
+    let size = egui::vec2(24.0, ui.spacing().interact_size.y.max(line));
+    let response = icons::button_cell(ui, size, unavailable.is_none());
     let enabled = response.enabled();
+    let state = if unavailable.is_some() {
+        State::Disabled
+    } else {
+        match value {
+            Value::Same(true) => State::Selected,
+            Value::Mixed => State::Mixed,
+            // The keyboard's focus shows as the pointer does.
+            Value::Same(false) if response.hovered() || response.has_focus() => State::Hover,
+            Value::Same(false) => State::Normal,
+        }
+    };
+    let glyph = (icon, GLYPH.min(size.y - 2.0));
+    icons::paint_button(ui, response.rect, glyph, Frame::Flat, state, &[]);
     response.widget_info(|| {
         let mut info = egui::WidgetInfo::new(egui::Role::CheckBox);
         info.enabled = enabled;
@@ -379,7 +391,7 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
     if toggle(
         ui,
         summary.bold,
-        egui::RichText::new("B").strong(),
+        Icon::Bold,
         t!("text_format.bold"),
         Some("Ctrl+B"),
         None,
@@ -389,7 +401,7 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
     if toggle(
         ui,
         summary.italic,
-        egui::RichText::new("I").italics(),
+        Icon::Italic,
         t!("text_format.italic"),
         Some("Ctrl+I"),
         None,
@@ -399,23 +411,21 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
     let unavailable = summary
         .only_labels()
         .then(|| t!("text_format.not_for_labels"));
-    for (script, value, text, name) in [
-        (Script::Sub, summary.sub, "x₂", t!("text_format.subscript")),
+    for (script, value, icon, name) in [
+        (
+            Script::Sub,
+            summary.sub,
+            Icon::Subscript,
+            t!("text_format.subscript"),
+        ),
         (
             Script::Super,
             summary.sup,
-            "x²",
+            Icon::Superscript,
             t!("text_format.superscript"),
         ),
     ] {
-        if toggle(
-            ui,
-            value,
-            egui::RichText::new(text),
-            name,
-            None,
-            unavailable,
-        ) {
+        if toggle(ui, value, icon, name, None, unavailable) {
             let on = value == Value::Same(true);
             changes.push(FormatChange::Script(if on {
                 Script::Normal
@@ -427,7 +437,7 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
     if toggle(
         ui,
         summary.symbol,
-        egui::RichText::new("Σ"),
+        Icon::Symbol,
         t!("text_format.symbol_tip"),
         None,
         unavailable,

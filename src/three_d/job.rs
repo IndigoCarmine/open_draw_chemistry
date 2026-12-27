@@ -14,6 +14,8 @@
 //! model's atoms (its segments, fixed atom, restraints and dihedral interactions) is carried
 //! over to the new one by the drawing atom each atom is (see [`super::carry`]).
 
+use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc::{self, Receiver, TryRecvError};
 
 use chembuider_rs::{Config, Molecule};
@@ -54,6 +56,22 @@ pub enum JobState {
     Failed(String),
 }
 
+/// The running work, as the job holds it. Let go of (cancelled, or its document closed), it
+/// tells the thread to stop, and a result that still comes goes nowhere.
+#[derive(Debug)]
+struct Work {
+    /// Where the result arrives.
+    result: Receiver<Result<Model3d, Error>>,
+    /// Raised to stop the thread.
+    cancel: Arc<AtomicBool>,
+}
+
+impl Drop for Work {
+    fn drop(&mut self) {
+        self.cancel.store(true, Ordering::Relaxed);
+    }
+}
+
 /// A document's 3D state: the model (or the work towards one) and the force field and solvent
 /// chosen.
 #[derive(Debug, Default)]
@@ -66,13 +84,14 @@ pub struct Job {
     /// Hand edits of the model: selection, restraints and the undo history, and where the
     /// model came from ([`Origin`]).
     pub edit: Edit3d,
-    /// Where the running work's result arrives.
-    result: Option<Receiver<Result<Model3d, Error>>>,
-    /// The model being optimised, still shown (and restored if the optimisation fails).
+    /// The running work.
+    work: Option<Work>,
+    /// The model being optimised, still shown (and restored if the optimisation fails or is
+    /// cancelled).
     previous: Option<Model3d>,
     /// The model a running generation is to replace, held back meanwhile (a generation shows
     /// no model): the new one replaces it as a step of the history, or if the generation fails
-    /// it is put back as it was.
+    /// or is cancelled it is put back as it was.
     replaced: Option<Model3d>,
     /// Where the model being generated comes from, its [`Origin`] once it arrives.
     next_origin: Option<Origin>,
@@ -85,9 +104,9 @@ pub struct Job {
     /// to carry that over to the new model.
     carry: Option<carry::Pending>,
     /// The part of the drawing (as [`part::structure`] gives it) an automatic regeneration was
-    /// last started for ([`Job::regenerate_if_stale`]): while the drawing is still that, it is
-    /// not regenerated automatically again, so a regeneration undone (or one that failed)
-    /// is not started over and over.
+    /// last started for ([`Job::regenerate_if_stale`]), or a generation cancelled at: while the
+    /// drawing is still that, it is not regenerated automatically again, so a regeneration
+    /// undone (or one that failed or was cancelled) is not started over and over.
     tried_automatically: Option<Molecule>,
 }
 
@@ -164,10 +183,7 @@ impl Job {
     /// returned when its work is not in what is saved, for the caller to say so: a
     /// generation (nothing is saved then) or an optimisation.
     pub fn to_saved(&self) -> (Option<Saved3d>, Option<Task>) {
-        let running = match self.state {
-            JobState::Running(task) => Some(task),
-            _ => None,
-        };
+        let running = self.task();
         // While a generation runs, the model it is to replace is saved: the file keeps the work
         // that is there rather than losing it to one that has not arrived (its history and
         // origin are still the old model's).
@@ -285,6 +301,16 @@ impl Job {
     /// The model to show: the finished one, or the one being optimised.
     pub fn shown_model(&self) -> Option<&Model3d> {
         self.model().or(self.previous.as_ref())
+    }
+
+    /// The model, or while a job runs the one it works on or is to replace, and the edit state
+    /// together, for showing what is picked in it.
+    pub fn picked_model_and_edit(&mut self) -> Option<(&Model3d, &mut Edit3d)> {
+        let model = match &self.state {
+            JobState::Done(model) => Some(model),
+            _ => self.previous.as_ref().or(self.replaced.as_ref()),
+        };
+        model.map(|model| (model, &mut self.edit))
     }
 
     /// The model and its edit state together, for applying an edit.
@@ -577,8 +603,8 @@ impl Job {
         };
         let force_field = self.force_field;
         let solvation = self.solvation;
-        self.spawn(Task::Generate, move || {
-            super::generate_from_molfile(&molfile, force_field, solvation)
+        self.spawn(Task::Generate, move |cancel| {
+            super::generate_unless(&molfile, force_field, solvation, Some(cancel))
         });
     }
 
@@ -667,25 +693,63 @@ impl Job {
         let constraints = self.edit.active_constraints(model.atoms.len());
         let terms = self.edit.active_torsion_terms(model.atoms.len());
         self.previous = Some(model.clone());
-        self.spawn(Task::Optimize, move || {
-            super::optimize_with(&model, force_field, solvation, &constraints, &terms)
+        self.spawn(Task::Optimize, move |cancel| {
+            super::optimize_unless(
+                &model,
+                force_field,
+                solvation,
+                &constraints,
+                &terms,
+                Some(cancel),
+            )
         });
+    }
+
+    /// Give up the running generation or optimisation (of a model of `drawing`): the model is
+    /// at once what it was before, or there is none if there was none. The thread stops at its
+    /// next look at the flag, and what it still sends is dropped. Whether there was anything to
+    /// cancel.
+    pub fn cancel(&mut self, drawing: &Molecule) -> bool {
+        let JobState::Running(task) = self.state else {
+            return false;
+        };
+        self.work = None;
+        self.next_origin = None;
+        self.carry = None;
+        let before = self.previous.take().or(self.replaced.take());
+        if task == Task::Generate && before.is_some() {
+            // Or the 3D view would start it over at once.
+            let scope = self.edit.origin.scope.as_deref();
+            self.tried_automatically = Some(part::structure(drawing, scope));
+        }
+        self.state = before.map_or(JobState::Idle, JobState::Done);
+        true
+    }
+
+    /// The task running, if any.
+    pub fn task(&self) -> Option<Task> {
+        match self.state {
+            JobState::Running(task) => Some(task),
+            _ => None,
+        }
     }
 
     fn spawn(
         &mut self,
         task: Task,
-        work: impl FnOnce() -> Result<Model3d, Error> + Send + 'static,
+        work: impl FnOnce(&AtomicBool) -> Result<Model3d, Error> + Send + 'static,
     ) {
-        let (send, receive) = mpsc::channel();
+        let (send, result) = mpsc::channel();
+        let cancel = Arc::new(AtomicBool::new(false));
+        let flag = Arc::clone(&cancel);
         let spawned = std::thread::Builder::new()
             .name("3d-model".to_owned())
             // A closed document drops the receiver; the result then has nowhere to go.
-            .spawn(move || send.send(work()).ok());
+            .spawn(move || send.send(work(&flag)).ok());
         match spawned {
             Ok(_) => {
                 self.state = JobState::Running(task);
-                self.result = Some(receive);
+                self.work = Some(Work { result, cancel });
             }
             Err(e) => {
                 self.state = match self.previous.take() {
@@ -697,6 +761,22 @@ impl Job {
                 };
             }
         }
+    }
+
+    /// `task` running on the model until it is cancelled.
+    #[cfg(test)]
+    pub(crate) fn run_for_test(&mut self, task: Task) {
+        let model = self.model().cloned();
+        match task {
+            Task::Generate => self.replaced = model,
+            Task::Optimize => self.previous = model,
+        }
+        self.spawn(task, |cancel| {
+            while !cancel.load(Ordering::Relaxed) {
+                std::thread::sleep(std::time::Duration::from_millis(5));
+            }
+            Err(Error::Cancelled)
+        });
     }
 
     /// Whether the energy of an edited geometry is still being worked out.
@@ -714,14 +794,14 @@ impl Job {
         let JobState::Running(task) = self.state else {
             return None;
         };
-        let received = self.result.as_ref()?.try_recv();
+        let received = self.work.as_ref()?.result.try_recv();
         let outcome = match received {
             Err(TryRecvError::Empty) => return None,
             Ok(outcome) => outcome,
             // The thread ended without sending: it panicked.
             Err(TryRecvError::Disconnected) => Err(Error::GenerationFailed),
         };
-        self.result = None;
+        self.work = None;
         let previous = self.previous.take();
         // A force field with no type for an atom (MMFF94 and a metal) gave way to UFF: say
         // so, and choose UFF for what follows — in a vacuum, as UFF has no electrostatics for
@@ -1287,8 +1367,7 @@ mod tests {
         drawing.add_atom("N".to_owned(), [9.0, 0.0], 0);
         job.generate(&drawing, &Config::default());
         assert!(job.is_running());
-        let (_, never) = mpsc::channel();
-        job.result = Some(never);
+        job.work.as_mut().unwrap().result = mpsc::channel().1;
         let message = finish(&mut job);
         assert_eq!(
             message,
@@ -1306,6 +1385,158 @@ mod tests {
             "of the drawing before the N was added"
         );
         assert_eq!(job.poll(), None);
+    }
+
+    /// Wait for the thread whose cancel flag this is to end.
+    fn ended(flag: &std::sync::Weak<AtomicBool>) {
+        let start = std::time::Instant::now();
+        while flag.strong_count() > 0 {
+            assert!(start.elapsed().as_secs() < 100, "the thread goes on");
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+    }
+
+    /// The flag of `job`'s running work.
+    fn flag(job: &Job) -> std::sync::Weak<AtomicBool> {
+        Arc::downgrade(&job.work.as_ref().expect("running").cancel)
+    }
+
+    /// A drawn chain of `n` carbons, long enough to take a while.
+    fn chain(n: usize) -> Molecule {
+        let mut drawing = Molecule::default();
+        let mut last = None;
+        for i in 0..n {
+            let at = [i as f32, (i % 2) as f32];
+            let c = drawing.add_atom("C".to_owned(), at, 0);
+            if let Some(last) = last {
+                drawing.add_bond(last, c, chembuider_rs::BondOrder::Single);
+            }
+            last = Some(c);
+        }
+        drawing
+    }
+
+    /// Cancelled part-way, an optimisation leaves the model, its history and the force field
+    /// chosen as they were at once, and its thread stops soon after: under a force field, under
+    /// AM1, and while GAFF's charges are worked out.
+    #[test]
+    fn a_cancelled_optimisation_leaves_everything_as_it_was() {
+        const TAXOL: &str = include_str!("../../tests/data/taxol_3d.mol");
+        const BIPHENYL: &str = include_str!("../../tests/data/heptyl_propoxy_biphenyl_3d.mol");
+        const IBUPROFEN: &str = include_str!("../../tests/data/optimize/ibuprofen_mmff94.mol");
+        // Each cancelled after so many ms, well before it is done.
+        for (force_field, molfile, after) in [
+            (ForceField::Mmff94, TAXOL, 20),
+            (ForceField::Am1, IBUPROFEN, 200),
+            (ForceField::Gaff2, BIPHENYL, 200),
+        ] {
+            let model = crate::three_d::model_from_molfile(molfile, ForceField::Uff);
+            let drawing = Molecule::default();
+            let mut job = Job::with_model(model.clone(), &drawing);
+            job.force_field = force_field;
+            let saved = job.to_saved().0;
+
+            job.optimize();
+            let flag = flag(&job);
+            std::thread::sleep(std::time::Duration::from_millis(after));
+            assert_eq!(job.poll(), None, "{force_field}: still running");
+            assert_eq!(job.task(), Some(Task::Optimize));
+            assert!(job.cancel(&drawing));
+            assert_eq!(job.model(), Some(&model), "{force_field}");
+            assert_eq!(job.force_field, force_field);
+            assert!(!job.edit.can_undo());
+            assert!(!job.differs_from(saved.as_ref()));
+            assert_eq!(job.edit.report, None);
+            ended(&flag);
+            assert_eq!(job.poll(), None, "nothing arrives");
+            assert_eq!(job.model(), Some(&model), "{force_field}");
+            assert!(!job.cancel(&drawing), "nothing left to cancel");
+        }
+    }
+
+    /// Cancelled part-way, a generation leaves the model it was to replace with its history,
+    /// and is not started over by the 3D view; without one there is none.
+    #[test]
+    fn a_cancelled_generation_leaves_the_old_model_or_none() {
+        let long = chain(80);
+        let mut job = Job::default();
+        job.generate(&long, &Config::default());
+        let first = flag(&job);
+        std::thread::sleep(std::time::Duration::from_millis(50));
+        assert_eq!(job.poll(), None, "still running");
+        assert!(job.cancel(&long));
+        assert!(matches!(job.state, JobState::Idle));
+        ended(&first);
+        assert_eq!(job.poll(), None);
+        assert!(matches!(job.state, JobState::Idle));
+
+        let mut drawing = ethanol();
+        let mut job = generated_and_edited(&drawing);
+        let before = job.model().unwrap().clone();
+        let edit = job.edit.clone();
+        for i in 0..40 {
+            drawing.add_atom("C".to_owned(), [2.0 * i as f32, 20.0], 0);
+        }
+        job.generate(&drawing, &Config::default());
+        assert!(job.cancel(&drawing));
+        assert_eq!(job.model(), Some(&before));
+        assert_eq!(job.edit.undo_label(), edit.undo_label());
+        assert_eq!(job.edit.constraints, edit.constraints);
+        assert_eq!(job.edit.report, edit.report);
+        assert!(job.is_stale(&drawing));
+        assert!(!job.regenerate_if_stale(&drawing, &Config::default()));
+        // Asked for, or drawn on, it is made again.
+        drawing.add_atom("N".to_owned(), [9.0, 0.0], 0);
+        assert!(job.regenerate_if_stale(&drawing, &Config::default()));
+        // A document closed meanwhile stops the thread too.
+        let flag = flag(&job);
+        drop(job);
+        ended(&flag);
+    }
+
+    /// A result that comes after its job was cancelled is dropped, also when a new job runs by
+    /// then: that one goes on and gives its own.
+    #[test]
+    fn a_late_result_does_not_touch_the_next_job() {
+        let drawing = ethanol();
+        let mut job = generated_and_edited(&drawing);
+        let before = job.model().unwrap().clone();
+        let gated = |job: &mut Job, energy: f64| {
+            let (open, gate) = mpsc::channel::<()>();
+            let mut model = before.clone();
+            model.energy = energy;
+            job.previous = job.model().cloned();
+            // As a job that was done just as it was cancelled: it takes no notice.
+            job.spawn(Task::Optimize, move |_| {
+                gate.recv().ok();
+                Ok(model)
+            });
+            open
+        };
+        let late = gated(&mut job, 1.0);
+        let old = flag(&job);
+        assert!(job.cancel(&drawing));
+        let next = gated(&mut job, 2.0);
+        late.send(()).unwrap();
+        ended(&old);
+        assert_eq!(job.poll(), None);
+        assert!(job.is_running(), "the new job");
+        assert_eq!(job.shown_model(), Some(&before));
+        next.send(()).unwrap();
+        finish(&mut job);
+        assert_eq!(job.model().unwrap().energy, 2.0);
+
+        // One that has arrived but was not collected yet when it is cancelled.
+        let done = gated(&mut job, 3.0);
+        let old = flag(&job);
+        done.send(()).unwrap();
+        // Only the job's own is left once the thread has ended.
+        while old.strong_count() > 1 {
+            std::thread::sleep(std::time::Duration::from_millis(5));
+        }
+        assert!(job.cancel(&drawing));
+        assert_eq!(job.poll(), None);
+        assert_eq!(job.model().unwrap().energy, 2.0);
     }
 
     /// The hydrogens of `model` bonded to `atom`, in order.

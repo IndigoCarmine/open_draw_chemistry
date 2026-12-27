@@ -18,6 +18,7 @@ use crate::three_d::segments::{
     Action, NUMBER_RANGE, SCALE_RANGE, Segment, SegmentColor, SegmentStyle, clean_chain, clean_name,
 };
 use crate::ui::Command;
+use crate::ui::button::Button;
 use crate::ui::color_edit::ColorChoice;
 use crate::ui::hover_slider::HoverSlider;
 use crate::ui::icons::{self, Icon};
@@ -247,7 +248,7 @@ fn details(
             }
         });
         if ui
-            .small_button(t!("three_d.segments.release"))
+            .add(Button::new(t!("three_d.segments.release")).small())
             .on_hover_text(t!("three_d.segments.release_tip"))
             .clicked()
         {
@@ -304,7 +305,7 @@ fn buttons(ui: &mut egui::Ui, has_selection: bool, has_segments: bool, out: &mut
         let from = ui
             .add_enabled(
                 has_selection,
-                egui::Button::new(t!("three_d.segments.from_selection")).small(),
+                Button::new(t!("three_d.segments.from_selection")).small(),
             )
             .on_hover_text(t!("three_d.segments.from_selection_tip"))
             .on_disabled_hover_text(t!("three_d.segments.select_first"));
@@ -312,14 +313,14 @@ fn buttons(ui: &mut egui::Ui, has_selection: bool, has_segments: bool, out: &mut
             out.push(Command::Segments(Action::FromSelection));
         }
         if ui
-            .small_button(t!("three_d.segments.by_molecule"))
+            .add(Button::new(t!("three_d.segments.by_molecule")).small())
             .on_hover_text(t!("three_d.segments.by_molecule_tip"))
             .clicked()
         {
             out.push(Command::Segments(Action::ByMolecule));
         }
         if ui
-            .small_button(t!("three_d.segments.by_label"))
+            .add(Button::new(t!("three_d.segments.by_label")).small())
             .on_hover_text(t!("three_d.segments.by_label_tip"))
             .clicked()
         {
@@ -327,7 +328,7 @@ fn buttons(ui: &mut egui::Ui, has_selection: bool, has_segments: bool, out: &mut
         }
         if has_segments
             && ui
-                .small_button(t!("three_d.segments.release_all"))
+                .add(Button::new(t!("three_d.segments.release_all")).small())
                 .on_hover_text(t!("three_d.segments.release_all_tip"))
                 .clicked()
         {

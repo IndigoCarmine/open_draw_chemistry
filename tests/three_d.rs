@@ -208,3 +208,26 @@ fn read_back(text: &str, format: Export3d) -> molecule_optimizer_rs::Molecule {
         .unwrap_or_else(|e| panic!("{format:?} back: {e}"))
         .remove(0)
 }
+
+/// How long AM1 takes to optimise a molecule from MMFF94's minimum
+/// (`cargo test --release --test three_d -- --ignored --nocapture`).
+#[test]
+#[ignore = "timing report"]
+fn am1_timing() {
+    let vacuum = Solvation::default();
+    for file in [
+        "drawn/pentane.mol",
+        "optimize/ibuprofen_mmff94.mol",
+        "heptyl_propoxy_biphenyl_3d.mol",
+    ] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/data")
+            .join(file);
+        let molfile = std::fs::read_to_string(path).unwrap();
+        let start = three_d::generate_from_molfile(&molfile, ForceField::Mmff94, vacuum).unwrap();
+        let clock = std::time::Instant::now();
+        let done = three_d::optimize(&start, ForceField::Am1, vacuum).unwrap();
+        assert_eq!(done.force_field, ForceField::Am1);
+        eprintln!("{file} ({} atoms): {:?}", done.atoms.len(), clock.elapsed());
+    }
+}

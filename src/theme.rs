@@ -75,9 +75,15 @@ fn luminance(c: Color32) -> f64 {
 }
 
 /// WCAG contrast ratio of two colours (1 to 21).
-fn contrast(a: Color32, b: Color32) -> f64 {
+pub(crate) fn contrast(a: Color32, b: Color32) -> f64 {
     let (la, lb) = (luminance(a), luminance(b));
     (la.max(lb) + 0.05) / (la.min(lb) + 0.05)
+}
+
+/// `a` moved towards `b` by `t` (0 to 1), in gamma space.
+pub fn mix(a: Color32, b: Color32, t: f32) -> Color32 {
+    let m = |x: u8, y: u8| (f32::from(x) + (f32::from(y) - f32::from(x)) * t).round() as u8;
+    Color32::from_rgb(m(a.r(), b.r()), m(a.g(), b.g()), m(a.b(), b.b()))
 }
 
 /// Whether `ground` is a light ground: black reads on it better than white does, so what is

@@ -13,8 +13,9 @@ use super::{Command, UiZoom, ViewMode};
 use crate::i18n::Lang;
 use crate::io::Export;
 use crate::theme;
-use crate::three_d::Export3d;
 use crate::three_d::to_2d::Refusal;
+use crate::three_d::{Export3d, Task};
+use crate::ui::button::{Button, Press, RunButton};
 
 /// What the menus need to know about the app to grey out or tick their items.
 pub struct MenuState<'a> {
@@ -39,6 +40,8 @@ pub struct MenuState<'a> {
     pub suggest_mechanism: bool,
     pub view: ViewMode,
     pub recent: &'a [PathBuf],
+    /// The 3D work running, whose button and menu item cancel it meanwhile.
+    pub running_3d: Option<Task>,
     /// A 3D model can be generated now: there is a document and no 3D work is running.
     pub can_generate_3d: bool,
     /// There is a 3D model to optimise or export (optimising also needs no work running).
@@ -80,6 +83,20 @@ impl MenuState<'_> {
     /// The 3D model can be written into the drawing now (see [`MenuState::to_2d_refusal`]).
     pub fn can_conformation_to_2d(&self) -> bool {
         self.to_2d_refusal.is_none()
+    }
+
+    /// The 3D menu's item that starts `task`: its label, whether it is enabled and its
+    /// command, `start` as it is or, while the task runs, the one that cancels it.
+    fn job_item<'l>(
+        &self,
+        task: Task,
+        start: (&'l str, bool, Command),
+    ) -> (&'l str, bool, Command) {
+        if self.running_3d == Some(task) {
+            (t!("common.cancel"), true, Command::Cancel3d)
+        } else {
+            start
+        }
     }
 }
 
@@ -486,24 +503,20 @@ pub fn menu_bar(
             );
         });
         ui.menu_button("3D", |ui| {
-            item(
-                ui,
-                state.view,
+            let generate = (
                 t!("menu.three_d.generate"),
-                "",
                 state.can_generate_3d,
                 Command::Generate3d,
-                out,
             );
-            item(
-                ui,
-                state.view,
+            let optimize = (
                 t!("menu.three_d.optimize"),
-                "",
                 state.can_optimize_3d,
                 Command::Optimize3d,
-                out,
             );
+            for (task, start) in [(Task::Generate, generate), (Task::Optimize, optimize)] {
+                let (label, enabled, command) = state.job_item(task, start);
+                item(ui, state.view, label, "", enabled, command, out);
+            }
             item(
                 ui,
                 state.view,
@@ -692,8 +705,63 @@ pub fn toolbar_items(view: ViewMode) -> &'static [ToolItem] {
     }
 }
 
+/// The button of a toolbar item that has an icon and a label. Those that start nothing that goes
+/// on for a while never run.
+fn labelled(item: ToolItem, state: &MenuState<'_>) -> Option<RunButton<'static>> {
+    let button = |icon, label, enabled| Button::new(label).icon(icon).tall().enabled(enabled);
+    let (icon, label, enabled) = match item {
+        ToolItem::Cleanup => {
+            return Some(
+                button(Icon::Cleanup, t!("toolbar.cleanup"), state.has_document)
+                    .stops(t!("toolbar.stop_cleanup"), state.cleaning),
+            );
+        }
+        ToolItem::Optimize => {
+            let optimize = t!("three_d.view.optimize");
+            return Some(
+                button(Icon::Optimize, optimize, state.can_optimize_3d).stops(
+                    t!("common.cancel"),
+                    state.running_3d == Some(Task::Optimize),
+                ),
+            );
+        }
+        ToolItem::Fit => (Icon::Fit, t!("toolbar.fit"), state.can_fit),
+        ToolItem::Conformers => (
+            Icon::Conformers,
+            t!("three_d.view.conformer_search"),
+            state.can_export_3d,
+        ),
+        ToolItem::ToTwoD => (
+            Icon::To2D,
+            t!("three_d.to_2d.menu"),
+            state.can_conformation_to_2d(),
+        ),
+        ToolItem::SaveImage => (
+            Icon::SaveImage,
+            t!("toolbar.save_image"),
+            state.can_save_image,
+        ),
+        _ => return None,
+    };
+    Some(button(icon, label, enabled).stops("", false))
+}
+
+/// How many of the buttons whose labels take up `rooms`, in order, keep them where the toolbar is
+/// `excess` too wide with them all: the last ones lose theirs first.
+fn labels_kept(rooms: &[f32], excess: f32) -> usize {
+    let mut left = excess;
+    let mut kept = rooms.len();
+    while left > 0.0 && kept > 0 {
+        kept -= 1;
+        left -= rooms[kept];
+    }
+    kept
+}
+
 /// The toolbar's controls of [`toolbar_items`] for the view, and the format section after them
-/// (where it is returned) in the drawing.
+/// (where it is returned) in the drawing. Where they do not fit with the section folded away,
+/// the last buttons show their icons alone. As the section does, it goes by the width they had
+/// when last drawn.
 fn left_tools(
     ui: &mut egui::Ui,
     state: &MenuState<'_>,
@@ -706,13 +774,20 @@ fn left_tools(
     let tool = |ui: &mut egui::Ui, icon, enabled, tip: &str| {
         icons::icon_button(ui, icon, size, Frame::Flat, false, enabled, tip).clicked()
     };
-    let text_button = |ui: &mut egui::Ui, text: &str, enabled: bool, tip: Option<&str>| {
-        let response = ui.add_enabled(enabled, egui::Button::new(text).min_size(vec2(0.0, 32.0)));
-        match tip {
-            Some(tip) => response.on_hover_text(tip),
-            None => response,
-        }
-        .clicked()
+    let available = ui.available_width();
+    let rooms: Vec<f32> = toolbar_items(state.view)
+        .iter()
+        .filter_map(|&item| labelled(item, state))
+        .map(|button| button.label_room(ui))
+        .collect();
+    let id = egui::Id::unique(("odc_toolbar_width", state.view));
+    let full: Option<f32> = ui.data(|d| d.get_temp(id));
+    let kept = labels_kept(&rooms, full.map_or(0.0, |full| full - available));
+    let mut drawn = 0;
+    let mut action = |ui: &mut egui::Ui, item| {
+        let button = labelled(item, state).expect("a button with a label");
+        drawn += 1;
+        button.icon_only(drawn > kept).show(ui)
     };
     let drawing = state.view.is_drawing();
     for &item in toolbar_items(state.view) {
@@ -758,17 +833,13 @@ fn left_tools(
                     t!("toolbar.fit_model_tip")
                 };
                 let tip = format!("{what} (Ctrl+0)");
-                text_button(ui, t!("toolbar.fit"), state.can_fit, Some(&tip))
+                action(ui, item)
+                    .0
+                    .on_hover_text(tip)
+                    .clicked()
                     .then_some(Command::FitView)
             }
-            ToolItem::Cleanup => {
-                let label = if state.cleaning {
-                    t!("toolbar.stop_cleanup")
-                } else {
-                    t!("toolbar.cleanup")
-                };
-                text_button(ui, label, state.has_document, None).then_some(Command::ToggleCleanup)
-            }
+            ToolItem::Cleanup => action(ui, item).1.map(|_| Command::ToggleCleanup),
             ToolItem::Style => style_picker(ui, state),
             ToolItem::Look => look_picker(ui, state),
             ToolItem::Outline => outline_toggle(ui, state),
@@ -778,40 +849,35 @@ fn left_tools(
                     0 => t!("three_d.view.optimize_tip").to_owned(),
                     n => tn!("three_d.view.optimize_constrained_tip", n),
                 };
-                text_button(
-                    ui,
-                    t!("three_d.view.optimize"),
-                    state.can_optimize_3d,
-                    Some(tip.as_str()),
-                )
-                .then_some(Command::Optimize3d)
+                let (button, run) = action(ui, item);
+                button.on_hover_text(match state.running_3d {
+                    Some(task @ Task::Optimize) => task.running_label(),
+                    _ => tip.as_str(),
+                });
+                run.map(|run| match run {
+                    Press::Start => Command::Optimize3d,
+                    Press::Stop => Command::Cancel3d,
+                })
             }
-            ToolItem::Conformers => text_button(
-                ui,
-                t!("three_d.view.conformer_search"),
-                state.can_export_3d,
-                Some(t!("three_d.view.conformer_search_tip")),
-            )
-            .then_some(Command::OpenConformers),
+            ToolItem::Conformers => action(ui, item)
+                .0
+                .on_hover_text(t!("three_d.view.conformer_search_tip"))
+                .clicked()
+                .then_some(Command::OpenConformers),
             ToolItem::ToTwoD => {
-                let button = ui.add_enabled(
-                    state.can_conformation_to_2d(),
-                    egui::Button::new(t!("three_d.to_2d.menu")).min_size(vec2(0.0, 32.0)),
-                );
+                let button = action(ui, item).0;
                 super::view3d::conformation_to_2d_tip(button, state.to_2d_refusal)
                     .clicked()
                     .then_some(Command::ConformationTo2d)
             }
-            ToolItem::SaveImage => text_button(
-                ui,
-                t!("toolbar.save_image"),
-                state.can_save_image,
-                Some(t!("three_d.view.export_image_tip")),
-            )
-            .then_some(match state.view {
-                ViewMode::Assembly => Command::AssemblyImage,
-                _ => Command::Export3dImage,
-            }),
+            ToolItem::SaveImage => action(ui, item)
+                .0
+                .on_hover_text(t!("three_d.view.export_image_tip"))
+                .clicked()
+                .then_some(match state.view {
+                    ViewMode::Assembly => Command::AssemblyImage,
+                    _ => Command::Export3dImage,
+                }),
             ToolItem::Format => {
                 format = Some(format_bar::show(
                     ui,
@@ -828,6 +894,13 @@ fn left_tools(
             }
         };
         out.extend(command);
+    }
+    // With every label, and the format section folded into its "…" button.
+    let foldable = format.map_or(0.0, |rect| (rect.width() - format_bar::MORE).max(0.0));
+    let width = ui.min_rect().width() - foldable + rooms[kept..].iter().sum::<f32>();
+    if full.is_none_or(|full| (full - width).abs() > 0.5) {
+        ui.data_mut(|d| d.insert_temp(id, width));
+        ui.ctx().request_repaint();
     }
     format
 }
@@ -984,6 +1057,17 @@ pub(crate) mod tests {
                 Separator, SaveImage
             ]
         );
+    }
+
+    /// The labels at the end of the toolbar go first, and no more of them than must.
+    #[test]
+    fn the_toolbar_s_last_labels_go_first() {
+        let rooms = [50.0, 80.0, 60.0];
+        assert_eq!(labels_kept(&rooms, -10.0), 3);
+        assert_eq!(labels_kept(&rooms, 0.0), 3);
+        assert_eq!(labels_kept(&rooms, 60.0), 2);
+        assert_eq!(labels_kept(&rooms, 61.0), 1);
+        assert_eq!(labels_kept(&rooms, 1000.0), 0);
     }
 
     /// Every command that acts on the drawing: paste, and the 構造, 書式 and 反応 menus'

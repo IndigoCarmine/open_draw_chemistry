@@ -1,6 +1,6 @@
 //! The molecular mechanics behind [`super`]: building, minimising and writing models with
 //! molecule_optimizer_rs (UFF and MMFF94/94s ported from RDKit, GAFF and GAFF2 with AM1-BCC
-//! charges, MACE in builds that have it, ETKDG for the 3D build).
+//! charges, MACE in builds that have it, ETKDG for the 3D build), or by the semi-empirical AM1.
 //!
 //! Every call here takes a while on a large structure, so it belongs on a background thread
 //! (see [`super::job`]).
@@ -19,6 +19,7 @@ use molecule_optimizer_rs::ff::softcore::{SoftCoreBuilder, SoftCoreParams};
 use molecule_optimizer_rs::ff::uff::UffBuilder;
 use molecule_optimizer_rs::ff::{self, ForceField as Field, ForceFieldBuilder};
 use molecule_optimizer_rs::io::{self, Format};
+use molecule_optimizer_rs::mopac::Am1Builder;
 use molecule_optimizer_rs::optim::{self, IterationInfo, MinimizeOptions, MinimizeStatus};
 use molecule_optimizer_rs::{BondOrder, Molecule};
 
@@ -88,7 +89,11 @@ fn mmff_variant(force_field: ForceField) -> Option<MmffVariant> {
     match force_field {
         ForceField::Mmff94 => Some(MmffVariant::Mmff94),
         ForceField::Mmff94s => Some(MmffVariant::Mmff94s),
-        ForceField::Uff | ForceField::Gaff | ForceField::Gaff2 | ForceField::Mace => None,
+        ForceField::Uff
+        | ForceField::Gaff
+        | ForceField::Gaff2
+        | ForceField::Mace
+        | ForceField::Am1 => None,
     }
 }
 
@@ -97,7 +102,11 @@ fn gaff_variant(force_field: ForceField) -> Option<GaffVariant> {
     match force_field {
         ForceField::Gaff => Some(GaffVariant::Gaff),
         ForceField::Gaff2 => Some(GaffVariant::Gaff2),
-        ForceField::Mmff94 | ForceField::Mmff94s | ForceField::Uff | ForceField::Mace => None,
+        ForceField::Mmff94
+        | ForceField::Mmff94s
+        | ForceField::Uff
+        | ForceField::Mace
+        | ForceField::Am1 => None,
     }
 }
 
@@ -138,7 +147,8 @@ impl ForceFieldBuilder for ChargedGaff {
 }
 
 /// Have what `force_field` needs beyond its tables ready for `mol`: GAFF's charges (slow the
-/// first time a molecule is met), MACE's model. `false` when `cancel` was raised meanwhile.
+/// first time a molecule is met), MACE's model; and refuse what AM1 would take wrongly. `false`
+/// when `cancel` was raised meanwhile.
 fn prepare(
     mol: &Molecule,
     force_field: ForceField,
@@ -153,11 +163,15 @@ fn prepare(
     if force_field == ForceField::Mace {
         mace::load()?;
     }
+    if force_field == ForceField::Am1 && !charges::closed_shells(mol) {
+        return Err(Error::ForceField(force_field));
+    }
     Ok(true)
 }
 
 /// Whether `force_field` can be set up for `mol`, told quickly enough for the UI thread: a
-/// GAFF's charges are not computed and MACE's model is not read, so either may still fail.
+/// GAFF's charges are not computed, MACE's model is not read and AM1's electrons are not solved
+/// for, so each may still fail.
 pub(crate) fn check(mol: &Molecule, force_field: ForceField) -> Result<(), Error> {
     let failed = Error::ForceField(force_field);
     match (gaff_variant(force_field), force_field) {
@@ -255,6 +269,11 @@ impl Field for Deferred {
     }
 }
 
+/// Whether the cancel flag, if there is one, has been raised.
+pub(super) fn raised(cancel: Option<&AtomicBool>) -> bool {
+    cancel.is_some_and(|c| c.load(Ordering::Relaxed))
+}
+
 /// The library's builder for `force_field` in `solvation`, as far as it applies to it (see
 /// [`Solvation::under`]).
 fn builder(force_field: ForceField, solvation: Solvation) -> Box<dyn ForceFieldBuilder> {
@@ -267,6 +286,8 @@ fn builder(force_field: ForceField, solvation: Solvation) -> Box<dyn ForceFieldB
         })
     } else if force_field == ForceField::Mace {
         Box::new(mace::Mace)
+    } else if force_field == ForceField::Am1 {
+        Box::new(Am1Builder::default())
     } else {
         Box::new(TypedUff(uff_builder()))
     }
@@ -506,6 +527,21 @@ fn restraints(constraints: &[Constraint], atoms: usize) -> Vec<ff::Constraint> {
         .collect()
 }
 
+/// The library's minimiser for `force_field`, for at most `max_iters` iterations: BFGS as RDKit
+/// runs it, and for AM1 MOPAC's eigenvector following, which takes far fewer evaluations and
+/// keeps its steps short enough for the electrons to be solved for.
+pub(crate) fn minimizer(force_field: ForceField, max_iters: usize) -> MinimizeOptions {
+    let options = if force_field == ForceField::Am1 {
+        MinimizeOptions::mopac()
+    } else {
+        MinimizeOptions::default()
+    };
+    MinimizeOptions {
+        max_iters,
+        ..options
+    }
+}
+
 /// How a minimisation ended (see [`relax`]).
 #[derive(Debug, Clone, PartialEq)]
 pub(crate) enum Relaxed {
@@ -552,8 +588,8 @@ impl StallWatch {
 }
 
 /// Minimise `mol` from `coords` under `force_field` in `solvation` with the dihedral
-/// interactions `terms`, holding `constraints`, for at most `steps` iterations of the library's
-/// BFGS in all, looking at `cancel` (if any) after every one.
+/// interactions `terms`, holding `constraints`, for at most `steps` iterations of its
+/// [`minimizer`] in all, looking at `cancel` (if any) after every one.
 ///
 /// BFGS stops on RDKit's convergence test, which scales the gradient by the energy and the
 /// coordinates: on a large, restrained structure it can stop on a slope that still leads half
@@ -567,6 +603,10 @@ impl StallWatch {
 /// minimum on aarch64 macOS and converged on x86-64). So a run that has not lowered the energy
 /// by [`SETTLED_ENERGY`] for [`STALL_ITERATIONS`] iterations is stopped and treated as one
 /// that converged: restarted, and settled when the restart does not lower the energy either.
+///
+/// AM1's minimiser stops on the gradient itself, so its restart ends where it starts. It can
+/// also give up, its steps cut to nothing: then it is restarted too, but where the restart gets
+/// no lower the structure is not called a minimum.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn relax(
     mol: &Molecule,
@@ -588,10 +628,14 @@ pub(crate) fn relax(
     let mut at = coords.to_vec();
     let mut before = f64::INFINITY;
     loop {
+        // The first iteration can be a long time coming (AM1).
+        if raised(cancel) {
+            return Ok(Relaxed::Cancelled);
+        }
         let mut stall = StallWatch::default();
         let mut stalled = false;
         let mut watch = |info: &IterationInfo<'_>| {
-            if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+            if raised(cancel) {
                 ControlFlow::Break(())
             } else if stall.stalled(info.iteration, info.energy) {
                 stalled = true;
@@ -601,10 +645,7 @@ pub(crate) fn relax(
             }
         };
         let options = OptimizeOptions {
-            minimize: MinimizeOptions {
-                max_iters: left,
-                ..MinimizeOptions::default()
-            },
+            minimize: minimizer(force_field, left),
             constraints: constraints.clone(),
         };
         let done =
@@ -617,18 +658,60 @@ pub(crate) fn relax(
             return Err(failed());
         }
         at = done.coords;
-        left = left.saturating_sub(done.iterations.max(1));
         let converged = stalled || done.status == MinimizeStatus::Converged;
-        let settled = converged && before - done.energy < SETTLED_ENERGY;
+        let gave_up = force_field == ForceField::Am1 && !converged && done.iterations < left;
+        left = left.saturating_sub(done.iterations.max(1));
+        let settled = (converged || gave_up) && before - done.energy < SETTLED_ENERGY;
         before = done.energy;
-        if settled || !converged || left == 0 {
+        if settled || !(converged || gave_up) || left == 0 {
             return Ok(Relaxed::Done {
                 coords: at,
                 energy: done.ff_energy,
-                converged: settled,
+                converged: settled && converged,
             });
         }
     }
+}
+
+/// `coords` of `mol` relaxed for at most `steps` iterations by molecular mechanics (MMFF94, or
+/// UFF where that has no type for an atom), holding `constraints`. `None` when neither can, or
+/// `cancel` was raised.
+pub(super) fn relax_roughly(
+    mol: &Molecule,
+    coords: &[[f64; 3]],
+    constraints: &[Constraint],
+    steps: u32,
+    cancel: Option<&AtomicBool>,
+) -> Option<Vec<[f64; 3]>> {
+    let vacuum = Solvation::default();
+    [ForceField::Mmff94, ForceField::Uff]
+        .into_iter()
+        .find_map(
+            |ff| match relax(mol, coords, ff, vacuum, constraints, &[], steps, cancel) {
+                Ok(Relaxed::Done { coords, .. }) => Some(coords),
+                _ => None,
+            },
+        )
+}
+
+/// Where a minimisation of `mol` under `force_field` starts from, given a geometry made up
+/// (embedded, or its bonds turned at random): `coords` themselves, but for AM1 relaxed roughly
+/// first. A force field pushes atoms put on top of each other apart again; AM1, which knows
+/// nothing of the bonds drawn, would make new bonds of them, or find no solution. (The embedder
+/// puts separate molecules on top of each other.) `coords` themselves too when `cancel` was
+/// raised.
+pub(crate) fn start_for(
+    force_field: ForceField,
+    mol: &Molecule,
+    coords: &[[f64; 3]],
+    constraints: &[Constraint],
+    steps: u32,
+    cancel: Option<&AtomicBool>,
+) -> Vec<[f64; 3]> {
+    (force_field == ForceField::Am1)
+        .then(|| relax_roughly(mol, coords, constraints, steps, cancel))
+        .flatten()
+        .unwrap_or_else(|| coords.to_vec())
 }
 
 /// Where a soft-core build has got (see [`soft_core`]).
@@ -659,8 +742,8 @@ pub(crate) fn fragment_count(mol: &Molecule) -> usize {
 /// `steps` more. Each molecule stays flexible; `constraints` hold and the dihedral interactions
 /// `terms` act throughout (at full strength: they are not between molecules only). `stage`
 /// hears of each step as it starts. The energy is the plain force field's with `terms`, in
-/// `solvation` (whose dielectric the soft-core electrostatics share). Under GAFF and MACE, which
-/// the library has no soft core for, the steps are MMFF94's (or UFF's).
+/// `solvation` (whose dielectric the soft-core electrostatics share). Under GAFF, MACE and AM1,
+/// which the library has no soft core for, the steps are MMFF94's (or UFF's).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn soft_core(
     mol: &Molecule,
@@ -693,8 +776,8 @@ pub(crate) fn soft_core(
     let built = match (mmff_variant(force_field), force_field) {
         (Some(variant), _) => mmff(variant),
         (None, ForceField::Uff) => uff(),
-        // The library has no soft core for GAFF and MACE. The steps only bring the molecules
-        // together: MMFF94 does that for them, and the last minimisation is their own.
+        // The library has no soft core for GAFF, MACE and AM1. The steps only bring the
+        // molecules together: MMFF94 does that for them, and the last minimisation is their own.
         (None, _) => mmff(MmffVariant::Mmff94).or_else(|_| uff()),
     };
     let (mut field, handle) = built.map_err(|_| Error::ForceField(force_field))?;
@@ -748,6 +831,7 @@ pub(crate) fn soft_core(
 }
 
 /// [`relax`] where nothing cancels it: Generate and Optimize run to the end.
+#[allow(clippy::too_many_arguments)]
 fn relax_all(
     mol: &Molecule,
     coords: &[[f64; 3]],
@@ -756,6 +840,7 @@ fn relax_all(
     constraints: &[Constraint],
     terms: &[PeriodicTorsion],
     steps: u32,
+    cancel: Option<&AtomicBool>,
 ) -> Result<(Vec<[f64; 3]>, f64), Error> {
     match relax(
         mol,
@@ -765,21 +850,23 @@ fn relax_all(
         constraints,
         terms,
         steps,
-        None,
+        cancel,
     )? {
         Relaxed::Done { coords, energy, .. } => Ok((coords, energy)),
-        Relaxed::Cancelled => unreachable!("nothing raises the flag"),
+        Relaxed::Cancelled => Err(Error::Cancelled),
     }
 }
 
-/// Up to `steps` iterations of the library's BFGS on `field` from the flat coordinates `pos`
-/// (moved in place), without restraints or a cancel flag: one segment of a held relaxation
-/// (see `scan::energy`). The iterations taken, one at least.
-pub(crate) fn descend(field: &dyn Field, pos: &mut [f64], steps: u32) -> u32 {
-    let options = MinimizeOptions {
-        max_iters: steps.max(1) as usize,
-        ..MinimizeOptions::default()
-    };
+/// Up to `steps` iterations of `force_field`'s [`minimizer`] on `field` from the flat
+/// coordinates `pos` (moved in place), without restraints or a cancel flag: one segment of a held
+/// relaxation (see `scan::energy`). The iterations taken, one at least.
+pub(crate) fn descend(
+    field: &dyn Field,
+    force_field: ForceField,
+    pos: &mut [f64],
+    steps: u32,
+) -> u32 {
+    let options = minimizer(force_field, steps.max(1) as usize);
     let done = optim::minimize_with(field, pos, &options, false, &mut optim::NoObserver);
     (done.iterations as u32).max(1)
 }
@@ -903,29 +990,37 @@ pub(crate) fn push_live(
 
 /// Build a 3D model from a 2D molfile: add the hydrogens, embed the structure with ETKDG (the
 /// stereo its wedges and double bonds show kept), then relax it under `force_field` in
-/// `solvation` for up to [`GENERATE_BUDGET`] × `steps` iterations.
+/// `solvation` for up to [`GENERATE_BUDGET`] × `steps` iterations. [`Error::Cancelled`] when
+/// `cancel` is raised meanwhile.
 pub fn generate(
     molfile: &str,
     force_field: ForceField,
     solvation: Solvation,
     steps: u32,
+    cancel: Option<&AtomicBool>,
 ) -> Result<Model3d, Error> {
     let drawing = read(molfile)?;
     let mut last = Error::GenerationFailed;
     for seed in SEEDS {
-        let Some(built) = embed(&drawing, seed).or_else(|| embed_neutral_metals(&drawing, seed))
-        else {
+        let built =
+            embed(&drawing, seed, cancel).or_else(|| embed_neutral_metals(&drawing, seed, cancel));
+        if raised(cancel) {
+            return Err(Error::Cancelled);
+        }
+        let Some(built) = built else {
             continue;
         };
         let budget = steps.saturating_mul(GENERATE_BUDGET);
+        let start = start_for(force_field, &built, &built.coords, &[], steps, cancel);
         let (coords, energy) = relax_all(
             &built,
-            &built.coords,
+            &start,
             force_field,
             solvation,
             &[],
             &[],
             budget,
+            cancel,
         )?;
         match model(&built, &coords, force_field, solvation, energy) {
             // An sp³ centre left straight is a saddle point the minimiser cannot leave; another
@@ -940,15 +1035,31 @@ pub fn generate(
 
 /// `drawing` embedded in 3D with `seed`. ETKDG starts from the distance matrix's
 /// eigenvectors, which fails on a long flexible structure (a C166 chain, say); then it starts
-/// from random coordinates, as RDKit advises for large molecules.
-pub(super) fn embed(drawing: &Molecule, seed: i32) -> Option<Molecule> {
+/// from random coordinates, as RDKit advises for large molecules. `None` when that fails too,
+/// or `cancel` was raised: it is looked at after every iteration of the embedder's
+/// minimisations, not while the distance bounds are set up before them.
+pub(super) fn embed(
+    drawing: &Molecule,
+    seed: i32,
+    cancel: Option<&AtomicBool>,
+) -> Option<Molecule> {
+    let mut watch = |_: &IterationInfo<'_>| {
+        if raised(cancel) {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    };
     [false, true].into_iter().find_map(|use_random_coords| {
+        if raised(cancel) {
+            return None;
+        }
         let params = EmbedParams {
             random_seed: seed,
             use_random_coords,
             ..EmbedParams::etkdg_v3()
         };
-        calc::build_3d(drawing, &params, &mut optim::NoObserver).ok()
+        calc::build_3d(drawing, &params, &mut watch).ok()
     })
 }
 
@@ -958,7 +1069,11 @@ pub(super) fn embed(drawing: &Molecule, seed: i32) -> Option<Molecule> {
 /// makes it one (six orbitals, no lone pair) whose bounds it cannot meet. The embedding is
 /// only where the relaxation starts; the force field sees the charges. `None` when there is
 /// no such ion or this embedding fails too.
-fn embed_neutral_metals(drawing: &Molecule, seed: i32) -> Option<Molecule> {
+fn embed_neutral_metals(
+    drawing: &Molecule,
+    seed: i32,
+    cancel: Option<&AtomicBool>,
+) -> Option<Molecule> {
     let charged: Vec<(usize, i8)> = (0..drawing.num_atoms())
         .filter(|&i| {
             drawing
@@ -978,7 +1093,7 @@ fn embed_neutral_metals(drawing: &Molecule, seed: i32) -> Option<Molecule> {
     }
     // Read again, so the atoms' shapes are perceived as neutral.
     let neutral = read(&molblock(&neutral, &neutral.coords)).ok()?;
-    let mut built = embed(&neutral, seed)?;
+    let mut built = embed(&neutral, seed, cancel)?;
     for &(i, charge) in &charged {
         built.atom_mut(i).formal_charge = charge;
     }
@@ -999,6 +1114,8 @@ fn has_straightened_centre(model: &Model3d) -> bool {
 /// interactions `terms`, holding `constraints`, for at most `steps` iterations —
 /// [`RESTRAINED_BUDGET`] times that with restraints or interactions, which may first have to
 /// pull the structure a long way. The energy is the molecule's with the interactions.
+/// [`Error::Cancelled`] when `cancel` is raised meanwhile.
+#[allow(clippy::too_many_arguments)]
 pub fn optimize(
     molfile: &str,
     force_field: ForceField,
@@ -1006,6 +1123,7 @@ pub fn optimize(
     steps: u32,
     constraints: &[Constraint],
     terms: &[PeriodicTorsion],
+    cancel: Option<&AtomicBool>,
 ) -> Result<Model3d, Error> {
     let mol = read(molfile)?;
     let steps = if constraints.is_empty() && terms.is_empty() {
@@ -1021,6 +1139,7 @@ pub fn optimize(
         constraints,
         terms,
         steps,
+        cancel,
     )?;
     model(&mol, &coords, force_field, solvation, energy)
 }
@@ -1306,6 +1425,8 @@ fn usable(model: &Model3d) -> bool {
 
 #[cfg(test)]
 pub(super) mod tests {
+    use molecule_optimizer_rs::mopac::single_point;
+
     use super::*;
     use crate::three_d::{GENERATE_STEPS, OPTIMIZE_STEPS, edit, geom};
 
@@ -1416,6 +1537,7 @@ pub(super) mod tests {
             force_field,
             Solvation::default(),
             GENERATE_STEPS,
+            None,
         )
         .unwrap_or_else(|e| panic!("{name} under {force_field}: {e:?}"))
     }
@@ -1474,6 +1596,7 @@ pub(super) mod tests {
                 OPTIMIZE_STEPS,
                 &[Constraint::Torsion([0, 1, 2, 3], target)],
                 &[],
+                None,
             )
             .expect("optimise");
             let c = edit::coords(&out);
@@ -1628,6 +1751,7 @@ pub(super) mod tests {
                 OPTIMIZE_STEPS,
                 &[],
                 &terms,
+                None,
             )
             .expect("optimise");
             let at = waters_dihedral(&edit::coords(&out));
@@ -1722,6 +1846,7 @@ pub(super) mod tests {
                 OPTIMIZE_STEPS,
                 &restrained,
                 &[],
+                None,
             )
             .expect("optimise");
             let c = edit::coords(&out);
@@ -1755,6 +1880,7 @@ pub(super) mod tests {
                 OPTIMIZE_STEPS,
                 &restrained,
                 &[],
+                None,
             )
             .expect("optimise");
             let c = edit::coords(&out);
@@ -1839,6 +1965,7 @@ pub(super) mod tests {
             OPTIMIZE_STEPS,
             &[],
             &[],
+            None,
         )
         .unwrap();
         assert!(
@@ -1851,6 +1978,7 @@ pub(super) mod tests {
             ForceField::Uff,
             Solvation::default(),
             GENERATE_STEPS,
+            None,
         )
         .unwrap();
         assert!(
@@ -1921,6 +2049,7 @@ pub(super) mod tests {
                 OPTIMIZE_STEPS,
                 &[],
                 &[],
+                None,
             )
             .unwrap();
             let twice = optimize(
@@ -1930,6 +2059,7 @@ pub(super) mod tests {
                 OPTIMIZE_STEPS,
                 &[],
                 &[],
+                None,
             )
             .unwrap();
             assert!(
@@ -1984,18 +2114,20 @@ pub(super) mod tests {
             .enumerate()
             .map(|(i, p)| [p[0] + 0.1 * (i % 3) as f64, p[1], p[2]])
             .collect();
-        let relaxed = relax(
-            &mol,
-            &kicked,
-            ForceField::Uff,
-            Solvation::default(),
-            &[],
-            &[],
-            100,
-            Some(&cancel),
-        )
-        .unwrap();
-        assert_eq!(relaxed, Relaxed::Cancelled);
+        for force_field in [ForceField::Uff, ForceField::Am1] {
+            let relaxed = relax(
+                &mol,
+                &kicked,
+                force_field,
+                Solvation::default(),
+                &[],
+                &[],
+                100,
+                Some(&cancel),
+            )
+            .unwrap();
+            assert_eq!(relaxed, Relaxed::Cancelled, "{force_field}");
+        }
     }
 
     #[test]
@@ -2063,6 +2195,7 @@ pub(super) mod tests {
                 OPTIMIZE_STEPS,
                 &[Constraint::Distance(ends, target)],
                 &[],
+                None,
             )
             .unwrap();
             let at = out.distance(ends[0], ends[1]);
@@ -2162,6 +2295,7 @@ pub(super) mod tests {
             OPTIMIZE_STEPS,
             &[],
             &[],
+            None,
         )
         .unwrap();
         assert!(out.solvation.is_vacuum(), "{:?}", out.solvation);
@@ -2173,6 +2307,7 @@ pub(super) mod tests {
             OPTIMIZE_STEPS,
             &[],
             &[],
+            None,
         )
         .unwrap();
         assert_eq!(out.solvation, in_water(false));
@@ -2216,5 +2351,130 @@ pub(super) mod tests {
             (energy - in_vacuum).abs() > 1.0,
             "{energy} vs {in_vacuum} in a vacuum"
         );
+    }
+
+    /// AM1 ends at a minimum lower than it started, and the energy reported is the library's
+    /// heat of formation there.
+    #[test]
+    fn am1_optimises_to_a_minimum() {
+        let mut mol = read(OPTIMIZE_STARTS[0].2).unwrap();
+        let am1 = Am1Builder::default();
+        let start = single_point(&mol, &am1).unwrap().heat_of_formation;
+        let vacuum = Solvation::default();
+        let from = mol.coords.clone();
+        let steps = OPTIMIZE_STEPS;
+        let done = relax(&mol, &from, ForceField::Am1, vacuum, &[], &[], steps, None).unwrap();
+        let Relaxed::Done {
+            coords,
+            energy,
+            converged,
+        } = done
+        else {
+            unreachable!()
+        };
+        assert!(converged);
+        assert!(energy < start - 0.1, "{start} -> {energy}");
+        mol.coords = coords;
+        let at = single_point(&mol, &am1).unwrap();
+        assert!((at.heat_of_formation - energy).abs() < 1e-6);
+        let gradient = at.gradient.iter().flatten().map(|g| g * g).sum::<f64>();
+        assert!(gradient.sqrt() < 0.1, "|g| = {}", gradient.sqrt());
+    }
+
+    /// AM1's minimiser holds a stiff dihedral and a fixed atom, and still ends converged; the
+    /// energy is AM1's own, the restraint's penalty left out.
+    #[test]
+    fn am1_holds_restraints() {
+        let mut mol = read(&pentane().molfile).unwrap();
+        let held = [Constraint::Torsion([0, 1, 2, 3], 75.0), Constraint::Fix(1)];
+        let vacuum = Solvation::default();
+        let from = mol.coords.clone();
+        let steps = OPTIMIZE_STEPS;
+        let done = relax(
+            &mol,
+            &from,
+            ForceField::Am1,
+            vacuum,
+            &held,
+            &[],
+            steps,
+            None,
+        )
+        .unwrap();
+        let Relaxed::Done {
+            coords: c,
+            energy,
+            converged,
+        } = done
+        else {
+            unreachable!()
+        };
+        assert!(converged);
+        let at = geom::dihedral(c[0], c[1], c[2], c[3]);
+        assert!((at - 75.0).abs() < 0.1, "{at}");
+        assert!(geom::distance(c[1], from[1]) < 1e-9);
+        mol.coords = c;
+        let own = single_point(&mol, &Am1Builder::default()).unwrap();
+        assert!((own.heat_of_formation - energy).abs() < 1e-6);
+    }
+
+    /// AM1 refuses, before anything is computed, an element it has no parameters for, hydrogens
+    /// left out, and an odd number of electrons in any one molecule.
+    #[test]
+    fn am1_refuses_what_it_cannot_take() {
+        let refused = Err(Error::ForceField(ForceField::Am1));
+        let check = |mol: &Molecule| check(mol, ForceField::Am1);
+        let salt = OPTIMIZE_STARTS[3].2;
+        assert_eq!(check(&read(salt).unwrap()), refused);
+        let model = model_from_molfile(salt, ForceField::Uff);
+        let relaxed = crate::three_d::optimize(&model, ForceField::Am1, Solvation::default());
+        assert_eq!(relaxed.unwrap().force_field, ForceField::Uff);
+
+        assert_eq!(check(&read(drawing("ethanol")).unwrap()), refused);
+
+        let waters = read(&two_waters().molfile).unwrap();
+        assert_eq!(check(&waters), Ok(()));
+        let mut radical = waters.clone();
+        radical.atom_mut(0).formal_charge = 1;
+        assert_eq!(check(&radical), refused);
+        // Two radicals have an even number of electrons between them.
+        radical.atom_mut(3).formal_charge = 1;
+        assert_eq!(check(&radical), refused);
+        assert!(
+            energy(
+                drawing("ethanol"),
+                ForceField::Am1,
+                Solvation::default(),
+                &[]
+            )
+            .is_err()
+        );
+    }
+
+    /// A soft-core build under AM1 takes its steps under MMFF94 and ends at AM1's minimum.
+    #[test]
+    fn a_soft_core_build_ends_under_am1() {
+        let mol = read(&two_waters().molfile).unwrap();
+        let mut stages = 0;
+        let done = soft_core(
+            &mol,
+            &mol.coords,
+            ForceField::Am1,
+            Solvation::default(),
+            &[],
+            &[],
+            OPTIMIZE_STEPS,
+            None,
+            &mut |_| stages += 1,
+        )
+        .unwrap();
+        let Relaxed::Done { coords, energy, .. } = done else {
+            unreachable!()
+        };
+        assert_eq!(stages, SOFT_CORE_STEPS + 1);
+        let mut placed = mol.clone();
+        placed.coords = coords;
+        let at = single_point(&placed, &Am1Builder::default()).unwrap();
+        assert!((at.heat_of_formation - energy).abs() < 1e-6);
     }
 }

@@ -19,6 +19,7 @@ use rayon::prelude::*;
 
 use crate::assembly::math::{Mat3, axis_angle, mat_vec};
 use crate::three_d::geom::{self, Vec3};
+use crate::three_d::{self, ForceField};
 
 use super::pose::{Parts, centroid};
 use super::rigid::{RigidB, rotation};
@@ -74,6 +75,8 @@ pub(crate) struct System {
     pub field_ab: Box<dyn Field>,
     pub field_a: Box<dyn Field>,
     pub field_b: Box<dyn Field>,
+    /// What every atom is minimised with (B as a rigid body goes by [`RigidB::minimise`]).
+    minimizer: MinimizeOptions,
     /// The dimer's starting coordinates (B a copy over A for two copies): the model's.
     pub start: Vec<Vec3>,
     held: Held,
@@ -87,7 +90,7 @@ impl System {
         a: Molecule,
         b: Molecule,
         identical: bool,
-        fields: [Box<dyn Field>; 3],
+        (force_field, fields): (ForceField, [Box<dyn Field>; 3]),
         held: Held,
     ) -> Self {
         let [field_ab, field_a, field_b] = fields;
@@ -114,6 +117,7 @@ impl System {
             field_ab,
             field_a,
             field_b,
+            minimizer: three_d::minimizer(force_field, three_d::OPTIMIZE_STEPS as usize),
             start,
             held,
             rotors,
@@ -153,7 +157,7 @@ impl System {
     fn relaxed_monomers(&self, coords: &[Vec3], stop: &dyn Fn() -> bool) -> Option<[f64; 2]> {
         let one = |field: &dyn Field, atoms: &[usize]| -> Option<f64> {
             let alone: Vec<Vec3> = atoms.iter().map(|&i| coords[i]).collect();
-            minimise(field, &alone, stop).map(|(_, e, _)| e)
+            minimise(field, &self.minimizer, &alone, stop).map(|(_, e, _)| e)
         };
         Some([
             one(self.field_a.as_ref(), &self.parts.a)?,
@@ -489,19 +493,20 @@ pub(crate) fn settle(
     let minimum = if mode == Mode::Rigid {
         (coords, energy, converged)
     } else {
-        minimise(sys.minimised(), &coords, stop)?
+        minimise(sys.minimised(), &sys.minimizer, &coords, stop)?
     };
     let finite = minimum.1.is_finite() && minimum.0.iter().flatten().all(|x| x.is_finite());
     Some(finite.then_some(minimum))
 }
 
-/// Every atom of `field` minimised from `coords`.
-fn minimise(field: &dyn Field, coords: &[Vec3], stop: &dyn Fn() -> bool) -> Option<Minimum> {
+/// Every atom of `field` minimised from `coords` as `options` say.
+fn minimise(
+    field: &dyn Field,
+    options: &MinimizeOptions,
+    coords: &[Vec3],
+    stop: &dyn Fn() -> bool,
+) -> Option<Minimum> {
     let mut pos = flat(coords);
-    let options = MinimizeOptions {
-        max_iters: crate::three_d::OPTIMIZE_STEPS as usize,
-        ..MinimizeOptions::default()
-    };
     let mut watch = |_: &IterationInfo<'_>| {
         if stop() {
             ControlFlow::Break(())
@@ -509,7 +514,7 @@ fn minimise(field: &dyn Field, coords: &[Vec3], stop: &dyn Fn() -> bool) -> Opti
             ControlFlow::Continue(())
         }
     };
-    let done = optim::minimize_with(field, &mut pos, &options, false, &mut watch);
+    let done = optim::minimize_with(field, &mut pos, options, false, &mut watch);
     if done.status == MinimizeStatus::Cancelled {
         return None;
     }

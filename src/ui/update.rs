@@ -1,6 +1,7 @@
 //! The update's dialogs: the Yes/No question at startup, the download's progress and, when the
 //! restart was called off, the question of what to do with the verified download.
 
+use crate::ui::button::Button;
 use crate::update::flow::{Event, UpdateFlow, View};
 use crate::update::release::Plan;
 
@@ -27,10 +28,10 @@ pub fn show(ctx: &egui::Context, flow: &mut UpdateFlow) -> Option<Event> {
                 });
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    if ui.button(t!("update.prompt.yes")).clicked() {
+                    if ui.add(Button::new(t!("update.prompt.yes"))).clicked() {
                         answer = Some(true);
                     }
-                    if ui.button(t!("update.prompt.no")).clicked() {
+                    if ui.add(Button::new(t!("update.prompt.no"))).clicked() {
                         answer = Some(false);
                     }
                 });
@@ -53,7 +54,7 @@ pub fn show(ctx: &egui::Context, flow: &mut UpdateFlow) -> Option<Event> {
                         .desired_width(280.0)
                         .show_percentage(),
                 );
-                cancel = ui.button(t!("common.cancel")).clicked();
+                cancel = ui.add(Button::new(t!("common.cancel"))).clicked();
             });
             if cancel {
                 flow.cancel();
@@ -66,8 +67,8 @@ pub fn show(ctx: &egui::Context, flow: &mut UpdateFlow) -> Option<Event> {
                 ui.label(t!("update.ready.message"));
                 ui.add_space(8.0);
                 ui.horizontal(|ui| {
-                    restart = ui.button(t!("update.ready.restart")).clicked();
-                    discard = ui.button(t!("common.cancel")).clicked();
+                    restart = ui.add(Button::new(t!("update.ready.restart"))).clicked();
+                    discard = ui.add(Button::new(t!("common.cancel"))).clicked();
                 });
             });
             if discard {

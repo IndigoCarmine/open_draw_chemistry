@@ -41,6 +41,7 @@ use crate::input::{self, ViewerKeys};
 use crate::theme::{self, dark};
 use crate::three_d::Segments;
 use crate::three_d::edit::Measure;
+use crate::ui::button::{Button, Press};
 
 /// The selected molecule's highlight in the viewer, and its colour in labels.
 const SELECTED_COLOR: (f32, f32, f32) = (0.98, 0.45, 0.22);
@@ -189,6 +190,19 @@ pub struct AssemblyView {
 }
 
 impl AssemblyView {
+    /// Compile the shaders of `look`, unless they are: whether they are (see
+    /// [`Viewport3d::compile_shaders`]).
+    pub fn compile_shaders(
+        &mut self,
+        look: super::viewport3d::ViewLook,
+        render_state: &RenderState,
+        ctx: &egui::Context,
+    ) -> bool {
+        let viewport = self.viewport.get_or_insert_with(Viewport3d::new);
+        viewport.set_look(look);
+        viewport.compile_shaders(render_state, ctx)
+    }
+
     pub fn free(&mut self, render_state: &RenderState) {
         if let Some(viewport) = &mut self.viewport {
             viewport.free(render_state);
@@ -394,7 +408,7 @@ fn orient_prompt(ui: &mut egui::Ui, state: &AssemblyState, view: &mut AssemblyVi
             .color(PICK_STROKE),
         );
         cancel = ui
-            .small_button(t!("assembly.view.orient_stop"))
+            .add(Button::new(t!("assembly.view.orient_stop")).small())
             .on_hover_text(t!("assembly.view.orient_stop_tip"))
             .clicked();
     });
@@ -517,6 +531,9 @@ fn viewer(
 ) {
     let viewport = view.viewport.get_or_insert_with(Viewport3d::new);
     viewport.set_display(display, ground);
+    if viewport.show_compiling(ui, render_state) {
+        return;
+    }
 
     if let Some(pick) = view.orient.clone() {
         view.band = None;
@@ -1085,7 +1102,7 @@ fn measure_section(
             ui.label(ink.muted(name));
             ui.label(RichText::new(value.to_string()).size(13.0).strong());
             if ui
-                .small_button(t!("assembly.measure.copy"))
+                .add(Button::new(t!("assembly.measure.copy")).small())
                 .on_hover_text(t!("assembly.measure.copy_tip"))
                 .clicked()
             {
@@ -1093,7 +1110,9 @@ fn measure_section(
                 view.report = Some((t!("assembly.measure.copied").to_owned(), false));
             }
         }
-        clear = ui.small_button(t!("assembly.measure.clear")).clicked();
+        clear = ui
+            .add(Button::new(t!("assembly.measure.clear")).small())
+            .clicked();
     });
     if clear && let Some(pick) = measure_pick(&mut view.measure, state) {
         pick.clear();
@@ -1123,7 +1142,7 @@ fn build_tab(
         pipeline::add_box(ui, look, state, changes);
         ui.add_space(8.0);
         if ui
-            .button(t!("assembly.view.scan"))
+            .add(Button::new(t!("assembly.view.scan")))
             .on_hover_text(t!("assembly.view.scan_tip"))
             .clicked()
         {
@@ -1166,33 +1185,29 @@ fn softcore_row(
     ink: &Ink,
     out: &mut Vec<Command>,
 ) {
-    if let Some(stage) = &softcore.assembly {
-        ui.horizontal_wrapped(|ui| {
-            ui.spinner();
-            ui.label(ink.muted(stage));
-            if ui.small_button(t!("common.cancel")).clicked() {
-                out.push(Command::CancelSoftCore);
-            }
-        });
-        return;
-    }
     let refused = match state.built() {
         Ok(built) => crate::softcore::refusal(built.molecule_count()),
         Err(e) => Some(e.to_string()),
     };
-    let button = ui
-        .add_enabled(
-            refused.is_none() && !softcore.busy,
-            egui::Button::new(t!("softcore.assembly_button")),
-        )
-        .on_hover_text(t!("softcore.assembly_tip"));
-    let button = match &refused {
-        Some(why) => button.on_disabled_hover_text(why),
-        None => button,
-    };
-    if button.clicked() {
-        out.push(Command::SoftCoreAssembly);
-    }
+    ui.horizontal_wrapped(|ui| {
+        let (button, run) = Button::new(t!("softcore.assembly_button"))
+            .enabled(refused.is_none() && !softcore.busy)
+            .stops(t!("common.cancel"), softcore.assembly.is_some())
+            .show(ui);
+        if let Some(stage) = &softcore.assembly {
+            ui.spinner();
+            ui.label(ink.muted(stage));
+        } else {
+            let button = button.on_hover_text(t!("softcore.assembly_tip"));
+            if let Some(why) = &refused {
+                button.on_disabled_hover_text(why);
+            }
+        }
+        out.extend(run.map(|run| match run {
+            Press::Start => Command::SoftCoreAssembly,
+            Press::Stop => Command::CancelSoftCore,
+        }));
+    });
 }
 
 /// The 表示 tab: how the assembly is shown (its style, look, outline and background, which the
@@ -1240,7 +1255,7 @@ fn display_tab(
         if ui
             .add_enabled(
                 view.viewport.is_some(),
-                egui::Button::new(t!("assembly.view.reset_view")),
+                Button::new(t!("assembly.view.reset_view")),
             )
             .on_hover_text(t!("assembly.view.reset_view_tip"))
             .clicked()
@@ -1272,10 +1287,7 @@ fn display_tab(
             {
                 let enabled = can_export && (!export.needs_crystal() || has_crystal);
                 if ui
-                    .add_enabled(
-                        enabled,
-                        egui::Button::new(format!(".{}", export.extension())),
-                    )
+                    .add_enabled(enabled, Button::new(format!(".{}", export.extension())))
                     .on_hover_text(if export.needs_crystal() {
                         t!(
                             "assembly.export.to_format_crystal",
@@ -1295,7 +1307,7 @@ fn display_tab(
                 }
             }
             if ui
-                .add_enabled(can_export, egui::Button::new(".png"))
+                .add_enabled(can_export, Button::new(".png"))
                 .on_hover_text(t!("three_d.view.export_image_tip"))
                 .on_disabled_hover_text(t!("assembly.export.nothing"))
                 .clicked()
@@ -1305,17 +1317,14 @@ fn display_tab(
         });
         ui.horizontal_wrapped(|ui| {
             if ui
-                .add_enabled(
-                    !state.is_empty(),
-                    egui::Button::new(t!("assembly.export.save")),
-                )
+                .add_enabled(!state.is_empty(), Button::new(t!("assembly.export.save")))
                 .on_hover_text(t!("assembly.export.save_tip"))
                 .clicked()
             {
                 out.push(Command::AssemblySave);
             }
             if ui
-                .button(t!("assembly.export.open"))
+                .add(Button::new(t!("assembly.export.open")))
                 .on_hover_text(t!("assembly.export.open_tip"))
                 .clicked()
             {
@@ -1607,10 +1616,7 @@ fn components_section(
                             ui.separator();
                             let picking = view.orient.as_ref().is_some_and(|o| o.component == i);
                             if ui
-                                .add_enabled(
-                                    !picking,
-                                    egui::Button::new(t!("assembly.view.orient")),
-                                )
+                                .add_enabled(!picking, Button::new(t!("assembly.view.orient")))
                                 .on_hover_text(t!("assembly.view.orient_tip"))
                                 .clicked()
                             {
@@ -1619,20 +1625,20 @@ fn components_section(
                             if ui
                                 .add_enabled(
                                     c.orient.is_some(),
-                                    egui::Button::new(t!("assembly.view.clear_orient")),
+                                    Button::new(t!("assembly.view.clear_orient")),
                                 )
                                 .on_hover_text(t!("assembly.view.clear_orient_tip"))
                                 .clicked()
                             {
                                 changes.push(Change::ClearOrient(i));
                             }
-                            if ui.button(t!("assembly.view.rename")).clicked() {
+                            if ui.add(Button::new(t!("assembly.view.rename"))).clicked() {
                                 view.renaming = Some((i, true));
                             }
                             if ui
                                 .add_enabled(
                                     several && base != i,
-                                    egui::Button::new(t!("assembly.view.set_base")),
+                                    Button::new(t!("assembly.view.set_base")),
                                 )
                                 .on_hover_text(t!("assembly.view.set_base_tip"))
                                 .clicked()
@@ -1641,7 +1647,7 @@ fn components_section(
                             }
                             ui.separator();
                             if ui
-                                .button(t!("assembly.view.remove"))
+                                .add(Button::new(t!("assembly.view.remove")))
                                 .on_hover_text(t!("assembly.view.remove_tip"))
                                 .clicked()
                             {
@@ -1688,7 +1694,7 @@ fn add_buttons(
     changes: &mut Vec<Change>,
 ) {
     if ui
-        .add_enabled(has_model, egui::Button::new(t!("assembly.view.add_model")))
+        .add_enabled(has_model, Button::new(t!("assembly.view.add_model")))
         .on_hover_text(t!("assembly.view.add_model_tip"))
         .on_disabled_hover_text(t!("assembly.view.add_model_none"))
         .clicked()
@@ -1696,7 +1702,7 @@ fn add_buttons(
         changes.push(Change::AddModel);
     }
     if ui
-        .button(t!("assembly.view.add_file"))
+        .add(Button::new(t!("assembly.view.add_file")))
         .on_hover_text(t!("assembly.view.add_file_tip"))
         .clicked()
     {
@@ -2637,6 +2643,9 @@ mod tests {
             );
         };
         let camera = |view: &AssemblyView| view.viewport.as_ref().unwrap().camera_state();
+        while !view.compile_shaders(Display3d::default().look, &render_state, &ctx) {
+            std::thread::yield_now();
+        }
         drag(&mut doc, &mut view, Modifiers::NONE);
         frame(&mut doc, &mut view, Vec::new());
         let revision = doc.assembly.revision();

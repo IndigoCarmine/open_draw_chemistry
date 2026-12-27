@@ -66,7 +66,7 @@ enum Message {
 pub struct Run {
     pub target: Target,
     pub force_field: ForceField,
-    /// The solvent the charges are screened by (ignored under UFF and MACE).
+    /// The solvent the charges are screened by (ignored under UFF, MACE and AM1).
     pub solvation: Solvation,
     receiver: Option<Receiver<Message>>,
     cancel: Arc<AtomicBool>,

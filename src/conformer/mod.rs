@@ -34,7 +34,7 @@ use molecule_optimizer_rs::calc::{
 use molecule_optimizer_rs::core::geometry::kabsch;
 use molecule_optimizer_rs::core::geometry::rotate_about_axis;
 use molecule_optimizer_rs::distgeom::EmbedParams;
-use molecule_optimizer_rs::optim::{MinimizeOptions, MinimizeStatus, Observer};
+use molecule_optimizer_rs::optim::{MinimizeStatus, Observer};
 use molecule_optimizer_rs::tasks::{Engine, JobHandle};
 
 use crate::three_d::geom::Vec3;
@@ -130,10 +130,7 @@ impl Settings {
             }
         };
         options.num_conformers = self.starts.max(1);
-        options.minimize = MinimizeOptions {
-            max_iters: three_d::OPTIMIZE_STEPS as usize,
-            ..MinimizeOptions::default()
-        };
+        options.minimize = three_d::minimizer(self.force_field, three_d::OPTIMIZE_STEPS as usize);
         options.rmsd_threshold = self.rmsd_threshold.max(0.0);
         options.energy_tolerance = ENERGY_TOLERANCE;
         options.energy_window = if self.energy_window.is_finite() && self.energy_window > 0.0 {
@@ -232,6 +229,13 @@ impl Run {
                     fixed: fixed_atoms(&constraints),
                 }),
             };
+        }
+        if settings.force_field == ForceField::Am1 {
+            options.generator = Arc::new(Untangled {
+                inner: options.generator,
+                force_field: settings.force_field,
+                constraints: constraints.clone(),
+            });
         }
         let handle = Engine::global().conformer_search(
             Arc::new(mol.clone()),
@@ -501,6 +505,37 @@ impl ConformerGenerator for Anchored {
     }
 }
 
+/// Starts from `inner` made fit for a force field that cannot start from just any (see
+/// [`three_d::start_for`]), holding `constraints`.
+struct Untangled {
+    inner: Arc<dyn ConformerGenerator>,
+    force_field: ForceField,
+    constraints: Vec<Constraint>,
+}
+
+impl ConformerGenerator for Untangled {
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+
+    fn generate(
+        &self,
+        mol: &Molecule,
+        conf_id: usize,
+        observer: &mut dyn Observer,
+    ) -> molecule_optimizer_rs::Result<Vec<Vec3>> {
+        let coords = self.inner.generate(mol, conf_id, observer)?;
+        Ok(three_d::start_for(
+            self.force_field,
+            mol,
+            &coords,
+            &self.constraints,
+            three_d::GENERATE_STEPS,
+            None,
+        ))
+    }
+}
+
 /// [`RandomTorsionGenerator`] that keeps `constraints`: a bond is turned only if that changes
 /// no restrained length, angle or dihedral (no restraint has atoms on both sides of it, the
 /// bond's own atoms aside), and then on the side without fixed atoms (not at all if both
@@ -765,6 +800,48 @@ pub(crate) mod tests {
             };
             let screened = three_d::energy(&placed, ff, other).expect("energy");
             assert!((energy - screened).abs() > 0.1, "{energy} vs {screened}");
+        }
+    }
+
+    /// Under AM1 too, from starts it can take: the embedder puts a salt's two ions on top of each
+    /// other, where AM1 finds no solution or joins them.
+    #[test]
+    fn am1_searches_a_salt() {
+        let ff = ForceField::Am1;
+        let model = three_d::generate_from_molfile(
+            include_str!("../../tests/data/drawn/ammonium_acetate.mol"),
+            ff,
+            Solvation::default(),
+        )
+        .expect("ammonium acetate");
+        assert_eq!(model.force_field, ff);
+        let settings = Settings {
+            starts: 3,
+            force_field: ff,
+            ..Settings::default()
+        };
+        let run = search(&model, settings);
+        assert_eq!(run.progress().failed, 0);
+        for found in &run.conformers {
+            assert!(found.converged);
+            let mut placed = model.clone();
+            crate::three_d::edit::set_coords(&mut placed, &found.coords);
+            let energy = three_d::energy(&placed, ff, Solvation::default()).expect("energy");
+            assert!(
+                (energy - found.energy).abs() < 1e-2,
+                "{energy} vs {}",
+                found.energy
+            );
+            // C–C, C=O and C–O are still the only bonds between heavy atoms.
+            let heavy: Vec<usize> = (0..placed.atoms.len())
+                .filter(|&i| placed.atoms[i].element != "H")
+                .collect();
+            let close = heavy
+                .iter()
+                .flat_map(|&i| heavy.iter().map(move |&j| (i, j)))
+                .filter(|&(i, j)| i < j && placed.distance(i, j) < 1.8)
+                .count();
+            assert_eq!(close, 3);
         }
     }
 

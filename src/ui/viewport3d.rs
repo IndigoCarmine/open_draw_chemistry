@@ -36,12 +36,14 @@ use crate::three_d::{Atom3d, Bond3d, Model3d, Segments};
 mod feel_tests;
 mod look;
 mod pick;
+mod shaders;
 
 use look::{ActiveRenderer, theme_for};
 pub use look::{
     LookKind, OutlineMode, Outlines, Paint, RingStyle, SchematicColors, SketchMedium, ViewLook,
     deserialize_saved,
 };
+use shaders::Shaders;
 
 /// Å → nm, the viewer's unit.
 const NM_PER_ANGSTROM: f32 = 0.1;
@@ -306,6 +308,8 @@ pub struct Viewport3d {
     camera: OrbitalCamera,
     /// What draws the view: the standard renderer, or the one of the look chosen.
     renderer: ActiveRenderer,
+    /// Whether that renderer has its shaders ([`Viewport3d::compile_shaders`]).
+    shaders: Shaders,
     look: ViewLook,
     /// Renderers replaced by another look, whose egui textures go at the next
     /// [`Viewport3d::show`] (or [`Viewport3d::free`]), where the GPU is at hand.
@@ -448,6 +452,7 @@ impl Viewport3d {
             viewer: MoleculeViewer::new(),
             camera,
             renderer,
+            shaders: Shaders::None,
             look,
             retired: Vec::new(),
             paints: Vec::new(),
@@ -590,15 +595,74 @@ impl Viewport3d {
         }
         self.look = look;
         if !self.renderer.draws(look) {
-            let mut renderer = ActiveRenderer::new(look);
-            self.overlays = add_overlays(&mut renderer, look);
-            renderer.set_render_style(self.style.render_style());
-            let old = std::mem::replace(&mut self.renderer, renderer);
-            self.retired.push(old);
+            self.replace_renderer(ActiveRenderer::new(look));
+            if let Shaders::Ready = self.shaders {
+                self.shaders = Shaders::None;
+            }
         }
         // The new renderer at the screen's scale, with its colours.
         self.set_outline_scale(self.pixels_per_point);
         self.recolor();
+    }
+
+    /// Draw with `renderer`, a new one for the look, given the overlays and the style.
+    fn replace_renderer(&mut self, mut renderer: ActiveRenderer) {
+        self.overlays = add_overlays(&mut renderer, self.look);
+        renderer.set_render_style(self.style.render_style());
+        let old = std::mem::replace(&mut self.renderer, renderer);
+        self.retired.push(old);
+    }
+
+    /// Compile the shaders the look is drawn with on a thread of their own, unless they are:
+    /// whether they are, so that [`Viewport3d::show`] draws at once. When they are done `ctx` is
+    /// asked for a frame. Without this the first frame drawn compiles them.
+    pub fn compile_shaders(
+        &mut self,
+        render_state: &egui_wgpu::RenderState,
+        ctx: &egui::Context,
+    ) -> bool {
+        self.take_compiled(false);
+        if let Shaders::None = self.shaders {
+            self.shaders = Shaders::compile(self.look, render_state, ctx);
+        }
+        matches!(self.shaders, Shaders::Ready)
+    }
+
+    /// Take over the renderer whose shaders were being compiled, if it has arrived or, with
+    /// `wait`, once it has.
+    fn take_compiled(&mut self, wait: bool) {
+        let Some(renderer) = self.shaders.arrived(wait) else {
+            return;
+        };
+        if renderer.draws(self.look) {
+            self.replace_renderer(renderer);
+            self.set_outline_scale(self.pixels_per_point);
+            self.recolor();
+        } else {
+            // Another look was chosen meanwhile.
+            self.retired.push(renderer);
+            self.shaders = Shaders::None;
+        }
+    }
+
+    /// Where [`Viewport3d::show`] would draw, while the shaders are being compiled: say so in
+    /// `ui` instead (in its text colour). Whether it did.
+    pub fn show_compiling(
+        &mut self,
+        ui: &mut egui::Ui,
+        render_state: &egui_wgpu::RenderState,
+    ) -> bool {
+        if self.compile_shaders(render_state, ui.ctx()) {
+            return false;
+        }
+        ui.centered_and_justified(|ui| {
+            ui.vertical_centered(|ui| {
+                ui.add_space((ui.available_height() / 2.0 - 24.0).max(0.0));
+                ui.spinner();
+                ui.label(t!("three_d.view.compiling_shaders"));
+            });
+        });
+        true
     }
 
     /// The look the view is drawn in.
@@ -1062,6 +1126,9 @@ impl Viewport3d {
         height: u32,
         export: bool,
     ) -> Result<Drawn, String> {
+        // A picture asked for while they are compiled: that is under way already.
+        self.take_compiled(true);
+        self.shaders = Shaders::Ready;
         let view_proj = self.camera.view_projection().data;
         let rotation = self.camera.camera_rotation();
         // The presentation renderer sizes the atoms from their van der Waals radii itself.
@@ -2151,6 +2218,94 @@ pub(crate) mod tests {
             .sum();
         let mean = differ as f64 / screen.len() as f64;
         (mean, rim_pixels(screen), rim_pixels(&over))
+    }
+
+    /// The shaders are compiled off the UI thread, the view saying so meanwhile; then it draws
+    /// what it draws when it compiles them itself. A look chosen while another's are compiled
+    /// gets its own, and a picture asked for meanwhile is drawn.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn shaders_are_compiled_beside_the_ui() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        let ctx = egui::Context::default();
+        let kinds = [
+            LookKind::Standard,
+            LookKind::ALL
+                .into_iter()
+                .find(|k| k.presentation().is_some())
+                .unwrap(),
+            LookKind::Schematic,
+            LookKind::Sketch,
+        ];
+        // The longest frame while they are compiled, the frame that then draws, the pixels.
+        let shown = |view: &mut Viewport3d, wait: bool| {
+            view.sync(Some(&model));
+            let (mut compiling, mut longest) = (0, std::time::Duration::ZERO);
+            loop {
+                let start = std::time::Instant::now();
+                let mut drawn = false;
+                let raw = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(240.0, 180.0))),
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(raw, |ui| {
+                    drawn = !wait || !view.show_compiling(ui, &render_state);
+                    if drawn {
+                        view.show(ui, &render_state, false).expect("drawn");
+                    }
+                });
+                output.textures_delta.clear();
+                if drawn {
+                    let last = start.elapsed();
+                    let pixels = view.renderer.read_rgba(&render_state).expect("read back");
+                    return (compiling, longest, last, pixels);
+                }
+                longest = longest.max(start.elapsed());
+                compiling += 1;
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        };
+        for kind in kinds {
+            let look = ViewLook {
+                kind,
+                ..ViewLook::STANDARD
+            };
+            let [mut view, mut plain] = [(); 2].map(|()| Viewport3d::new());
+            view.set_look(look);
+            plain.set_look(look);
+            let (_, _, itself, expected) = shown(&mut plain, false);
+            let (compiling, longest, first, pixels) = shown(&mut view, true);
+            eprintln!(
+                "{kind:?}: compiling in the frame {itself:?}; beside it {compiling} frames of at \
+                 most {longest:?}, then {first:?}"
+            );
+            assert!(compiling > 0, "{kind:?}: said to be compiling");
+            assert!(pixels == expected, "{kind:?}: the same picture");
+            view.free(&render_state);
+            plain.free(&render_state);
+        }
+
+        // Another look chosen meanwhile.
+        let mut view = Viewport3d::new();
+        assert!(!view.compile_shaders(&render_state, &ctx));
+        view.set_look(ViewLook {
+            kind: LookKind::Schematic,
+            ..ViewLook::STANDARD
+        });
+        shown(&mut view, true);
+        assert!(matches!(view.renderer, ActiveRenderer::Schematic(_)));
+        view.free(&render_state);
+
+        // A frame drawn without waiting.
+        let mut view = Viewport3d::new();
+        assert!(!view.compile_shaders(&render_state, &ctx));
+        shown(&mut view, false);
+        assert!(view.compile_shaders(&render_state, &ctx));
+        view.free(&render_state);
     }
 
     /// Every picture drawn off screen shows the model as the screen does: the same framing,

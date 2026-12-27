@@ -539,7 +539,7 @@ fn periodic_table_button(
                 if ui
                     .add_enabled(
                         valid,
-                        egui::Button::new(t!("palette.periodic_table.set_symbol")),
+                        super::button::Button::new(t!("palette.periodic_table.set_symbol")),
                     )
                     .clicked()
                     || (entered && valid)

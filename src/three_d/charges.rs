@@ -12,7 +12,7 @@
 
 use std::collections::HashMap;
 use std::ops::ControlFlow;
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::AtomicBool;
 use std::sync::{LazyLock, Mutex};
 
 use molecule_optimizer_rs::calc::{self, OptimizeOptions};
@@ -21,7 +21,6 @@ use molecule_optimizer_rs::optim::{IterationInfo, MinimizeOptions, MinimizeStatu
 use molecule_optimizer_rs::{BondOrder, Molecule};
 
 use super::engine;
-use super::{ForceField, Solvation};
 
 /// The iterations spent on bringing the conformer near its minimum before AM1 takes over,
 /// whose every step is far dearer.
@@ -100,17 +99,24 @@ fn lone_ion(mol: &Molecule) -> Option<f64> {
         .then(|| f64::from(mol.atom(0).formal_charge))
 }
 
+/// Whether AM1, which is for closed shells here, takes every molecule of `mol`: none has an odd
+/// number of electrons, or hydrogens left out.
+pub(super) fn closed_shells(mol: &Molecule) -> bool {
+    let electrons = |atoms: &[usize]| -> i32 {
+        atoms
+            .iter()
+            .map(|&i| mol.atom(i))
+            .map(|a| i32::from(a.atomic_num) - i32::from(a.formal_charge))
+            .sum()
+    };
+    !mol.has_hidden_hydrogens() && mol.fragments().iter().all(|f| electrons(f) % 2 == 0)
+}
+
 fn check_one(mol: &Molecule) -> Result<(), Unavailable> {
     if lone_ion(mol).is_some() {
         return Ok(());
     }
-    // AM1 is for closed shells here.
-    let electrons: i32 = mol
-        .atoms()
-        .iter()
-        .map(|a| i32::from(a.atomic_num) - i32::from(a.formal_charge))
-        .sum();
-    if mol.has_hidden_hydrogens() || electrons % 2 != 0 {
+    if !closed_shells(mol) {
         return Err(Unavailable);
     }
     bond_charge_corrections(mol)
@@ -152,7 +158,11 @@ fn of_one(mol: &Molecule, cancel: Option<&AtomicBool>) -> Result<Option<Vec<f64>
         return charges.map(Some);
     }
     check_one(mol)?;
-    let charges = match compute(&own_conformer(mol), cancel) {
+    let conformer = own_conformer(mol, cancel);
+    if engine::raised(cancel) {
+        return Ok(None);
+    }
+    let charges = match compute(&conformer, cancel) {
         // The conformer built may be one AM1 cannot take; the geometry at hand is another.
         Err(Unavailable) => compute(mol, cancel),
         done => done,
@@ -167,27 +177,16 @@ fn of_one(mol: &Molecule, cancel: Option<&AtomicBool>) -> Result<Option<Vec<f64>
 }
 
 /// `mol` in a conformer that depends on its atoms and bonds only, or as it is when none can be
-/// built.
-fn own_conformer(mol: &Molecule) -> Molecule {
+/// built (or `cancel` was raised, which leaves it anywhere).
+fn own_conformer(mol: &Molecule, cancel: Option<&AtomicBool>) -> Molecule {
     let Some(mut built) =
-        engine::embed(mol, engine::SEEDS[0]).filter(|b| b.num_atoms() == mol.num_atoms())
+        engine::embed(mol, engine::SEEDS[0], cancel).filter(|b| b.num_atoms() == mol.num_atoms())
     else {
         return mol.clone();
     };
-    for force_field in [ForceField::Mmff94, ForceField::Uff] {
-        if let Ok(engine::Relaxed::Done { coords, .. }) = engine::relax(
-            &built,
-            &built.coords,
-            force_field,
-            Solvation::default(),
-            &[],
-            &[],
-            PRE_RELAX_STEPS,
-            None,
-        ) {
-            built.coords = coords;
-            break;
-        }
+    if let Some(coords) = engine::relax_roughly(&built, &built.coords, &[], PRE_RELAX_STEPS, cancel)
+    {
+        built.coords = coords;
     }
     let mut placed = mol.clone();
     placed.coords = built.coords;
@@ -198,7 +197,7 @@ fn own_conformer(mol: &Molecule) -> Molecule {
 fn compute(mol: &Molecule, cancel: Option<&AtomicBool>) -> Result<Option<Vec<f64>>, Unavailable> {
     let am1 = Am1Builder::default();
     let mut watch = |_: &IterationInfo<'_>| {
-        if cancel.is_some_and(|c| c.load(Ordering::Relaxed)) {
+        if engine::raised(cancel) {
             ControlFlow::Break(())
         } else {
             ControlFlow::Continue(())
@@ -256,7 +255,7 @@ mod tests {
     #[test]
     fn a_molecule_s_charges_are_its_own() {
         let mol = read("acetamide_mmff94.mol");
-        let from = |mol: &Molecule| compute(&own_conformer(mol), None).unwrap().unwrap();
+        let from = |mol: &Molecule| compute(&own_conformer(mol, None), None).unwrap().unwrap();
         let mut bent = mol.clone();
         for (i, p) in bent.coords.iter_mut().enumerate() {
             p[i % 3] += 0.2;

@@ -12,6 +12,7 @@ use egui::{Color32, PopupCloseBehavior, RichText, Sense, Stroke, vec2};
 use super::Command;
 use super::viewport3d::ViewLook;
 use crate::theme;
+use crate::ui::button::Button;
 
 /// The colours offered as swatches above the picker: the default (dark), black, mid grey and
 /// white.
@@ -71,7 +72,7 @@ pub fn row(
         if ui
             .add_enabled(
                 chosen.is_some(),
-                egui::Button::new(t!("three_d.view.background_look")).small(),
+                Button::new(t!("three_d.view.background_look")).small(),
             )
             .on_hover_text(t!("three_d.view.background_look_tip"))
             .clicked()

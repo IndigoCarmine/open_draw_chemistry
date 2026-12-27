@@ -13,6 +13,7 @@ use chembuider_rs::{Config, Molecule};
 
 use crate::smiles;
 use crate::thermo::{self, Failure, Properties};
+use crate::ui::button::Button;
 
 #[derive(Default)]
 struct State {
@@ -93,7 +94,7 @@ pub fn show(ui: &mut egui::Ui, mol: &Molecule, selection: &HashSet<u32>, config:
                 });
             ui.horizontal_wrapped(|ui| {
                 copy = ui
-                    .small_button("📋")
+                    .add(Button::new("📋").small())
                     .on_hover_text(t!("thermo.row.copy_tip"))
                     .clicked();
                 ui.add(egui::Label::new(egui::RichText::new(t!("thermo.row.note")).weak()).wrap())
