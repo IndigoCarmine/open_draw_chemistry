@@ -223,6 +223,7 @@ flip = "An der Verbindungsbindung spiegeln"
 rotate_3d = "3D-Drehung"
 bracket_sru = "In Klammern setzen (Wiederholeinheit)"
 bracket_kind = "Klammertyp und -form"
+layout = "In einem Rahmen anordnen"
 
 [menu.format]
 title = "Format"
@@ -658,6 +659,7 @@ fishhook_arrow = "Halbpfeil"
 bracket = "Klammer"
 insert_reaction_table = "Reaktionstabelle einfügen"
 rotate_3d = "3D-Drehung"
+layout = "In einem Rahmen anordnen"
 bond = "Bindung"
 
 [palette.heading]
@@ -1833,6 +1835,60 @@ contrast = "Dick-Dünn-Kontrast"
 [design_panel.status]
 changed = "Design geändert"
 unchanged = "Das Design hat sich nicht geändert"
+
+[layout_panel]
+title = "Anordnung"
+hint = "Strukturen auswählen, um sie in einer Zeile, einer Spalte oder einem Raster anzuordnen"
+create = "Ausgewählte Strukturen anordnen"
+frame = "Rahmen"
+grid_mode = "Rasterabstände"
+columns = "Spalten"
+align = "Ausrichten"
+spacing = "Gleiche Abstände nach"
+across = "Waagerecht"
+down = "Senkrecht"
+gap = "Abstand"
+least_gap = "Kleinster Abstand"
+release = "Rahmen auflösen"
+release_tip = "Entfernt den Rahmen; die Strukturen bleiben an ihrem Platz"
+
+[layout_panel.kind]
+row = "Zeile"
+column = "Spalte"
+grid = "Raster"
+
+[layout_panel.mode]
+rows = "Waagerecht zuerst"
+rows_tip = "Gleiche Abstände in jeder Zeile; die Spalten müssen nicht fluchten"
+columns = "Senkrecht zuerst"
+columns_tip = "Gleiche Abstände in jeder Spalte; die Zeilen müssen nicht fluchten"
+both = "Volles Raster"
+both_tip = "Zeilen und Spalten fluchten"
+
+[layout_panel.align_to]
+left = "Links"
+center = "Mitte"
+right = "Rechts"
+top = "Oben"
+middle = "Mittig"
+bottom = "Unten"
+
+[layout_panel.even]
+gap = "Zwischenräumen"
+gap_tip = "Die Räume zwischen den Strukturen, einschließlich Beschriftungen"
+centroid = "Schwerpunkt"
+centroid_tip = "Die Mittelwerte der Atompositionen"
+visual = "Optischem Schwerpunkt"
+visual_tip = "Die Schwerpunkte des Bildes: dunklere und kräftigere Teile zählen mehr"
+box_center = "Rahmenmitte"
+box_center_tip = "Die Mitten der Rahmen um Strukturen und Beschriftungen"
+
+[layout_panel.status]
+added = "Im Rahmen angeordnet: {kind}"
+nothing = "Die anzuordnenden Strukturen auswählen"
+changed = "Anordnung geändert"
+unchanged = "Die Anordnung hat sich nicht geändert"
+released = "Rahmen aufgelöst"
 
 [compare.view]
 heading = "Vergleich"

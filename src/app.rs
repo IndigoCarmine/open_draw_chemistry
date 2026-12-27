@@ -1146,6 +1146,23 @@ impl OpenDrawApp {
                     doc.editor.flip_selection();
                 }
             }
+            Command::AddLayout(kind) => {
+                if let Some(doc) = self.active_doc_mut() {
+                    let added = doc.editor.add_layout(kind).is_some();
+                    self.status = ui::layout_panel::added_message(kind, added);
+                    if added {
+                        self.properties_tab = ui::properties::Tab::Layout;
+                    }
+                }
+            }
+            Command::ReleaseLayout(id) => {
+                if let Some(doc) = self.active_doc_mut()
+                    && doc.editor.remove_layout(id)
+                {
+                    self.status = t!("layout_panel.status.released").to_owned();
+                }
+            }
+            Command::LayoutTab => self.properties_tab = ui::properties::Tab::Layout,
             Command::Bracket(usage) => {
                 if let Some(doc) = self.active_doc_mut() {
                     // They leave the Select tool on, to edit what they put in with a double-click.
@@ -1167,7 +1184,8 @@ impl OpenDrawApp {
             | Command::ApplyDesign(_)
             | Command::ApplyLineStyle(_)
             | Command::ApplyColorStyle(_)
-            | Command::Design(_) => {
+            | Command::Design(_)
+            | Command::Layout(..) => {
                 if let Some(doc) = self.active_doc_mut()
                     && let Some(message) = ui::appearance::run(&mut doc.editor, &command)
                 {
@@ -1217,19 +1235,14 @@ impl OpenDrawApp {
                     }),
                     // The selection copied, then deleted (one undo step); nothing is cut without
                     // a selection.
-                    Command::Cut => Some(
-                        if editor.selected_atoms.is_empty()
-                            && editor.selected_bonds.is_empty()
-                            && editor.selected_objects.is_empty()
-                        {
-                            t!("app.status.nothing_to_cut")
-                        } else if crate::ole::copy(editor, original.as_deref(), ctx) {
-                            editor.delete_selection();
-                            t!("app.status.cut")
-                        } else {
-                            t!("app.status.nothing_to_copy")
-                        },
-                    ),
+                    Command::Cut => Some(if ui::appearance::nothing_selected(editor) {
+                        t!("app.status.nothing_to_cut")
+                    } else if crate::ole::copy(editor, original.as_deref(), ctx) {
+                        editor.delete_copied();
+                        t!("app.status.cut")
+                    } else {
+                        t!("app.status.nothing_to_copy")
+                    }),
                     Command::Paste => match crate::ole::paste(editor) {
                         Ok(true) => Some(t!("app.status.pasted")),
                         Ok(false) => Some(t!("app.status.no_structure_on_clipboard")),
@@ -1534,11 +1547,7 @@ impl OpenDrawApp {
         MenuState {
             has_document: editor.is_some(),
             can_cut: self.view.is_drawing()
-                && editor.is_some_and(|e| {
-                    !(e.selected_atoms.is_empty()
-                        && e.selected_bonds.is_empty()
-                        && e.selected_objects.is_empty())
-                }),
+                && editor.is_some_and(|e| !ui::appearance::nothing_selected(e)),
             can_undo,
             can_redo,
             undo_tip,
@@ -2209,6 +2218,9 @@ fn editor_canvas(
         None => {}
     }
     let editor = &mut doc.editor;
+    if editor.take_clicked_layout().is_some() {
+        out.push(Command::LayoutTab);
+    }
     // The eyedropper takes the canvas's clicks while a colour is being picked.
     ui::eyedropper::canvas(ui, response.rect, editor, appearance, out);
     // The pointer is over the menu while it is open, so the atom under it is taken now, the
@@ -2247,6 +2259,8 @@ fn editor_canvas(
             make_3d = target;
             ui.close();
         }
+        ui.separator();
+        ui::layout_panel::context_items(ui, editor, out);
         ui.separator();
         let selection = ui::appearance::Selection::of(editor);
         ui::appearance::items(ui, appearance, Some(selection), out);
@@ -2354,6 +2368,9 @@ impl OpenDrawApp {
                     ),
                     ui::properties::Tab::Design => {
                         ui::design_panel::panel(ui, &doc.editor, &mut self.appearance, commands);
+                    }
+                    ui::properties::Tab::Layout => {
+                        ui::layout_panel::panel(ui, &doc.editor, commands);
                     }
                 });
             }
@@ -2847,6 +2864,7 @@ mod tests {
                 vec![
                     tab(t!("properties.title.analysis"), true, true),
                     tab(t!("design_panel.title"), false, true),
+                    tab(t!("layout_panel.title"), false, true),
                 ],
             ),
             (
@@ -2981,6 +2999,94 @@ mod tests {
         assert_eq!(Tab3d::Display.shown(false), Tab3d::Display);
         assert_eq!(Tab3d::Push.shown(true), Tab3d::Push);
         assert!(commands.is_empty());
+    }
+
+    /// Putting structures in a frame and clicking a frame's border show the 配置 tab, without
+    /// opening a collapsed panel. A frame is cut whole, and released by itself.
+    #[test]
+    fn layout_frames_show_their_tab() {
+        use chembuider_rs::molecule::LayoutKind;
+        use ui::properties::Tab;
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        app.show_properties = false;
+        app.run(&ctx, Command::AddLayout(LayoutKind::Row));
+        assert_eq!(app.status, t!("layout_panel.status.nothing"));
+        assert_eq!(app.properties_tab, Tab::Analysis);
+
+        ui::layout_panel::tests::chains(&mut app.docs[0].editor, 3);
+        let ids: Vec<u32> = app.docs[0]
+            .editor
+            .molecule
+            .atoms
+            .iter()
+            .map(|a| a.id)
+            .collect();
+        app.docs[0].editor.selected_atoms.extend(ids);
+        app.run(&ctx, Command::AddLayout(LayoutKind::Row));
+        assert_eq!(app.properties_tab, Tab::Layout);
+        assert!(!app.show_properties);
+        let id = app.docs[0].editor.selected_layout().unwrap().id;
+        assert!(app.menu_state().can_cut, "a frame is cut whole");
+
+        // A setting tried and undone: the frame stays selected, and its tab has its settings.
+        let gap = ui::layout_panel::LayoutChange::Gap(5.0);
+        app.run(&ctx, Command::Layout(id, gap));
+        for back in [Command::Undo, Command::Redo, Command::Undo] {
+            app.run(&ctx, back);
+            let selected = app.docs[0].editor.selected_layout();
+            assert_eq!(selected.map(|f| f.id), Some(id));
+            assert_eq!(app.properties_tab, Tab::Layout);
+        }
+
+        // Another tab, then a click on the border.
+        app.properties_tab = Tab::Design;
+        let mut h = crate::ui::appearance::tests::Harness::new();
+        let mut appearance = ui::appearance::Appearance::default();
+        let mut commands = Vec::new();
+        let mut center = egui::Pos2::ZERO;
+        let mut canvas = |ui: &mut egui::Ui| {
+            center = ui.max_rect().center();
+            editor_canvas(
+                ui,
+                &mut app.docs[0],
+                &mut None,
+                &mut appearance,
+                &mut commands,
+            );
+        };
+        h.frame(Vec::new(), &mut canvas);
+        h.frame(Vec::new(), &mut canvas);
+        let edge = app.docs[0]
+            .editor
+            .layout_rect(id, center)
+            .unwrap()
+            .left_center();
+        h.click_at(edge, egui::PointerButton::Primary, |ui| {
+            editor_canvas(
+                ui,
+                &mut app.docs[0],
+                &mut None,
+                &mut appearance,
+                &mut commands,
+            );
+        });
+        assert_eq!(commands, [Command::LayoutTab]);
+        app.run(&ctx, commands.remove(0));
+        assert_eq!(app.properties_tab, Tab::Layout);
+        assert!(!app.show_properties);
+
+        let before = app.docs[0].editor.molecule.clone();
+        app.run(&ctx, Command::ReleaseLayout(id));
+        assert_eq!(app.status, t!("layout_panel.status.released"));
+        let editor = &mut app.docs[0].editor;
+        assert_eq!(editor.molecule.atoms, before.atoms);
+        assert!(editor.molecule.layouts.is_empty());
+        assert!(editor.undo());
+        assert_eq!(editor.molecule, before);
+        assert!(editor.select_layout(id));
+        assert!(editor.delete_copied(), "what a cut takes away");
+        assert!(editor.molecule.is_blank());
     }
 
     /// The searches are tabs of the right panel: asking for one (from the menu, the toolbar or
@@ -6344,6 +6450,7 @@ mod tests {
                     t!("menu.structure.rotate_3d"),
                     t!("menu.structure.bracket_sru"),
                     t!("menu.structure.bracket_kind"),
+                    t!("menu.structure.layout"),
                 ],
             ),
             (

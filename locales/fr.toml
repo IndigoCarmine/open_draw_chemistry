@@ -223,6 +223,7 @@ flip = "Retourner autour de la liaison de jonction"
 rotate_3d = "Rotation 3D"
 bracket_sru = "Mettre entre crochets (motif de répétition)"
 bracket_kind = "Type et forme des crochets"
+layout = "Disposer dans un cadre"
 
 [menu.format]
 title = "Format"
@@ -658,6 +659,7 @@ fishhook_arrow = "Flèche en hameçon"
 bracket = "Crochet"
 insert_reaction_table = "Insérer un tableau de réaction"
 rotate_3d = "Rotation 3D"
+layout = "Disposer dans un cadre"
 bond = "Liaison"
 
 [palette.heading]
@@ -1833,6 +1835,60 @@ contrast = "Pleins et déliés"
 [design_panel.status]
 changed = "Design modifié"
 unchanged = "Le design n’a pas changé"
+
+[layout_panel]
+title = "Disposition"
+hint = "Sélectionnez des structures pour les placer en ligne, en colonne ou en grille"
+create = "Disposer les structures sélectionnées"
+frame = "Cadre"
+grid_mode = "Espacement de la grille"
+columns = "Colonnes"
+align = "Aligner"
+spacing = "Espacer également selon"
+across = "Horizontal"
+down = "Vertical"
+gap = "Espace"
+least_gap = "Espace minimal"
+release = "Retirer le cadre"
+release_tip = "Retire le cadre et laisse les structures en place"
+
+[layout_panel.kind]
+row = "Ligne"
+column = "Colonne"
+grid = "Grille"
+
+[layout_panel.mode]
+rows = "Horizontal d’abord"
+rows_tip = "Espaces égaux dans chaque ligne ; les colonnes peuvent ne pas s’aligner"
+columns = "Vertical d’abord"
+columns_tip = "Espaces égaux dans chaque colonne ; les lignes peuvent ne pas s’aligner"
+both = "Grille complète"
+both_tip = "Les lignes et les colonnes sont alignées"
+
+[layout_panel.align_to]
+left = "Gauche"
+center = "Centre"
+right = "Droite"
+top = "Haut"
+middle = "Milieu"
+bottom = "Bas"
+
+[layout_panel.even]
+gap = "Espaces"
+gap_tip = "Les espaces entre les structures, étiquettes et légendes comprises"
+centroid = "Centroïde"
+centroid_tip = "Les moyennes des positions des atomes"
+visual = "Centroïde visuel"
+visual_tip = "Les centroïdes de l’image : les parties sombres et épaisses comptent davantage"
+box_center = "Centre du contour"
+box_center_tip = "Les centres des contours des structures et de leurs légendes"
+
+[layout_panel.status]
+added = "Disposé dans un cadre : {kind}"
+nothing = "Sélectionnez les structures à disposer"
+changed = "Disposition modifiée"
+unchanged = "La disposition n’a pas changé"
+released = "Cadre retiré"
 
 [compare.view]
 heading = "Comparaison"

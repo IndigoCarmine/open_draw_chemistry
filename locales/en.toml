@@ -299,6 +299,8 @@ rotate_3d = "3D rotate"
 bracket_sru = "Enclose in brackets (repeating unit)"
 # Submenu: bracket type and shape.
 bracket_kind = "Bracket type and shape"
+# Submenu: put the selected structures in a row, a column or a grid.
+layout = "Arrange in a frame"
 
 [menu.format]
 title = "Format"
@@ -857,6 +859,7 @@ bracket = "Bracket"
 insert_reaction_table = "Insert reaction table"
 # Tool: drag to turn the selection (or the structure dragged) in 3D, as in ChemDraw.
 rotate_3d = "3D rotate"
+layout = "Arrange in a frame"
 # Bond tool with a bond style that has no palette button.
 bond = "Bond"
 
@@ -2407,6 +2410,67 @@ contrast = "Thick and thin"
 [design_panel.status]
 changed = "Changed the design"
 unchanged = "The design did not change"
+
+[layout_panel]
+# The right panel's tab for layout frames: rows, columns and grids of structures.
+title = "Layout"
+hint = "Select structures to put them in a row, a column or a grid"
+create = "Arrange the selected structures"
+frame = "Frame"
+grid_mode = "Grid spacing"
+columns = "Columns"
+align = "Align"
+# Heading above what is evenly spaced ([layout_panel.even]).
+spacing = "Space evenly by"
+# Which axis of a grid the choice below it is for.
+across = "Across"
+down = "Down"
+# The space between two structures (a length).
+gap = "Gap"
+least_gap = "Smallest gap"
+release = "Release frame"
+release_tip = "Removes the frame and leaves the structures where they are"
+
+[layout_panel.kind]
+row = "Row"
+column = "Column"
+grid = "Grid"
+
+# How a grid is spaced: evenly along its rows, along its columns, or straight both ways.
+[layout_panel.mode]
+rows = "Across first"
+rows_tip = "Even gaps along each row; columns need not line up"
+columns = "Down first"
+columns_tip = "Even gaps along each column; rows need not line up"
+both = "Full grid"
+both_tip = "Rows and columns both line up"
+
+[layout_panel.align_to]
+left = "Left"
+center = "Center"
+right = "Right"
+top = "Top"
+middle = "Middle"
+bottom = "Bottom"
+
+# What is equally far apart.
+[layout_panel.even]
+gap = "Gaps"
+gap_tip = "The gaps between the structures, labels and captions included"
+centroid = "Centroid"
+centroid_tip = "The means of the atom positions"
+visual = "Visual centroid"
+visual_tip = "The centroids as seen: darker and heavier parts count more"
+box_center = "Box centers"
+box_center_tip = "The centers of the boxes around the structures and their captions"
+
+# {kind}: a frame kind ([layout_panel.kind]).
+[layout_panel.status]
+added = "Arranged in a frame: {kind}"
+nothing = "Select the structures to arrange"
+changed = "Changed the layout"
+unchanged = "The layout did not change"
+released = "Released the frame"
 
 [compare.view]
 # Bar over the panes of structures compared side by side in the 3D view.

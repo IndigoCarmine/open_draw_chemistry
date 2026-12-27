@@ -206,6 +206,7 @@ flip = "結合を軸に反転"
 rotate_3d = "3D 回転"
 bracket_sru = "括弧で囲む（繰り返し単位）"
 bracket_kind = "括弧の種類と形"
+layout = "枠に並べる"
 
 [menu.format]
 title = "書式"
@@ -649,6 +650,7 @@ fishhook_arrow = "片羽矢印"
 bracket = "ブラケット"
 insert_reaction_table = "反応表を挿入"
 rotate_3d = "3D 回転"
+layout = "枠に並べる"
 # Bond tool with a bond style that has no palette button.
 bond = "結合"
 
@@ -1816,6 +1818,60 @@ contrast = "太細の差"
 [design_panel.status]
 changed = "デザインを変更しました"
 unchanged = "デザインは変わりませんでした"
+
+[layout_panel]
+title = "配置"
+hint = "構造を選択すると、Row・Column・Grid に並べられます"
+create = "選択した構造を並べる"
+frame = "枠"
+grid_mode = "Grid の並べ方"
+columns = "列数"
+align = "揃え"
+spacing = "等間隔の基準"
+across = "横"
+down = "縦"
+gap = "間隔"
+least_gap = "最小の間隔"
+release = "枠を解除"
+release_tip = "枠だけを消し、構造はそのまま残します"
+
+[layout_panel.kind]
+row = "Row"
+column = "Column"
+grid = "Grid"
+
+[layout_panel.mode]
+rows = "横を優先"
+rows_tip = "行ごとに横の間隔を等しくします。列は揃いません"
+columns = "縦を優先"
+columns_tip = "列ごとに縦の間隔を等しくします。行は揃いません"
+both = "完全 Grid"
+both_tip = "行も列もまっすぐ揃えます"
+
+[layout_panel.align_to]
+left = "左"
+center = "中央"
+right = "右"
+top = "上"
+middle = "中央"
+bottom = "下"
+
+[layout_panel.even]
+gap = "余白"
+gap_tip = "ラベルと説明文を含む外枠どうしのすき間"
+centroid = "重心"
+centroid_tip = "原子座標の平均"
+visual = "見た目の重心"
+visual_tip = "画像としての重心。濃い部分や太い部分ほど重く数えます"
+box_center = "外枠の中心"
+box_center_tip = "説明文を含む外枠の中心"
+
+[layout_panel.status]
+added = "{kind} に並べました"
+nothing = "並べる構造を選択してください"
+changed = "配置を変更しました"
+unchanged = "配置は変わりませんでした"
+released = "枠を解除しました"
 
 [compare.view]
 heading = "構造の比較"

@@ -92,11 +92,14 @@ pub fn run(
     match step.as_ref() {
         // Back to the drawing before the gesture, which is the top of the undo history, so
         // the change below makes no undo step of its own.
-        Some(s) if continues => editor.molecule = s.before.clone(),
+        Some(_) if continues => _ = editor.restart_step(),
         _ => *step = None,
     }
     let before = editor.molecule.clone();
     let message = appearance::run(editor, command)?;
+    // The layout frames follow now, in this step, not on the next frame: the drawing is compared
+    // with `after` before that.
+    editor.update_layouts();
     match step {
         Some(s) => s.after = editor.molecule.clone(),
         None if editor.molecule != before && editor.undo_stack.back() == Some(&before) => {

@@ -282,6 +282,17 @@ What the Select tool does is the default for every tool. Its keys are those of [
 | `Shift`+drag | Same | Move that end in any direction |
 | Drag | From empty space or a bond | Lasso. It replaces the selection |
 
+A layout frame (Structure > Arrange in a frame) works alike in every tool:
+
+| Operation | Condition | Effect |
+| --- | --- | --- |
+| Click | On the frame's border | Select the frame and show its settings (the Layout tab). What is drawn there wins over the border |
+| Drag | From the frame's border | Move the frame with everything in it |
+| `Delete` | Frame selected | Release the frame; its structures stay. Cut and Copy take them along |
+| Drag a structure or text | Into, within or out of the frame | Put it in at the place the line shows, move it to another place, or take it out |
+| Drag a structure or text | Into a grid | Within a row, only that row moves on, and a column is added if it is full. Between two rows, above the first or below the last: a new row. On a blank slot (outlined): fills it. With "Down first", the same by columns |
+| `Shift`+arrow or `Ctrl`+arrow | Structures in the frame selected | A structure moved goes back to its place, its caption with it: only a drag takes it out. With every structure of the frame selected, the frame moves |
+
 ### 2.5 Eraser, Arrow tool, Curly arrow tool, Text tool, 3D rotate tool
 
 What is not listed here is as in the Select tool; the keys are those of [2.2](#22-operations-that-work-in-every-tool) in every tool.
