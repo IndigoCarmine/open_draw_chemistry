@@ -3,7 +3,17 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
-## Unreleased
+## 0.18.3
+
+### Fixed
+
+- **Deleting the selection and then pressing a key no longer crashes the 2D editor.** `1` (one
+  more carbon) did, with nothing under the pointer, when the atom last drawn was among what was
+  deleted.
+- **Mac: a pinch the trackpad reports without a size no longer zooms the 3D and assembly views
+  all the way in.**
+
+## 0.18.2
 
 ### Added
 
@@ -60,11 +70,6 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   Control worked there, and it still does.
 - **Mac: a letter or digit pressed with Cmd no longer draws.** Cmd+A fused a benzene ring onto
   the marked atom.
-- **Deleting the selection and then pressing a key no longer crashes the 2D editor.** `1` (one
-  more carbon) did, with nothing under the pointer, when the atom last drawn was among what was
-  deleted.
-- **Mac: a pinch the trackpad reports without a size no longer zooms the 3D and assembly views
-  all the way in.**
 - **Edit > Paste pastes on Mac.** It always said there was no structure on the clipboard;
   only Cmd+V pasted.
 - **macOS: a copied drawing pastes into Word, PowerPoint, Pages and Keynote as a picture**, at the
