@@ -7259,8 +7259,30 @@ mod tests {
     /// Clean up and what follows it on the toolbar stay put while it runs, though it says more.
     #[test]
     fn the_toolbar_does_not_move_while_cleaning_up() {
+        use chembuider_rs::molecule::cleanup::{CleanupEngine, CleanupJob, CleanupRun};
+        /// A cleanup that runs until it is stopped, however fast the machine.
+        #[derive(Default)]
+        struct Endless(std::sync::atomic::AtomicBool);
+        impl CleanupEngine for Endless {
+            fn start(&self, _: &chembuider_rs::Molecule) -> CleanupJob {
+                CleanupJob::from_run(Endless::default())
+            }
+        }
+        impl CleanupRun for Endless {
+            fn cancel(&self) {
+                self.0.store(true, std::sync::atomic::Ordering::Relaxed);
+            }
+            fn is_done(&self) -> bool {
+                self.0.load(std::sync::atomic::Ordering::Relaxed)
+            }
+            fn latest(&self) -> Vec<(u32, [f32; 2])> {
+                Vec::new()
+            }
+            fn join(self: Box<Self>) {}
+        }
         let mut app = app_with_one_untitled();
         draw_two_molecules(&mut app);
+        app.docs[0].editor.set_cleanup_engine(Endless::default());
         let mut w = Window::new(app);
         w.frame(Vec::new());
         w.frame(Vec::new());
