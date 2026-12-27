@@ -1626,6 +1626,25 @@ line_style_applied = "Stile della linea applicato"
 color_style_applied = "Colori applicati"
 style_unchanged = "Le strutture hanno già questo stile"
 
+[compute]
+on_cpu = "In uso: CPU"
+on_both = "In uso: CPU e GPU ({gpu}, {percent}% del lavoro)"
+
+[compute.devices]
+label = "Calcola su"
+tip = "Automatico: una ricerca lunga viene divisa tra il processore e la scheda grafica secondo la velocità effettiva di ciascuno; dove la scheda non aiuta, calcola solo il processore. Vale per le ricerche avviate da ora in poi"
+automatic = "Automatico"
+cpu_only = "Solo CPU"
+
+[compute.off]
+separator = " – "
+unsupported = "la GPU non può calcolare questo campo di forza, né vincoli, atomi fissi e interazioni diedre"
+slower = "la GPU è troppo lenta per questa ricerca"
+missing = "nessuna GPU utilizzabile"
+battery = "a batteria la GPU non viene usata"
+failed = "la GPU ha avuto un errore; ha proseguito la CPU"
+crashed = "la GPU è disattivata perché l'app si è chiusa in modo imprevisto mentre la usava. Scegli di nuovo Automatico per riprovare"
+
 [conformer.method]
 etkdg = "Immersione ETKDG"
 etkdg_tip = "Reimmerge la struttura molte volte con ETKDG: campiona anche gli anelli e mantiene la stereochimica del modello"
@@ -1650,7 +1669,7 @@ energy_window_tip = "Mantieni solo i conformeri al massimo a questa distanza dal
 force_field = "Campo di forza"
 solvent = "Solvente"
 seed = "Seme casuale"
-seed_tip = "Lo stesso seme dà la stessa ricerca"
+seed_tip = "Lo stesso seme dà la stessa ricerca sulla CPU. Se aiuta la GPU, la sua parte dipende dalla velocità e raggiunge alcuni minimi per un'altra via, quindi l'elenco può variare un poco: scegli Solo CPU per ripetere esattamente una ricerca"
 no_model = "Genera prima un modello 3D"
 summary = "{atoms} atomi, idrogeni inclusi"
 start = "Avvia ricerca"

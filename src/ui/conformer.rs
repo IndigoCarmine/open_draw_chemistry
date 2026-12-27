@@ -10,6 +10,7 @@ use std::time::Duration;
 use egui::{Color32, RichText};
 
 use super::compare::{self, CompareItem, CompareRequest};
+use crate::compute::{self, Devices, Status};
 use crate::conformer::{Method, Run, Settings, hopping};
 use crate::document::Document;
 use crate::scan::run::format_duration;
@@ -276,6 +277,8 @@ fn setup(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) {
                 ui.add(egui::DragValue::new(&mut win.settings.seed).range(0..=u32::MAX as u64))
                     .on_hover_text(t!("conformer.window.seed_tip"));
                 ui.end_row();
+
+                devices_row(ui);
             });
     });
 
@@ -304,6 +307,30 @@ fn setup(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) {
         (Some(Press::Stop), Some(run)) => run.cancel(),
         _ => {}
     }
+}
+
+/// What the searches may run on: a setting of the app, not of this search.
+fn devices_row(ui: &mut egui::Ui) {
+    ui.label(t!("compute.devices.label"));
+    let mut devices = compute::devices();
+    egui::ComboBox::from_id_salt("conformer_devices")
+        .selected_text(devices.label())
+        .show_ui(ui, |ui| {
+            for choice in Devices::ALL {
+                if ui
+                    .selectable_value(&mut devices, choice, choice.label())
+                    .clicked()
+                {
+                    compute::set_devices(choice);
+                    if choice == Devices::Automatic {
+                        compute::gpu::allow_again();
+                    }
+                }
+            }
+        })
+        .response
+        .on_hover_text(t!("compute.devices.tip"));
+    ui.end_row();
 }
 
 /// The settings only the Monte Carlo method has.
@@ -446,6 +473,10 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
                 elapsed = elapsed
             )
         });
+    }
+    let devices = run.devices();
+    if run.is_running() || devices != Status::default() {
+        ui.label(muted(ui, devices.text()));
     }
     if progress.failed > 0 {
         ui.label(muted(
@@ -680,6 +711,7 @@ mod tests {
             t!("conformer.window.force_field"),
             t!("conformer.window.solvent"),
             t!("conformer.window.seed"),
+            t!("compute.devices.label"),
         ];
         let mut doc = Document::new(&Config::default(), 1);
         let mut win = ConformerPanel {

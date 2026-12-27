@@ -1623,6 +1623,25 @@ line_style_applied = "Style de trait appliqué"
 color_style_applied = "Couleurs appliquées"
 style_unchanged = "Les structures ont déjà ce style"
 
+[compute]
+on_cpu = "Utilisé : CPU"
+on_both = "Utilisés : CPU et GPU ({gpu}, {percent} % du travail)"
+
+[compute.devices]
+label = "Calculer sur"
+tip = "Automatique : une longue recherche est partagée entre le processeur et la carte graphique, selon leur vitesse réelle ; si la carte n'apporte rien, le processeur calcule seul. S'applique aux recherches lancées désormais"
+automatic = "Automatique"
+cpu_only = "CPU seul"
+
+[compute.off]
+separator = " – "
+unsupported = "le GPU ne sait pas calculer ce champ de force, ni les contraintes, les atomes fixés et les interactions dièdres"
+slower = "le GPU est trop lent pour cette recherche"
+missing = "aucun GPU utilisable"
+battery = "le GPU n'est pas utilisé sur batterie"
+failed = "le GPU a échoué ; le CPU a pris le relais"
+crashed = "le GPU est désactivé, car l'application s'est arrêtée de façon inattendue en l'utilisant. Choisissez à nouveau Automatique pour réessayer"
+
 [conformer.method]
 etkdg = "Plongement ETKDG"
 etkdg_tip = "Replonge la structure de nombreuses fois avec ETKDG : les cycles sont aussi échantillonnés, la stéréochimie du modèle est conservée"
@@ -1647,7 +1666,7 @@ energy_window_tip = "Ne garder que les conformères au plus à cette distance du
 force_field = "Champ de force"
 solvent = "Solvant"
 seed = "Graine aléatoire"
-seed_tip = "La même graine donne la même recherche"
+seed_tip = "La même graine donne la même recherche sur le CPU. Quand le GPU aide, sa part dépend de la vitesse et il atteint certains minima par un autre chemin : la liste peut différer un peu. Choisissez CPU seul pour répéter exactement une recherche"
 no_model = "Générez d'abord un modèle 3D"
 summary = "{atoms} atomes, hydrogènes compris"
 start = "Lancer la recherche"

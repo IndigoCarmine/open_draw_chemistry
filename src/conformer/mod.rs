@@ -27,6 +27,9 @@
 //! Monte Carlo moves them too, which is how the packing of three or more is searched (of two,
 //! `crate::dimer` does it more thoroughly).
 //!
+//! A long search is shared with the graphics card where that is faster and can be (see
+//! [`shared`]; [`compute::devices`] is the user's choice).
+//!
 //! The 3D view's dihedral interactions (when in use, see [`three_d::PeriodicTorsion`]) are part
 //! of the energy every conformer is minimised under, and of the energies listed.
 
@@ -46,11 +49,13 @@ use molecule_optimizer_rs::optim::{MinimizeStatus, Observer};
 use molecule_optimizer_rs::tasks::{Engine, JobHandle};
 use molecule_optimizer_rs::{Error as MoError, Molecule};
 
+use crate::compute::{self, Devices, Status};
 use crate::three_d::geom::Vec3;
 use crate::three_d::{self, Constraint, ForceField, Model3d, PeriodicTorsion, Solvation};
 
 pub mod hopping;
 pub mod saved;
+mod shared;
 
 pub use saved::SavedConformers;
 
@@ -119,7 +124,8 @@ pub struct Settings {
     /// The solvent the charges are screened by while minimising (as far as it applies: see
     /// [`Solvation::under`]).
     pub solvation: Solvation,
-    /// The random stream's seed: the same seed, the same search.
+    /// The random stream's seed: the same seed, the same search, on the processor alone (see
+    /// [`shared`]).
     pub seed: u64,
 }
 
@@ -271,12 +277,25 @@ pub struct Run {
     seen: u64,
     /// How many starts there are, when it is not what the settings say.
     total: Option<usize>,
+    /// What it runs on.
+    devices: shared::Watched,
 }
 
 impl Run {
     /// Start searching `model`'s conformers in the background, holding `constraints`, with the
     /// dihedral interactions `terms` in the energy.
     pub fn start(
+        model: &Model3d,
+        settings: Settings,
+        constraints: &[Constraint],
+        terms: &[PeriodicTorsion],
+    ) -> Result<Run, String> {
+        Self::start_on(compute::devices(), model, settings, constraints, terms)
+    }
+
+    /// [`Run::start`] on `devices`.
+    fn start_on(
+        devices: Devices,
         model: &Model3d,
         settings: Settings,
         constraints: &[Constraint],
@@ -300,11 +319,39 @@ impl Run {
             terms,
             mol.num_atoms(),
         );
+        let plain =
+            constraints.is_empty() && !terms.iter().any(|t| t.is_valid_for(mol.num_atoms()));
+        let watched = shared::Watched::default();
+        // The search as one to share between the devices, where it suits that.
+        let share = |force_field: ForceField, parts: shared::Parts, builder: &SharedBuilder| {
+            let atoms = mol.num_atoms();
+            match shared::suits(devices, force_field, plain, parts, atoms) {
+                Ok(kind) => Some(shared::Search {
+                    mol: Arc::new(mol.clone()),
+                    builder: builder.clone(),
+                    force_field,
+                    kind,
+                    watched: watched.clone(),
+                    stop: Arc::default(),
+                    worth: compute::share::WORTH,
+                }),
+                Err(off) => {
+                    watched.lock().unwrap_or_else(|e| e.into_inner()).off = off;
+                    None
+                }
+            }
+        };
         let handle = match settings.method {
             Method::Etkdg | Method::RandomTorsion => {
-                Self::start_starts(&mol, &settings, &constraints, builder)
+                let parts = shared::Parts::Starts(settings.starts);
+                match share(settings.force_field, parts, &builder) {
+                    Some(search) => Handle::Starts(search.starts(settings.options())),
+                    None => Self::start_starts(&mol, &settings, &constraints, builder),
+                }
             }
-            Method::MonteCarlo => Self::start_hops(&mol, &settings, &constraints, terms, builder)?,
+            Method::MonteCarlo => {
+                Self::start_hops(&mol, &settings, &constraints, terms, builder, share)?
+            }
         };
         Ok(Run {
             id: RUNS.fetch_add(1, Ordering::Relaxed),
@@ -324,6 +371,7 @@ impl Run {
             elapsed: None,
             seen: 0,
             total: None,
+            devices: watched,
         })
     }
 
@@ -364,6 +412,7 @@ impl Run {
         constraints: &[Constraint],
         terms: &[PeriodicTorsion],
         builder: SharedBuilder,
+        share: impl Fn(ForceField, shared::Parts, &SharedBuilder) -> Option<shared::Search>,
     ) -> Result<Handle, String> {
         let options = hopping::options(settings, mol);
         let fixed = fixed_atoms(constraints);
@@ -385,6 +434,16 @@ impl Run {
             );
             (inner, Some(builder))
         };
+        if let Some(search) = share(walker, shared::Parts::Chains(settings.chains), &inner) {
+            let stop = search.stop.clone();
+            let job = search.hops(options);
+            return Ok(Handle::Hops {
+                job,
+                stop,
+                walker: inner,
+                then,
+            });
+        }
         let guarded = hopping::GuardedBuilder {
             inner: inner.clone(),
             force_field: walker,
@@ -543,6 +602,8 @@ impl Run {
             return;
         }
         self.total = Some(minima.len());
+        // No card computes these force fields.
+        self.devices = shared::Watched::default();
         self.seen = 0;
         self.elapsed = None;
         let mut options = self.settings.options();
@@ -570,6 +631,14 @@ impl Run {
     /// another force field.
     pub fn best(&self) -> Option<f64> {
         self.best
+    }
+
+    /// What it runs on, or ran on.
+    pub fn devices(&self) -> Status {
+        self.devices
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()
     }
 
     /// Block until the search ends (tests).

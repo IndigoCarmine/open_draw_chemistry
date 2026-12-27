@@ -2169,6 +2169,28 @@ line_style_applied = "Applied the line style"
 color_style_applied = "Applied the colors"
 style_unchanged = "The structures already have this style"
 
+# What long calculations run on: the processor (CPU) and the graphics card (GPU)
+[compute]
+# While a search runs and after it. {gpu}: the card's name; {percent}: the part of the search it did
+on_cpu = "Running on: CPU"
+on_both = "Running on: CPU and GPU ({gpu}, {percent}% of the work)"
+
+[compute.devices]
+label = "Compute on"
+tip = "Automatic: a long search is shared between the processor and the graphics card, by how fast each turns out to be; the processor does it alone where the card would not help. Applies to searches started from now on"
+automatic = "Automatic"
+cpu_only = "CPU only"
+
+# Why the GPU is not used, after on_cpu or on_both and the separator
+[compute.off]
+separator = " – "
+unsupported = "the GPU cannot compute this force field, or restraints, fixed atoms and dihedral interactions"
+slower = "the GPU is too slow for this one"
+missing = "no usable GPU"
+battery = "the GPU is not used on battery power"
+failed = "the GPU failed; the CPU took over"
+crashed = "the GPU is off, because the app ended unexpectedly while using it. Choose Automatic again to retry"
+
 [conformer.method]
 etkdg = "ETKDG embedding"
 etkdg_tip = "Embeds the structure afresh many times with ETKDG: rings are sampled too, and the model's stereochemistry is kept"
@@ -2195,7 +2217,7 @@ energy_window_tip = "Keep conformers at most this far above the lowest (0: keep 
 force_field = "Force field"
 solvent = "Solvent"
 seed = "Random seed"
-seed_tip = "The same seed gives the same search"
+seed_tip = "The same seed gives the same search on the CPU. When the GPU helps, what it takes depends on speed, and it reaches some minima by another path, so the list can differ a little: choose CPU only to repeat a search exactly"
 no_model = "Generate a 3D model first"
 summary = "{atoms} atoms, hydrogens included"
 start = "Start search"

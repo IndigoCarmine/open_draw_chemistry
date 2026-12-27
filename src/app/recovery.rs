@@ -18,6 +18,9 @@ impl OpenDrawApp {
     /// embedded objects back into their documents, and must not take over the work of the
     /// app that may be running beside it.
     pub fn with_recovery(mut self) -> Self {
+        if let Some(dir) = crate::user_dir() {
+            crate::compute::gpu::note_in(&dir);
+        }
         if let Some(dir) = crash::default_dir() {
             self.crash_reports = crash::take_unseen(&dir);
         }

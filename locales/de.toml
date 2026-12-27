@@ -1623,6 +1623,25 @@ line_style_applied = "Linienstil angewendet"
 color_style_applied = "Farben angewendet"
 style_unchanged = "Die Strukturen haben diesen Stil bereits"
 
+[compute]
+on_cpu = "Läuft auf: CPU"
+on_both = "Läuft auf: CPU und GPU ({gpu}, {percent} % der Arbeit)"
+
+[compute.devices]
+label = "Berechnen auf"
+tip = "Automatisch: Eine lange Suche wird zwischen Prozessor und Grafikkarte aufgeteilt, je nachdem, wie schnell sie tatsächlich sind; wo die Karte nichts bringt, rechnet der Prozessor allein. Gilt für ab jetzt gestartete Suchen"
+automatic = "Automatisch"
+cpu_only = "Nur CPU"
+
+[compute.off]
+separator = " – "
+unsupported = "dieses Kraftfeld oder Einschränkungen, fixierte Atome und Diederwechselwirkungen kann die GPU nicht berechnen"
+slower = "die GPU ist hierfür zu langsam"
+missing = "keine nutzbare GPU"
+battery = "im Akkubetrieb wird die GPU nicht benutzt"
+failed = "die GPU ist ausgefallen; die CPU hat übernommen"
+crashed = "die GPU ist aus, weil die App bei ihrer Nutzung unerwartet endete. Zum erneuten Versuch wieder „Automatisch“ wählen"
+
 [conformer.method]
 etkdg = "ETKDG-Einbettung"
 etkdg_tip = "Bettet die Struktur viele Male neu mit ETKDG ein: auch Ringe werden variiert, die Stereochemie des Modells bleibt erhalten"
@@ -1647,7 +1666,7 @@ energy_window_tip = "Nur Konformere höchstens so weit über dem niedrigsten beh
 force_field = "Kraftfeld"
 solvent = "Lösungsmittel"
 seed = "Zufallsstartwert"
-seed_tip = "Derselbe Startwert ergibt dieselbe Suche"
+seed_tip = "Derselbe Startwert ergibt auf der CPU dieselbe Suche. Hilft die GPU mit, hängt ihr Anteil von der Geschwindigkeit ab, und sie erreicht manche Minima auf anderem Weg; die Liste kann dann etwas abweichen. Für eine exakte Wiederholung „Nur CPU“ wählen"
 no_model = "Erzeugen Sie zuerst ein 3D-Modell"
 summary = "{atoms} Atome, Wasserstoffe eingeschlossen"
 start = "Suche starten"

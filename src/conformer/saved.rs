@@ -209,6 +209,7 @@ impl Run {
             elapsed: Some(elapsed),
             seen: 0,
             total,
+            devices: Default::default(),
         })
     }
 }

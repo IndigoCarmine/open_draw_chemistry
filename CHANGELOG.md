@@ -31,6 +31,14 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   conformers of long, flexible molecules than ETKDG's 50 starts, and moves the molecules of a
   model of several against each other. For small molecules ETKDG is as good and faster. Under AM1
   the hops are made with MMFF94 and the lowest minima found minimized with AM1.
+- **Long conformer searches can use the graphics card too** (UFF, MMFF94, MMFF94s, GAFF and GAFF2).
+  A search begins on the CPU; if it will take a while, the GPU is tried beside it and given as much
+  as its measured speed is worth, or let go where it is slower. A Monte Carlo search of a model of
+  300 atoms or more gains most, even with graphics built into the processor; smaller molecules need
+  a graphics card of its own and 128 starts or chains. Searches with restraints, fixed atoms or
+  dihedral interactions, and those under AM1, stay on the CPU, and the GPU is not used on battery
+  power. The progress says what is in use; Compute on > CPU only turns the GPU off. With the GPU,
+  the same seed can give a slightly different list.
 - **Generating and optimizing the 3D model can be cancelled**, under every force field: while one
   runs, the button that started it (or its item in the 3D menu) is Cancel. The model stays as it
   was, with nothing to undo.

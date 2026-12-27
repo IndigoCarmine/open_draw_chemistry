@@ -121,6 +121,8 @@ pub struct OpenDrawApp {
     language: Option<Lang>,
     /// Look for a newer release at startup.
     check_updates: bool,
+    /// What long calculations may use, as [`crate::compute::devices`] has it.
+    devices: crate::compute::Devices,
     /// Suggest the curly arrows of the reactions drawn (反応 > 巻き矢印を自動で提案).
     suggest_mechanism: bool,
     /// The UI scale relative to the OS's scale factor (egui's zoom factor), as the user last
@@ -219,6 +221,7 @@ impl Default for OpenDrawApp {
             appearance: Default::default(),
             language: None,
             check_updates: true,
+            devices: Default::default(),
             suggest_mechanism: true,
             ui_zoom: DEFAULT_UI_ZOOM,
             fonts_for: None,
@@ -290,6 +293,7 @@ impl OpenDrawApp {
         // it instead, leaving the UI tiny on a display scaled to 150% or 200%.)
         app.ui_zoom = sanitized_ui_zoom(app.ui_zoom);
         cc.egui_ctx.set_zoom_factor(app.ui_zoom);
+        crate::compute::set_devices(app.devices);
         app.prepare_context(&cc.egui_ctx);
         app.apply_language(app.language.unwrap_or_else(Lang::system));
         // The user's shortcuts and drawing style; fragments are the built-in ones plus the
@@ -2354,6 +2358,7 @@ impl OpenDrawApp {
                     &mut self.searches,
                     commands,
                 );
+                self.devices = crate::compute::devices();
             }
             ViewMode::TwoD => {
                 ui::properties::tabs(ui, &mut self.properties_tab);
@@ -2428,6 +2433,7 @@ impl eframe::App for OpenDrawApp {
 
     /// The last thing the app does: the installer needs it gone.
     fn on_exit(&mut self) {
+        crate::compute::gpu::closing();
         self.finish_recovery();
         self.update.cancel();
         if self.quit_confirmed
