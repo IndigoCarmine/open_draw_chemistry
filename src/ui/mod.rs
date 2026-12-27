@@ -24,6 +24,7 @@ pub mod dimer;
 pub mod eyedropper;
 pub mod format_bar;
 pub mod fragments;
+pub mod glide;
 pub mod hover_slider;
 pub mod icons;
 pub mod interactions;
