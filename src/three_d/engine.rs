@@ -17,7 +17,7 @@ use molecule_optimizer_rs::ff::gaff::{GaffBuilder, GaffVariant};
 use molecule_optimizer_rs::ff::mmff::{DielectricModel, MmffBuilder, MmffVariant};
 use molecule_optimizer_rs::ff::softcore::{SoftCoreBuilder, SoftCoreParams};
 use molecule_optimizer_rs::ff::uff::UffBuilder;
-use molecule_optimizer_rs::ff::{self, ForceField as Field, ForceFieldBuilder};
+use molecule_optimizer_rs::ff::{self, ForceField as Field, ForceFieldBuilder, WarningKind};
 use molecule_optimizer_rs::io::{self, Format};
 use molecule_optimizer_rs::mopac::Am1Builder;
 use molecule_optimizer_rs::optim::{self, IterationInfo, MinimizeOptions, MinimizeStatus};
@@ -76,6 +76,50 @@ fn mmff_builder(variant: MmffVariant, solvation: Solvation) -> MmffBuilder {
     }
 }
 
+/// `field`, unless a type or parameter was missing for it. The library leaves such atoms and
+/// terms out and only says so: a metal under MMFF would neither hold its ligands nor push
+/// anything away. The app refuses instead, and UFF takes over (`with_uff_fallback`).
+fn complete<F: Field>(field: F) -> molecule_optimizer_rs::Result<F> {
+    let missing: Vec<String> = field
+        .warnings()
+        .iter()
+        .filter(|w| w.kind != WarningKind::Note)
+        .map(ToString::to_string)
+        .collect();
+    if missing.is_empty() {
+        Ok(field)
+    } else {
+        Err(molecule_optimizer_rs::Error::MissingParameters(
+            missing.join("; "),
+        ))
+    }
+}
+
+/// MMFF that refuses a structure it lacks a type or parameter for (see [`complete`]).
+struct CompleteMmff(MmffBuilder);
+
+impl ForceFieldBuilder for CompleteMmff {
+    fn name(&self) -> &str {
+        self.0.name()
+    }
+
+    fn build(
+        &self,
+        mol: &Molecule,
+        constraints: &[ff::Constraint],
+    ) -> molecule_optimizer_rs::Result<ff::ContribForceField> {
+        complete(self.0.build(mol, constraints)?)
+    }
+
+    fn build_dyn(
+        &self,
+        mol: &Molecule,
+        constraints: &[ff::Constraint],
+    ) -> molecule_optimizer_rs::Result<Box<dyn Field>> {
+        complete(self.0.build_dyn(mol, constraints)?)
+    }
+}
+
 /// UFF as the app sets it up (see [`mmff_builder`]).
 fn uff_builder() -> UffBuilder {
     UffBuilder {
@@ -125,6 +169,13 @@ impl ChargedGaff {
             ..GaffBuilder::new(self.variant)
         }
     }
+
+    fn charged(&self, mol: &Molecule) -> molecule_optimizer_rs::Result<GaffBuilder> {
+        let charges = charges::of(mol, None).ok().flatten().ok_or_else(|| {
+            molecule_optimizer_rs::Error::MissingParameters("no AM1-BCC charges".into())
+        })?;
+        Ok(self.uncharged().with_charges(charges))
+    }
 }
 
 impl ForceFieldBuilder for ChargedGaff {
@@ -137,13 +188,68 @@ impl ForceFieldBuilder for ChargedGaff {
         mol: &Molecule,
         constraints: &[ff::Constraint],
     ) -> molecule_optimizer_rs::Result<ff::ContribForceField> {
-        let charges = charges::of(mol, None).ok().flatten().ok_or_else(|| {
-            molecule_optimizer_rs::Error::MissingParameters("no AM1-BCC charges".into())
-        })?;
-        self.uncharged()
-            .with_charges(charges)
-            .build(mol, constraints)
+        self.charged(mol)?.build(mol, constraints)
     }
+
+    fn build_dyn(
+        &self,
+        mol: &Molecule,
+        constraints: &[ff::Constraint],
+    ) -> molecule_optimizer_rs::Result<Box<dyn Field>> {
+        self.charged(mol)?.build_dyn(mol, constraints)
+    }
+}
+
+/// What to know about `force_field` before trusting its energies of the structure in `molfile`,
+/// in the UI's language: atoms UFF has no type for even so (see [`TypedUff`]), which are left
+/// out, and what GAFF is not made for. Nothing where the force field cannot be used at all, which
+/// is said when it is tried. Quick: no charges are computed.
+pub(crate) fn caveats(molfile: &str, force_field: ForceField) -> Vec<String> {
+    let Ok(mol) = read(molfile) else {
+        return Vec::new();
+    };
+    if force_field == ForceField::Uff {
+        let typed = TypedUff::typed(&mol);
+        let mut left_out: Vec<&str> = (0..typed.num_atoms())
+            .filter(|&i| !TypedUff::knows(&typed, i))
+            .map(|i| typed.atom(i).symbol())
+            .collect();
+        left_out.sort_unstable();
+        left_out.dedup();
+        if left_out.is_empty() {
+            return Vec::new();
+        }
+        return vec![t!(
+            "three_d.caveat.left_out",
+            force_field = force_field,
+            elements = left_out.join(t!("three_d.error.list_separator"))
+        )];
+    }
+    let Some(variant) = gaff_variant(force_field) else {
+        return Vec::new();
+    };
+    let gaff = ChargedGaff {
+        variant,
+        dielectric: 1.0,
+    };
+    // Any charges: without, the library remarks on that too.
+    let zeros = vec![0.0; mol.num_atoms()];
+    let Ok(assigned) = gaff.uncharged().with_charges(zeros).assign(&mol) else {
+        return Vec::new();
+    };
+    if !assigned.is_complete() {
+        return Vec::new();
+    }
+    let water = assigned.types.iter().any(|t| t == "ow");
+    // The library's other remark is on conjugated systems, once for each bond.
+    let conjugated = assigned.warnings.iter().any(|w| !w.starts_with("water "));
+    [
+        water.then(|| t!("three_d.caveat.gaff_water", force_field = force_field)),
+        conjugated.then(|| t!("three_d.caveat.gaff_conjugated", force_field = force_field)),
+    ]
+    .into_iter()
+    .flatten()
+    .collect()
 }
 
 /// Have what `force_field` needs beyond its tables ready for `mol`: GAFF's charges (slow the
@@ -278,7 +384,7 @@ pub(super) fn raised(cancel: Option<&AtomicBool>) -> bool {
 /// [`Solvation::under`]).
 fn builder(force_field: ForceField, solvation: Solvation) -> Box<dyn ForceFieldBuilder> {
     if let Some(variant) = mmff_variant(force_field) {
-        Box::new(mmff_builder(variant, solvation))
+        Box::new(CompleteMmff(mmff_builder(variant, solvation)))
     } else if let Some(variant) = gaff_variant(force_field) {
         Box::new(ChargedGaff {
             variant,
@@ -302,11 +408,17 @@ fn builder(force_field: ForceField, solvation: Solvation) -> Box<dyn ForceFieldB
 struct TypedUff(UffBuilder);
 
 impl TypedUff {
+    /// Whether UFF has a type for atom `i` of `mol` as it is.
+    fn knows(mol: &Molecule, i: usize) -> bool {
+        use molecule_optimizer_rs::ff::uff::{atom_label, params::params};
+        params(&atom_label(mol, i)).is_some()
+    }
+
     fn typed<'m>(mol: &'m Molecule) -> std::borrow::Cow<'m, Molecule> {
         use molecule_optimizer_rs::core::Hybridization as H;
-        use molecule_optimizer_rs::ff::uff::{atom_label, params::params};
-        let known = |mol: &Molecule, i: usize| params(&atom_label(mol, i)).is_some();
-        let untyped: Vec<usize> = (0..mol.num_atoms()).filter(|&i| !known(mol, i)).collect();
+        let untyped: Vec<usize> = (0..mol.num_atoms())
+            .filter(|&i| !Self::knows(mol, i))
+            .collect();
         if untyped.is_empty() {
             return std::borrow::Cow::Borrowed(mol);
         }
@@ -324,7 +436,7 @@ impl TypedUff {
             let original = typed.atom(i).hybridization;
             let found = by_degree.iter().chain(&any).any(|&h| {
                 typed.atom_mut(i).hybridization = h;
-                known(&typed, i)
+                Self::knows(&typed, i)
             });
             if !found {
                 typed.atom_mut(i).hybridization = original;
@@ -767,6 +879,7 @@ pub(crate) fn soft_core(
         SoftCoreBuilder::new(mmff_builder(variant, solvation))
             .with_params(params)
             .build_with_handle(&placed, &held)
+            .and_then(|(field, handle)| Ok((complete(field)?, handle)))
     };
     let uff = || {
         SoftCoreBuilder::new(uff_builder())
@@ -1827,6 +1940,134 @@ pub(super) mod tests {
             built.energy(&x),
             with.energy(&x)
         );
+    }
+
+    /// `elements` as a line of atoms joined by single bonds, 2 Å apart.
+    fn chain(elements: &[&str]) -> Molecule {
+        let atoms: Vec<Atom3d> = (0u8..)
+            .zip(elements)
+            .map(|(i, e)| Atom3d {
+                element: (*e).to_owned(),
+                pos: [2.0 * f64::from(i), 0.0, 0.0],
+            })
+            .collect();
+        let bonds: Vec<Bond3d> = (1..atoms.len())
+            .map(|end| Bond3d {
+                begin: end - 1,
+                end,
+                order: 1,
+            })
+            .collect();
+        read(&crate::scan::energy::molfile(&atoms, &bonds)).unwrap()
+    }
+
+    /// MMFF is refused for a structure with an atom it has no type for, whichever way it is set
+    /// up: the library would leave the atom out of every term and go on.
+    #[test]
+    fn mmff_refuses_an_atom_it_has_no_type_for() {
+        let mol = chain(&["C", "Pt", "C"]);
+        for force_field in [ForceField::Mmff94, ForceField::Mmff94s] {
+            let refused = Err(Error::ForceField(force_field));
+            assert_eq!(check(&mol, force_field), refused);
+            let vacuum = Solvation::default();
+            let relaxed = relax(&mol, &mol.coords, force_field, vacuum, &[], &[], 10, None);
+            assert_eq!(relaxed, Err(Error::ForceField(force_field)));
+            let builder = restrained_builder(force_field, vacuum, &[], &[], mol.num_atoms());
+            assert!(builder.build(&mol, &[]).is_err());
+            assert!(builder.build_dyn(&mol, &[]).is_err());
+        }
+        assert_eq!(check(&mol, ForceField::Uff), Ok(()));
+    }
+
+    /// A soft-core build under MMFF94 is refused for such an atom too.
+    #[test]
+    fn a_soft_core_build_under_mmff_refuses_an_atom_it_has_no_type_for() {
+        let mut mol = chain(&["C", "Pt", "C"]);
+        let far = mol.add_atom(molecule_optimizer_rs::Atom::new(10), [0.0, 9.0, 0.0]);
+        let mol = read(&molblock(&mol, &mol.coords)).unwrap();
+        assert_eq!((far, fragment_count(&mol)), (3, 2));
+        let mut stages = 0;
+        let built = soft_core(
+            &mol,
+            &mol.coords,
+            ForceField::Mmff94,
+            Solvation::default(),
+            &[],
+            &[],
+            10,
+            None,
+            &mut |_| stages += 1,
+        );
+        assert_eq!(built, Err(Error::ForceField(ForceField::Mmff94)));
+        assert_eq!(stages, 0, "before any step");
+    }
+
+    /// What is said of a force field's energies names every atom the library left out, and is
+    /// silent where it left out none.
+    #[test]
+    fn caveats_say_what_the_force_field_left_out() {
+        let text = |mol: &Molecule| molblock(mol, &mol.coords);
+        for (elements, left_out) in [
+            (&["C", "Rf", "C"][..], Some("Rf")),
+            (&["C", "Pt", "C"][..], None),
+        ] {
+            let mol = chain(elements);
+            let field = field(&mol, ForceField::Uff, Solvation::default(), &[], &[]).unwrap();
+            assert_eq!(field.warnings().is_empty(), left_out.is_none());
+            let expected: Vec<String> = left_out
+                .map(|elements| {
+                    t!(
+                        "three_d.caveat.left_out",
+                        force_field = ForceField::Uff,
+                        elements = elements
+                    )
+                })
+                .into_iter()
+                .collect();
+            assert_eq!(caveats(&text(&mol), ForceField::Uff), expected);
+        }
+
+        let waters = two_waters().molfile;
+        let water = t!("three_d.caveat.gaff_water", force_field = ForceField::Gaff);
+        assert_eq!(caveats(&waters, ForceField::Gaff), [water]);
+        // GAFF2 cannot be used for it, nor MMFF for platinum: that is an error, not a caveat.
+        assert!(caveats(&waters, ForceField::Gaff2).is_empty());
+        assert!(caveats(&waters, ForceField::Mmff94).is_empty());
+        assert!(caveats(&waters, ForceField::Uff).is_empty());
+        let pentane = pentane().molfile;
+        for force_field in ForceField::ALL {
+            assert!(caveats(&pentane, force_field).is_empty(), "{force_field}");
+        }
+    }
+
+    /// Heptalene: a seven-membered ring has three double bonds, across each of which GAFF's
+    /// paired types should change, which cannot come out even around it.
+    #[test]
+    fn caveats_say_where_gaff_cannot_tell_the_bonds_apart() {
+        let place = |i: usize, r: f64| {
+            let a = std::f64::consts::TAU * i as f64 / 12.0;
+            [r * a.cos(), r * a.sin(), 0.0]
+        };
+        let atom = |element: &str, pos| Atom3d {
+            element: element.to_owned(),
+            pos,
+        };
+        let bond = |begin, end, order| Bond3d { begin, end, order };
+        let mut atoms: Vec<Atom3d> = (0..12).map(|i| atom("C", place(i, 2.7))).collect();
+        let mut bonds: Vec<Bond3d> = (0..12)
+            .map(|i| bond(i, (i + 1) % 12, if i % 2 == 0 { 2 } else { 1 }))
+            .collect();
+        bonds.push(bond(0, 6, 1));
+        for i in (1..6).chain(7..12) {
+            bonds.push(bond(i, atoms.len(), 1));
+            atoms.push(atom("H", place(i, 3.8)));
+        }
+        let molfile = crate::scan::energy::molfile(&atoms, &bonds);
+        let note = t!(
+            "three_d.caveat.gaff_conjugated",
+            force_field = ForceField::Gaff2
+        );
+        assert_eq!(caveats(&molfile, ForceField::Gaff2), [note]);
     }
 
     #[test]

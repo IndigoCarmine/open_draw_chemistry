@@ -144,7 +144,7 @@ Apache License 2.0 (Apache-2.0)
 Used by:
   approx 0.5.1
   codespan-reporting 0.13.1
-  molecule_optimizer_rs 0.4.0
+  molecule_optimizer_rs 0.5.0
   self_cell 1.3.0
 ------------------------------------------------------------------------------
 
@@ -1930,7 +1930,7 @@ SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ==============================================================================
 BSD 3-Clause "New" or "Revised" License (BSD-3-Clause)
 Used by:
-  molecule_optimizer_rs 0.4.0
+  molecule_optimizer_rs 0.5.0
 ------------------------------------------------------------------------------
 
 BSD 3-Clause License
@@ -1967,7 +1967,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
 ==============================================================================
 BSD 3-Clause "New" or "Revised" License (BSD-3-Clause)
 Used by:
-  molecule_optimizer_rs 0.4.0
+  molecule_optimizer_rs 0.5.0
 ------------------------------------------------------------------------------
 
 BSD 3-Clause License
@@ -2303,7 +2303,7 @@ Used by:
   khronos-egl 6.0.0
   linux-raw-sys 0.12.1
   linux-raw-sys 0.4.15
-  molecule_optimizer_rs 0.4.0
+  molecule_optimizer_rs 0.5.0
   once_cell 1.21.4
   ordered-stream 0.2.0
   parking 2.2.1
@@ -5131,7 +5131,7 @@ SOFTWARE.
 ==============================================================================
 MIT License (MIT)
 Used by:
-  molecule_optimizer_rs 0.4.0
+  molecule_optimizer_rs 0.5.0
 ------------------------------------------------------------------------------
 
 MIT License

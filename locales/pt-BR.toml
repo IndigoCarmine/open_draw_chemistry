@@ -1026,6 +1026,11 @@ carried_and_dropped = "Mantido do modelo anterior: {kept}. Descartado porque seu
 note_polymer_unit = "Gerando em 3D uma unidade repetitiva (n = 1, com os grupos terminais)"
 note_written_out = "Gerando em 3D com as repetições dos colchetes expandidas"
 
+[three_d.caveat]
+left_out = "{force_field} não tem tipo de átomo para {elements}: esses átomos ficam de fora, então nada os mantém no lugar e a energia não os inclui"
+gaff_water = "Os parâmetros de {force_field} para a água foram feitos para as cargas do modelo TIP3P, não para as cargas AM1-BCC usadas aqui: energias com água são aproximadas"
+gaff_conjugated = "Os tipos de átomo de {force_field} não distinguem as ligações simples das duplas em parte deste sistema conjugado: a forma e a energia ali podem ser imprecisas"
+
 [three_d.error]
 empty = "Nenhuma estrutura desenhada"
 unknown_labels = "Alguns rótulos não podem ser convertidos para 3D: {labels}"

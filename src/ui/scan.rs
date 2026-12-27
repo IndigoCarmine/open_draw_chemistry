@@ -569,6 +569,17 @@ fn setup(ui: &mut egui::Ui, win: &mut ScanPanel, doc: &mut Document, target: Tar
             win.solvation = Some(solvation);
         }
     });
+    match target {
+        Target::Model => {
+            if let Some(m) = doc.three_d.model() {
+                super::view3d::caveats_of_model(ui, m, force_field);
+            }
+        }
+        Target::Assembly => {
+            let components = &doc.assembly.design.components;
+            super::view3d::caveats_of_assembly(ui, components, force_field);
+        }
+    }
 
     let mut relax = win.relax;
     let relax_tip = match target {

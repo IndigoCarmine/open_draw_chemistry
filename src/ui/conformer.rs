@@ -249,6 +249,10 @@ fn setup(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) {
             });
     });
 
+    if let Some(m) = doc.three_d.model() {
+        crate::ui::view3d::caveats_of_model(ui, m, win.settings.force_field);
+    }
+
     let refused = match atoms {
         None => Some(t!("conformer.window.no_model").to_owned()),
         Some(_) => None,
