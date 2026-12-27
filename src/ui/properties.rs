@@ -1,7 +1,7 @@
 //! The right panel with the drawing: its tabs, 解析 — the analysis of the selection: formula,
 //! masses, isotope pattern, elemental analysis, SMILES and physical-property estimates
-//! ([`analysis`]; nothing is analysed while nothing is selected) — and デザイン
-//! ([`super::design_panel::panel`]). The panel's frame, title and tabs are the ones every view
+//! ([`analysis`]; nothing is analysed while nothing is selected) —, デザイン
+//! ([`super::design_panel::panel`]) and 配置 ([`super::layout_panel::panel`]). The panel's frame, title and tabs are the ones every view
 //! shares ([`super::panel`]).
 
 use std::collections::HashSet;
@@ -23,6 +23,8 @@ pub enum Tab {
     Analysis,
     /// デザイン: the design settings of the structures the selection touches.
     Design,
+    /// 配置: the layout frames.
+    Layout,
 }
 crate::serde_compat::lenient_unit_enum!(Tab);
 
@@ -31,6 +33,7 @@ pub fn tabs(ui: &mut egui::Ui, tab: &mut Tab) {
     let all = [
         panel::Tab::new(Tab::Analysis, t!("properties.title.analysis")),
         panel::Tab::new(Tab::Design, t!("design_panel.title")),
+        panel::Tab::new(Tab::Layout, t!("layout_panel.title")),
     ];
     if let Some(clicked) = panel::tabs(ui, *tab, &all) {
         *tab = clicked;

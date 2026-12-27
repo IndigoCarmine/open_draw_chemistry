@@ -234,6 +234,7 @@ flip = "以連接鍵為軸翻轉"
 rotate_3d = "3D 旋轉"
 bracket_sru = "加上括號（重複單元）"
 bracket_kind = "括號類型與形狀"
+layout = "排列到框中"
 
 [menu.format]
 title = "格式"
@@ -676,6 +677,7 @@ fishhook_arrow = "魚鉤箭頭"
 bracket = "括號"
 insert_reaction_table = "插入反應表"
 rotate_3d = "3D 旋轉"
+layout = "排列到框中"
 bond = "鍵"
 
 [palette.heading]
@@ -1857,6 +1859,58 @@ contrast = "粗細對比"
 [design_panel.status]
 changed = "已變更設計"
 unchanged = "設計未變更"
+
+[layout_panel]
+title = "排列"
+hint = "選取結構後，可將其排成一列、一欄或網格"
+create = "排列所選結構"
+frame = "框"
+grid_mode = "網格間距"
+columns = "欄數"
+align = "對齊"
+spacing = "等間距依據"
+gap = "間距"
+least_gap = "最小間距"
+release = "解除框"
+release_tip = "只移除框，結構保持原位"
+
+[layout_panel.kind]
+row = "列"
+column = "欄"
+grid = "網格"
+
+[layout_panel.mode]
+rows = "橫向優先"
+rows_tip = "每列內的橫向間距相等，各欄不一定對齊"
+columns = "縱向優先"
+columns_tip = "每欄內的縱向間距相等，各列不一定對齊"
+both = "完整網格"
+both_tip = "列和欄都對齊"
+
+[layout_panel.align_to]
+left = "左"
+center = "置中"
+right = "右"
+top = "上"
+middle = "中間"
+bottom = "下"
+
+[layout_panel.even]
+gap = "空隙"
+gap_tip = "結構之間的空隙，包括標籤和說明文字"
+centroid = "重心"
+centroid_tip = "原子座標的平均值"
+visual = "視覺重心"
+visual_tip = "影像的重心，越深、越粗的部分權重越大"
+box_center = "外框中心"
+box_center_tip = "結構及其說明文字外框的中心"
+
+[layout_panel.status]
+added = "已排列到框中：{kind}"
+nothing = "請選取要排列的結構"
+changed = "已變更排列"
+unchanged = "排列沒有變化"
+released = "已解除框"
 
 [compare.view]
 heading = "結構比較"

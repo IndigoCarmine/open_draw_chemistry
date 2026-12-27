@@ -227,6 +227,7 @@ flip = "Inverter sobre a ligação de junção"
 rotate_3d = "Rotação 3D"
 bracket_sru = "Colocar entre colchetes (unidade repetitiva)"
 bracket_kind = "Tipo e forma dos colchetes"
+layout = "Dispor em uma moldura"
 
 [menu.format]
 title = "Formatar"
@@ -662,6 +663,7 @@ fishhook_arrow = "Seta de anzol"
 bracket = "Colchete"
 insert_reaction_table = "Inserir tabela de reação"
 rotate_3d = "Rotação 3D"
+layout = "Dispor em uma moldura"
 bond = "Ligação"
 
 [palette.heading]
@@ -1836,6 +1838,58 @@ contrast = "Contraste de espessura"
 [design_panel.status]
 changed = "Design alterado"
 unchanged = "O design não mudou"
+
+[layout_panel]
+title = "Disposição"
+hint = "Selecione estruturas para colocá-las em linha, coluna ou grade"
+create = "Dispor as estruturas selecionadas"
+frame = "Moldura"
+grid_mode = "Espaçamento da grade"
+columns = "Colunas"
+align = "Alinhar"
+spacing = "Espaçar igualmente por"
+gap = "Espaço"
+least_gap = "Espaço mínimo"
+release = "Remover moldura"
+release_tip = "Remove a moldura e deixa as estruturas onde estão"
+
+[layout_panel.kind]
+row = "Linha"
+column = "Coluna"
+grid = "Grade"
+
+[layout_panel.mode]
+rows = "Horizontal primeiro"
+rows_tip = "Espaços iguais em cada linha; as colunas podem não se alinhar"
+columns = "Vertical primeiro"
+columns_tip = "Espaços iguais em cada coluna; as linhas podem não se alinhar"
+both = "Grade completa"
+both_tip = "Linhas e colunas ficam alinhadas"
+
+[layout_panel.align_to]
+left = "Esquerda"
+center = "Centro"
+right = "Direita"
+top = "Topo"
+middle = "Meio"
+bottom = "Base"
+
+[layout_panel.even]
+gap = "Espaços"
+gap_tip = "Os espaços entre as estruturas, com rótulos e legendas"
+centroid = "Centroide"
+centroid_tip = "As médias das posições dos átomos"
+visual = "Centroide visual"
+visual_tip = "Os centroides da imagem: partes mais escuras e grossas contam mais"
+box_center = "Centro da caixa"
+box_center_tip = "Os centros das caixas em volta das estruturas e legendas"
+
+[layout_panel.status]
+added = "Disposto em uma moldura: {kind}"
+nothing = "Selecione as estruturas a dispor"
+changed = "Disposição alterada"
+unchanged = "A disposição não mudou"
+released = "Moldura removida"
 
 [compare.view]
 heading = "Comparação"

@@ -718,6 +718,7 @@ pub fn run(editor: &mut ChemStructEditor, command: &Command) -> Option<&'static 
             false => t!("format.status.style_unchanged"),
         },
         Command::Design(change) => super::design_panel::run(editor, change),
+        Command::Layout(id, change) => super::layout_panel::run(editor, id, change),
         Command::ApplyColorStyle(id) => match ColorStyle::by_id(id) {
             Some(style) if editor.apply_color_style(style) => {
                 t!("format.status.color_style_applied")

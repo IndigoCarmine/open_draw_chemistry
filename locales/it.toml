@@ -226,6 +226,7 @@ flip = "Capovolgi rispetto al legame di giunzione"
 rotate_3d = "Rotazione 3D"
 bracket_sru = "Racchiudi tra parentesi (unità ripetitiva)"
 bracket_kind = "Tipo e forma delle parentesi"
+layout = "Disponi in un riquadro"
 
 [menu.format]
 title = "Formato"
@@ -661,6 +662,7 @@ fishhook_arrow = "Freccia ad amo"
 bracket = "Parentesi"
 insert_reaction_table = "Inserisci tabella di reazione"
 rotate_3d = "Rotazione 3D"
+layout = "Disponi in un riquadro"
 bond = "Legame"
 
 [palette.heading]
@@ -1836,6 +1838,58 @@ contrast = "Pieni e filetti"
 [design_panel.status]
 changed = "Design modificato"
 unchanged = "Il design non è cambiato"
+
+[layout_panel]
+title = "Disposizione"
+hint = "Seleziona delle strutture per metterle in riga, in colonna o in griglia"
+create = "Disponi le strutture selezionate"
+frame = "Riquadro"
+grid_mode = "Spaziatura della griglia"
+columns = "Colonne"
+align = "Allinea"
+spacing = "Spazia in modo uniforme per"
+gap = "Spazio"
+least_gap = "Spazio minimo"
+release = "Rimuovi riquadro"
+release_tip = "Rimuove il riquadro e lascia le strutture dove sono"
+
+[layout_panel.kind]
+row = "Riga"
+column = "Colonna"
+grid = "Griglia"
+
+[layout_panel.mode]
+rows = "Prima in orizzontale"
+rows_tip = "Spazi uguali in ogni riga; le colonne possono non allinearsi"
+columns = "Prima in verticale"
+columns_tip = "Spazi uguali in ogni colonna; le righe possono non allinearsi"
+both = "Griglia completa"
+both_tip = "Si allineano sia le righe sia le colonne"
+
+[layout_panel.align_to]
+left = "Sinistra"
+center = "Centro"
+right = "Destra"
+top = "In alto"
+middle = "Al centro"
+bottom = "In basso"
+
+[layout_panel.even]
+gap = "Spazi"
+gap_tip = "Gli spazi tra le strutture, etichette e didascalie comprese"
+centroid = "Centroide"
+centroid_tip = "Le medie delle posizioni degli atomi"
+visual = "Centroide visivo"
+visual_tip = "I centroidi dell'immagine: le parti più scure e spesse contano di più"
+box_center = "Centro del contorno"
+box_center_tip = "I centri dei contorni delle strutture e delle didascalie"
+
+[layout_panel.status]
+added = "Disposto in un riquadro: {kind}"
+nothing = "Seleziona le strutture da disporre"
+changed = "Disposizione modificata"
+unchanged = "La disposizione non è cambiata"
+released = "Riquadro rimosso"
 
 [compare.view]
 heading = "Confronto"
