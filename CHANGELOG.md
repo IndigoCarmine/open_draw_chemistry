@@ -21,6 +21,10 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Changed
 
+- **The reaction table has a plainer look**: three horizontal rules to each half instead of a
+  frame and column lines, values at the right of their column, row labels and units in grey, what
+  you entered in bold, set in Segoe UI (or a font like it). It is as wide as before, and is saved
+  to CDX and CDXML as before. A document made in ChemDraw keeps ChemDraw's table.
 - **New icons, in two colours**: the lines in the text colour, the part that matters in orange.
   The palette, the toolbars, the panels and the format section (bold, italic, sub- and
   superscript, Symbol, colours, line width, ring fill and shadow, until now letters and shapes
