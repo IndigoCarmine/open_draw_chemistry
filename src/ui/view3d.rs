@@ -364,9 +364,9 @@ impl View3d {
 
     /// Frame the whole model, as 全体表示 and a double-click on empty space do (nothing before
     /// the viewer has shown one).
-    pub fn reset_view(&mut self) {
+    pub fn fit_view(&mut self) {
         if let Some(viewport) = &mut self.viewport {
-            viewport.reset_view();
+            viewport.fit_view();
         }
     }
 
@@ -3207,9 +3207,23 @@ mod tests {
         };
         turned(&mut rig);
         let moved = camera(&rig);
-        rig.view.reset_view();
+        // The view glides there: it starts where it was.
+        let glide = |rig: &mut Rig| {
+            for _ in 0..12 {
+                rig.frame(Vec::new(), Modifiers::NONE);
+            }
+        };
+        rig.view.fit_view();
         rig.frame(Vec::new(), Modifiers::NONE);
+        assert_eq!(camera(&rig), moved);
+        rig.frame(Vec::new(), Modifiers::NONE);
+        rig.frame(Vec::new(), Modifiers::NONE);
+        let between = camera(&rig);
+        glide(&mut rig);
         let fitted = camera(&rig);
+        assert!(between != moved && between != fitted);
+        glide(&mut rig);
+        assert_eq!(camera(&rig), fitted, "it has arrived");
         assert_ne!(moved, fitted);
 
         turned(&mut rig);
@@ -3219,7 +3233,7 @@ mod tests {
             rig.button(corner, true, Modifiers::NONE);
             rig.button(corner, false, Modifiers::NONE);
         }
-        rig.frame(Vec::new(), Modifiers::NONE);
+        glide(&mut rig);
         let clicked = camera(&rig);
         assert_eq!(clicked.center, fitted.center);
         assert_eq!(clicked.radius, fitted.radius);

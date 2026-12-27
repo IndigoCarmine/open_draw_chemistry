@@ -21,6 +21,10 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Changed
 
+- **Fit to window glides there** instead of jumping, in the drawing, the 3D and assembly views and
+  the comparison: speeding up, holding and slowing down over 0.4 s. In 3D it also turns the view
+  back to its first direction, which it left as it was before. A press or a scroll on the way takes
+  hold of the view where it is.
 - **New icons, in two colours**: the lines in the text colour, the part that matters in orange.
   The palette, the toolbars, the panels and the format section (bold, italic, sub- and
   superscript, Symbol, colours, line width, ring fill and shadow, until now letters and shapes

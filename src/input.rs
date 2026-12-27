@@ -94,17 +94,19 @@ pub fn take_app_keys(ctx: &egui::Context, view: ViewMode, out: &mut Vec<Command>
     // Read, not taken, as the editor reads it in the drawing. (egui's own Ctrl+0, which put the
     // UI scale back to 100% too, is off: see `OpenDrawApp::prepare_context`.) Not while a field
     // is being typed in.
-    let fit = !view.is_drawing()
-        && !ctx.text_edit_focused()
-        && ctx.input(|i| {
-            i.events.iter().any(|e| {
-                matches!(e, egui::Event::Key { key: Key::Num0, pressed: true, modifiers, .. }
-                    if modifiers.command && !modifiers.shift && !modifiers.alt)
-            })
-        });
-    if fit {
+    if !view.is_drawing() && !ctx.text_edit_focused() && fit_pressed(ctx) {
         out.push(Command::FitView);
     }
+}
+
+/// Whether Ctrl+0 was pressed (read, not taken).
+pub fn fit_pressed(ctx: &egui::Context) -> bool {
+    ctx.input(|i| {
+        i.events.iter().any(|e| {
+            matches!(e, egui::Event::Key { key: Key::Num0, pressed: true, modifiers, .. }
+                if modifiers.command && !modifiers.shift && !modifiers.alt)
+        })
+    })
 }
 
 /// Take Ctrl++ (or Ctrl+=) and Ctrl+-: whether the UI is to be larger, and whether smaller.
