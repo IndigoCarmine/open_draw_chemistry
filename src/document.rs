@@ -653,8 +653,14 @@ impl Document {
         if let Some(clip) = crate::ole::take_clipboard_shortcut(ui.ctx()) {
             self.clipboard_request = Some(clip);
         }
-        // So does Ctrl+V: the app's paste also takes objects copied in Word/PowerPoint.
-        if self.paste_shortcut.take(ui.ctx()) {
+        // So does Ctrl+V: the app's paste also takes objects copied in Word/PowerPoint, and
+        // SMILES.
+        let editor = &self.editor;
+        let typing = editor.label_edit.is_some()
+            || editor.text_edit.is_some()
+            || editor.table_edit.is_some()
+            || editor.is_rotate_input_open();
+        if self.paste_shortcut.take(ui.ctx(), typing) {
             self.paste_requested = true;
         }
         // Ctrl+Enter puts the suggested curly arrows in, by the app (which says so).
@@ -727,6 +733,11 @@ impl Document {
     /// [`crate::ole::paste`] (Edit > Paste), which reports to the status bar.
     pub fn take_paste_request(&mut self) -> bool {
         std::mem::take(&mut self.paste_requested)
+    }
+
+    /// The text that Ctrl+V brought, for that paste (none on Windows, or from the menu).
+    pub fn take_pasted_text(&mut self) -> Option<String> {
+        self.paste_shortcut.text()
     }
 
     /// Whether Ctrl+Enter was pressed on the canvas, or the suggestion's Apply button clicked,

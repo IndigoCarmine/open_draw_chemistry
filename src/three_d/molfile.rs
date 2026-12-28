@@ -103,8 +103,10 @@ fn expanded_traced(
 /// [`atom_sources`] cannot tell this: it gives `None` for every atom an expansion added, as it
 /// does for a repeat unit's copies. The expansion itself records it.
 pub fn label_sources(mol: &Molecule, config: &Config) -> Result<Vec<Option<u32>>, Error> {
-    let labelled: std::collections::HashSet<u32> =
-        labelled_atoms(mol).into_iter().map(|(id, _)| id).collect();
+    let labelled: std::collections::HashSet<u32> = labelled_atoms(mol, config)
+        .into_iter()
+        .map(|(id, _)| id)
+        .collect();
     let (expanded, owners) = expanded_traced(mol, config, true)?;
     Ok(expanded
         .atoms
@@ -180,7 +182,8 @@ pub fn to_molfile(mol: &Molecule, config: &Config) -> Result<String, Error> {
         let _ = writeln!(
             out,
             "{x:>10.4}{y:>10.4}{:>10.4} {:<3} 0  0  0  0  0  0  0  0  0  0  0  0",
-            0.0, atom.element
+            0.0,
+            symbol(&atom.element)
         );
     }
     for (bond, stereo) in mol.bonds.iter().zip(&stereo_flags) {
@@ -199,16 +202,37 @@ pub fn to_molfile(mol: &Molecule, config: &Config) -> Result<String, Error> {
         .filter(|(_, a)| a.charge != 0)
         .map(|(i, a)| (i + 1, a.charge))
         .collect();
-    // At most eight entries per line.
-    for chunk in charged.chunks(8) {
-        let _ = write!(out, "M  CHG{:>3}", chunk.len());
-        for (atom, charge) in chunk {
-            let _ = write!(out, " {atom:>3} {charge:>3}");
+    let isotopes: Vec<(usize, u16)> = mol
+        .atoms
+        .iter()
+        .enumerate()
+        .filter_map(|(i, a)| Some((i + 1, hydrogen_isotope(&a.element)?)))
+        .collect();
+    write_property(&mut out, "CHG", &charged);
+    write_property(&mut out, "ISO", &isotopes);
+    let _ = writeln!(out, "M  END");
+    Ok(out)
+}
+
+/// The element symbol an atom is written with: a hydrogen isotope is an H, its mass apart.
+fn symbol(element: &str) -> &str {
+    if hydrogen_isotope(element).is_some() {
+        "H"
+    } else {
+        element
+    }
+}
+
+/// The V2000 property lines `M  <name>` giving each atom (by number) its value, at most eight a
+/// line.
+fn write_property<T: std::fmt::Display>(out: &mut String, name: &str, values: &[(usize, T)]) {
+    for chunk in values.chunks(8) {
+        let _ = write!(out, "M  {name}{:>3}", chunk.len());
+        for (atom, value) in chunk {
+            let _ = write!(out, " {atom:>3} {value:>3}");
         }
         let _ = writeln!(out);
     }
-    let _ = writeln!(out, "M  END");
-    Ok(out)
 }
 
 /// The V3000 connection table of `mol` (atoms numbered by `index`, bonds flagged by
@@ -232,9 +256,17 @@ fn write_v3000(
     for (i, atom) in mol.atoms.iter().enumerate() {
         let x = f64::from(atom.pos[0]) * ANGSTROM_PER_UNIT;
         let y = -f64::from(atom.pos[1]) * ANGSTROM_PER_UNIT;
-        let _ = write!(out, "M  V30 {} {} {x:.4} {y:.4} 0 0", i + 1, atom.element);
+        let _ = write!(
+            out,
+            "M  V30 {} {} {x:.4} {y:.4} 0 0",
+            i + 1,
+            symbol(&atom.element)
+        );
         if atom.charge != 0 {
             let _ = write!(out, " CHG={}", atom.charge);
+        }
+        if let Some(mass) = hydrogen_isotope(&atom.element) {
+            let _ = write!(out, " MASS={mass}");
         }
         let _ = writeln!(out);
     }
@@ -397,11 +429,32 @@ fn stereo_flag(stereo: &BondStereo) -> u8 {
     }
 }
 
-/// The atoms of `mol` labelled with something that is no element, with their labels.
-fn labelled_atoms(mol: &Molecule) -> Vec<(u32, String)> {
+/// The mass number of a hydrogen isotope drawn by its own symbol, D or T.
+fn hydrogen_isotope(label: &str) -> Option<u16> {
+    match label {
+        "D" => Some(2),
+        "T" => Some(3),
+        _ => None,
+    }
+}
+
+/// Whether `label` stands for a single atom: an element, or a hydrogen isotope. D is an
+/// abbreviation of the editor's too, one that holds itself, and is none here; but a fragment of
+/// the user's that has the name and is more than that atom (thymine as "T") is one.
+fn is_atom(label: &str, config: &Config) -> bool {
+    let isotope = || {
+        hydrogen_isotope(label).is_some()
+            && resolve_label(config, label)
+                .is_none_or(|f| f.atoms.len() == 1 && f.atoms[0].element == label)
+    };
+    element_of_label(label).is_some() || isotope()
+}
+
+/// The atoms of `mol` labelled with something that is no atom ([`is_atom`]), with their labels.
+fn labelled_atoms(mol: &Molecule, config: &Config) -> Vec<(u32, String)> {
     mol.atoms
         .iter()
-        .filter(|a| element_of_label(&a.element).is_none())
+        .filter(|a| !is_atom(&a.element, config))
         .map(|a| (a.id, a.element.clone()))
         .collect()
 }
@@ -424,7 +477,7 @@ fn expand_labels_traced(
     trace: bool,
 ) -> Result<(Molecule, HashMap<u32, u32>), Error> {
     let mut owners: HashMap<u32, u32> = HashMap::new();
-    if labelled_atoms(mol).is_empty() {
+    if labelled_atoms(mol, config).is_empty() {
         return Ok((mol.clone(), owners));
     }
 
@@ -436,7 +489,7 @@ fn expand_labels_traced(
     // reading is left for the check below.
     let mut unread = std::collections::HashSet::new();
     let left = |mol: &Molecule, unread: &std::collections::HashSet<u32>| -> Vec<(u32, String)> {
-        labelled_atoms(mol)
+        labelled_atoms(mol, config)
             .into_iter()
             .filter(|(id, _)| !unread.contains(id))
             .collect()
@@ -495,7 +548,7 @@ fn expand_labels_traced(
         .molecule
         .atoms
         .iter()
-        .filter(|a| element_of_label(&a.element).is_none())
+        .filter(|a| !is_atom(&a.element, config))
         .map(|a| a.element.clone())
         .collect();
     if !unknown.is_empty() {
@@ -870,6 +923,64 @@ mod tests {
             expand_labels(&mol, &config),
             Err(Error::UnknownLabels(vec!["Qx".to_owned()]))
         );
+    }
+
+    /// `c1`, then one `label` on it.
+    fn ethane_with(label: &str) -> Molecule {
+        let mut mol = Molecule::default();
+        let a = mol.add_atom("C".to_owned(), [0.0, 0.0], 0);
+        let b = mol.add_atom("C".to_owned(), [1.5, 0.0], 0);
+        let x = mol.add_atom(label.to_owned(), [2.25, 1.3], 0);
+        mol.add_bond(a, b, BondOrder::Single);
+        mol.add_bond(b, x, BondOrder::Single);
+        mol
+    }
+
+    /// D is one of the editor's fragments, which holds a D: it is an atom all the same.
+    #[test]
+    fn deuterium_and_tritium_are_hydrogens_with_a_mass() {
+        let config = Config::default();
+        for (label, mass) in [("D", 2), ("T", 3)] {
+            let mol = ethane_with(label);
+            assert_eq!(expand_labels(&mol, &config).unwrap(), mol);
+            assert_eq!(label_sources(&mol, &config).unwrap(), [None; 3]);
+            let text = to_molfile(&mol, &config).unwrap();
+            assert_eq!(elements(&text), ["C", "C", "H"]);
+            assert!(
+                text.contains(&format!("\nM  ISO  1   3   {mass}\n")),
+                "{text}"
+            );
+            let read = crate::three_d::engine::read(&text).unwrap();
+            assert_eq!(read.atom(2).isotope, mass);
+            let mut v3000 = String::new();
+            let index = mol.atoms.iter().zip(1..).map(|(a, i)| (a.id, i)).collect();
+            write_v3000(&mut v3000, &mol, &index, &[0, 0], 0);
+            assert!(v3000.contains(&format!("0 0 MASS={mass}\n")), "{v3000}");
+        }
+    }
+
+    #[test]
+    fn a_deuterated_molecule_is_built_in_3d() {
+        let model = crate::three_d::generate(
+            &ethane_with("D"),
+            &Config::default(),
+            crate::three_d::ForceField::Mmff94,
+            Default::default(),
+        )
+        .unwrap();
+        assert_eq!(model.formula, "C2H6");
+        assert_eq!(model.atoms[2].element, "H");
+        let length = model.distance(1, 2);
+        assert!((1.05..1.15).contains(&length), "{length}");
+    }
+
+    /// A fragment of the user's named T comes before tritium.
+    #[test]
+    fn a_users_fragment_named_like_an_isotope_is_expanded() {
+        let mut config = Config::default();
+        config.fragments.push(fragment("T", &["C", "O"]));
+        let expanded = expand_labels(&ethane_with("T"), &config).unwrap();
+        assert_eq!(elements_of(&expanded), ["C", "C", "C", "O"]);
     }
 
     #[test]

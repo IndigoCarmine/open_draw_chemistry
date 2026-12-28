@@ -21,6 +21,7 @@
 //!
 //! [`t!`](crate::t) and [`tn!`](crate::tn) look a key up in the current [`language`], then in
 //! English, and finally show the key itself, so a missing translation never hides a control.
+//! Keyboard shortcuts in a text (`Ctrl+Z`) are shown as the system writes them (see [`keys`]).
 //!
 //! # Adding a language
 //!
@@ -36,6 +37,7 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 
 pub mod fonts;
+pub mod keys;
 
 /// Look up a UI string by key: `t!("menu.file.open")` gives a `&'static str`, and
 /// `t!("status.opened", name = doc.title())` fills in named placeholders and gives a `String`.
@@ -411,12 +413,21 @@ pub fn catalog(lang: Lang) -> &'static Catalog {
     &all[lang.index()]
 }
 
+/// The catalog of `lang` as it is shown: with the keys as the system writes them.
+fn shown(lang: Lang) -> &'static Catalog {
+    if keys::is_mac() {
+        keys::mac_catalog(lang)
+    } else {
+        catalog(lang)
+    }
+}
+
 fn lookup(key: &str) -> Option<&'static Entry> {
     let lang = language();
-    catalog(lang)
+    shown(lang)
         .get(key)
         .filter(|e| !e.texts().iter().all(|s| s.is_empty()))
-        .or_else(|| catalog(Lang::En).get(key))
+        .or_else(|| shown(Lang::En).get(key))
 }
 
 // ─── Lookups (used through `t!` and `tn!`) ────────────────────────────────────
@@ -437,11 +448,11 @@ pub fn tr_args(key: &'static str, args: &[(&str, &dyn Display)]) -> String {
 /// The plural form of `key` for `n`, with `{n}` and the other placeholders filled in.
 pub fn tr_plural(key: &'static str, n: i64, args: &[(&str, &dyn Display)]) -> String {
     let lang = language();
-    let text = match catalog(lang).get(key) {
+    let text = match shown(lang).get(key) {
         Some(entry) if !entry.texts().iter().all(|s| s.is_empty()) => {
             entry.form(lang.plural_category(n))
         }
-        _ => match catalog(Lang::En).get(key) {
+        _ => match shown(Lang::En).get(key) {
             Some(entry) => entry.form(Lang::En.plural_category(n)),
             None => key,
         },
