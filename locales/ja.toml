@@ -1615,6 +1615,8 @@ style_unchanged = "すでにこのスタイルです"
 [compute]
 on_cpu = "使用中: CPU"
 on_both = "使用中: CPU と GPU（{gpu}、計算の {percent}%）"
+ran_on_cpu = "計算に使用: CPU"
+ran_on_both = "計算に使用: CPU と GPU（{gpu}、計算の {percent}%）"
 
 [compute.devices]
 label = "計算装置"
@@ -1626,10 +1628,15 @@ cpu_only = "CPU のみ"
 separator = " ― "
 unsupported = "この力場、または拘束・固定原子・二面角の相互作用は GPU で計算できません"
 slower = "この計算では GPU のほうが遅いため使いません"
+too_large = "この探索では GPU の 1 回の計算が長くなり、画面の表示が止まるおそれがあるため、GPU は使いません"
 missing = "使える GPU がありません"
 battery = "バッテリー駆動中は GPU を使いません"
 failed = "GPU の計算に失敗したため、CPU で続けました"
 crashed = "前回 GPU の使用中にアプリが異常終了したため、使いません。もう一度「自動」を選ぶと再び試します"
+
+[compute.dropped]
+slower = "GPU も計算の {percent}% を担当しましたが、遅いため途中から CPU だけにしました"
+failed = "GPU も計算の {percent}% を担当しましたが、途中で失敗したため、残りは CPU で計算しました"
 
 [conformer.method]
 etkdg = "ETKDG 埋め込み"

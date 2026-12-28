@@ -1629,6 +1629,8 @@ style_unchanged = "Le strutture hanno già questo stile"
 [compute]
 on_cpu = "In uso: CPU"
 on_both = "In uso: CPU e GPU ({gpu}, {percent}% del lavoro)"
+ran_on_cpu = "Calcolato su: CPU"
+ran_on_both = "Calcolato su: CPU e GPU ({gpu}, {percent}% del lavoro)"
 
 [compute.devices]
 label = "Calcola su"
@@ -1640,10 +1642,15 @@ cpu_only = "Solo CPU"
 separator = " – "
 unsupported = "la GPU non può calcolare questo campo di forza, né vincoli, atomi fissi e interazioni diedre"
 slower = "la GPU è troppo lenta per questa ricerca"
+too_large = "un passo di questa ricerca occuperebbe troppo a lungo la GPU, e quindi lo schermo"
 missing = "nessuna GPU utilizzabile"
 battery = "a batteria la GPU non viene usata"
 failed = "la GPU ha avuto un errore; ha proseguito la CPU"
 crashed = "la GPU è disattivata perché l'app si è chiusa in modo imprevisto mentre la usava. Scegli di nuovo Automatico per riprovare"
+
+[compute.dropped]
+slower = "la GPU ha svolto il {percent}% del lavoro, poi è stata esclusa perché troppo lenta"
+failed = "la GPU ha svolto il {percent}% del lavoro, poi ha avuto un errore; il resto l'ha svolto la CPU"
 
 [conformer.method]
 etkdg = "Immersione ETKDG"

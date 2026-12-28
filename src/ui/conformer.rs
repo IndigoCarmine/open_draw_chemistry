@@ -476,7 +476,12 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
     }
     let devices = run.devices();
     if run.is_running() || devices != Status::default() {
-        ui.label(muted(ui, devices.text()));
+        // A wide row above may have made the panel's contents wider than what is seen of them.
+        let seen = ui.clip_rect().right() - ui.cursor().left();
+        ui.scope(|ui| {
+            ui.set_max_width(ui.available_width().min(seen));
+            ui.label(muted(ui, devices.text(run.is_running())));
+        });
     }
     if progress.failed > 0 {
         ui.label(muted(

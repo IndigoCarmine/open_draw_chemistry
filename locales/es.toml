@@ -1628,6 +1628,8 @@ style_unchanged = "Las estructuras ya tienen este estilo"
 [compute]
 on_cpu = "En uso: CPU"
 on_both = "En uso: CPU y GPU ({gpu}, {percent} % del trabajo)"
+ran_on_cpu = "Se usó: CPU"
+ran_on_both = "Se usaron: CPU y GPU ({gpu}, {percent} % del trabajo)"
 
 [compute.devices]
 label = "Calcular en"
@@ -1639,10 +1641,15 @@ cpu_only = "Solo CPU"
 separator = " – "
 unsupported = "la GPU no puede calcular este campo de fuerza, o las restricciones, los átomos fijos y las interacciones diedras"
 slower = "la GPU es demasiado lenta para esta búsqueda"
+too_large = "un paso de esta búsqueda ocuparía demasiado tiempo la GPU, y con ella la pantalla"
 missing = "no hay una GPU utilizable"
 battery = "con batería no se usa la GPU"
 failed = "la GPU falló; continuó la CPU"
 crashed = "la GPU está desactivada porque la aplicación se cerró inesperadamente mientras la usaba. Elija Automático de nuevo para reintentar"
+
+[compute.dropped]
+slower = "la GPU hizo el {percent} % del trabajo y luego se dejó de usar por ser demasiado lenta"
+failed = "la GPU hizo el {percent} % del trabajo y luego falló; la CPU hizo el resto"
 
 [conformer.method]
 etkdg = "Incrustación ETKDG"

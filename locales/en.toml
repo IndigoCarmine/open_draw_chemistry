@@ -2171,9 +2171,11 @@ style_unchanged = "The structures already have this style"
 
 # What long calculations run on: the processor (CPU) and the graphics card (GPU)
 [compute]
-# While a search runs and after it. {gpu}: the card's name; {percent}: the part of the search it did
+# While a search runs (on_...), and once it has ended (ran_on_...). {gpu}: the card's name; {percent}: the part of the search it did
 on_cpu = "Running on: CPU"
 on_both = "Running on: CPU and GPU ({gpu}, {percent}% of the work)"
+ran_on_cpu = "Ran on: CPU"
+ran_on_both = "Ran on: CPU and GPU ({gpu}, {percent}% of the work)"
 
 [compute.devices]
 label = "Compute on"
@@ -2181,15 +2183,21 @@ tip = "Automatic: a long search is shared between the processor and the graphics
 automatic = "Automatic"
 cpu_only = "CPU only"
 
-# Why the GPU is not used, after on_cpu or on_both and the separator
+# Why the GPU is not used, after on_cpu or ran_on_cpu and the separator
 [compute.off]
 separator = " – "
 unsupported = "the GPU cannot compute this force field, or restraints, fixed atoms and dihedral interactions"
 slower = "the GPU is too slow for this one"
+too_large = "one step of this search would hold the GPU, and so the display, for too long"
 missing = "no usable GPU"
 battery = "the GPU is not used on battery power"
 failed = "the GPU failed; the CPU took over"
 crashed = "the GPU is off, because the app ended unexpectedly while using it. Choose Automatic again to retry"
+
+# Instead of [compute.off] when the GPU did {percent}% of the search first
+[compute.dropped]
+slower = "the GPU did {percent}% of the work and was then left out, being too slow"
+failed = "the GPU did {percent}% of the work and then failed; the CPU did the rest"
 
 [conformer.method]
 etkdg = "ETKDG embedding"

@@ -1626,6 +1626,8 @@ style_unchanged = "Die Strukturen haben diesen Stil bereits"
 [compute]
 on_cpu = "Läuft auf: CPU"
 on_both = "Läuft auf: CPU und GPU ({gpu}, {percent} % der Arbeit)"
+ran_on_cpu = "Berechnet auf: CPU"
+ran_on_both = "Berechnet auf: CPU und GPU ({gpu}, {percent} % der Arbeit)"
 
 [compute.devices]
 label = "Berechnen auf"
@@ -1637,10 +1639,15 @@ cpu_only = "Nur CPU"
 separator = " – "
 unsupported = "dieses Kraftfeld oder Einschränkungen, fixierte Atome und Diederwechselwirkungen kann die GPU nicht berechnen"
 slower = "die GPU ist hierfür zu langsam"
+too_large = "ein Rechenschritt dieser Suche würde die GPU und damit die Anzeige zu lange aufhalten"
 missing = "keine nutzbare GPU"
 battery = "im Akkubetrieb wird die GPU nicht benutzt"
 failed = "die GPU ist ausgefallen; die CPU hat übernommen"
 crashed = "die GPU ist aus, weil die App bei ihrer Nutzung unerwartet endete. Zum erneuten Versuch wieder „Automatisch“ wählen"
+
+[compute.dropped]
+slower = "die GPU hat {percent} % der Arbeit erledigt und wurde dann ausgelassen, weil sie zu langsam war"
+failed = "die GPU hat {percent} % der Arbeit erledigt und ist dann ausgefallen; den Rest übernahm die CPU"
 
 [conformer.method]
 etkdg = "ETKDG-Einbettung"

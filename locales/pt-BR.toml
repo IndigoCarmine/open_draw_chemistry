@@ -1629,6 +1629,8 @@ style_unchanged = "As estruturas já têm este estilo"
 [compute]
 on_cpu = "Em uso: CPU"
 on_both = "Em uso: CPU e GPU ({gpu}, {percent}% do trabalho)"
+ran_on_cpu = "Calculado em: CPU"
+ran_on_both = "Calculado em: CPU e GPU ({gpu}, {percent}% do trabalho)"
 
 [compute.devices]
 label = "Calcular em"
@@ -1640,10 +1642,15 @@ cpu_only = "Somente CPU"
 separator = " – "
 unsupported = "a GPU não calcula este campo de força, nem restrições, átomos fixos e interações diedrais"
 slower = "a GPU é lenta demais para esta busca"
+too_large = "um passo desta busca ocuparia a GPU, e com ela a tela, por tempo demais"
 missing = "nenhuma GPU utilizável"
 battery = "a GPU não é usada na bateria"
 failed = "a GPU falhou; a CPU continuou"
 crashed = "a GPU está desativada porque o aplicativo fechou inesperadamente enquanto a usava. Escolha Automático novamente para tentar de novo"
+
+[compute.dropped]
+slower = "a GPU fez {percent}% do trabalho e depois foi deixada de fora por ser lenta demais"
+failed = "a GPU fez {percent}% do trabalho e depois falhou; a CPU fez o restante"
 
 [conformer.method]
 etkdg = "Imersão ETKDG"

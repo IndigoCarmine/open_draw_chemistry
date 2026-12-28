@@ -5,8 +5,9 @@
 //! device then leaves the window's alone. On Windows it is a Vulkan one, whatever the window is
 //! drawn with: Direct3D 12's shader compiler (FXC) refuses the library's minimiser. A broken
 //! Vulkan driver or layer can end the process (see `graphics.rs`), so each use is noted in a
-//! file beforehand and the note cleared after; one left over keeps the card from being used
-//! until the user asks for it again ([`allow_again`]).
+//! file of the process's own beforehand and the note cleared after ([`Note`]); one left over
+//! keeps the card from being used, however often the app is started, until the user asks for it
+//! again ([`allow_again`]).
 //!
 //! wgpu reports a lost device or memory run out by panicking, in the thread that uses it. Those
 //! are caught ([`Session::run`]), and the card is then left alone until the app is restarted.
@@ -14,17 +15,23 @@
 use std::fs::File;
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, OnceLock, TryLockError};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use eframe::wgpu;
-use molecule_optimizer_rs::fast::gpu::{GpuContext, GpuContextOptions, GpuMinimizer};
-use molecule_optimizer_rs::tasks::{Engine, EngineConfig};
+use molecule_optimizer_rs::fast::FastForceField;
+use molecule_optimizer_rs::fast::gpu::{
+    GpuContext, GpuContextOptions, GpuMinimizeOptions, GpuMinimizer,
+};
+use molecule_optimizer_rs::tasks::{Engine, EngineConfig, JobContext, JobHandle};
 
 use super::Off;
 
-/// The file in the app's [`crate::user_dir`] that is there while the card computes.
-const NOTE_FILE: &str = "gpu-compute.txt";
+/// The files in the app's [`crate::user_dir`] that are there while the card computes, one of
+/// each running app: this, its process's number and [`NOTE_END`].
+const NOTE_FILE: &str = "gpu-compute";
+const NOTE_END: &str = ".txt";
 
 /// The card, opened.
 #[derive(Clone)]
@@ -52,21 +59,29 @@ enum State {
 /// One calculation at a time uses the card.
 static CARD: Mutex<State> = Mutex::new(State::Unopened);
 
-/// Where the note goes; none until [`note_in`].
-static NOTE: OnceLock<PathBuf> = OnceLock::new();
+/// Where the notes go; none until [`note_in`].
+static NOTES: OnceLock<PathBuf> = OnceLock::new();
 
 /// Note uses of the card in `dir` (the app's own start does; tests and tools leave no notes).
 pub fn note_in(dir: &Path) {
-    let note = dir.join(NOTE_FILE);
-    if left_over(&note) {
+    if !left_over(dir).is_empty() {
         *lock() = State::Off(Off::Crashed);
     }
-    let _ = NOTE.set(note);
+    let _ = NOTES.set(dir.to_owned());
 }
 
-/// Whether `note` is there and nobody holds it: another window of the app may be computing.
-fn left_over(note: &Path) -> bool {
-    File::open(note).is_ok_and(|file| file.try_lock().is_ok())
+/// The notes in `dir` nobody holds: of apps that ended while the card computed.
+fn left_over(dir: &Path) -> Vec<PathBuf> {
+    let files = std::fs::read_dir(dir).into_iter().flatten().flatten();
+    files
+        .filter(|file| {
+            let name = file.file_name();
+            let name = name.to_string_lossy();
+            name.starts_with(NOTE_FILE) && name.ends_with(NOTE_END)
+        })
+        .map(|file| file.path())
+        .filter(|note| File::open(note).is_ok_and(|file| file.try_lock().is_ok()))
+        .collect()
 }
 
 /// The app is closing as it should, whatever the card is doing.
@@ -82,7 +97,9 @@ pub fn allow_again() {
     };
     if matches!(*state, State::Off(_)) {
         *state = State::Unopened;
-        clear_note();
+        for note in NOTES.get().map_or_else(Vec::new, |dir| left_over(dir)) {
+            let _ = std::fs::remove_file(note);
+        }
     }
 }
 
@@ -159,28 +176,56 @@ impl Drop for Session {
     }
 }
 
-/// The note of the use under way, locked while the app runs.
-static HELD: Mutex<Option<File>> = Mutex::new(None);
-
-fn write_note() {
-    let Some(note) = NOTE.get() else {
-        return;
-    };
-    let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
-    // Where it cannot be written or another window of the app holds it, there is none.
-    *held = File::create(note)
-        .ok()
-        .filter(|file| file.try_lock().is_ok());
+/// A note of this process, locked while it is there. Dropping it takes it away, and no other.
+struct Note {
+    file: Option<File>,
+    path: PathBuf,
 }
 
-fn clear_note() {
-    let mut held = HELD.lock().unwrap_or_else(|e| e.into_inner());
-    let held = held.take().is_some();
-    if let Some(note) = NOTE.get()
-        && (held || left_over(note))
-    {
-        let _ = std::fs::remove_file(note);
+impl Note {
+    /// `None` where it cannot be written or locked.
+    fn write(dir: &Path) -> Option<Note> {
+        let name = format!("{NOTE_FILE}-{}", std::process::id());
+        // It gets its name once it is locked: until then it would look left over.
+        let unlocked = dir.join(format!("{name}.tmp"));
+        let path = dir.join(name + NOTE_END);
+        let file = File::create(&unlocked).ok()?;
+        if file.try_lock().is_err() || std::fs::rename(&unlocked, &path).is_err() {
+            drop(file);
+            let _ = std::fs::remove_file(&unlocked);
+            return None;
+        }
+        Some(Note {
+            file: Some(file),
+            path,
+        })
     }
+}
+
+impl Drop for Note {
+    fn drop(&mut self) {
+        // While it is still locked, for the same reason; where that is not possible, after.
+        let removed = std::fs::remove_file(&self.path).is_ok();
+        drop(self.file.take());
+        if !removed {
+            let _ = std::fs::remove_file(&self.path);
+        }
+    }
+}
+
+/// The note of the use under way.
+static HELD: Mutex<Option<Note>> = Mutex::new(None);
+
+fn write_note() {
+    if let Some(dir) = NOTES.get() {
+        clear_note();
+        *HELD.lock().unwrap_or_else(|e| e.into_inner()) = Note::write(dir);
+    }
+}
+
+/// Take this process's own note away. One an earlier process left stays: [`allow_again`].
+fn clear_note() {
+    HELD.lock().unwrap_or_else(|e| e.into_inner()).take();
 }
 
 fn open_card() -> Option<Card> {
@@ -203,37 +248,241 @@ fn open_card() -> Option<Card> {
     })
 }
 
-/// Threads beside the library's own pool ([`Engine::global`]), for what waits for the card and
-/// for the calculations sharing their work with it: in that pool each would keep a processor
+/// Evaluations of every structure in one submission of the library's minimiser.
+const EVALUATIONS: usize = 40;
+/// Iterations of the first look at a card.
+const GLANCE: usize = 5;
+/// Iterations of the further ones: few enough that nearly all are made in one submission, though
+/// some take two evaluations.
+const TRIAL: usize = 30;
+/// How often a trial that took too long is repeated: a busy processor may have been slow to ask.
+const REPEATS: usize = 2;
+
+/// How many structures of `tables`' molecule, like `coords`, the card minimises at once without
+/// one submission taking longer than `budget`; at most `wanted`. 0: not even one.
+///
+/// How long a submission takes is known only once it is done, and a card that does not answer
+/// for 2 s is reset. The library's always are [`EVALUATIONS`] of every structure, each with all
+/// pairs of atoms. So this begins with one structure and an eighth of a submission, and tries
+/// twice as many at once only while so many are within the budget: whatever the card, no step
+/// takes much more than twice the budget. (Molecules of 300 atoms or more are not brought here.)
+pub fn at_once(
+    session: &mut Session,
+    tables: &FastForceField,
+    coords: &[f64],
+    budget: Duration,
+    wanted: usize,
+    stop: &AtomicBool,
+) -> Result<usize, Off> {
+    largest(budget, wanted, stop, &mut |count, iterations| {
+        trial(session, tables, coords, count, iterations)
+    })
+}
+
+/// How long the card takes for `iterations` of `count` structures (see [`at_once`]).
+pub fn trial(
+    session: &mut Session,
+    tables: &FastForceField,
+    coords: &[f64],
+    count: usize,
+    iterations: usize,
+) -> Result<Duration, Off> {
+    let starts: Vec<Vec<f64>> = (0..count).map(|k| shaken(coords, k)).collect();
+    let systems: Vec<_> = starts.iter().map(|at| (tables, at.as_slice())).collect();
+    // Never converged: a submission's evaluations are all made.
+    let options = GpuMinimizeOptions {
+        max_iters: iterations,
+        grad_tol: 0.0,
+        ..Default::default()
+    };
+    // On one thread: the library hands the last structures of a call to its other threads.
+    static ONE: OnceLock<Engine> = OnceLock::new();
+    session.run(|card| {
+        ONE.get_or_init(|| prompt_engine(1)).install(|| {
+            let begun = Instant::now();
+            card.minimizer.minimize(&systems, &options).ok()?;
+            Some(begun.elapsed())
+        })
+    })
+}
+
+/// [`at_once`], with `trial` telling how long so many structures take for so many iterations.
+fn largest(
+    budget: Duration,
+    wanted: usize,
+    stop: &AtomicBool,
+    trial: &mut dyn FnMut(usize, usize) -> Result<Duration, Off>,
+) -> Result<usize, Off> {
+    // How long a submission takes with so many structures, from one of fewer `iterations`.
+    let mut whole = |count: usize, iterations: usize, most: Duration| {
+        let mut least = Duration::MAX;
+        for _ in 0..=REPEATS {
+            let part = EVALUATIONS as f64 / iterations as f64;
+            let took = trial(count, iterations)?.mul_f64(part);
+            least = least.min(took);
+            if least <= most {
+                break;
+            }
+        }
+        Ok(least)
+    };
+    // Once to have the programs compiled.
+    whole(1, GLANCE, Duration::MAX)?;
+    if whole(1, GLANCE, 2 * budget)? > 2 * budget {
+        return Ok(0);
+    }
+    let (mut good, mut took) = (0, Duration::ZERO);
+    while good < wanted && !stop.load(Ordering::Relaxed) {
+        let next = (2 * good).clamp(1, wanted);
+        let long = whole(next, TRIAL, budget)?;
+        if long > budget {
+            // As many as the times on either side say.
+            let part = (budget - took).as_secs_f64() / (long - took).as_secs_f64();
+            return Ok(good + ((next - good) as f64 * part) as usize);
+        }
+        (good, took) = (next, long);
+    }
+    Ok(good)
+}
+
+/// `coords` with every atom moved a little, differently for each `k`: away from a minimum.
+fn shaken(coords: &[f64], k: usize) -> Vec<f64> {
+    let mut state = k as u64 + 1;
+    let mut random = || {
+        // An LCG's upper bits are enough for this.
+        state = state
+            .wrapping_mul(0x5851_F42D_4C95_7F2D)
+            .wrapping_add(0x1405_7B7E_F767_814F);
+        (state >> 40) as f64 / (1u64 << 24) as f64 - 0.5
+    };
+    coords.iter().map(|x| x + 0.4 * random()).collect()
+}
+
+/// Threads beside the library's own pool ([`Engine::global`]), for what waits for the card (one
+/// calculation at a time) and for short steps: in that pool a waiting one would keep a processor
 /// from the work.
 pub fn engine() -> &'static Engine {
     static ENGINE: OnceLock<Engine> = OnceLock::new();
-    ENGINE.get_or_init(|| {
-        let threads = (Engine::global().num_threads() / 2).max(4);
-        Engine::new(EngineConfig {
-            num_threads: Some(threads),
-            ..EngineConfig::default()
-        })
-        .expect("thread pool")
+    ENGINE.get_or_init(|| prompt_engine((Engine::global().num_threads() / 2).max(4)))
+}
+
+/// An engine whose threads run as soon as they have something to do. They mostly wait for the
+/// card; with the processor busy on every thread, Windows lets one of the usual priority that
+/// the card has answered wait for tens of milliseconds, and the card with it.
+fn prompt_engine(threads: usize) -> Engine {
+    let engine = Engine::new(EngineConfig {
+        num_threads: Some(threads),
+        ..EngineConfig::default()
     })
+    .expect("thread pool");
+    #[cfg(windows)]
+    engine.pool().broadcast(|_| {
+        use windows::Win32::System::Threading::{
+            GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL,
+        };
+        // SAFETY: the handle is this thread's own. If it fails the thread is only slower.
+        let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) };
+    });
+    engine
+}
+
+/// [`Engine::spawn`] on a thread of its own, for a calculation that mostly waits for the devices
+/// it is shared between: from a pool it would take a thread to its end, and once there is none
+/// left the next would neither start nor hear that it is cancelled.
+pub fn spawn<R, S>(
+    initial: S,
+    total: usize,
+    work: impl FnOnce(JobContext<S>) -> molecule_optimizer_rs::Result<R> + Send + 'static,
+) -> JobHandle<R, S>
+where
+    R: Send + 'static,
+    S: Clone + Send + Sync + 'static,
+{
+    let own = Engine::new(EngineConfig {
+        num_threads: Some(1),
+        ..EngineConfig::default()
+    });
+    match own {
+        // The thread ends with the job.
+        Ok(own) => own.spawn(initial, total, work),
+        Err(_) => engine().spawn(initial, total, work),
+    }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    /// A note stays until its own process takes it away, or the user asks for the card again.
     #[test]
-    fn a_note_left_over_says_the_app_ended_while_computing() {
+    fn only_a_process_takes_its_own_note_away() {
         let dir = std::env::temp_dir().join(format!("odc-gpu-note-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
-        let note = dir.join(NOTE_FILE);
-        assert!(!left_over(&note));
-        let held = File::create(&note).unwrap();
-        held.lock().unwrap();
-        assert!(!left_over(&note), "another window of the app computes");
-        drop(held);
-        assert!(left_over(&note));
+        assert!(left_over(&dir).is_empty());
+        let crashed = dir.join(format!("{NOTE_FILE}-1{NOTE_END}"));
+        File::create(&crashed).unwrap();
+        assert_eq!(left_over(&dir), std::slice::from_ref(&crashed));
+        // Another app that computes, and this one: neither is left over.
+        let other = dir.join(format!("{NOTE_FILE}-2{NOTE_END}"));
+        let computing = File::create(&other).unwrap();
+        computing.lock().unwrap();
+        let own = Note::write(&dir).unwrap();
+        assert!(own.path.exists());
+        assert_eq!(left_over(&dir), std::slice::from_ref(&crashed));
+        // Done, or the app closing.
+        let path = own.path.clone();
+        drop(own);
+        assert!(!path.exists());
+        assert!(crashed.exists() && other.exists());
+        drop(computing);
+        assert_eq!(left_over(&dir).len(), 2);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    /// Whatever the card, no submission is more than twice the budget.
+    #[test]
+    fn a_card_is_tried_step_by_step() {
+        let budget = Duration::from_millis(25);
+        // `one`: a submission of one structure (µs); `side`: so many take no longer than one.
+        let go = |one: u64, side: usize, wanted: usize| {
+            let mut longest = Duration::ZERO;
+            let mut trial = |count: usize, iterations: usize| {
+                let took = one * count.div_ceil(side) as u64 * iterations as u64 / 40;
+                longest = longest.max(Duration::from_micros(took));
+                Ok(Duration::from_micros(took))
+            };
+            let most = largest(budget, wanted, &AtomicBool::new(false), &mut trial);
+            (most.unwrap(), longest)
+        };
+        assert_eq!(go(300, 1, 64).0, 64);
+        assert_eq!(go(1000, 1, 64).0, 25);
+        assert_eq!(go(20_000, 40, 40).0, 40);
+        for one in [100, 1000, 10_000, 24_000, 40_000] {
+            for side in [1, 40] {
+                let (most, longest) = go(one, side, 4096);
+                assert!(
+                    most <= 4096 && longest <= 2 * budget,
+                    "{one} {side} {longest:?}"
+                );
+                assert!(one * most.div_ceil(side) as u64 <= 25_000 || side > 1);
+            }
+        }
+        // A molecule far too large for it: only an eighth of a submission is made.
+        let (most, longest) = go(800_000, 1, 64);
+        assert_eq!((most, longest), (0, Duration::from_millis(100)));
+        // The processor was busy once: that is not the card's doing.
+        let mut times = 0;
+        let mut trial = |_: usize, iterations: usize| {
+            times += 1;
+            let late = if times == 4 { 60 } else { 0 };
+            Ok(Duration::from_micros(100 * iterations as u64) + Duration::from_millis(late))
+        };
+        let most = largest(budget, 64, &AtomicBool::new(false), &mut trial);
+        assert_eq!(most, Ok(64));
+        let lost = largest(budget, 64, &AtomicBool::new(false), &mut |_, _| {
+            Err(Off::Failed)
+        });
+        assert_eq!(lost, Err(Off::Failed));
     }
 
     /// wgpu panics when the device is lost.

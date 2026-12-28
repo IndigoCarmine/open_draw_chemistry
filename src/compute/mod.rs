@@ -41,6 +41,8 @@ pub enum Off {
     Unsupported,
     /// It was tried, and is too slow beside this processor.
     Slower,
+    /// The least it can be given of so many atoms would keep it from drawing the screen.
+    TooLarge,
     /// None that can compute (or only one simulated by the processor).
     Missing,
     /// The computer runs on its battery.
@@ -56,6 +58,7 @@ impl Off {
         match self {
             Off::Unsupported => t!("compute.off.unsupported"),
             Off::Slower => t!("compute.off.slower"),
+            Off::TooLarge => t!("compute.off.too_large"),
             Off::Missing => t!("compute.off.missing"),
             Off::Battery => t!("compute.off.battery"),
             Off::Failed => t!("compute.off.failed"),
@@ -76,19 +79,35 @@ pub struct Status {
 }
 
 impl Status {
-    /// The line the progress shows.
-    pub fn text(&self) -> String {
-        let mut text = match &self.gpu {
-            Some(gpu) => t!(
-                "compute.on_both",
-                gpu = gpu,
-                percent = format!("{:.0}", 100.0 * self.share)
-            ),
-            None => t!("compute.on_cpu").to_owned(),
+    /// The line under the progress while the calculation is `running`, and under what it found.
+    pub fn text(&self, running: bool) -> String {
+        let percent = format!("{:.0}", (100.0 * self.share).max(1.0));
+        // Did the card do any of it?
+        let helped = self.gpu.is_some() && self.share > 0.0;
+        // One let go is spoken of after the processor.
+        let mut text = match (&self.gpu, self.off, running) {
+            (Some(gpu), None, true) => {
+                let percent = format!("{:.0}", 100.0 * self.share);
+                t!("compute.on_both", gpu = gpu, percent = percent)
+            }
+            (Some(gpu), None, false) if helped => {
+                t!("compute.ran_on_both", gpu = gpu, percent = percent)
+            }
+            (_, _, true) => t!("compute.on_cpu").to_owned(),
+            (_, _, false) => t!("compute.ran_on_cpu").to_owned(),
         };
-        if let Some(off) = self.off {
-            text.push_str(t!("compute.off.separator"));
-            text.push_str(off.text());
+        let Some(off) = self.off else {
+            return text;
+        };
+        text.push_str(t!("compute.off.separator"));
+        match (helped, off) {
+            (true, Off::Slower) => {
+                text.push_str(&t!("compute.dropped.slower", percent = percent));
+            }
+            (true, Off::Failed) => {
+                text.push_str(&t!("compute.dropped.failed", percent = percent));
+            }
+            _ => text.push_str(off.text()),
         }
         text
     }
@@ -121,8 +140,23 @@ fn on_battery() -> bool {
             .collect();
         !mains.is_empty() && !mains.contains(&true)
     }
-    #[cfg(not(any(windows, target_os = "linux")))]
+    #[cfg(target_os = "macos")]
+    {
+        // Part of every macOS; takes a few milliseconds, on the card's thread.
+        std::process::Command::new("/usr/bin/pmset")
+            .args(["-g", "batt"])
+            .output()
+            .is_ok_and(|out| pmset_says_battery(&String::from_utf8_lossy(&out.stdout)))
+    }
+    #[cfg(not(any(windows, target_os = "linux", target_os = "macos")))]
     false
+}
+
+/// Whether `pmset -g batt` answered that a Mac runs on its battery.
+#[cfg(any(target_os = "macos", test))]
+fn pmset_says_battery(answer: &str) -> bool {
+    let first = answer.lines().next().unwrap_or_default();
+    first.contains("'Battery Power'")
 }
 
 /// [`Devices`] as the user has set it, for the calculations to read.
@@ -170,17 +204,56 @@ mod tests {
         assert_eq!(later, Devices::Automatic);
     }
 
+    /// Nothing is in use once a search has ended, and a card let go is not said to be in use, but
+    /// what it did is.
     #[test]
-    fn the_status_names_the_card_and_what_became_of_it() {
-        assert_eq!(Status::default().text(), t!("compute.on_cpu"));
-        let status = Status {
-            gpu: Some("Card".into()),
-            share: 0.626,
-            off: Some(Off::Failed),
+    fn the_status_says_what_is_in_use_and_what_was() {
+        let of = |gpu: bool, share, off, running| {
+            let gpu = gpu.then(|| "Card".to_owned());
+            Status { gpu, share, off }.text(running)
         };
-        let text = status.text();
-        assert!(text.contains("Card") && text.contains("63"), "{text}");
-        assert!(text.ends_with(Off::Failed.text()), "{text}");
+        let (on, ran) = (t!("compute.on_cpu"), t!("compute.ran_on_cpu"));
+        let between = t!("compute.off.separator");
+        assert_ne!(on, ran);
+        assert_eq!(of(false, 0.0, None, true), on);
+        assert_eq!(of(false, 0.0, None, false), ran);
+        // At work, then done.
+        let both = |key: &str| assert!(key.contains("Card") && key.contains("63"), "{key}");
+        both(&of(true, 0.626, None, true));
+        both(&of(true, 0.626, None, false));
+        assert_ne!(of(true, 0.626, None, true), of(true, 0.626, None, false));
+        // It was opened, but the processor had done everything first.
+        assert_eq!(of(true, 0.0, None, false), ran);
+        // Never used.
+        let never = Off::TooLarge.text();
+        assert_eq!(
+            of(false, 0.0, Some(Off::TooLarge), true),
+            format!("{on}{between}{never}")
+        );
+        // Let go after it did some, or before.
+        let some = t!("compute.dropped.slower", percent = "15");
+        assert_eq!(
+            of(true, 0.15, Some(Off::Slower), true),
+            format!("{on}{between}{some}")
+        );
+        let text = of(true, 0.15, Some(Off::Slower), false);
+        assert_eq!(text, format!("{ran}{between}{some}"));
+        let slower = Off::Slower.text();
+        assert_eq!(
+            of(true, 0.0, Some(Off::Slower), false),
+            format!("{ran}{between}{slower}")
+        );
+        let failed = t!("compute.dropped.failed", percent = "15");
+        assert!(of(true, 0.15, Some(Off::Failed), false).ends_with(&failed));
+    }
+
+    #[test]
+    fn a_mac_on_its_battery_is_told_by_pmset() {
+        let on =
+            |power| format!("Now drawing from '{power}'\n -InternalBattery-0 80%; Battery Power\n");
+        assert!(pmset_says_battery(&on("Battery Power")));
+        assert!(!pmset_says_battery(&on("AC Power")));
+        assert!(!pmset_says_battery(""));
     }
 
     #[test]

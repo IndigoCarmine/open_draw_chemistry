@@ -215,10 +215,14 @@ pub struct Progress {
 
 /// The library's job.
 enum Handle {
-    Starts(JobHandle<ConformerSearchResult, ConformerSearchSnapshot>),
+    Starts {
+        job: JobHandle<ConformerSearchResult, ConformerSearchSnapshot>,
+        /// Stops the force field's setting up (GAFF's charges).
+        stop: Arc<AtomicBool>,
+    },
     Hops {
         job: JobHandle<BasinHoppingResult, BasinHoppingSnapshot>,
-        /// Stops the force field's setting up (GAFF's charges).
+        /// The same.
         stop: Arc<AtomicBool>,
         /// The force field of the hops.
         walker: SharedBuilder,
@@ -230,7 +234,10 @@ enum Handle {
 impl Handle {
     fn cancel(&self) {
         match self {
-            Handle::Starts(job) => job.cancel(),
+            Handle::Starts { job, stop } => {
+                job.cancel();
+                stop.store(true, Ordering::Relaxed);
+            }
             Handle::Hops { job, stop, .. } => {
                 job.cancel();
                 stop.store(true, Ordering::Relaxed);
@@ -240,7 +247,7 @@ impl Handle {
 
     fn is_finished(&self) -> bool {
         match self {
-            Handle::Starts(job) => job.is_finished(),
+            Handle::Starts { job, .. } => job.is_finished(),
             Handle::Hops { job, .. } => job.is_finished(),
         }
     }
@@ -326,11 +333,11 @@ impl Run {
         let share = |force_field: ForceField, parts: shared::Parts, builder: &SharedBuilder| {
             let atoms = mol.num_atoms();
             match shared::suits(devices, force_field, plain, parts, atoms) {
-                Ok(kind) => Some(shared::Search {
+                Ok(split) => Some(shared::Search {
                     mol: Arc::new(mol.clone()),
                     builder: builder.clone(),
                     force_field,
-                    kind,
+                    split,
                     watched: watched.clone(),
                     stop: Arc::default(),
                     worth: compute::share::WORTH,
@@ -345,7 +352,10 @@ impl Run {
             Method::Etkdg | Method::RandomTorsion => {
                 let parts = shared::Parts::Starts(settings.starts);
                 match share(settings.force_field, parts, &builder) {
-                    Some(search) => Handle::Starts(search.starts(settings.options())),
+                    Some(search) => Handle::Starts {
+                        stop: search.stop.clone(),
+                        job: search.starts(settings.options()),
+                    },
                     None => Self::start_starts(&mol, &settings, &constraints, builder),
                 }
             }
@@ -402,7 +412,14 @@ impl Run {
                 constraints: constraints.to_vec(),
             });
         }
-        Handle::Starts(Engine::global().conformer_search(Arc::new(mol.clone()), builder, options))
+        let stop = Arc::new(AtomicBool::new(false));
+        let builder = Arc::new(hopping::Stoppable {
+            inner: builder,
+            force_field: settings.force_field,
+            stop: stop.clone(),
+        });
+        let job = Engine::global().conformer_search(Arc::new(mol.clone()), builder, options);
+        Handle::Starts { job, stop }
     }
 
     /// Start the hops of [`Method::MonteCarlo`] (see [`hopping`]).
@@ -495,13 +512,15 @@ impl Run {
             self.elapsed = Some(self.started.elapsed());
             self.best = None;
             match handle {
-                Handle::Starts(job) => match job.wait_blocking() {
+                Handle::Starts { job, .. } => match job.wait_blocking() {
                     Ok(result) => {
                         self.cancelled = result.cancelled;
                         self.failed = result.failed;
                         self.completed = result.all.len();
                         self.conformers = self.superposed(&result.conformers);
                     }
+                    // Before there was anything to keep.
+                    Err(MoError::Cancelled) => self.cancelled = true,
                     Err(e) => self.error = Some(e.to_string()),
                 },
                 Handle::Hops {
@@ -531,7 +550,7 @@ impl Run {
             return true;
         }
         let version = match handle {
-            Handle::Starts(job) => job.snapshot().version,
+            Handle::Starts { job, .. } => job.snapshot().version,
             Handle::Hops { job, .. } => job.snapshot().version,
         };
         if version == self.seen {
@@ -539,7 +558,7 @@ impl Run {
         }
         self.seen = version;
         match handle {
-            Handle::Starts(job) => {
+            Handle::Starts { job, .. } => {
                 let snapshot = job.snapshot();
                 self.completed = snapshot.data.completed;
                 self.failed = snapshot.data.failed;
@@ -610,14 +629,17 @@ impl Run {
         options.num_conformers = minima.len();
         options.generator = Arc::new(hopping::Minima(minima));
         let job = Engine::global().conformer_search(Arc::new(self.mol.clone()), builder, options);
-        self.handle = Some(Handle::Starts(job));
+        self.handle = Some(Handle::Starts {
+            job,
+            stop: Arc::default(),
+        });
     }
 
     /// Whether [`Run::progress`] counts hops now, not starting geometries.
     pub fn counts_hops(&self) -> bool {
         match &self.handle {
             Some(Handle::Hops { .. }) => true,
-            Some(Handle::Starts(_)) => false,
+            Some(Handle::Starts { .. }) => false,
             None => {
                 self.settings.method == Method::MonteCarlo
                     && !hopping::is_slow(self.settings.force_field)

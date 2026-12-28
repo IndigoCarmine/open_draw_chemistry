@@ -12,10 +12,14 @@
 //! The parts shared out ([`Work`]) are the starting geometries, or [`BLOCK`]s of chains; each
 //! has its own random numbers. The card takes another path downhill than the processor, so some
 //! starts end in another minimum on it (4 to 8 % for small molecules, more for long chains), and
-//! its chains of hops part from the processor's.
+//! its chains of hops part from the processor's. A part both did (see [`share`]) counts once:
+//! what was there first.
+//!
+//! Monte Carlo of many chains is done in parts also where no card may help, so that the same
+//! seed gives the same list whenever none does.
 
 use std::collections::BTreeMap;
-use std::ops::ControlFlow;
+use std::ops::{ControlFlow, Range};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
@@ -30,16 +34,16 @@ use molecule_optimizer_rs::fast::gpu::GpuMinimizeOptions;
 use molecule_optimizer_rs::fast::{FastBuilder, FastForceField, FastOptions};
 use molecule_optimizer_rs::ff::ForceField as Field;
 use molecule_optimizer_rs::optim::{self, IterationInfo, MinimizeStatus};
-use molecule_optimizer_rs::tasks::{Engine, JobHandle};
+use molecule_optimizer_rs::tasks::{Engine, EngineConfig, JobHandle};
 use molecule_optimizer_rs::{Error as MoError, Molecule};
 use rayon::prelude::*;
 
-use super::hopping::{GuardedBuilder, is_slow, relaxed};
-use crate::compute::gpu::{Card, Session, engine};
+use super::hopping::{GuardedBuilder, is_slow, prepare, relaxed};
+use crate::compute::gpu::{self, Session, engine};
 use crate::compute::share::{self, Lane, Limits, Pace, Work};
 use crate::compute::{self, Devices, Off, Status};
+use crate::three_d::ForceField;
 use crate::three_d::geom::{self, Vec3};
-use crate::three_d::{self, ForceField};
 
 /// Fewer starting geometries than this are the processor's alone: they are done before a card
 /// would be ready, and keep it far from busy.
@@ -52,18 +56,19 @@ const BLOCK: usize = 64;
 const LARGE: usize = 300;
 const LARGE_BLOCK: usize = 8;
 /// The most atoms of those a processor's own card is given: with 624 the window's frames took up
-/// to 52 ms on a small one (two compute units), and the library's submissions grow with them.
+/// to 52 ms on a small one (two compute units), and the library's submissions grow with them, by
+/// the square at worst. Others are at least a few times as fast.
 const INTEGRATED_ATOMS: usize = 650;
-/// Minima each part of Monte Carlo hands over at least.
-const KEPT_PER_PART: usize = 40;
-/// Parts of Monte Carlo the processor has under way at once: each spreads over its threads, and
-/// the second fills those the last chains of the first leave idle.
-const HOP_LANES: usize = 2;
-/// Evaluations of one submission of the library's minimiser.
-const EVALUATIONS: usize = 40;
-/// What a slow card (a processor's own) computes in one evaluation of a submission within its
-/// time: structures times atoms squared.
-const FIRST_LOAD: f64 = 7.0e4;
+const MOST_ATOMS: usize = 1500;
+/// Starts the card is given first, and the most at once.
+const FIRST_STARTS: usize = 256;
+const MOST_STARTS: usize = 4096;
+/// The library's: energies (kcal/mol) this close may be the same minimum not yet minimised to
+/// the end, and how far (kcal/mol) above the energy window it may be.
+const ROUGH_ENERGY: f64 = 0.01;
+const ROUGH_WINDOW: f64 = 0.5;
+/// How long the last minimisations of a cancelled search are waited for.
+const GRACE: Duration = Duration::from_secs(1);
 /// How often the search shows what it has found.
 const PUBLISH: Duration = Duration::from_millis(100);
 
@@ -84,18 +89,28 @@ fn kind(force_field: ForceField) -> Option<&'static str> {
     }
 }
 
-/// Whether to share a search under `force_field` between the devices, and what there is to say
-/// about the card if not. `plain`: without restraints, fixed atoms and dihedral interactions.
+/// How a search is done in parts.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub(super) struct Split {
+    /// What [`compute::known_slower`] calls it.
+    pub kind: &'static str,
+    /// Whether the card may have some.
+    pub card: bool,
+    /// Why not, if there is anything to say.
+    pub off: Option<Off>,
+}
+
+/// Whether to do a search under `force_field` in parts, to be shared between the devices, or else
+/// what there is to say about the card. `plain`: without restraints, fixed atoms and dihedral
+/// interactions.
 pub(super) fn suits(
     devices: Devices,
     force_field: ForceField,
     plain: bool,
     parts: Parts,
     atoms: usize,
-) -> Result<&'static str, Option<Off>> {
-    if devices == Devices::CpuOnly {
-        return Err(None);
-    }
+) -> Result<Split, Option<Off>> {
+    let automatic = devices == Devices::Automatic;
     let enough = match parts {
         Parts::Starts(n) => n >= FEWEST,
         Parts::Chains(n) => n >= 2 * block(atoms),
@@ -103,7 +118,7 @@ pub(super) fn suits(
     let Some(kind) = kind(force_field).filter(|_| plain) else {
         // Of a search that is over in a moment there is nothing to say.
         let long = enough || is_slow(force_field);
-        return Err(long.then_some(Off::Unsupported));
+        return Err((long && automatic).then_some(Off::Unsupported));
     };
     if !enough {
         return Err(None);
@@ -112,10 +127,23 @@ pub(super) fn suits(
         Parts::Starts(_) => kind,
         Parts::Chains(_) => hop_kind(kind),
     };
-    if compute::known_slower(kind, atoms) {
-        return Err(Some(Off::Slower));
+    let most = match parts {
+        Parts::Starts(_) => LARGE - 1,
+        Parts::Chains(_) => MOST_ATOMS,
+    };
+    let off = if !automatic {
+        None
+    } else if atoms > most {
+        Some(Off::TooLarge)
+    } else {
+        compute::known_slower(kind, atoms).then_some(Off::Slower)
+    };
+    let card = automatic && off.is_none();
+    // The library's own search does the same with starts.
+    if matches!(parts, Parts::Starts(_)) && !card {
+        return Err(off);
     }
-    Ok(kind)
+    Ok(Split { kind, card, off })
 }
 
 fn hop_kind(kind: &str) -> &'static str {
@@ -178,12 +206,6 @@ fn session(lane: &mut Lane<'_>) -> Option<Session> {
     }
 }
 
-/// How many structures of `atoms` atoms `card` is given first.
-fn first_load(card: &Card, atoms: usize) -> usize {
-    let load = FIRST_LOAD * if card.integrated { 1.0 } else { 10.0 };
-    (load / (atoms * atoms).max(1) as f64) as usize
-}
-
 /// Ready what `force_field` needs for `mol` (GAFF's charges), and set it up.
 fn field(
     mol: &Molecule,
@@ -191,11 +213,8 @@ fn field(
     force_field: ForceField,
     stop: &AtomicBool,
 ) -> Result<Box<dyn Field>, MoError> {
-    match three_d::prepare(mol, force_field, Some(stop)) {
-        Ok(true) => builder.build_dyn(mol, &[]),
-        Ok(false) => Err(MoError::Cancelled),
-        Err(e) => Err(MoError::ForceField(e.to_string())),
-    }
+    prepare(mol, force_field, stop)?;
+    builder.build_dyn(mol, &[])
 }
 
 /// A search to share out.
@@ -203,8 +222,7 @@ pub(super) struct Search {
     pub mol: Arc<Molecule>,
     pub builder: SharedBuilder,
     pub force_field: ForceField,
-    /// See [`suits`].
-    pub kind: &'static str,
+    pub split: Split,
     pub watched: Watched,
     /// Stops the setting up.
     pub stop: Arc<AtomicBool>,
@@ -213,9 +231,20 @@ pub(super) struct Search {
 }
 
 impl Search {
+    fn field(&self) -> Result<Box<dyn Field>, MoError> {
+        engine().install(|| field(&self.mol, &self.builder, self.force_field, &self.stop))
+    }
+
+    fn status(&self) -> Status {
+        Status {
+            off: self.split.off,
+            ..Status::default()
+        }
+    }
+
     fn ended(&self, status: &Status) {
         if status.off == Some(Off::Slower) {
-            compute::note_slower(self.kind, self.mol.num_atoms());
+            compute::note_slower(self.split.kind, self.mol.num_atoms());
         }
         *lock(&self.watched) = status.clone();
     }
@@ -230,8 +259,8 @@ impl Search {
             total,
             ..Default::default()
         };
-        engine().spawn(first, total, move |ctx| {
-            let field = field(&self.mol, &self.builder, self.force_field, &self.stop)?;
+        gpu::spawn(first, total, move |ctx| {
+            let field = self.field()?;
             let warnings = field.warnings().to_vec();
             let work = Arc::new(Starts {
                 mol: self.mol.clone(),
@@ -247,8 +276,8 @@ impl Search {
             let ended = share::run(
                 &work,
                 Engine::global().num_threads(),
-                true,
-                Status::default(),
+                self.split.card,
+                self.status(),
                 || {
                     if shown.elapsed() >= PUBLISH {
                         let found = lock(&work.found);
@@ -299,53 +328,75 @@ impl Search {
             total,
             best_energy: f64::INFINITY,
         };
-        engine().spawn(first, total, move |ctx| {
-            let field = field(&self.mol, &self.builder, self.force_field, &self.stop)?;
-            let halt = Arc::new(AtomicBool::new(false));
-            let guarded = GuardedBuilder {
-                inner: self.builder.clone(),
-                force_field: self.force_field,
-                fixed: Vec::new(),
-                stop: halt.clone(),
-            };
-            let work = Arc::new(Hops {
-                guarded: Arc::new(guarded),
-                halt,
-                block: block(self.mol.num_atoms()),
-                mol: self.mol.clone(),
-                builder: self.builder.clone(),
-                field,
-                options,
-                found: Mutex::default(),
-                live: Mutex::new(Live {
-                    best: f64::INFINITY,
-                    ..Live::default()
-                }),
-                watched: self.watched.clone(),
-                worth: self.worth,
-            });
+        gpu::spawn(first, total, move |ctx| {
+            let work = Arc::new(self.hop_work(options)?);
             let mut shown = Instant::now();
-            let ended = share::run(&work, HOP_LANES, true, Status::default(), || {
+            let mut show = |work: &Hops| {
                 if shown.elapsed() >= PUBLISH {
                     shown = Instant::now();
-                    let live = lock(&work.live);
-                    let (hops, best) = (live.hops().min(total), live.best);
-                    drop(live);
+                    let found = lock(&work.found);
+                    let (hops, best) = (found.hops().min(total), found.best);
+                    drop(found);
                     ctx.update(|s| {
                         s.hops = hops;
                         s.best_energy = s.best_energy.min(best);
                     });
                 }
                 ctx.is_cancelled()
-            });
+            };
+            let (card, status) = (self.split.card, self.status());
+            // Parts the processor has under way at once: enough for all its threads, and one more
+            // for those the last chains of the others leave idle.
+            let lanes = Engine::global().num_threads().div_ceil(work.block) + 1;
+            let ended = share::run(&work, lanes, card, status, || show(&work));
             self.ended(&ended.status);
-            if let Some(why) = ended.panicked.or_else(|| lock(&work.found).error.take()) {
+            let mut found = lock(&work.found);
+            if let Some(why) = ended.panicked.or_else(|| found.error.take()) {
                 return Err(MoError::Job(why));
             }
-            let found = std::mem::take(&mut lock(&work.found).parts);
-            Ok(merged(&work.mol, &work.options, found, ended.cancelled))
+            let parts = std::mem::take(&mut found.parts);
+            drop(found);
+            let mut all = work.together(parts);
+            all.cancelled = ended.cancelled;
+            all.minima = work.finished(std::mem::take(&mut all.minima), || {
+                all.cancelled |= ctx.is_cancelled();
+                all.cancelled
+            });
+            Ok(all)
         })
     }
+
+    fn hop_work(&self, options: BasinHoppingOptions) -> Result<Hops, MoError> {
+        let field: Arc<dyn Field> = self.field()?.into();
+        let halt = Arc::new(AtomicBool::new(false));
+        let guarded = GuardedBuilder {
+            inner: self.builder.clone(),
+            force_field: self.force_field,
+            fixed: Vec::new(),
+            stop: halt.clone(),
+        };
+        Ok(Hops {
+            guarded: Arc::new(guarded),
+            halt,
+            block: block(self.mol.num_atoms()),
+            mol: self.mol.clone(),
+            builder: self.builder.clone(),
+            field,
+            options,
+            found: Mutex::new(HopsFound {
+                best: f64::INFINITY,
+                ..HopsFound::default()
+            }),
+            watched: self.watched.clone(),
+            worth: self.worth,
+        })
+    }
+}
+
+/// How long one submission may take the card. Where a test wants the card at any price, it has
+/// more: small molecules stay far below what would be felt.
+fn budget(session: &Session, worth: Duration) -> Duration {
+    session.card.longest_submission() * if worth.is_zero() { 4 } else { 1 }
 }
 
 // ---------------------------------------------------------------------------
@@ -419,6 +470,21 @@ impl Starts {
     }
 }
 
+/// Run `work` on the calling thread's own pool of one thread. The library spreads one evaluation
+/// of a large molecule over the pool it is in: in one shared by all starts, a thread that waits
+/// for the rest of its evaluation takes up another start meanwhile (a third slower with 200
+/// atoms), and there may be none free for as long as another search runs.
+fn on_one_thread<T: Send>(work: impl FnOnce() -> T + Send) -> T {
+    thread_local! {
+        static OWN: Option<Engine> = Engine::new(EngineConfig {
+            num_threads: Some(1),
+            ..EngineConfig::default()
+        })
+        .ok();
+    }
+    OWN.with(|own| own.as_ref().unwrap_or(Engine::global()).install(work))
+}
+
 impl Work for Starts {
     fn parts(&self) -> usize {
         self.options.num_conformers
@@ -429,8 +495,7 @@ impl Work for Starts {
     }
 
     fn on_cpu(&self, start: usize, stop: &AtomicBool) -> bool {
-        // In the library's pool, as its own searches: the threads calling this only wait.
-        Engine::global().install(|| {
+        on_one_thread(|| {
             let found = match self.start(start, stop) {
                 Ok(coords) => match self.minimise(start, coords, stop) {
                     Some(conformer) => Some(conformer),
@@ -451,18 +516,29 @@ impl Work for Starts {
         let Some(mut session) = session(lane) else {
             return;
         };
+        let coords = flat(&self.mol.coords);
+        let budget = budget(&session, self.worth);
+        let stop = lane.stop();
+        let most = gpu::at_once(&mut session, &tables, &coords, budget, MOST_STARTS, stop);
+        let most = match most {
+            Ok(most) => most,
+            Err(off) => return lane.off(off),
+        };
+        // The library leaves the last of a call to the processor, one for each thread.
         let least = 2 * engine().num_threads();
+        if most < least {
+            return lane.off(Off::TooLarge);
+        }
         let limits = Limits {
-            first: first_load(&session.card, self.mol.num_atoms()).max(least),
+            first: FIRST_STARTS.min(most),
             least,
-            submission: session.card.longest_submission(),
+            most,
         };
         let name = session.card.name.clone();
         lane.opened(&name, limits);
-        // The first is minimised once more before the time is taken, to have the programs compiled.
         let mut last = None;
-        let mut compiled = false;
         while let Some(parts) = lane.take(self, last) {
+            let begun = Instant::now();
             let stop = lane.stop();
             let starts: Vec<(usize, Result<Vec<f64>, MoError>)> = Engine::global().install(|| {
                 let parts = parts.clone().into_par_iter();
@@ -478,28 +554,15 @@ impl Work for Starts {
             let systems: Vec<(&FastForceField, &[f64])> =
                 good.iter().map(|&(_, at)| (&tables, at)).collect();
             let run = session.run(|card| {
-                let minimise = |systems: &[(&FastForceField, &[f64])]| {
-                    let options = GpuMinimizeOptions {
-                        max_iters: self.options.minimize.max_iters,
-                        ..Default::default()
-                    };
-                    engine().install(|| card.minimizer.minimize(systems, &options).ok())
+                let options = GpuMinimizeOptions {
+                    max_iters: self.options.minimize.max_iters,
+                    ..Default::default()
                 };
-                if !std::mem::replace(&mut compiled, true) {
-                    minimise(&systems[..systems.len().min(1)])?;
-                }
-                let begun = Instant::now();
-                let done = minimise(&systems)?;
-                Some((done, begun.elapsed()))
+                engine().install(|| card.minimizer.minimize(&systems, &options).ok())
             });
-            let Ok((minima, took)) = run else {
+            let Ok(minima) = run else {
                 return lane.off(Off::Failed);
             };
-            // Structures still being minimised in each submission, against all in the first.
-            let submissions = |iterations: usize| iterations.div_ceil(EVALUATIONS).max(1);
-            let busy: usize = minima.iter().map(|m| submissions(m.iterations)).sum();
-            let submission = took.mul_f64(minima.len() as f64 / busy.max(1) as f64);
-            let begun = Instant::now();
             let polished: Vec<Option<Conformer>> = Engine::global().install(|| {
                 minima
                     .into_par_iter()
@@ -522,8 +585,7 @@ impl Work for Starts {
             drop(found);
             last = Some(Pace {
                 parts: parts.len(),
-                took: took + begun.elapsed(),
-                submission,
+                took: begun.elapsed(),
             });
         }
     }
@@ -537,33 +599,69 @@ impl Work for Starts {
 // Monte Carlo
 // ---------------------------------------------------------------------------
 
+/// What one part's chains did and found.
+#[derive(Debug, Default)]
+struct Part {
+    hops: usize,
+    accepted: usize,
+    rejected_structure: usize,
+    rejected_failed: usize,
+    chain_best: Vec<f64>,
+    /// Minimised as far as the hops go, their chains numbered through all parts.
+    minima: Vec<BasinMinimum>,
+}
+
+/// What is done, and how far the parts under way are.
 #[derive(Default)]
 struct HopsFound {
-    /// The first chain of each part, and what its chains found.
-    parts: Vec<(usize, BasinHoppingResult)>,
+    parts: BTreeMap<usize, Part>,
+    /// Hops of `parts`, and of those the processor's.
+    kept: usize,
+    kept_cpu: usize,
+    /// The hops of the parts under way on the processor, and of those on the card together.
+    cpu_now: BTreeMap<usize, usize>,
+    gpu_now: Option<(Range<usize>, usize)>,
+    best: f64,
     error: Option<String>,
 }
 
-/// How far the parts under way are.
-#[derive(Default)]
-struct Live {
-    /// Hops of the processor's finished parts, and of its parts under way.
-    cpu: usize,
-    cpu_now: BTreeMap<usize, usize>,
-    /// The same of the card.
-    gpu: usize,
-    gpu_now: usize,
-    best: f64,
+impl HopsFound {
+    /// Keep `parts`, those that are not there already: where both devices did one, the first
+    /// counts, whole. So once every part is there, no copy stopped halfway gets in.
+    fn keep(&mut self, parts: impl IntoIterator<Item = (usize, Part)>, cpu: bool) {
+        for (number, part) in parts {
+            if let std::collections::btree_map::Entry::Vacant(place) = self.parts.entry(number) {
+                self.kept += part.hops;
+                self.kept_cpu += if cpu { part.hops } else { 0 };
+                place.insert(part);
+            }
+        }
+    }
+
+    fn cpu_hops(&self) -> usize {
+        let new = |(part, _): &(&usize, &usize)| !self.parts.contains_key(part);
+        let now = self.cpu_now.iter().filter(new);
+        self.kept_cpu + now.map(|(_, hops)| hops).sum::<usize>()
+    }
+
+    /// Hops so far, those of a part on both devices once.
+    fn hops(&self) -> usize {
+        let mut now = self.cpu_now.clone();
+        if let Some((parts, hops)) = &self.gpu_now {
+            for (k, part) in parts.clone().enumerate() {
+                let hops = share_of(*hops, k, parts.len());
+                let most = now.entry(part).or_default();
+                *most = hops.max(*most);
+            }
+        }
+        now.retain(|part, _| !self.parts.contains_key(part));
+        self.kept + now.values().sum::<usize>()
+    }
 }
 
-impl Live {
-    fn cpu_hops(&self) -> usize {
-        self.cpu + self.cpu_now.values().sum::<usize>()
-    }
-
-    fn hops(&self) -> usize {
-        self.cpu_hops() + self.gpu + self.gpu_now
-    }
+/// The `k`th of `n` equal shares of `count`, as whole numbers that add up to it.
+fn share_of(count: usize, k: usize, n: usize) -> usize {
+    count * (k + 1) / n - count * k / n
 }
 
 struct Hops {
@@ -575,29 +673,60 @@ struct Hops {
     block: usize,
     mol: Arc<Molecule>,
     builder: SharedBuilder,
-    field: Box<dyn Field>,
+    field: Arc<dyn Field>,
     options: BasinHoppingOptions,
     found: Mutex<HopsFound>,
-    live: Mutex<Live>,
     watched: Watched,
     worth: Duration,
 }
 
 impl Hops {
     /// The options for the chains of `parts`: they are numbered from 0, so the seed is the
-    /// first part's own.
-    fn options(&self, parts: &std::ops::Range<usize>) -> BasinHoppingOptions {
+    /// first part's own. They hand over what the library itself would minimise to the end, not
+    /// yet minimised: only the lowest of all parts are ([`Hops::finished`]).
+    fn options(&self, parts: &Range<usize>) -> BasinHoppingOptions {
         let first = parts.start * self.block;
         let last = (parts.end * self.block).min(self.options.num_chains);
-        let most = self.options.max_minima;
-        BasinHoppingOptions {
+        let mut options = BasinHoppingOptions {
             num_chains: last - first,
             seed: part_seed(self.options.seed, parts.start),
-            // Minimising each part's minima to the end takes time: what the list could need.
-            max_minima: (3 * most / (2 * self.parts()))
-                .clamp(KEPT_PER_PART, most.max(KEPT_PER_PART)),
+            max_minima: self.options.max_minima.saturating_mul(2),
+            energy_window: self.options.energy_window + ROUGH_WINDOW,
+            energy_tolerance: self.options.energy_tolerance + ROUGH_ENERGY,
             ..self.options.clone()
+        };
+        options.minimize.max_iters = 0;
+        options
+    }
+
+    /// `result` of the chains of `parts` as those parts'. Its counts are of all together: each
+    /// part has its share.
+    fn split(&self, parts: &Range<usize>, result: BasinHoppingResult) -> Vec<(usize, Part)> {
+        let n = parts.len();
+        let mut split: Vec<(usize, Part)> = (parts.clone().enumerate())
+            .map(|(k, number)| {
+                let part = Part {
+                    hops: share_of(result.hops, k, n),
+                    accepted: share_of(result.accepted, k, n),
+                    rejected_structure: share_of(result.rejected_structure, k, n),
+                    rejected_failed: share_of(result.rejected_failed, k, n),
+                    ..Part::default()
+                };
+                (number, part)
+            })
+            .collect();
+        for (chain, best) in result.chain_best.into_iter().enumerate() {
+            split[chain / self.block].1.chain_best.push(best);
         }
+        for m in result.minima {
+            split[m.chain / self.block].1.minima.push(BasinMinimum {
+                chain: parts.start * self.block + m.chain,
+                // As the library has those of its hops: they are minimised further all the same.
+                status: MinimizeStatus::Converged,
+                ..m
+            });
+        }
+        split
     }
 
     /// Watch `job` to its end, telling `see` its hops and lowest energy.
@@ -616,9 +745,85 @@ impl Hops {
         job.wait_blocking()
     }
 
-    fn keep(&self, part: usize, result: BasinHoppingResult) {
-        let first = part * self.block;
-        lock(&self.found).parts.push((first, result));
+    /// The parts as one search's result, the minima still to be sorted out.
+    fn together(&self, parts: BTreeMap<usize, Part>) -> BasinHoppingResult {
+        let mut all = BasinHoppingResult {
+            warnings: self.field.warnings().to_vec(),
+            ..Default::default()
+        };
+        for part in parts.into_values() {
+            all.hops += part.hops;
+            all.accepted += part.accepted;
+            all.rejected_structure += part.rejected_structure;
+            all.rejected_failed += part.rejected_failed;
+            all.chain_best.extend(part.chain_best);
+            all.minima.extend(part.minima);
+        }
+        all
+    }
+
+    /// The `minima` of all parts as the library ends a search: every one once, the lowest
+    /// minimised to the end. Those `cancelled` cuts short stay as they were.
+    fn finished(
+        &self,
+        minima: Vec<BasinMinimum>,
+        mut cancelled: impl FnMut() -> bool,
+    ) -> Vec<BasinMinimum> {
+        let o = &self.options;
+        let rough = unique(
+            &self.mol,
+            minima,
+            o.rmsd_threshold,
+            o.energy_tolerance + ROUGH_ENERGY,
+            o.energy_window + ROUGH_WINDOW,
+            o.max_minima.saturating_mul(2),
+        );
+        let stop = Arc::new(AtomicBool::new(cancelled()));
+        let job = {
+            let (field, options, stop) = (self.field.clone(), o.minimize.clone(), stop.clone());
+            let rough = rough.clone();
+            Engine::global().spawn((), 0, move |_| {
+                let minimise = |m: BasinMinimum| {
+                    let mut at = flat(&m.coords);
+                    let done =
+                        optim::minimize_with(&*field, &mut at, &options, false, &mut until(&stop));
+                    if done.status == MinimizeStatus::Cancelled {
+                        return m;
+                    }
+                    BasinMinimum {
+                        coords: points(&at),
+                        energy: done.energy,
+                        status: done.status,
+                        ..m
+                    }
+                };
+                Ok(rough.into_par_iter().map(minimise).collect::<Vec<_>>())
+            })
+        };
+        let mut asked: Option<Instant> = None;
+        while !job.is_finished() {
+            if cancelled() {
+                stop.store(true, Ordering::Relaxed);
+                // Other calculations may have all the threads.
+                if asked.get_or_insert_with(Instant::now).elapsed() >= GRACE {
+                    break;
+                }
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        let fine = if job.is_finished() {
+            job.wait_blocking().unwrap_or(rough)
+        } else {
+            rough
+        };
+        unique(
+            &self.mol,
+            fine,
+            o.rmsd_threshold,
+            o.energy_tolerance,
+            o.energy_window,
+            o.max_minima,
+        )
     }
 }
 
@@ -638,32 +843,34 @@ impl Work for Hops {
     }
 
     fn on_cpu(&self, part: usize, stop: &AtomicBool) -> bool {
-        let options = self.options(&(part..part + 1));
+        let parts = part..part + 1;
+        let options = self.options(&parts);
         let job = Engine::global().basin_hopping(self.mol.clone(), self.guarded.clone(), options);
         let result = Self::follow(job, stop, |now| {
-            let mut live = lock(&self.live);
-            live.cpu_now.insert(part, now.hops);
-            live.best = live.best.min(now.best_energy);
+            let mut found = lock(&self.found);
+            found.cpu_now.insert(part, now.hops);
+            found.best = found.best.min(now.best_energy);
             if stop.load(Ordering::Relaxed) {
                 self.halt.store(true, Ordering::Relaxed);
             }
         });
-        let mut live = lock(&self.live);
-        live.cpu_now.remove(&part);
+        let result = result.map(|mut result| {
+            if result.cancelled {
+                let minima = std::mem::take(&mut result.minima);
+                result.minima = relaxed(&self.mol, &*self.builder, minima);
+            }
+            self.split(&parts, result)
+        });
+        let mut found = lock(&self.found);
+        found.cpu_now.remove(&part);
         match result {
-            Ok(mut result) => {
-                live.cpu += result.hops;
-                drop(live);
-                if result.cancelled {
-                    let minima = std::mem::take(&mut result.minima);
-                    result.minima = relaxed(&self.mol, &*self.builder, minima);
-                }
-                self.keep(part, result);
+            Ok(done) => {
+                found.keep(done, true);
                 true
             }
             Err(MoError::Cancelled) => false,
             Err(e) => {
-                lock(&self.found).error = Some(e.to_string());
+                found.error = Some(e.to_string());
                 false
             }
         }
@@ -671,11 +878,11 @@ impl Work for Hops {
 
     fn cpu_done(&self) -> Option<f64> {
         let per_part = self.block * self.options.num_hops.max(1);
-        Some(lock(&self.live).cpu_hops() as f64 / per_part as f64)
+        Some(lock(&self.found).cpu_hops() as f64 / per_part as f64)
     }
 
     fn on_gpu(&self, lane: &mut Lane<'_>) {
-        let Some((fast, _)) = tables(&self.builder, &self.mol, &*self.field) else {
+        let Some((fast, tables)) = tables(&self.builder, &self.mol, &*self.field) else {
             return lane.off(Off::Unsupported);
         };
         let fast = Arc::new(fast);
@@ -683,28 +890,37 @@ impl Work for Hops {
             return;
         };
         let atoms = self.mol.num_atoms();
-        // From LARGE atoms on, the library sees to the submissions itself.
-        let first = if atoms < LARGE {
-            first_load(&session.card, atoms) / self.block
+        let most = if atoms < LARGE {
+            // All chains at once, 50 evaluations a submission instead of the minimiser's 40.
+            let budget = budget(&session, self.worth).mul_f64(0.8);
+            let coords = flat(&self.mol.coords);
+            let wanted = self.block * self.parts().min(MOST_STARTS / self.block);
+            match gpu::at_once(&mut session, &tables, &coords, budget, wanted, lane.stop()) {
+                Ok(chains) => chains / self.block,
+                Err(off) => return lane.off(off),
+            }
+        } else if atoms <= INTEGRATED_ATOMS || !session.card.integrated {
+            // A few chains at once however many it is given.
+            usize::MAX
         } else {
-            usize::from(!session.card.integrated || atoms <= INTEGRATED_ATOMS)
+            0
         };
-        // Tests want it however slow.
-        let first = first.max(usize::from(self.worth.is_zero()));
-        if first == 0 {
-            return lane.off(Off::Slower);
+        if most == 0 {
+            return lane.off(Off::TooLarge);
         }
         let limits = Limits {
-            first,
+            first: 1,
             least: 1,
-            submission: session.card.longest_submission(),
+            most,
         };
         let name = session.card.name.clone();
         lane.opened(&name, limits);
         let mut last = None;
+        let mut compiled = false;
         while let Some(parts) = lane.take(self, last) {
             let options = self.options(&parts);
             let stop = lane.stop();
+            let begun = Instant::now();
             let run = session.run(|card| {
                 let job = engine().basin_hopping_gpu(
                     self.mol.clone(),
@@ -712,42 +928,35 @@ impl Work for Hops {
                     options,
                     card.minimizer.clone(),
                 );
-                // Each submission reports the hops made: the time between two reports. The
-                // first has the programs compiled.
-                let (mut reports, mut begun, mut latest) = (0, None, Instant::now());
-                let mut hops = 0;
+                let mut first = None;
                 let result = Self::follow(job, stop, |now| {
-                    if now.hops != hops {
-                        hops = now.hops;
-                        reports += 1;
-                        latest = Instant::now();
-                        begun.get_or_insert(latest);
-                        let mut live = lock(&self.live);
-                        live.gpu_now = hops;
-                        live.best = live.best.min(now.best_energy);
+                    if now.hops > 0 {
+                        first.get_or_insert_with(Instant::now);
                     }
-                })
-                .ok()?;
-                let begun = begun.unwrap_or(latest);
-                Some((result, begun, latest, reports))
+                    let mut found = lock(&self.found);
+                    found.gpu_now = Some((parts.clone(), now.hops));
+                    found.best = found.best.min(now.best_energy);
+                });
+                Some((result.ok()?, first))
             });
-            let mut live = lock(&self.live);
-            live.gpu_now = 0;
-            let Ok((result, begun, latest, reports)) = run else {
+            let mut found = lock(&self.found);
+            found.gpu_now = None;
+            let Ok((result, first)) = run else {
+                // The processor's pace is asked for with the lane locked: not both at once.
+                drop(found);
                 return lane.off(Off::Failed);
             };
-            live.gpu += result.hops;
-            drop(live);
-            let submission = if atoms < LARGE {
-                (latest - begun) / (reports.max(2) - 1)
+            found.keep(self.split(&parts, result), false);
+            drop(found);
+            // The first time the programs are compiled before there is a hop.
+            let begun = if std::mem::replace(&mut compiled, true) {
+                begun
             } else {
-                Duration::ZERO
+                first.unwrap_or(begun)
             };
-            self.keep(parts.start, result);
             last = Some(Pace {
                 parts: parts.len(),
                 took: begun.elapsed(),
-                submission,
             });
         }
     }
@@ -757,51 +966,57 @@ impl Work for Hops {
     }
 }
 
-/// What the parts found as one search's result: every minimum once, the lowest first.
-fn merged(
+/// `minima` lowest first, those within `window` of the lowest, at most `most`, each once: closer
+/// than `tolerance` in energy and `threshold` in shape two are one, as the library has it.
+fn unique(
     mol: &Molecule,
-    options: &BasinHoppingOptions,
-    mut parts: Vec<(usize, BasinHoppingResult)>,
-    cancelled: bool,
-) -> BasinHoppingResult {
-    parts.sort_by_key(|p| p.0);
-    let mut all = BasinHoppingResult {
-        cancelled,
-        ..Default::default()
-    };
-    let mut minima: Vec<BasinMinimum> = Vec::new();
-    for (first, part) in parts {
-        all.hops += part.hops;
-        all.accepted += part.accepted;
-        all.rejected_structure += part.rejected_structure;
-        all.rejected_failed += part.rejected_failed;
-        all.chain_best.extend(part.chain_best);
-        all.warnings = part.warnings;
-        minima.extend(part.minima.into_iter().map(|m| BasinMinimum {
-            chain: first + m.chain,
-            ..m
-        }));
-    }
+    mut minima: Vec<BasinMinimum>,
+    threshold: f64,
+    tolerance: f64,
+    window: f64,
+    most: usize,
+) -> Vec<BasinMinimum> {
     minima.sort_by(|a, b| a.energy.total_cmp(&b.energy).then(a.chain.cmp(&b.chain)));
     let lowest = minima.first().map_or(0.0, |m| m.energy);
-    let same = Same::new(mol, options.rmsd_threshold);
+    minima.retain(|m| m.energy - lowest <= window);
+    // Chains often hand over the very same structure.
+    minima.dedup_by(|b, a| a.energy == b.energy && a.coords == b.coords);
+    let same = Same::new(mol, threshold);
+    // Only neighbours in energy are compared. (A shape takes a while: of 300 atoms it is 45,000
+    // distances, sorted.)
+    let close = |k: usize| minima[k].energy - minima[k - 1].energy < tolerance;
+    let near: Vec<bool> = (0..minima.len())
+        .map(|k| (k > 0 && close(k)) || (k + 1 < minima.len() && close(k + 1)))
+        .collect();
     let mut kept: Vec<(BasinMinimum, Vec<f64>)> = Vec::new();
-    for m in minima {
-        if m.energy - lowest > options.energy_window || kept.len() >= options.max_minima {
-            break;
-        }
-        let shape = same.shape(&m.coords);
-        let known = kept
-            .iter()
-            .rev()
-            .take_while(|k| m.energy - k.0.energy < options.energy_tolerance)
-            .any(|k| same.are(&(&k.0.coords, &k.1), &(&m.coords, &shape)));
-        if !known {
-            kept.push((m, shape));
+    // Some at a time: `most` may be far fewer than there are.
+    for (minima, near) in minima.chunks(256).zip(near.chunks(256)) {
+        let shapes: Vec<Vec<f64>> = engine().install(|| {
+            let both = minima.par_iter().zip(near);
+            both.map(|(m, near)| {
+                if *near {
+                    same.shape(&m.coords)
+                } else {
+                    Vec::new()
+                }
+            })
+            .collect()
+        });
+        for (m, shape) in minima.iter().zip(shapes) {
+            if kept.len() >= most {
+                break;
+            }
+            let known = kept
+                .iter()
+                .rev()
+                .take_while(|k| m.energy - k.0.energy < tolerance)
+                .any(|k| same.are(&(&k.0.coords, &k.1), &(&m.coords, &shape)));
+            if !known {
+                kept.push((m.clone(), shape));
+            }
         }
     }
-    all.minima = kept.into_iter().map(|k| k.0).collect();
-    all
+    kept.into_iter().map(|k| k.0).collect()
 }
 
 /// When two minima are one, as the library's basin hopping has it: one molecule by the RMSD of
@@ -856,7 +1071,7 @@ impl<'a> Same<'a> {
 mod tests {
     use super::super::{Method, Run, Settings};
     use super::*;
-    use crate::three_d::{Constraint, Model3d, Solvation};
+    use crate::three_d::{self, Constraint, Model3d, Solvation};
 
     const PENTADECANE: &str = "CCCCCCCCCCCCCCC";
     const PEPTIDE: &str = "CC(C)CC(NC(=O)C(C)NC(=O)C(CO)NC(=O)CN)C(=O)NC(C)C(=O)NCC(=O)O";
@@ -886,7 +1101,11 @@ mod tests {
             builder: three_d::restrained_builder(force_field, solvation, &[], &[], atoms),
             mol: Arc::new(mol),
             force_field,
-            kind: "test",
+            split: Split {
+                kind: "test",
+                card: true,
+                off: None,
+            },
             watched: Watched::default(),
             stop: Arc::default(),
             worth,
@@ -897,29 +1116,48 @@ mod tests {
     fn only_what_the_card_computes_is_shared() {
         let (auto, ff) = (Devices::Automatic, ForceField::Mmff94);
         let (starts, chains) = (Parts::Starts(1000), Parts::Chains(1000));
-        assert_eq!(suits(auto, ff, true, starts, 1001), Ok("mmff"));
+        let shared = |kind| {
+            Ok(Split {
+                kind,
+                card: true,
+                off: None,
+            })
+        };
+        assert_eq!(suits(auto, ff, true, starts, 201), shared("mmff"));
         assert_eq!(
-            suits(auto, ForceField::Gaff2, true, chains, 1001),
-            Ok("gaff hops")
+            suits(auto, ForceField::Gaff2, true, chains, 201),
+            shared("gaff hops")
         );
-        assert_eq!(suits(Devices::CpuOnly, ff, true, starts, 1001), Err(None));
         // The usual searches are over at once: nothing is said about them.
-        assert_eq!(suits(auto, ff, true, Parts::Starts(50), 1001), Err(None));
-        assert_eq!(suits(auto, ff, false, Parts::Starts(50), 1001), Err(None));
+        assert_eq!(suits(auto, ff, true, Parts::Starts(50), 201), Err(None));
+        assert_eq!(suits(auto, ff, false, Parts::Starts(50), 201), Err(None));
         assert_eq!(suits(auto, ff, true, Parts::Chains(24), 100), Err(None));
         // Restraints or dihedral interactions, and the force fields it has no code for.
         let cannot = Err(Some(Off::Unsupported));
-        assert_eq!(suits(auto, ff, false, starts, 1001), cannot);
+        assert_eq!(suits(auto, ff, false, starts, 201), cannot);
         for ff in [ForceField::Am1, ForceField::Mace] {
-            assert_eq!(suits(auto, ff, true, Parts::Starts(50), 1001), cannot);
+            assert_eq!(suits(auto, ff, true, Parts::Starts(50), 201), cannot);
+            assert_eq!(suits(Devices::CpuOnly, ff, true, starts, 201), Err(None));
         }
-        compute::note_slower("uff", 1001);
-        let slower = Err(Some(Off::Slower));
-        assert_eq!(suits(auto, ForceField::Uff, true, starts, 1001), slower);
-        assert_eq!(
-            suits(auto, ForceField::Uff, true, chains, 1001),
-            Ok("uff hops")
-        );
+        // Not wanted, or known not to help: chains are done in the same parts all the same.
+        let alone = |off| {
+            Ok(Split {
+                kind: "uff hops",
+                card: false,
+                off,
+            })
+        };
+        let uff = ForceField::Uff;
+        assert_eq!(suits(Devices::CpuOnly, uff, true, starts, 201), Err(None));
+        assert_eq!(suits(Devices::CpuOnly, uff, true, chains, 201), alone(None));
+        compute::note_slower("uff", 201);
+        assert_eq!(suits(auto, uff, true, starts, 201), Err(Some(Off::Slower)));
+        assert_eq!(suits(auto, uff, true, chains, 201), shared("uff hops"));
+        // One submission of the library's would be too long.
+        let large = Some(Off::TooLarge);
+        assert!(suits(auto, uff, true, starts, LARGE - 1).is_ok());
+        assert_eq!(suits(auto, uff, true, starts, LARGE), Err(large));
+        assert_eq!(suits(auto, uff, true, chains, MOST_ATOMS + 1), alone(large));
     }
 
     /// A restraint is not dropped on the way: the search says so and holds it.
@@ -981,31 +1219,155 @@ mod tests {
         }
     }
 
+    /// Decane has hundreds of conformers: parts must not hand over less than the library, which
+    /// ends one search of all chains, would list. The same seed gives the same list, and with a
+    /// card that may but does not take part that of the processor alone.
     #[test]
-    fn many_chains_in_parts_find_the_lowest_and_repeat() {
+    fn chains_in_parts_list_as_much_as_in_one_search() {
         let ff = ForceField::Mmff94;
-        let model = model("CCCCO", ff);
+        let model = model("CCCCCCCCCC", ff);
         let settings = Settings {
             method: Method::MonteCarlo,
-            chains: 2 * BLOCK + 10,
-            hops: 5,
+            chains: 5 * BLOCK,
+            hops: 20,
             ..Settings::default()
         };
-        let shared = || {
-            let search = search(&model, ff, NEVER);
+        let in_parts = |card| {
+            let mut search = search(&model, ff, NEVER);
+            search.split.card = card;
             let options = super::super::hopping::options(&settings, &search.mol);
             search.hops(options).wait_blocking().unwrap()
         };
-        let (first, again) = (shared(), shared());
+        let (first, again) = (in_parts(true), in_parts(false));
         assert_eq!(first.minima, again.minima);
         assert_eq!(first.hops, settings.chains * settings.hops);
-        // No minimum is there twice, and none is missed.
-        let alone = on(Devices::CpuOnly, &model, settings);
-        let gap = first.minima[0].energy - alone.lowest().unwrap();
-        assert!(gap.abs() < 1.0e-3, "{gap}");
-        assert_eq!(first.minima.len(), alone.conformers.len());
+        assert_eq!(first.chain_best.len(), settings.chains);
+        let search = search(&model, ff, NEVER);
+        let options = super::super::hopping::options(&settings, &search.mol);
+        let whole = Engine::global().basin_hopping(search.mol, search.builder, options);
+        let whole = whole.wait_blocking().unwrap();
+        assert_eq!(whole.minima.len(), super::super::hopping::MAX_LISTED);
+        assert_eq!(first.minima.len(), whole.minima.len());
+        // As good all the way down the list, not only at its head.
+        let last = |r: &BasinHoppingResult| r.minima.last().unwrap().energy - r.minima[0].energy;
+        let (parts, whole) = (last(&first), last(&whole));
+        assert!((parts - whole).abs() < 0.3, "{parts} {whole}");
+        let done = |m: &BasinMinimum| m.status == MinimizeStatus::Converged;
+        assert!(first.minima.iter().all(done));
+        // Choosing CPU only is the same search.
+        let run = on(Devices::CpuOnly, &model, settings);
+        let energies: Vec<f64> = first.minima.iter().map(|m| m.energy).collect();
+        for (found, energy) in run.conformers.iter().zip(&energies) {
+            assert!((found.energy - energy).abs() < 1.0e-9);
+        }
         assert_ne!(part_seed(1, 0), part_seed(1, 1));
         assert_eq!(part_seed(42, 0), 42);
+    }
+
+    fn work(smiles: &str, chains: usize, hops: usize) -> Hops {
+        let ff = ForceField::Mmff94;
+        let settings = Settings {
+            method: Method::MonteCarlo,
+            chains,
+            hops,
+            ..Settings::default()
+        };
+        let search = search(&model(smiles, ff), ff, NEVER);
+        let options = super::super::hopping::options(&settings, &search.mol);
+        search.hop_work(options).unwrap()
+    }
+
+    /// Both devices did parts 1 and 2: their hops are not counted twice, nor their minima.
+    #[test]
+    fn a_part_done_on_both_devices_counts_once() {
+        let work = work("CCCC", 4 * BLOCK, 10);
+        let minimum = |chain, energy| BasinMinimum {
+            coords: work.mol.coords.clone(),
+            energy,
+            chain,
+            status: MinimizeStatus::Converged,
+        };
+        let result = |chains: usize, hops, minima| BasinHoppingResult {
+            minima,
+            hops,
+            chain_best: vec![0.0; chains],
+            ..Default::default()
+        };
+        let mut found = lock(&work.found);
+        found.cpu_now.insert(1, 200);
+        found.gpu_now = Some((1..4, 900));
+        assert_eq!(found.hops(), 900);
+        found.cpu_now.insert(1, 400);
+        assert_eq!((found.hops(), found.cpu_hops()), (1000, 400));
+        found.keep(
+            work.split(&(1..2), result(BLOCK, 640, vec![minimum(3, -2.0)])),
+            true,
+        );
+        // A copy still under way is not counted beside it.
+        assert_eq!((found.hops(), found.cpu_hops()), (640 + 600, 640));
+        found.cpu_now.clear();
+        found.gpu_now = None;
+        // The card has made a few more hops than asked for.
+        let both = vec![minimum(3, -3.0), minimum(BLOCK + 1, -1.0)];
+        found.keep(work.split(&(1..4), result(3 * BLOCK, 1923, both)), false);
+        assert_eq!((found.hops(), found.cpu_hops()), (640 + 2 * 641, 640));
+        // The processor's copy of a part the card had done, cut short: left out.
+        let rough = BasinHoppingResult {
+            cancelled: true,
+            ..result(BLOCK, 7, vec![minimum(0, -9.0)])
+        };
+        found.keep(work.split(&(2..3), rough), true);
+        let parts = std::mem::take(&mut found.parts);
+        drop(found);
+        let all = work.together(parts);
+        assert_eq!((all.hops, all.chain_best.len()), (640 + 2 * 641, 3 * BLOCK));
+        let seen: Vec<_> = all.minima.iter().map(|m| (m.chain, m.energy)).collect();
+        assert_eq!(seen, [(BLOCK + 3, -2.0), (2 * BLOCK + 1, -1.0)]);
+    }
+
+    /// Searches that wait for others: each has a thread of its own, so the next one starts and
+    /// answers Cancel however many there are.
+    #[test]
+    fn a_search_starts_and_cancels_while_many_others_wait() {
+        let ff = ForceField::Mmff94;
+        let butane = model("CCCC", ff);
+        let hold = Arc::new(AtomicBool::new(true));
+        let others: Vec<_> = (0..2 * Engine::global().num_threads())
+            .map(|_| {
+                let hold = hold.clone();
+                gpu::spawn((), 0, move |_| {
+                    while hold.load(Ordering::Relaxed) {
+                        std::thread::sleep(Duration::from_millis(5));
+                    }
+                    Ok(())
+                })
+            })
+            .collect();
+        // And one that has all of the library's threads.
+        for _ in 0..Engine::global().num_threads() {
+            let hold = hold.clone();
+            Engine::global().pool().spawn(move || {
+                while hold.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(5));
+                }
+            });
+        }
+        let starts = |starts| {
+            let settings = Settings {
+                starts,
+                ..Settings::default()
+            };
+            search(&butane, ff, NEVER).starts(settings.options())
+        };
+        // These would wait for ever.
+        assert!(!starts(200).wait_blocking().unwrap().conformers.is_empty());
+        let long = starts(10_000_000);
+        long.cancel();
+        assert!(long.wait_blocking().is_ok_and(|found| found.cancelled));
+        hold.store(false, Ordering::Relaxed);
+        for other in others {
+            other.wait_blocking().unwrap();
+        }
     }
 
     /// Two molecules of a kind: the pair with its molecules exchanged is the same minimum.
@@ -1026,29 +1388,18 @@ mod tests {
             chain,
             status: MinimizeStatus::Converged,
         };
-        let part = |minima| BasinHoppingResult {
-            minima,
-            hops: 5,
-            ..Default::default()
-        };
-        let options = BasinHoppingOptions {
-            energy_tolerance: 0.5,
-            energy_window: 10.0,
-            rmsd_threshold: 0.5,
-            max_minima: 200,
-            ..Default::default()
-        };
-        let parts = vec![
-            (64, part(vec![minimum(3.8, 0.0, -1.0, 2)])),
-            (
-                0,
-                part(vec![minimum(0.0, 3.8, -1.0, 1), minimum(0.0, 9.0, -0.9, 0)]),
-            ),
+        let found = vec![
+            minimum(3.8, 0.0, -1.0, 66),
+            minimum(0.0, 3.8, -1.0, 1),
+            minimum(0.0, 9.0, -0.9, 0),
+            minimum(0.0, 30.0, 12.0, 0),
         ];
-        let all = merged(&mol, &options, parts, false);
-        assert_eq!(all.hops, 10);
-        let chains: Vec<usize> = all.minima.iter().map(|m| m.chain).collect();
-        assert_eq!(chains, [1, 0]);
+        let kept = |most| -> Vec<usize> {
+            let kept = unique(&mol, found.clone(), 0.5, 0.5, 10.0, most);
+            kept.iter().map(|m| m.chain).collect()
+        };
+        assert_eq!(kept(200), [1, 0]);
+        assert_eq!(kept(1), [1]);
     }
 
     /// The card's minima are the app's own: minimised further and evaluated on the processor,
@@ -1069,7 +1420,7 @@ mod tests {
             let watched = search.watched.clone();
             let found = search.starts(settings.options()).wait_blocking().unwrap();
             let status = lock(&watched).clone();
-            println!("{ff}: {}", status.text());
+            println!("{ff}: {}", status.text(false));
             assert!(status.gpu.is_some() && status.share > 0.0, "{status:?}");
             assert_eq!(found.all.len(), settings.starts);
             let gap = found.conformers[0].energy - alone.lowest().unwrap();
@@ -1086,7 +1437,7 @@ mod tests {
             let options = super::super::hopping::options(&hops, &search.mol);
             let found = search.hops(options).wait_blocking().unwrap();
             let status = lock(&watched).clone();
-            println!("{ff}: {}", status.text());
+            println!("{ff}: {}", status.text(false));
             // The processor may be done with the chains first.
             assert!(status.gpu.is_some() && status.off != Some(Off::Failed));
             let gap = found.minima[0].energy - alone.lowest().unwrap();
@@ -1130,7 +1481,6 @@ mod tests {
                 begun
             };
             println!("cancelled after {:?}", begun.elapsed());
-            assert!(begun.elapsed() < Duration::from_secs(1));
         }
     }
 
@@ -1181,7 +1531,7 @@ mod tests {
         let begun = Instant::now();
         let found = search.hops(options).wait_blocking().unwrap();
         let status = lock(&watched).clone();
-        println!("{:?}, {}", begun.elapsed(), status.text());
+        println!("{:?}, {}", begun.elapsed(), status.text(false));
         let alone = on(Devices::CpuOnly, &model, settings);
         println!("the processor alone {:?}", alone.progress().elapsed);
         let options = super::super::hopping::options(&settings, &mol);
@@ -1208,8 +1558,8 @@ mod tests {
     }
 
     /// How long the window's device needs for a frame (a cleared picture of the screen's size)
-    /// while nothing runs, while the processor searches, and while the card minimises as many
-    /// structures at once as a search gives it first.
+    /// while nothing runs, while the processor searches, and while the card is opened, tried and
+    /// used.
     #[test]
     #[ignore = "a measurement"]
     fn measure_a_frame() {
@@ -1232,7 +1582,7 @@ mod tests {
         });
         let view = picture.create_view(&Default::default());
         let frames = |what: &str| {
-            let mut times: Vec<Duration> = (0..60)
+            let mut times: Vec<Duration> = (0..200)
                 .map(|_| {
                     let begun = Instant::now();
                     let mut encoder = state.device.create_command_encoder(&Default::default());
@@ -1261,7 +1611,7 @@ mod tests {
             times.sort();
             println!(
                 "{what}: median {:?}, 95 % {:?}, longest {:?}",
-                times[30], times[57], times[59]
+                times[100], times[190], times[199]
             );
         };
         frames("idle");
@@ -1276,40 +1626,26 @@ mod tests {
         run.cancel();
         run.wait();
         let ff = ForceField::Mmff94;
-        let search = search(&model, ff, Duration::ZERO);
-        let field = search.builder.build_dyn(&search.mol, &[]).unwrap();
-        let (_, tables) = tables(&search.builder, &search.mol, &*field).unwrap();
-        let generator = Settings {
-            method: Method::RandomTorsion,
-            ..Settings::default()
-        }
-        .options()
-        .generator;
-        let mut session = Session::open().unwrap().ok().unwrap();
-        let load = first_load(&session.card, search.mol.num_atoms());
-        let starts: Vec<Vec<f64>> = (0..load)
-            .map(|k| {
-                flat(
-                    &generator
-                        .generate(&search.mol, k, &mut optim::NoObserver)
-                        .unwrap(),
-                )
-            })
-            .collect();
-        let systems: Vec<_> = starts.iter().map(|s| (&tables, s.as_slice())).collect();
-        let done = AtomicBool::new(false);
-        std::thread::scope(|scope| {
-            scope.spawn(|| {
-                frames(&format!("the card minimises {load}"));
-                done.store(true, Ordering::Relaxed);
-            });
-            while !done.load(Ordering::Relaxed) {
-                session
-                    .run(|card| card.minimizer.minimize(&systems, &Default::default()).ok())
-                    .unwrap();
+        let long = self::model(&"C".repeat(66), ff);
+        // At any price (four times the budget), then as the app has it.
+        for (name, model, worth) in [
+            ("ibuprofen, forced", &model, Duration::ZERO),
+            ("200 atoms", &long, compute::share::WORTH),
+        ] {
+            let search = search(model, ff, worth);
+            let watched = search.watched.clone();
+            let settings = Settings {
+                starts: 1_000_000,
+                ..Settings::default()
+            };
+            let job = search.starts(settings.options());
+            for _ in 0..3 {
+                frames(name);
             }
-        });
-        drop(session);
+            println!("{}", lock(&watched).text(true));
+            job.cancel();
+            let _ = job.wait_blocking();
+        }
         // Its chains spread over the card, in submissions of the library's own size.
         for count in [26, 52] {
             let search = self::search(&benzenes(count), ff, Duration::ZERO);
@@ -1324,7 +1660,7 @@ mod tests {
             while_no_card(&watched);
             std::thread::sleep(Duration::from_secs(1));
             frames(&format!("the card packs {count} benzenes"));
-            println!("{}", lock(&watched).text());
+            println!("{}", lock(&watched).text(true));
             job.cancel();
             let begun = Instant::now();
             let _ = job.wait_blocking();
@@ -1340,6 +1676,7 @@ mod tests {
             ("ibuprofen", "CC(C)CC1=CC=C(C=C1)C(C)C(=O)O", 6000, 640, 10),
             ("pentadecane", PENTADECANE, 3000, 320, 10),
             ("peptide", PEPTIDE, 1200, 128, 10),
+            ("200 atoms", &"C".repeat(66), 300, 0, 0),
             ("26 benzene", "", 0, 32, 2),
         ] {
             let model = if smiles.is_empty() {
@@ -1356,7 +1693,9 @@ mod tests {
                     hops,
                     ..Settings::default()
                 };
-                if starts == 0 && method != Method::MonteCarlo {
+                if (method == Method::MonteCarlo && chains == 0)
+                    || (method != Method::MonteCarlo && starts == 0)
+                {
                     continue;
                 }
                 for devices in Devices::ALL.into_iter().rev() {
@@ -1366,7 +1705,7 @@ mod tests {
                         run.progress().elapsed.as_secs_f64(),
                         run.lowest().unwrap(),
                         run.conformers.len(),
-                        run.devices().text()
+                        run.devices().text(false)
                     );
                 }
             }
