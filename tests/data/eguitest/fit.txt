@@ -1,0 +1,327 @@
+## fit: button
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fill ring" = disabled
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Shadow"
++ Button "Structure"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "100%"
++ Label "2D structure"
++ Label "Atoms 2 · Bonds 1"
++ Label "C2H6"
++ Label "Draw"
++ Label "Element: C"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Select a structure to analyse it"
++ Label "Tool: Single bond"
++ Splitter "Resize panel" = 0.2323
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown = focused
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Collapse panel"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Single bond"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C
++ bonds = Single
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 0.1800 -1.2466 0.1800
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 fit: release Primary
+- Unknown
+@6
+~ pan = 0.4126 -0.0372
+@7
+~ pan = 1.6506 -0.1488
+@8
+~ pan = 3.7138 -0.3348
+@9
+~ pan = 6.6024 -0.5952
+@10
+~ pan = 10.3162 -0.9301
+@11
+~ pan = 14.8554 -1.3393
+@12
+~ pan = 20.2198 -1.8229
+@13
+~ pan = 26.1455 -2.3571
+@14
+~ pan = 32.0876 -2.8929
+@15
+~ pan = 38.0298 -3.4286
+@16
+~ pan = 43.9719 -3.9643
+@17
+~ pan = 49.9141 -4.5000
+@18
+~ pan = 55.8562 -5.0357
+@19
+~ pan = 61.7984 -5.5714
+@20
+~ pan = 67.7405 -6.1071
+@21
+~ pan = 73.6827 -6.6429
+@22
+~ pan = 79.6083 -7.1771
+@23
+~ pan = 84.9728 -7.6607
+@24
+~ pan = 89.5119 -8.0699
+@25
+~ pan = 93.2257 -8.4048
+@26
+~ pan = 96.1143 -8.6652
+@27
+~ pan = 98.1775 -8.8512
+@28
+~ pan = 99.4155 -8.9628
+@29
+~ pan = 99.8281 -9.0000
+@end 30
+
+## fit: menu
+@0 as fit: button
+@4 fit: release Primary
+- Unknown
+@5 fit:
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@11
+- Button "View" / Button "Fit to window Ctrl+0"
+- Button "View" / Button "Language"
+- Button "View" / Button "Larger UI Ctrl++"
+- Button "View" / Button "Smaller UI Ctrl+-"
+- Button "View" / Button "UI at 100% "
+- Button "View" / Button "☀\u{fe0f}"
+- Button "View" / Button "🌙"
+- Button "View" / Button "💻"
+- Button "View" / CheckBox "Right panel"
+- Button "View" / RadioButton "2D"
+- Button "View" / RadioButton "3D"
+- Button "View" / RadioButton "Assembly"
+@12
+~ pan = 0.4126 -0.0372
+@13
+~ pan = 1.6506 -0.1488
+@14
+~ pan = 3.7138 -0.3348
+@15
+~ pan = 6.6024 -0.5952
+@16
+~ pan = 10.3162 -0.9301
+@17
+~ pan = 14.8554 -1.3393
+@18
+~ pan = 20.2198 -1.8229
+@19
+~ pan = 26.1455 -2.3571
+@20
+~ pan = 32.0876 -2.8929
+@21
+~ pan = 38.0298 -3.4286
+@22
+~ pan = 43.9719 -3.9643
+@23
+~ pan = 49.9141 -4.5000
+@24
+~ pan = 55.8562 -5.0357
+@25
+~ pan = 61.7984 -5.5714
+@26
+~ pan = 67.7405 -6.1071
+@27
+~ pan = 73.6827 -6.6429
+@28
+~ pan = 79.6083 -7.1771
+@29
+~ pan = 84.9728 -7.6607
+@30
+~ pan = 89.5119 -8.0699
+@31
+~ pan = 93.2257 -8.4048
+@32
+~ pan = 96.1143 -8.6652
+@33
+~ pan = 98.1775 -8.8512
+@34
+~ pan = 99.4155 -8.9628
+@35
+~ pan = 99.8281 -9.0000
+@end 36
+
+## fit: keys
+@0 as fit: button
+@3 fit: hold Modifiers::NONE
+~ pan = 0.4126 -0.0372
+@4
+~ pan = 1.6506 -0.1488
+@5
+~ pan = 3.7138 -0.3348
+@6
+~ pan = 6.6024 -0.5952
+@7
+~ pan = 10.3162 -0.9301
+@8
+~ pan = 14.8554 -1.3393
+@9
+~ pan = 20.2198 -1.8229
+@10
+~ pan = 26.1455 -2.3571
+@11
+~ pan = 32.0876 -2.8929
+@12
+~ pan = 38.0298 -3.4286
+@13
+~ pan = 43.9719 -3.9643
+@14
+~ pan = 49.9141 -4.5000
+@15
+~ pan = 55.8562 -5.0357
+@16
+~ pan = 61.7984 -5.5714
+@17
+~ pan = 67.7405 -6.1071
+@18
+~ pan = 73.6827 -6.6429
+@19
+~ pan = 79.6083 -7.1771
+@20
+~ pan = 84.9728 -7.6607
+@21
+~ pan = 89.5119 -8.0699
+@22
+~ pan = 93.2257 -8.4048
+@23
+~ pan = 96.1143 -8.6652
+@24
+~ pan = 98.1775 -8.8512
+@25
+~ pan = 99.4155 -8.9628
+@26
+~ pan = 99.8281 -9.0000
+@end 27
+
+## clean up: button
+@0 as fit: button
+@4 clean up: release Primary
+- Unknown
+~ history = 3 undo 0 redo
+@end 7
+
+## clean up: menu
+@0 as fit: button
+@4 clean up: release Primary
+- Unknown
+@5 clean up:
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Rotate… Ctrl+R" = disabled
+@10 clean up: release Primary
+~ history = 3 undo 0 redo
+@11 clean up:
+- Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Arrange in a frame"
+- Button "Structure" / Button "Bracket type and shape"
+- Button "Structure" / Button "Clean up "
+- Button "Structure" / Button "Copy IUPAC name "
+- Button "Structure" / Button "Enclose in brackets (repeating unit) "
+- Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
+- Button "Structure" / Button "Insert IUPAC name as text "
+- Button "Structure" / Button "Rotate… Ctrl+R"
+@end 13
+
+## clean up what is tidy, then Ctrl+Z
+@0 as fit: button
+@4 release Primary
+- Unknown
+~ history = 3 undo 0 redo
+@29 key Z down, key Z up
+~ history = 2 undo 1 redo
+@30 hold Modifiers::NONE
++ Unknown "Redo (Ctrl+Y)"
+@end 32
+

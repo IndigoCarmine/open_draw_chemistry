@@ -1,0 +1,55 @@
+## Ctrl+Enter in a field
+@0
++ atoms = Br Br C C O O
++ bond target = none
++ bonds = Single Single
++ box = none
++ cursor = Text
++ documents = 1
++ history = 11 undo 0 redo
++ hotspot = #5
++ kinds = None None
++ objects = 1 and 1 selected
++ pan = 0.0000 0.0000
++ places = -7.5000 0.0000 -6.7500 1.2990 -4.5000 0.0000 1.5000 0.0000 2.2500 1.2990 4.5000 0.0000
++ ran = ToggleProperties ManageFragments
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@end 5
+
+## Ctrl+Enter
+@0
++ atoms = Br Br C C O O
++ bond target = none
++ bonds = Single Single
++ box = none
++ documents = 1
++ history = 11 undo 0 redo
++ hotspot = #5
++ kinds = None None
++ objects = 1 and 1 selected
++ pan = 0.0000 0.0000
++ places = -7.5000 0.0000 -6.7500 1.2990 -4.5000 0.0000 1.5000 0.0000 2.2500 1.2990 4.5000 0.0000
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key Enter down, key Enter up
+~ history = 12 undo 0 redo
+~ objects = 3 and 1 selected
++ ran = ApplyMechanism
+~ status = Drew the curly arrows of 1 reaction
+@3 hold Modifiers::NONE
+- ran
+@end 5
+

@@ -1,0 +1,166 @@
+## draw
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@2 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = 0.0000 0.0000
+~ unsaved = true
+@3 hold Modifiers::NONE
+- asked 1
+@7 key A down, key A up
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 2 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@12 key Num1 down, key Num1 up
+~ atoms = C C C C C C C
+~ bonds = Single Double Single Double Single Double Single
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
+@end 35
+
+## label
+@0
++ atoms = C C C C C C C
++ bonds = Single Double Single Double Single Double Single
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@8 key Enter down, key Enter up
+~ atoms = C C C C C C Foo
+~ history = 4 undo 0 redo
+@end 28
+
+## select all
+@0
++ atoms = C C C C C C Foo
++ bonds = Single Double Single Double Single Double Single
++ documents = 1
++ history = 4 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key A down, key A up
+~ selected = 7 atoms 0 bonds
+@end 83
+
+## menu
+@0
++ atoms = C C C C C C Foo
++ bonds = Single Double Single Double Single Double Single
++ documents = 1
++ history = 4 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 7 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 24
+
+## generate
+@0 as menu
+@4 release Primary
+~ view = ThreeD
+@end 324
+
+## 2D
+@0
++ atoms = C C C C C C Foo
++ bonds = Single Double Single Double Single Double Single
++ documents = 1
++ history = 4 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 7 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = ThreeD
++ zoom = 1.0000
+@4 release Primary
+~ view = TwoD
+@end 24
+
+## five bonds
+@0 as menu
+@22 key C down, key C up
+~ atoms = C C C C C C C Foo
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 0.0000 4.5000
+@27 key Num1 down, key Num1 up
+~ atoms = C C C C C C C C Foo
+~ bonds = Single Double Single Double Single Double Single Single
+~ history = 6 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 0.0000 4.5000 0.7500 5.7990
+@37 key Num1 down, key Num1 up
+~ atoms = C C C C C C C C C Foo
+~ bonds = Single Double Single Double Single Double Single Single Single
+~ history = 7 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 0.0000 4.5000 0.7500 5.7990 0.7500 3.2010
+@47 key Num1 down, key Num1 up
+~ atoms = C C C C C C C C C C Foo
+~ bonds = Single Double Single Double Single Double Single Single Single Single
+~ history = 8 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 0.0000 4.5000 0.7500 5.7990 0.7500 3.2010 -1.5000 4.5000
+@57 key Num1 down, key Num1 up
+~ atoms = C C C C C C C C C C C Foo
+~ bonds = Single Double Single Double Single Double Single Single Single Single Single
+~ history = 9 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 0.0000 4.5000 0.7500 5.7990 0.7500 3.2010 -1.5000 4.5000 -2.2500 3.2010
+@67 key Num1 down, key Num1 up
+~ atoms = C C C C C C C C C C C C Foo
+~ bonds = Single Double Single Double Single Double Single Single Single Single Single Single
+~ history = 10 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 0.0000 4.5000 0.7500 5.7990 0.7500 3.2010 -1.5000 4.5000 -2.2500 3.2010 -1.5000 1.9019
+@end 90
+
+## all
+@0
++ atoms = C C C C C C C C C C C C Foo
++ bonds = Single Double Single Double Single Double Single Single Single Single Single Single
++ documents = 1
++ history = 10 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 0.0000 4.5000 0.7500 5.7990 0.7500 3.2010 -1.5000 4.5000 -2.2500 3.2010 -1.5000 1.9019
++ selected = 7 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key A down, key A up
+~ selected = 13 atoms 0 bonds
+@end 83
+

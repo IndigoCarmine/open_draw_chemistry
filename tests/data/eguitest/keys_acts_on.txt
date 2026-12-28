@@ -1,0 +1,69 @@
+## the atom under the pointer, not the hotspot
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to 663.0781 491
+- ran
+@5 key O down, key O up
+~ atoms = C O
+~ history = 3 undo 0 redo
+~ hotspot = #0
+@end 8
+
+## the page under the pointer, not the hotspot
+@0 as the atom under the pointer, not the hotspot
+@1 pointer to 700 300
+- ran
+@5 key O down, key O up
+~ atoms = C C O
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ places = 0.0000 0.0000 0.7500 1.2990 0.7384 -3.8200
+@end 8
+
+## the hotspot, with the pointer off the page
+@0 as the atom under the pointer, not the hotspot
+@1 pointer to 700 300
+- ran
+@8 key O down, key O up
+~ atoms = C O
+~ history = 3 undo 0 redo
+@end 11
+
+## the bond under the pointer, not the hotspot
+@0 as the atom under the pointer, not the hotspot
+@1 pointer to 681.8281 523.47595
+- ran
+@5 key Num2 down, key Num2 up
+~ bonds = Double
+~ history = 3 undo 0 redo
+@end 8
+
+## the bond target, not the hotspot
+@0 as the atom under the pointer, not the hotspot
+@1 hold Modifiers { shift: true }
+- ran
+@2 key ArrowLeft down, key ArrowLeft up
+~ bond target = #0
+@5 key Num2 down, key Num2 up
+~ bonds = Double
+~ history = 3 undo 0 redo
+@end 8
+

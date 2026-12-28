@@ -1,0 +1,130 @@
+## draw
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@2 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = 0.0000 0.0000
+~ unsaved = true
+@3 hold Modifiers::NONE
+- asked 1
+@7 key A down, key A up
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 2 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@12 key Num1 down, key Num1 up
+~ atoms = C C C C C C C
+~ bonds = Single Double Single Double Single Double Single
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
+@end 35
+
+## ten tabs
+@0
++ atoms = C C C C C C C
++ bonds = Single Double Single Double Single Double Single
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
++ asked 1 = window Title("Untitled 2 — Open DrawChemistry")
+~ atoms
+~ bonds
+~ documents = 2
+~ history = 0 undo 0 redo
+~ places
+~ unsaved = false
+@5
+- asked 1
+@28 release Primary
++ asked 1 = window Title("Untitled 3 — Open DrawChemistry")
+~ documents = 3
+@29
+- asked 1
+@52 release Primary
++ asked 1 = window Title("Untitled 4 — Open DrawChemistry")
+~ documents = 4
+@53
+- asked 1
+@76 release Primary
++ asked 1 = window Title("Untitled 5 — Open DrawChemistry")
+~ documents = 5
+@77
+- asked 1
+@100 release Primary
++ asked 1 = window Title("Untitled 6 — Open DrawChemistry")
+~ documents = 6
+@101
+- asked 1
+@124 release Primary
++ asked 1 = window Title("Untitled 7 — Open DrawChemistry")
+~ documents = 7
+@125
+- asked 1
+@145 pointer to "+"
++ cursor = Text
+@148 release Primary
++ asked 1 = select "2D structure"
+@149
+- asked 1
+@end 236
+
+## long names
+@0
++ atoms
++ bonds
++ cursor = Text
++ documents = 7
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@end 25
+
+## close dirty
+@0 as long names
+@1 pointer to 545.1875 96
+- cursor
+@end 24
+
+## esc
+@0
++ atoms
++ bonds
++ documents = 7
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@end 21
+

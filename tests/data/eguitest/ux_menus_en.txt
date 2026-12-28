@@ -1,0 +1,84 @@
+## menu File
+@0
++ atoms = C C
++ bonds = Single
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 0.1800 -1.2466 0.1800
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 24
+
+## closed 2
+@0 as menu File
+@end 21
+
+## menu Edit
+@0 as menu File
+@end 24
+
+## closed 4
+@0 as menu File
+@end 21
+
+## menu View
+@0 as menu File
+@end 24
+
+## closed 6
+@0 as menu File
+@end 21
+
+## menu Structure
+@0 as menu File
+@end 24
+
+## closed 8
+@0 as menu File
+@end 21
+
+## menu Format
+@0 as menu File
+@end 24
+
+## closed 10
+@0 as menu File
+@end 21
+
+## menu Reaction
+@0 as menu File
+@end 24
+
+## closed 12
+@0 as menu File
+@end 21
+
+## menu 3D
+@0 as menu File
+@end 24
+
+## closed 14
+@0 as menu File
+@end 21
+
+## menu Tools
+@0 as menu File
+@end 24
+
+## closed 16
+@0 as menu File
+@end 21
+
+## menu Help
+@0 as menu File
+@end 24
+
+## closed 18
+@0 as menu File
+@end 21
+

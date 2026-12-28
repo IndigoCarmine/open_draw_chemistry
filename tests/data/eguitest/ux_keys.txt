@@ -1,0 +1,119 @@
+## ca
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@2 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = 0.0000 0.0000
+~ unsaved = true
+@3 hold Modifiers::NONE
+- asked 1
+@7 key A down, key A up
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 2 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@end 30
+
+## away
+@0
++ atoms = C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 22
+
+## space
+@0 as away
+@end 25
+
+## arrow right x3
+@0 as away
+@end 35
+
+## c there
+@0 as away
+@2 key C down, key C up
+~ atoms = C C C C C C C
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.5000 0.0000
+@end 25
+
+## hover bond
+@0
++ atoms = C C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.5000 0.0000
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 82
+
+## hover atom
+@0 as hover bond
+@end 82
+
+## n on it
+@0 as hover bond
+@2 key N down, key N up
+~ atoms = C C C C C C N
+~ history = 4 undo 0 redo
+@end 25
+
+## backtick
+@0
++ atoms = C C C C C C N
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 4 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.5000 0.0000
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2
++ asked 1 = select "N"
+@3
+- asked 1
+@end 24
+
+## typed
+@0 as backtick
+@end 23
+
+## click outside
+@0 as backtick
+@4 release Primary
+~ atoms = C C C C C C OMe
+~ history = 5 undo 0 redo
+@end 24
+

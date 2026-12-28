@@ -1,0 +1,265 @@
+## ring
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@2 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = 0.0000 0.0000
+~ unsaved = true
+@3 hold Modifiers::NONE
+- asked 1
+@7 key A down, key A up
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 2 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@end 30
+
+## open Bracket
+@0
++ atoms = C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 24
+
+## outside Bracket
+@0 as open Bracket
+@4 release Primary
+~ atoms = C C C C C C C
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 6.2534 5.7800
+@end 24
+
+## undo Bracket
+@0
++ atoms = C C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 6.2534 5.7800
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key Z down, key Z up
+~ atoms = C C C C C C
+~ history = 2 undo 1 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@end 23
+
+## open Arrange in a frame
+@0
++ atoms = C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 2 undo 1 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 24
+
+## outside Arrange in a frame
+@0 as open Arrange in a frame
+@4 release Primary
+~ atoms = C C C C C C C
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 6.2534 5.7800
+@end 24
+
+## undo Arrange in a frame
+@0 as undo Bracket
+@2 key Z down, key Z up
+~ atoms = C C C C C C
+~ history = 2 undo 1 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@end 23
+
+## open Shadow
+@0 as open Arrange in a frame
+@end 24
+
+## outside Shadow
+@0 as open Arrange in a frame
+@4 release Primary
+~ atoms = C C C C C C C
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 6.2534 5.7800
+@end 24
+
+## undo Shadow
+@0 as undo Bracket
+@2 key Z down, key Z up
+~ atoms = C C C C C C
+~ history = 2 undo 1 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@end 23
+
+## open Periodic table…
+@0 as open Arrange in a frame
+@end 24
+
+## outside Periodic table…
+@0 as open Arrange in a frame
+@4 release Primary
+~ atoms = C C C C C C C
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 6.2534 5.7800
+@end 24
+
+## undo Periodic table…
+@0 as undo Bracket
+@2 key Z down, key Z up
+~ atoms = C C C C C C
+~ history = 2 undo 1 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@end 23
+
+## open Structure
+@0 as open Arrange in a frame
+@end 24
+
+## outside Structure
+@0 as open Arrange in a frame
+@4 release Primary
+~ atoms = C C C C C C C
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 6.2534 5.7800
+@end 24
+
+## undo Structure
+@0 as undo Bracket
+@2 key Z down, key Z up
+~ atoms = C C C C C C
+~ history = 2 undo 1 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@end 23
+
+## open File
+@0 as open Arrange in a frame
+@end 24
+
+## outside File
+@0 as open Arrange in a frame
+@4 release Primary
+~ atoms = C C C C C C C
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 6.2534 5.7800
+@end 24
+
+## undo File
+@0 as undo Bracket
+@2 key Z down, key Z up
+~ atoms = C C C C C C
+~ history = 2 undo 1 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@end 23
+
+## right click
+@0 as open Arrange in a frame
+@end 31
+
+## outside right click
+@0 as open Arrange in a frame
+@4 release Primary
+~ atoms = C C C C C C C
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 -4.7466 -3.8200
+@end 24
+
+## right-click atom
+@0
++ atoms = C C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 -4.7466 -3.8200
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 31
+
+## esc
+@0 as right-click atom
+@end 21
+
+## label OMe
+@0 as right-click atom
+@6
++ asked 1 = select "C"
+@7
+- asked 1
+@end 36
+
+## label OMe cancelled
+@0 as right-click atom
+@1 key Escape down, key Escape up
++ asked 1 = select "OMe"
+@2
+- asked 1
+@end 21
+
+## label CO2Me
+@0 as right-click atom
+@6
++ asked 1 = select "C"
+@7
+- asked 1
+@end 38
+
+## label CO2Me cancelled
+@0 as right-click atom
+@1 key Escape down, key Escape up
++ asked 1 = select "CO2Me"
+@2
+- asked 1
+@end 21
+
+## label OC12H25
+@0 as right-click atom
+@6
++ asked 1 = select "C"
+@7
+- asked 1
+@end 40
+
+## label OC12H25 cancelled
+@0 as right-click atom
+@1 key Escape down, key Escape up
++ asked 1 = select "OC12H25"
+@2
+- asked 1
+@end 21
+

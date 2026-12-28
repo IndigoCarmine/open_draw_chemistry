@@ -1,0 +1,85 @@
+## too many bonds
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@8 release Primary
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = -0.7466 -0.8200
+~ unsaved = true
+@9
+- asked 1
+@42 release Primary
+~ atoms = C C
+~ bonds = Double
+~ history = 2 undo 0 redo
+~ places = -0.7466 -0.8200 0.0034 0.4790
+@76 release Primary
+~ atoms = C C C
+~ bonds = Double Double
+~ history = 3 undo 0 redo
+~ places = -0.7466 -0.8200 0.0034 0.4790 0.0034 -2.1190
+@110 release Primary
+~ atoms = C C C C
+~ bonds = Double Double Double
+~ history = 4 undo 0 redo
+~ places = -0.7466 -0.8200 0.0034 0.4790 0.0034 -2.1190 -2.2466 -0.8200
+@end 130
+
+## away
+@0
++ atoms = C C C C
++ bonds = Double Double Double
++ documents = 1
++ history = 4 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -0.7466 -0.8200 0.0034 0.4790 0.0034 -2.1190 -2.2466 -0.8200
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 22
+
+## over it
+@0 as away
+@end 82
+
+## all
+@0 as away
+@2 key A down, key A up
+~ selected = 4 atoms 0 bonds
+@end 83
+
+## eraser from the page
+@0
++ atoms = C C C C
++ bonds = Double Double Double
++ documents = 1
++ history = 4 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -0.7466 -0.8200 0.0034 0.4790 0.0034 -2.1190 -2.2466 -0.8200
++ selected = 4 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ tool = Eraser C
+@16 release Primary
+~ selected = 0 atoms 0 bonds
+@end 36
+

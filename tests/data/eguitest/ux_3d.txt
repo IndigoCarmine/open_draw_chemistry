@@ -1,0 +1,140 @@
+## 3D empty document
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ view = ThreeD
+@end 24
+
+## generate with nothing
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = ThreeD
++ zoom = 1.0000
+@end 84
+
+## 2D
+@0 as generate with nothing
+@4 release Primary
+~ view = TwoD
+@end 24
+
+## draw
+@0 as 3D empty document
+@2 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = 0.0000 0.0000
+~ unsaved = true
+@3 hold Modifiers::NONE
+- asked 1
+@7 key A down, key A up
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 2 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@12 key Num1 down, key Num1 up
+~ atoms = C C C C C C C
+~ bonds = Single Double Single Double Single Double Single
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
+@17 key O down, key O up
+~ atoms = C C C C C C O
+~ history = 4 undo 0 redo
+@end 40
+
+## menu
+@0
++ atoms = C C C C C C O
++ bonds = Single Double Single Double Single Double Single
++ documents = 1
++ history = 4 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 24
+
+## generate
+@0 as menu
+@4 release Primary
+~ view = ThreeD
+@5 waited for "Generated the 3D model (C6H6O, 13 atoms)" to be there
+~ status = Generated the 3D model (C6H6O, 13 atoms)
+@end 25
+
+## tab Display
+@0
++ atoms = C C C C C C O
++ bonds = Single Double Single Double Single Double Single
++ documents = 1
++ history = 4 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 0 atoms 0 bonds
++ status = Generated the 3D model (C6H6O, 13 atoms)
++ tool = Bond C
++ unsaved = true
++ view = ThreeD
++ zoom = 1.0000
+@1 pointer to Tab "Display"
++ cursor = PointingHand
+@end 24
+
+## tab Edit
+@0
++ atoms = C C C C C C O
++ bonds = Single Double Single Double Single Double Single
++ cursor = PointingHand
++ documents = 1
++ history = 4 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 0 atoms 0 bonds
++ status = Generated the 3D model (C6H6O, 13 atoms)
++ tool = Bond C
++ unsaved = true
++ view = ThreeD
++ zoom = 1.0000
+@end 24
+
+## tab Push
+@0 as tab Edit
+@end 24
+
+## tab Scan
+@0 as tab Edit
+@end 24
+
+## tab Conformers
+@0 as tab Edit
+@end 24
+
+## tab Model
+@0 as tab Edit
+@end 24
+

@@ -1,0 +1,195 @@
+## ring
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@2 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = 0.0000 0.0000
+~ unsaved = true
+@3 hold Modifiers::NONE
+- asked 1
+@7 key A down, key A up
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 2 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@12 key Num1 down, key Num1 up
+~ atoms = C C C C C C C
+~ bonds = Single Double Single Double Single Double Single
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
+@end 35
+
+## view
+@0
++ atoms = C C C C C C C
++ bonds = Single Double Single Double Single Double Single
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ view = ThreeD
+@end 24
+
+## hover Edit
+@0
++ atoms = C C C C C C C
++ bonds = Single Double Single Double Single Double Single
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = ThreeD
++ zoom = 1.0000
+@end 82
+
+## hover Push
+@0 as hover Edit
+@end 82
+
+## hover Conformers
+@0 as hover Edit
+@end 82
+
+## hover ToTwoD
+@0 as hover Edit
+@end 82
+
+## generated
+@0 as hover Edit
+@5 waited for "Generated the 3D model (C7H8, 15 atoms)" to be there
++ cursor = Text
+~ status = Generated the 3D model (C7H8, 15 atoms)
+@end 25
+
+## tab Display
+@0
++ atoms = C C C C C C C
++ bonds = Single Double Single Double Single Double Single
++ cursor = Text
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 0 atoms 0 bonds
++ status = Generated the 3D model (C7H8, 15 atoms)
++ tool = Bond C
++ unsaved = true
++ view = ThreeD
++ zoom = 1.0000
+@1 pointer to Tab "Display"
+~ cursor = PointingHand
+@end 24
+
+## tab Model
+@0
++ atoms = C C C C C C C
++ bonds = Single Double Single Double Single Double Single
++ cursor = PointingHand
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 0 atoms 0 bonds
++ status = Generated the 3D model (C7H8, 15 atoms)
++ tool = Bond C
++ unsaved = true
++ view = ThreeD
++ zoom = 1.0000
+@end 24
+
+## tab Edit
+@0 as tab Model
+@end 24
+
+## tab Push
+@0 as tab Model
+@end 24
+
+## tab Scan
+@0 as tab Model
+@end 24
+
+## tab Conformers
+@0 as tab Model
+@end 24
+
+## back
+@0 as tab Model
+@1 pointer to Button "2D"
+- cursor
+@4 release Primary
+~ view = TwoD
+@end 24
+
+## changed
+@0
++ atoms = C C C C C C C
++ bonds = Single Double Single Double Single Double Single
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981
++ selected = 0 atoms 0 bonds
++ status = Generated the 3D model (C7H8, 15 atoms)
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key C down, key C up
+~ history = 4 undo 0 redo
+@7 key Num1 down, key Num1 up
+~ atoms = C C C C C C C C
+~ bonds = Single Double Single Double Single Double Single Single
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 0.7500 -3.8971
+@12 key O down, key O up
+~ atoms = C C C C C C C H O
+~ bonds = Single Double Single Double Single Double Single Single Single
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 0.7500 -3.8971 0.0000 -5.1960
+@end 35
+
+## 3D after a change
+@0
++ atoms = C C C C C C C H O
++ bonds = Single Double Single Double Single Double Single Single Single
++ documents = 1
++ history = 5 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 0.7500 -3.8971 0.0000 -5.1960
++ selected = 0 atoms 0 bonds
++ status = Generated the 3D model (C7H8, 15 atoms)
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ status = The 2D drawing has changed: regenerating the 3D model…
+~ view = ThreeD
+@6
+~ status = Generated the 3D model (C7H8O, 16 atoms)
+@end 24
+

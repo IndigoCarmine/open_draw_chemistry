@@ -1,0 +1,368 @@
+## on the hotspot
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@end 3
+
+## written over, and Enter
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = "label \"C\""
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 Text("P")
+~ box = "label \"P\""
+@2 Text("h")
+~ box = "label \"Ph\""
+@3 key Enter down, key Enter up
+~ atoms = C Ph
+~ box = none
+@end 5
+
+## x writes it out
+@0
++ atoms = C Ph
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key X down, key X up
+~ atoms = C C C C C C C
+~ bonds = Single Single Double Single Double Single Double
+~ history = 3 undo 0 redo
+~ kinds = None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 2.5980 2.2500 3.8970 0.7500 3.8970 0.0000 2.5980
+@end 5
+
+## on the atom under the pointer
+@0 as on the hotspot
+@1 pointer to 663.0781 491
+- ran
+@4 key Backtick down, key Backtick up
+~ box = "label \"C\""
+@5
++ asked 1 = select "C"
+@6
+- asked 1
+@7 Text("M")
+~ box = "label \"M\""
+@8 Text("e")
+~ box = "label \"Me\""
+@9 Text("O")
+~ box = "label \"MeO\""
+@10 Text("P")
+~ box = "label \"MeOP\""
+@11 Text("h")
+~ box = "label \"MeOPh\""
+@12 key Enter down, key Enter up
+~ atoms = C MeOPh
+~ box = none
+@end 14
+
+## X writes out a chain of names
+@0
++ atoms = C MeOPh
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key X down, key X up
+~ atoms = C C C C C C C C O
+~ bonds = Single Single Double Single Double Single Double Single Single
+~ history = 3 undo 0 redo
+~ kinds = None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 0.7500 -1.2990 0.0000 -2.5981 0.7500 -3.8971 0.0000 -5.1961 -1.4999 -5.1961 -2.2499 -3.8971 -1.5000 -2.5981
+@end 5
+
+## x on what is no name
+@0 as on the hotspot
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@4 Text("Q")
+~ box = "label \"Q\""
+@5 Text("q")
+~ box = "label \"Qq\""
+@6 Text("q")
+~ box = "label \"Qqq\""
+@7 key Enter down, key Enter up
+~ atoms = C Qqq
+~ box = none
+@11 key X down, key X up
+~ status = No structure for the label “Qqq”: it was not expanded
+@end 14
+
+## a subscript
+@0 as on the hotspot
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@5 Text("H")
+~ box = "label \"CH\""
+@6 Text("_")
+~ box = "label \"CH_\""
+@7 Text("2")
+~ box = "label \"CH_2\""
+@8 key Enter down, key Enter up
+~ atoms = C CH_2
+~ box = none
+@end 10
+
+## a superscript
+@0 as on the hotspot
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@4 Text("R")
+~ box = "label \"R\""
+@5 Text("^")
+~ box = "label \"R^\""
+@6 Text("+")
+~ box = "label \"R^+\""
+@7 key Enter down, key Enter up
+~ atoms = C R^+
+~ box = none
+@end 9
+
+## bold
+@0 as on the hotspot
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@4 Text("*")
+~ box = "label \"*\""
+@5 Text("*")
+~ box = "label \"**\""
+@6 Text("R")
+~ box = "label \"**R\""
+@7 Text("*")
+~ box = "label \"**R*\""
+@8 Text("*")
+~ box = "label \"**R**\""
+@9 key Enter down, key Enter up
+~ atoms = **R** C
+~ box = none
+@end 11
+
+## italic
+@0 as on the hotspot
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@4 Text("/")
+~ box = "label \"/\""
+@5 Text("/")
+~ box = "label \"//\""
+@6 Text("t")
+~ box = "label \"//t\""
+@7 Text("/")
+~ box = "label \"//t/\""
+@8 Text("/")
+~ box = "label \"//t//\""
+@9 Text("B")
+~ box = "label \"//t//B\""
+@10 Text("u")
+~ box = "label \"//t//Bu\""
+@11 key Enter down, key Enter up
+~ atoms = //t//Bu C
+~ box = none
+@end 13
+
+## digits, which are subscripts
+@0 as on the hotspot
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@5 Text("H")
+~ box = "label \"CH\""
+@6 Text("2")
+~ box = "label \"CH2\""
+@7 Text("O")
+~ box = "label \"CH2O\""
+@8 Text("H")
+~ box = "label \"CH2OH\""
+@9 key Enter down, key Enter up
+~ atoms = C CH_2OH
+~ box = none
+@end 11
+
+## an ion
+@0 as on the hotspot
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@4 Text("F")
+~ box = "label \"F\""
+@5 Text("e")
+~ box = "label \"Fe\""
+@6 Text("2")
+~ box = "label \"Fe2\""
+@7 Text("+")
+~ box = "label \"Fe2+\""
+@8 key Enter down, key Enter up
+~ atoms = C Fe
+~ box = none
+@end 10
+
+## Escape leaves it as it was
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties
++ selected = 1 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@4 Text("P")
+~ box = "label \"P\""
+@5 Text("h")
+~ box = "label \"Ph\""
+@6 key Escape down, key Escape up
++ asked 1 = select "Ph"
+~ box = none
+@7
+- asked 1
+@end 8
+
+## a click elsewhere takes it and draws nothing
+@0 as Escape leaves it as it was
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@4 Text("P")
+~ box = "label \"P\""
+@5 Text("h")
+~ box = "label \"Ph\""
+@9 release Primary
+~ atoms = C Ph
+~ box = none
+@end 11
+
+## the keys are the box's
+@0 as on the hotspot
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@19 key Delete down, key Delete up
+~ box = "label \"\""
+@end 21
+

@@ -1,0 +1,142 @@
+## bond tool, dragging on the empty page
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@end 33
+
+## released
+@0 as bond tool, dragging on the empty page
+@end 21
+
+## click
+@0 as bond tool, dragging on the empty page
+@4 release Primary
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = -2.7466 -0.8200
+~ unsaved = true
+@5
+- asked 1
+@end 24
+
+## double bond on a lone atom
+@0
++ atoms = C
++ bonds
++ documents = 1
++ history = 1 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 -0.8200
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@8 release Primary
+~ atoms = C C
+~ bonds = Double
+~ history = 2 undo 0 redo
+~ places = -2.7466 -0.8200 -1.9966 0.4790
+@end 28
+
+## O chosen
+@0
++ atoms = C C
++ bonds = Double
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 -0.8200 -1.9966 0.4790
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ tool = Bond O
+@end 24
+
+## click the end to make it O
+@0
++ atoms = C C
++ bonds = Double
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 -0.8200 -1.9966 0.4790
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond O
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ atoms = C C O
+~ bonds = Double Double
+~ history = 3 undo 0 redo
+~ places = -2.7466 -0.8200 -1.9966 0.4790 -0.4966 0.4790
+@end 24
+
+## again quickly
+@0
++ atoms = C C O
++ bonds = Double Double
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 -0.8200 -1.9966 0.4790 -0.4966 0.4790
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond O
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ atoms = C C O O
+~ bonds = Double Double Double
+~ history = 4 undo 0 redo
+~ places = -2.7466 -0.8200 -1.9966 0.4790 -0.4966 0.4790 -2.7466 1.7781
+@8 release Primary
+~ atoms = C C O O O
+~ bonds = Double Double Double Double
+~ history = 5 undo 0 redo
+~ places = -2.7466 -0.8200 -1.9966 0.4790 -0.4966 0.4790 -2.7466 1.7781 -1.2466 -0.8200
+@end 28
+
+## periodic table
+@0
++ atoms = C C O O O
++ bonds = Double Double Double Double
++ documents = 1
++ history = 5 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 -0.8200 -1.9966 0.4790 -0.4966 0.4790 -2.7466 1.7781 -1.2466 -0.8200
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond O
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 24
+
+## outside
+@0 as periodic table
+@4 release Primary
+~ atoms = C C O O O O
+~ history = 6 undo 0 redo
+~ places = -2.7466 -0.8200 -1.9966 0.4790 -0.4966 0.4790 -2.7466 1.7781 -1.2466 -0.8200 5.2534 4.1800
+@end 24
+

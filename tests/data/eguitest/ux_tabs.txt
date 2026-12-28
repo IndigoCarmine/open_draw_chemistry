@@ -1,0 +1,143 @@
+## + twelve times
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
++ asked 1 = window Title("Untitled 2 — Open DrawChemistry")
+~ documents = 2
+@5
+- asked 1
+@28 release Primary
++ asked 1 = window Title("Untitled 3 — Open DrawChemistry")
+~ documents = 3
+@29
+- asked 1
+@52 release Primary
++ asked 1 = window Title("Untitled 4 — Open DrawChemistry")
+~ documents = 4
+@53
+- asked 1
+@76 release Primary
++ asked 1 = window Title("Untitled 5 — Open DrawChemistry")
+~ documents = 5
+@77
+- asked 1
+@100 release Primary
++ asked 1 = window Title("Untitled 6 — Open DrawChemistry")
+~ documents = 6
+@101
+- asked 1
+@124 release Primary
++ asked 1 = window Title("Untitled 7 — Open DrawChemistry")
+~ documents = 7
+@125
+- asked 1
+@148 release Primary
++ asked 1 = window Title("Untitled 8 — Open DrawChemistry")
+~ documents = 8
+@149
+- asked 1
+@172 release Primary
++ asked 1 = window Title("Untitled 9 — Open DrawChemistry")
+~ documents = 9
+@173
+- asked 1
+@193 pointer to "+"
++ cursor = ResizeHorizontal
+@end 308
+
+## ctrl n 0
+@0
++ atoms
++ bonds
++ cursor = ResizeHorizontal
++ documents = 9
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@2 key N down, key N up
++ asked 1 = window Title("Untitled 10 — Open DrawChemistry")
+~ documents = 10
+@3 hold Modifiers::NONE
+- asked 1
+@end 23
+
+## ctrl n 1
+@0
++ atoms
++ bonds
++ cursor = ResizeHorizontal
++ documents = 10
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@2 key N down, key N up
++ asked 1 = window Title("Untitled 11 — Open DrawChemistry")
+~ documents = 11
+@3 hold Modifiers::NONE
+- asked 1
+@end 23
+
+## ctrl n 2
+@0
++ atoms
++ bonds
++ cursor = ResizeHorizontal
++ documents = 11
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@2 key N down, key N up
++ asked 1 = window Title("Untitled 12 — Open DrawChemistry")
+~ documents = 12
+@3 hold Modifiers::NONE
+- asked 1
+@end 23
+
+## away
+@0
++ atoms
++ bonds
++ cursor = ResizeHorizontal
++ documents = 12
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to "Fit to window"
+- cursor
+@end 22
+

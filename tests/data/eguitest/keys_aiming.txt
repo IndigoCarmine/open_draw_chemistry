@@ -1,0 +1,361 @@
+## the hotspot moved 1: →
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers::NONE
+- ran
+@2 key ArrowRight down, key ArrowRight up
+~ hotspot = #4
+@end 5
+
+## the hotspot moved 2: ↓
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #4
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key ArrowDown down, key ArrowDown up
+~ hotspot = #3
+@end 5
+
+## the hotspot moved 3: ↓
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #3
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key ArrowDown down, key ArrowDown up
+~ hotspot = #2
+@end 5
+
+## the hotspot moved 4: ←
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #2
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key ArrowLeft down, key ArrowLeft up
+~ hotspot = #1
+@end 5
+
+## the hotspot moved 5: ↑
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key ArrowUp down, key ArrowUp up
+~ hotspot = #0
+@end 5
+
+## the place for the next atom moved: →
+@0
++ atoms = C
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 1 undo 0 redo
++ hotspot = none
++ kinds
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers::NONE
+- ran
+@end 5
+
+## the place for the next atom moved: ↓
+@0
++ atoms = C
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 1 undo 0 redo
++ hotspot = none
++ kinds
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 5
+
+## the place for the next atom moved: ←
+@0 as the place for the next atom moved: ↓
+@end 5
+
+## the place for the next atom moved: ↑
+@0 as the place for the next atom moved: ↓
+@end 5
+
+## an atom put there
+@0 as the place for the next atom moved: ↓
+@12 key N down, key N up
+~ atoms = C N
+~ history = 2 undo 0 redo
+~ hotspot = #1
+~ places = 0.0000 0.0000 3.0000 0.0000
+@end 15
+
+## a bond aimed at: Shift+ArrowDown
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #4
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { shift: true }
+- ran
+@2 key ArrowDown down, key ArrowDown up
+~ bond target = #3
+@end 5
+
+## a bond aimed at: Shift+ArrowLeft
+@0
++ atoms = C C C C C C
++ bond target = #3
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #4
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key ArrowLeft down, key ArrowLeft up
+~ bond target = #4
+@end 5
+
+## a bond aimed at: Shift+ArrowUp
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #3
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { shift: true }
+- ran
+@2 key ArrowUp down, key ArrowUp up
+~ bond target = #3
+@end 5
+
+## a bond aimed at: Shift+ArrowRight
+@0 as the hotspot moved 1: →
+@1 hold Modifiers { shift: true }
+- ran
+@2 key ArrowRight down, key ArrowRight up
+~ bond target = #4
+@end 5
+
+## Space aims at nothing
+@0
++ atoms = C C
++ bond target = #0
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Space down, key Space up
+- ran
+~ bond target = none
+~ hotspot = none
+@end 3
+
+## Tab aims at nothing
+@0 as Space aims at nothing
+@1 key Tab down, key Tab up
+- ran
+~ bond target = none
+~ hotspot = none
+@end 3
+
+## Enter: the atom under the pointer
+@0
++ atoms = C C C
++ bond target = none
++ bonds = Single Single
++ box = none
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #2
++ kinds = None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to 663.0781 491
+- ran
+@4 key Enter down, key Enter up
+~ hotspot = #0
+@end 6
+
+## g: the atom under the pointer, then the hotspot
+@0 as Enter: the atom under the pointer
+@1 pointer to 663.0781 491
+- ran
+@5 key G down, key G up
+~ hotspot = #0
+~ selected = 1 atoms 0 bonds
+@13 key ArrowRight down, key ArrowRight up
+~ hotspot = #1
+@18 key G down, key G up
+~ selected = 2 atoms 0 bonds
+@end 21
+
+## G: the atom under the pointer, then the hotspot
+@0 as Enter: the atom under the pointer
+@1 pointer to 663.0781 491
+- ran
+@5 key G down, key G up
+~ hotspot = #0
+~ selected = 1 atoms 0 bonds
+@13 key ArrowRight down, key ArrowRight up
+~ hotspot = #1
+@18 key G down, key G up
+~ selected = 2 atoms 0 bonds
+@end 21
+

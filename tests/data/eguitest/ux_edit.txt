@@ -1,0 +1,365 @@
+## drawn
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@2 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = 0.0000 0.0000
+~ unsaved = true
+@3 hold Modifiers::NONE
+- asked 1
+@7 key A down, key A up
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 2 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@22 key Num1 down, key Num1 up
+~ atoms = C C C C C C C
+~ bonds = Single Double Single Double Single Double Single
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000
+@27 key Z down, key Z up
+~ atoms = C C C C C C C C C
+~ bonds = Single Double Single Double Single Double Single Single Single
+~ history = 4 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980
+@32 key A down, key A up
+~ atoms = C C C C C C C C C C O
+~ bonds = Single Double Single Double Single Double Single Single Single Double Single
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
+@end 55
+
+## off
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 5 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 22
+
+## fit
+@0 as off
+@6
+~ pan = -0.5844 0.3305
+@7
+~ pan = -2.3375 1.3219
+@8
+~ pan = -5.2593 2.9744
+@9
+~ pan = -9.3499 5.2878
+@10
+~ pan = -14.6091 8.2621
+@11
+~ pan = -21.0372 11.8974
+@12
+~ pan = -28.6339 16.1937
+@13
+~ pan = -37.0254 20.9395
+@14
+~ pan = -45.4403 25.6985
+@15
+~ pan = -53.8551 30.4575
+@16
+~ pan = -62.2700 35.2164
+@17
+~ pan = -70.6849 39.9754
+@18
+~ pan = -79.0997 44.7344
+@19
+~ pan = -87.5146 49.4934
+@20
+~ pan = -95.9295 54.2523
+@21
+~ pan = -104.3443 59.0113
+@22
+~ pan = -112.7358 63.7571
+@23
+~ pan = -120.3326 68.0534
+@24
+~ pan = -126.7606 71.6887
+@25
+~ pan = -132.0199 74.6631
+@26
+~ pan = -136.1105 76.9764
+@27
+~ pan = -139.0323 78.6289
+@28
+~ pan = -140.7854 79.6203
+@29
+~ pan = -141.3698 79.9508
+@end 84
+
+## select tool
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 5 undo 0 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ tool = Select C
+@end 24
+
+## atom 1
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 5 undo 0 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 0 atoms 0 bonds
++ status
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ selected = 1 atoms 0 bonds
+@end 24
+
+## atom 3
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 5 undo 0 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 1 atoms 0 bonds
++ status
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ selected = 2 atoms 0 bonds
+@end 24
+
+## N of the palette with two selected
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 5 undo 0 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 2 atoms 0 bonds
++ status
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ tool = Bond N
+@end 24
+
+## key N over one
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 5 undo 0 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 2 atoms 0 bonds
++ status
++ tool = Bond N
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@6 key N down, key N up
+~ atoms = C C C C C C C C N N O
+~ history = 6 undo 0 redo
+@end 27
+
+## undo
+@0
++ atoms = C C C C C C C C N N O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 6 undo 0 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 2 atoms 0 bonds
++ status
++ tool = Bond N
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key Z down, key Z up
+~ atoms = C C C C C C C C C C O
+~ history = 5 undo 1 redo
+~ selected = 0 atoms 0 bonds
+@end 23
+
+## esc
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 5 undo 1 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond N
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 21
+
+## wedge on a bond
+@0 as esc
+@8 release Primary
+~ history = 6 undo 0 redo
+@end 28
+
+## again
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 6 undo 0 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond N
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ history = 7 undo 0 redo
+@end 24
+
+## right-click bond
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 7 undo 0 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond N
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 31
+
+## esc menu
+@0 as right-click bond
+@end 21
+
+## right-click page
+@0 as right-click bond
+@end 31
+
+## esc menu2
+@0 as right-click bond
+@end 21
+
+## eraser
+@0 as right-click bond
+@4 release Primary
+~ tool = Eraser N
+@end 24
+
+## eraser over an atom
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 7 undo 0 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 0 atoms 0 bonds
++ status
++ tool = Eraser N
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 82
+
+## eraser dragged over the ring
+@0 as eraser over an atom
+@7 pointer to 431.7543 596.9321
+~ places = 0.0000 0.0000 1.2000 0.5196 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
+@10 pointer to 461.75296 544.9714
+~ places = 0.0000 0.0000 1.8000 -0.5196 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
+@13 pointer to 484.25198 506.0008
+~ places = 0.0000 0.0000 2.2499 -1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
+@end 36
+
+## eraser released
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 7 undo 0 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 2.2499 -1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 0 atoms 0 bonds
++ status
++ tool = Eraser N
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 release Primary
+~ history = 8 undo 0 redo
+@end 21
+
+## erased a click
+@0
++ atoms = C C C C C C C C C C O
++ bonds = Single Double Single Double Single Double Single Single Single Double Single
++ documents = 1
++ history = 8 undo 0 redo
++ pan = -141.3698 79.9508
++ places = 0.0000 0.0000 2.2499 -1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 2.9999 -2.5980
++ selected = 0 atoms 0 bonds
++ status
++ tool = Eraser N
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 24
+
+## clean up by the button
+@0 as erased a click
+@4 release Primary
+~ history = 9 undo 0 redo
+@5
+~ places = 0.1040 -0.0462 1.3174 0.1445 2.2329 0.9538 3.1522 -0.1534 2.1380 -1.5855 0.4018 -1.4387 4.6511 -0.0960 5.4502 -1.3654 4.7505 -2.6922 5.5496 -3.9615 3.2516 -2.7495
+@end 104
+
