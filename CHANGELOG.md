@@ -61,6 +61,9 @@ arc arrow opens there as a file changed outside the app does.
 - Undo takes back a label typed on an atom; it used to pass over it.
 - A label typed over an OH or NH₂ takes the hidden hydrogen with it, which used to stay in the
   structure.
+- Structures with deuterium (key `d`) or tritium get a SMILES, property estimates and a 3D model,
+  which used to fail with "Fragments nest in one another too deeply". The 3D model shows them as
+  plain hydrogens.
 - Japanese, Chinese and Korean texts stand on one line with the letters, digits and icons beside
   them, in buttons, menus, tabs and tables. They used to sit too high on some systems.
 
