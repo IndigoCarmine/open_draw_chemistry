@@ -147,7 +147,7 @@ commands! {
 
 /// The rows of the documentation: how the heading over the table begins, and the row, as its
 /// first cell or that and how the next ones begin; without backticks.
-const KEYS: [(&str, &str, Entry); 246] = [
+const KEYS: [(&str, &str, Entry); 248] = [
     ("Mouse", "Wheel", By(&[("mouse", "Wheel one notch up")])),
     (
         "Mouse",
@@ -1009,7 +1009,8 @@ const KEYS: [(&str, &str, Entry); 246] = [
     ("3.1", "Drag", Todo(3)),
     ("3.1", "Right drag, middle drag", Todo(3)),
     ("3.1", "Wheel", Todo(3)),
-    ("3.1", "Two-finger swipe (Mac)", Todo(3)),
+    ("3.1", "Two-finger swipe (Mac, Wayland)", Todo(3)),
+    ("3.1", "Shift+two-finger swipe (Mac, Wayland)", Todo(3)),
     ("3.1", "Pinch", Todo(3)),
     ("3.1", "Double-click", Todo(3)),
     ("3.1", "Shift+drag, Alt+drag", Todo(3)),
@@ -1050,7 +1051,8 @@ const KEYS: [(&str, &str, Entry); 246] = [
     ("4.1", "Drag", Todo(4)),
     ("4.1", "Right drag, middle drag", Todo(4)),
     ("4.1", "Wheel, pinch", Todo(4)),
-    ("4.1", "Two-finger swipe (Mac)", Todo(4)),
+    ("4.1", "Two-finger swipe (Mac, Wayland)", Todo(4)),
+    ("4.1", "Shift+two-finger swipe (Mac, Wayland)", Todo(4)),
     ("4.1", "Double-click", Todo(4)),
     ("4.1", "Click | On an atom or bond, normally", Todo(4)),
     ("4.1", "Click | Empty space, normally", Todo(4)),
