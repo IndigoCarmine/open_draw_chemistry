@@ -3,6 +3,35 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
+## Unreleased
+
+### Added
+
+- **More arrows**: resonance (double-headed), retrosynthesis, hollow, crossed out, struck through
+  and arc arrows, from the palette's Other arrows button or the Reaction menu. A selected arrow is
+  made another kind from Format > Kind of arrow, reaction and equilibrium arrows included. Only a
+  reaction or equilibrium arrow makes a reaction for the reaction table.
+- **Dashed and bold lines** for arrows of every kind, curly arrows and shapes (Format > Line of
+  arrows and shapes).
+- **Chemical symbols**: lone pairs (dots or a bar), radicals, radical cations and anions, plain and
+  circled plus and minus, † and ‡, Rac, Abs and Rel. A click on an atom puts a lone pair, radical or
+  charge beside it, clear of its bonds. They are drawn, not computed with: a formula or a 3D model
+  does not see them, and one does not follow its atom unless both are selected.
+- **Shapes**: lines, arcs, curves, rectangles, ellipses, circles, brackets that enclose nothing, TLC
+  plates (drag the spots; double-click for another) and orbitals (s, σ, p, hybrid, dz², dxy), with
+  handles to reshape them, a fill, a colour, and a place in front of the structures or behind them.
+- **Shapes, symbols and arrows of a ChemDraw file can be edited**: moved, reshaped, copied and
+  deleted. What is not touched is saved as it was.
+- **Centred and right-aligned texts**, from the toolbar's alignment button or Format > Text
+  alignment. A text stays where it is when its alignment changes.
+- **Every meaning ChemDraw gives brackets** is in the bracket menu: monomer, mer, crosslink, graft,
+  modification, component, ordered mixture and none given were missing.
+- **Curly arrows can be switched** between two electrons and one after they are drawn, and the dots
+  of the lone pair they start from hidden (Format > Curly arrow settings).
+
+Files with these open in earlier versions, which show the shapes but cannot edit them; one with an
+arc arrow opens there as a file changed outside the app does.
+
 ## 0.20.0
 
 ### Added

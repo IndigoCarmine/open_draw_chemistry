@@ -421,6 +421,19 @@ pub fn menu_bar(
                     }
                 });
                 ui.separator();
+                ui.menu_button(t!("menu.structure.add_shape"), |ui| {
+                    for group in [
+                        super::page_objects::Group::Symbols,
+                        super::page_objects::Group::Shapes,
+                        super::page_objects::Group::Orbitals,
+                    ] {
+                        ui.menu_button(group.name(), |ui| {
+                            if super::page_objects::tool_menu(ui, group, None, out) {
+                                ui.close();
+                            }
+                        });
+                    }
+                });
                 ui.menu_button(t!("menu.structure.layout"), |ui| {
                     if super::layout_panel::menu(ui, out) {
                         ui.close();
@@ -451,6 +464,14 @@ pub fn menu_bar(
             ] {
                 item(ui, state.view, label, "", state.has_document, command, out);
             }
+            ui.add_enabled_ui(state.has_document && state.view.is_drawing(), |ui| {
+                let arrows = super::page_objects::Group::Arrows;
+                ui.menu_button(arrows.name(), |ui| {
+                    if super::page_objects::tool_menu(ui, arrows, None, out) {
+                        ui.close();
+                    }
+                });
+            });
             ui.separator();
             {
                 use chembuider_rs::molecule::CurlyKind;
@@ -474,6 +495,10 @@ pub fn menu_bar(
                 ] {
                     item(ui, state.view, label, "", state.has_document, command, out);
                 }
+                ui.add_enabled_ui(state.view.is_drawing(), |ui| {
+                    let chosen = state.selection.map(|s| s.objects);
+                    super::page_objects::curly_menu(ui, chosen, out);
+                });
             }
             ui.separator();
             item(
@@ -1097,6 +1122,8 @@ pub(crate) mod tests {
             Command::BracketShape(BracketShape::Round),
             Command::ArrowTool(ArrowKind::Reaction),
             Command::ArrowTool(ArrowKind::Equilibrium),
+            Command::ShapeTool(chembuider_rs::molecule::ShapeKind::Circle),
+            Command::Objects(crate::ui::page_objects::Change::Dashed(true)),
             Command::TextTool,
             Command::PeriodicTable,
             Command::CurlyTool(CurlyKind::Pair),

@@ -1035,6 +1035,18 @@ impl OpenDrawApp {
                     crate::ui::palette::select_curly_tool(&mut doc.editor, kind);
                 }
             }
+            Command::ShapeTool(kind) => {
+                if let Some(doc) = self.active_doc_mut() {
+                    doc.canvas_tools.select(&mut doc.editor, None);
+                    doc.editor.set_tool(chembuider_rs::Tool::Shape(kind));
+                    self.status = ui::page_objects::drawing_hint(kind).to_owned();
+                }
+            }
+            Command::Objects(change) => {
+                if let Some(doc) = self.active_doc_mut() {
+                    self.status = ui::page_objects::run(&mut doc.editor, change).to_owned();
+                }
+            }
             Command::ResetCurlyArrows => {
                 let reset = self
                     .active_doc_mut()
