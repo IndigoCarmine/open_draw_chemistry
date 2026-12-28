@@ -3,6 +3,18 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
+## Unreleased
+
+### Changed
+
+- **The app's own texts are in Noto Sans**, built in, in every language and on every OS. A
+  drawing's fonts are as before.
+
+### Fixed
+
+- Japanese, Chinese and Korean texts stand on one line with the letters, digits and icons beside
+  them, in buttons, menus, tabs and tables. They used to sit too high on some systems.
+
 ## 0.20.0
 
 ### Added

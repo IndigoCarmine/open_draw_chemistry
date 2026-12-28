@@ -46,6 +46,8 @@ rayon = "1.12.0"
 toml = { version = "1.2.1", default-features = false, features = ["std", "parse", "serde"] }
 sys-locale = "0.3.2"
 egui_system_font_provider = "0.37.0"
+# The metrics of a font, as egui itself reads them (see `i18n::fonts`). epaint's version.
+skrifa = { version = "0.44.0", default-features = false, features = ["std"] }
 
 # The 3D viewer (wgpu; the egui 0.37 port). MIT. Pinned to a rev for the same reason as above:
 # its master, with atoms drawn each in its own style and opacity (moleucle_3dview_rs#18).

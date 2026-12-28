@@ -236,6 +236,8 @@ cargo install cargo-about --locked --features cli --version 0.9.3
 bash scripts/third-party-licenses.sh
 ```
 
+The fonts of the app's own texts, `assets/fonts`, are Google's Noto Sans, cut down and given one line height by `scripts/ui-fonts.py` (Python 3 with fonttools). A test fails when `locales/` uses a character they lack; run the script then. Their license, `assets/fonts/OFL.txt`, goes into the file above too.
+
 CI fails if the file is out of date (`--check`) or if a dependency is under a license not listed in `about.toml`'s `accepted`; check that a new license is compatible with the AGPL before adding it there.
 
 ## Signing updates

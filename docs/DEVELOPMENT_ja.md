@@ -223,6 +223,8 @@ cargo install cargo-about --locked --features cli --version 0.9.3
 bash scripts/third-party-licenses.sh
 ```
 
+アプリの画面の文字に使うフォント `assets/fonts` は、Google の Noto Sans から `scripts/ui-fonts.py`（Python 3 と fonttools が必要）で文字を絞り、行の高さをそろえて作ったものです。`locales/` にフォントにない文字を足すとテストが失敗するので、そのときにこのスクリプトを実行してください。ライセンス `assets/fonts/OFL.txt` も上のファイルに入ります。
+
 ファイルが古いとき（`--check`）、または `about.toml` の `accepted` に無いライセンスの依存があるとき、CI は失敗します。新しいライセンスを `accepted` に足す前に、AGPL と両立するか確認してください。
 
 ## 更新の署名
