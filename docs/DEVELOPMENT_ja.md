@@ -143,6 +143,8 @@ CDX/CDXML のファイルには、3D モデル・集合体（「集合体を保�
 | `fragments/` | 利用者の断片（「断片の管理」）。 | `src/fragments.rs` |
 | `recovery/` | 未保存の変更がある文書の自動保存のコピー。実行中のアプリごとに `session-<pid>-<時刻>/` があり、`<n>.odchem`（保存で書くのと同じパッケージ）と `<n>.json`（元のファイル・タイトル・書いた時刻）を置きます。復元できなかったコピーは `unreadable/` に残します。 | `src/recovery/`、`src/app/recovery.rs` |
 | `crash-reports/` | アプリを終わらせたパニックごとの `crash-<時刻>-<pid>.log`（メッセージ・場所・版・スタック）。新しい 20 件を残します。 | `src/recovery/crash.rs`、`src/fatal.rs` |
+| `compute-speeds.json` | CPU と GPU の速さの記録（計算の種類・規模・原子数ごと）と、両者の名前。同時に動いているアプリはどれも書き足します。消しても構いません。 | `src/compute/speeds.rs` |
+| `gpu-compute-<pid>.txt` | そのアプリが GPU で計算している間だけあります。残っていると、利用者が選び直すまで GPU を使いません。 | `src/compute/gpu.rs` |
 
 未保存の変更がある文書は 60 秒ごとにコピーします（エンコードと書き込みは専用のスレッドで行います）。
 文書を保存したとき、閉じたとき、「保存しない」で終了したときにコピーを消します。実行中のアプリは

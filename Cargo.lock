@@ -1179,7 +1179,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "parking_lot",
  "percent-encoding",
- "pollster",
+ "pollster 1.0.3",
  "profiling",
  "raw-window-handle",
  "ron",
@@ -2530,8 +2530,10 @@ version = "0.5.0"
 source = "git+https://github.com/IndigoCarmine/molecule_optimizer_rs?rev=210d3d9f02682fee1adaaecb349d13e4621d24d7#210d3d9f02682fee1adaaecb349d13e4621d24d7"
 dependencies = [
  "arc-swap",
+ "bytemuck",
  "futures",
  "nalgebra 0.33.3",
+ "pollster 0.4.0",
  "rand",
  "rand_chacha",
  "rayon",
@@ -2540,6 +2542,7 @@ dependencies = [
  "thiserror 2.0.21",
  "tokio",
  "tokio-util",
+ "wgpu",
  "wide 0.7.33",
 ]
 
@@ -3549,6 +3552,12 @@ dependencies = [
 
 [[package]]
 name = "pollster"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "2f3a9f18d041e6d0e102a0a46750538147e5e8992d3b4873aaafee2520b00ce3"
+
+[[package]]
+name = "pollster"
 version = "1.0.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e9b9cf600136f5b976fbc5727d58c26e1ecab8ee23088d44ef1c7af793550ab"
@@ -3883,7 +3892,7 @@ dependencies = [
  "objc2-foundation 0.3.2",
  "objc2-uniform-type-identifiers 0.3.2",
  "percent-encoding",
- "pollster",
+ "pollster 1.0.3",
  "raw-window-handle",
  "wasm-bindgen",
  "wasm-bindgen-futures",

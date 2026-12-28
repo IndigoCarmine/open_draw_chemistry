@@ -13,6 +13,7 @@ pub mod app;
 pub mod assembly;
 #[cfg(test)]
 mod compat_fixtures;
+pub mod compute;
 pub mod conformer;
 pub mod dimer;
 pub mod document;
