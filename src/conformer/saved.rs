@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use molecule_optimizer_rs::Molecule;
 use serde::{Deserialize, Deserializer, Serialize};
 
-use super::{Found, RUNS, Run, Settings};
+use super::{Found, Method, RUNS, Run, Settings, hopping};
 use crate::three_d::{self, Constraint};
 
 /// A finished conformational search, as a package saves it.
@@ -175,6 +175,11 @@ impl Run {
     /// be (see [`SavedConformers::from_meta`]).
     pub fn from_saved(saved: SavedConformers) -> Result<Run, String> {
         let mol = saved.structure()?;
+        // A Monte Carlo search under a slow force field had as many starts as minima were found.
+        let total = (saved.settings.method == Method::MonteCarlo
+            && !saved.cancelled
+            && hopping::is_slow(saved.settings.force_field))
+        .then_some(saved.completed + saved.failed);
         let SavedConformers {
             settings,
             molfile,
@@ -197,11 +202,13 @@ impl Run {
             conformers,
             completed,
             failed,
+            best: None,
             cancelled,
             error: None,
             started: Instant::now(),
             elapsed: Some(elapsed),
             seen: 0,
+            total,
         })
     }
 }
@@ -243,6 +250,39 @@ mod tests {
         assert_eq!(reopened.progress(), run.progress());
         assert_eq!(reopened.to_sdf(), run.to_sdf());
         assert_eq!(reopened.to_saved(), Some(saved));
+    }
+
+    /// A Monte Carlo search comes back too, under a slow force field with as many starts as
+    /// minima were found. A file from before it reads with the defaults of its settings.
+    #[test]
+    fn a_monte_carlo_search_reads_back_and_older_files_still_do() {
+        let model = super::super::tests::butane(ForceField::Uff);
+        for force_field in [ForceField::Uff, ForceField::Am1] {
+            let settings = Settings {
+                method: Method::MonteCarlo,
+                chains: 3,
+                hops: 7,
+                temperature: 650.0,
+                force_field,
+                ..Settings::default()
+            };
+            let mut run = Run::start(&model, settings, &[], &[]).expect("search");
+            run.wait();
+            let saved = run.to_saved().expect("finished");
+            let back = SavedConformers::from_meta(&saved.meta_json()).unwrap();
+            assert_eq!(back, saved);
+            let reopened = Run::from_saved(back).unwrap();
+            assert_eq!(reopened.settings, settings);
+            assert_eq!(reopened.progress(), run.progress());
+        }
+        let saved = finished().to_saved().unwrap();
+        let mut json: serde_json::Value = serde_json::from_slice(&saved.meta_json()).unwrap();
+        let settings = json["settings"].as_object_mut().unwrap();
+        for new in ["chains", "hops", "temperature"] {
+            assert!(settings.remove(new).is_some());
+        }
+        let back = SavedConformers::from_meta(&serde_json::to_vec(&json).unwrap()).unwrap();
+        assert_eq!(back, saved);
     }
 
     /// Meta written by a later version with values this one does not have still reads: a

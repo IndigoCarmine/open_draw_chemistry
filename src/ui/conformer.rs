@@ -10,12 +10,15 @@ use std::time::Duration;
 use egui::{Color32, RichText};
 
 use super::compare::{self, CompareItem, CompareRequest};
-use crate::conformer::{Method, Run, Settings};
+use crate::conformer::{Method, Run, Settings, hopping};
 use crate::document::Document;
 use crate::scan::run::format_duration;
 use crate::theme;
 use crate::three_d::ENERGY_UNIT;
 use crate::ui::button::{Button, Press};
+
+/// The gas constant (kcal/mol/K).
+const GAS_CONSTANT: f64 = 1.987_204e-3;
 
 /// The panel's state (not saved).
 #[derive(Debug, Default)]
@@ -173,14 +176,37 @@ fn method_row(
 fn setup(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) {
     let running = doc.conformers.as_ref().is_some_and(Run::is_running);
     let atoms = doc.three_d.model().map(|m| m.atoms.len());
-    ui.label(muted(ui, t!("conformer.window.intro")));
-    // The conformers of a complex keep its molecules where they are: only the dimer search
-    // moves one against the other.
+    let hops = win.settings.method == Method::MonteCarlo;
+    ui.label(muted(
+        ui,
+        if hops {
+            t!("conformer.window.intro_hops")
+        } else {
+            t!("conformer.window.intro")
+        },
+    ));
+    // The conformers of a complex keep its molecules where they are, but for Monte Carlo's.
     let molecules = doc.three_d.model().map(crate::softcore::molecule_count);
     if let Some(n) = molecules.filter(|&n| n > 1) {
         ui.label(
-            RichText::new(t!("conformer.window.several_molecules", count = n))
-                .color(warn_color(ui)),
+            RichText::new(if hops {
+                t!("conformer.window.molecules_move", count = n)
+            } else {
+                t!("conformer.window.several_molecules", count = n)
+            })
+            .color(warn_color(ui)),
+        );
+    }
+
+    // Above the settings: their widest row may be wider than the panel, and text below wraps
+    // where it ends.
+    if hops && hopping::is_slow(win.settings.force_field) {
+        ui.label(
+            RichText::new(t!(
+                "conformer.window.slow_hops",
+                force_field = win.settings.force_field
+            ))
+            .color(warn_color(ui)),
         );
     }
 
@@ -190,10 +216,14 @@ fn setup(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) {
             .spacing([12.0, 6.0])
             .show(ui, |ui| {
                 let s = &mut win.settings;
-                ui.label(t!("conformer.window.starts"));
-                ui.add(egui::DragValue::new(&mut s.starts).range(1..=usize::MAX))
-                    .on_hover_text(t!("conformer.window.starts_tip"));
-                ui.end_row();
+                if hops {
+                    hop_rows(ui, s);
+                } else {
+                    ui.label(t!("conformer.window.starts"));
+                    ui.add(egui::DragValue::new(&mut s.starts).range(1..=usize::MAX))
+                        .on_hover_text(t!("conformer.window.starts_tip"));
+                    ui.end_row();
+                }
 
                 ui.label(t!("conformer.window.rmsd"));
                 ui.add(
@@ -276,6 +306,48 @@ fn setup(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) {
     }
 }
 
+/// The settings only the Monte Carlo method has.
+fn hop_rows(ui: &mut egui::Ui, s: &mut Settings) {
+    ui.label(t!("conformer.window.chains"));
+    ui.add(egui::DragValue::new(&mut s.chains).range(1..=10_000))
+        .on_hover_text(t!("conformer.window.chains_tip"));
+    ui.end_row();
+
+    ui.label(t!("conformer.window.hops"));
+    ui.add(egui::DragValue::new(&mut s.hops).range(1..=100_000))
+        .on_hover_text(t!("conformer.window.hops_tip"));
+    ui.end_row();
+
+    ui.label(t!("conformer.window.temperature"));
+    let kt = GAS_CONSTANT * s.temperature;
+    ui.add(
+        egui::DragValue::new(&mut s.temperature)
+            .range(1.0..=10_000.0)
+            .speed(5.0)
+            .max_decimals(0)
+            .suffix(" K"),
+    )
+    .on_hover_text(t!(
+        "conformer.window.temperature_tip",
+        kt = format!("{kt:.2}"),
+        unit = ENERGY_UNIT
+    ));
+    ui.end_row();
+
+    if hopping::is_slow(s.force_field) {
+        ui.label(t!(
+            "conformer.window.finalists",
+            force_field = s.force_field
+        ));
+        ui.add(egui::DragValue::new(&mut s.starts).range(1..=usize::MAX))
+            .on_hover_text(t!(
+                "conformer.window.finalists_tip",
+                force_field = s.force_field
+            ));
+        ui.end_row();
+    }
+}
+
 fn start(win: &mut ConformerPanel, doc: &mut Document) {
     let Some(model) = doc.three_d.model() else {
         return;
@@ -300,16 +372,34 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
     };
     let progress = run.progress();
     let found = run.conformers.len();
+    let hops = run.counts_hops();
     if run.is_running() {
         ui.horizontal_wrapped(|ui| {
             ui.spinner();
-            let mut text = t!(
-                "conformer.window.progress",
-                done = progress.done,
-                total = progress.total,
-                found = found,
-                elapsed = format_duration(progress.elapsed)
-            );
+            let elapsed = format_duration(progress.elapsed);
+            let mut text = if hops {
+                t!(
+                    "conformer.window.progress_hops",
+                    done = progress.done,
+                    total = progress.total,
+                    elapsed = elapsed
+                )
+            } else {
+                t!(
+                    "conformer.window.progress",
+                    done = progress.done,
+                    total = progress.total,
+                    found = found,
+                    elapsed = elapsed
+                )
+            };
+            if let Some(best) = run.best() {
+                text.push_str(&t!(
+                    "conformer.window.progress_best",
+                    energy = format!("{best:.2}"),
+                    unit = ENERGY_UNIT
+                ));
+            }
             if let Some(left) = progress.left {
                 text.push_str(&t!(
                     "conformer.window.time_left",
@@ -325,7 +415,22 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
         ui.label(RichText::new(t!("conformer.window.failed", error = e)).color(warn_color(ui)));
     } else {
         let elapsed = format_duration(progress.elapsed);
-        ui.label(if run.was_cancelled() {
+        ui.label(if hops && run.was_cancelled() {
+            t!(
+                "conformer.window.cancelled_hops",
+                found = found,
+                done = progress.done,
+                total = progress.total,
+                elapsed = elapsed
+            )
+        } else if hops {
+            t!(
+                "conformer.window.done_hops",
+                found = found,
+                total = progress.total,
+                elapsed = elapsed
+            )
+        } else if run.was_cancelled() {
             t!(
                 "conformer.window.cancelled",
                 found = found,
@@ -345,8 +450,15 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
     if progress.failed > 0 {
         ui.label(muted(
             ui,
-            t!("conformer.window.failed_starts", failed = progress.failed),
+            if hops {
+                t!("conformer.window.refused_hops", failed = progress.failed)
+            } else {
+                t!("conformer.window.failed_starts", failed = progress.failed)
+            },
         ));
+    }
+    if hops && found == hopping::MAX_LISTED {
+        ui.label(muted(ui, t!("conformer.window.most_listed", count = found)));
     }
     let fits = doc.three_d.model().is_some_and(|m| run.fits(m));
     if found > 0 && !fits {
@@ -549,6 +661,86 @@ mod tests {
             },
             Some(1)
         ));
+    }
+
+    /// Each method shows the settings it has: Monte Carlo its chains, hops and temperature in
+    /// place of the starts (under a slow force field, how many minima it minimises too), and
+    /// that it moves the molecules of a model of several. Its progress counts hops.
+    #[test]
+    fn each_method_shows_its_own_settings() {
+        let starts = t!("conformer.window.starts");
+        let own = [
+            t!("conformer.window.chains"),
+            t!("conformer.window.hops"),
+            t!("conformer.window.temperature"),
+        ];
+        let shared = [
+            t!("conformer.window.rmsd"),
+            t!("conformer.window.energy_window"),
+            t!("conformer.window.force_field"),
+            t!("conformer.window.solvent"),
+            t!("conformer.window.seed"),
+        ];
+        let mut doc = Document::new(&Config::default(), 1);
+        let mut win = ConformerPanel {
+            dimers: Some(false),
+            ..Default::default()
+        };
+        let mut dimers = Default::default();
+        let pair = crate::dimer::tests::molecule("ammonium_acetate", ForceField::Uff);
+        doc.three_d = Job::with_model(pair, &doc.editor.molecule.clone());
+        let line = |text: &str, label: &str| text.lines().any(|l| l == label);
+        for method in Method::ALL {
+            win.settings.method = method;
+            let text = texts(&mut win, &mut dimers, &mut doc);
+            let hops = method == Method::MonteCarlo;
+            assert!(line(&text, method.label()), "{text}");
+            assert_eq!(line(&text, starts), !hops, "{text}");
+            for label in own {
+                assert_eq!(line(&text, label), hops, "{method:?} {label}: {text}");
+            }
+            for label in shared {
+                assert!(line(&text, label), "{method:?} {label}: {text}");
+            }
+            let moves = t!("conformer.window.molecules_move", count = 2);
+            assert_eq!(text.contains(&moves), hops, "{text}");
+        }
+        let am1 = ForceField::Am1;
+        let finalists = t!("conformer.window.finalists", force_field = am1);
+        assert!(!line(&texts(&mut win, &mut dimers, &mut doc), &finalists));
+        win.settings.force_field = am1;
+        win.force_field_chosen = true;
+        assert!(line(&texts(&mut win, &mut dimers, &mut doc), &finalists));
+
+        win.settings.force_field = ForceField::Uff;
+        (win.settings.chains, win.settings.hops) = (2, 1_000_000);
+        start(&mut win, &mut doc);
+        assert_eq!(win.message, None);
+        doc.conformers.as_mut().unwrap().poll();
+        let text = texts(&mut win, &mut dimers, &mut doc);
+        assert!(text.contains(" / 2000000 "), "{text}");
+        doc.conformers.as_mut().unwrap().cancel();
+        doc.conformers.as_mut().unwrap().wait();
+        let run = doc.conformers.as_ref().unwrap();
+        let expected = t!(
+            "conformer.window.cancelled_hops",
+            found = run.conformers.len(),
+            done = run.progress().done,
+            total = 2_000_000,
+            elapsed = format_duration(run.progress().elapsed)
+        );
+        let text = texts(&mut win, &mut dimers, &mut doc);
+        assert!(text.contains(&expected), "{text}");
+
+        // Nothing to move: said, the last search kept.
+        let rigid = crate::dimer::tests::molecule("benzene", ForceField::Uff);
+        doc.three_d = Job::with_model(rigid, &doc.editor.molecule.clone());
+        start(&mut win, &mut doc);
+        let text = texts(&mut win, &mut dimers, &mut doc);
+        assert!(
+            text.contains(t!("conformer.window.nothing_to_move")),
+            "{text}"
+        );
     }
 
     /// The panel draws before, during and after a search, and clicking a conformer puts it

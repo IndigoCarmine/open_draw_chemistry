@@ -255,7 +255,7 @@ pub(crate) fn caveats(molfile: &str, force_field: ForceField) -> Vec<String> {
 /// Have what `force_field` needs beyond its tables ready for `mol`: GAFF's charges (slow the
 /// first time a molecule is met), MACE's model; and refuse what AM1 would take wrongly. `false`
 /// when `cancel` was raised meanwhile.
-fn prepare(
+pub(crate) fn prepare(
     mol: &Molecule,
     force_field: ForceField,
     cancel: Option<&AtomicBool>,

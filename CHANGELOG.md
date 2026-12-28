@@ -25,6 +25,12 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   MMFF94. Its energy is the heat of formation, and the 3D panel says so. It has no dispersion and
   describes hydrogen bonds and stacking poorly, which matters for dimers. As with GAFF, a
   soft-core optimization brings the molecules together under MMFF94 first.
+- **Monte Carlo (Metropolis) conformer search**, a third method beside ETKDG and random torsions.
+  Chains start at the model and hop from minimum to minimum, each hop kept or not by the
+  Metropolis criterion; you choose the chains, the hops and the temperature. It finds lower
+  conformers of long, flexible molecules than ETKDG's 50 starts, and moves the molecules of a
+  model of several against each other. For small molecules ETKDG is as good and faster. Under AM1
+  the hops are made with MMFF94 and the lowest minima found minimized with AM1.
 - **Generating and optimizing the 3D model can be cancelled**, under every force field: while one
   runs, the button that started it (or its item in the 3D menu) is Cancel. The model stays as it
   was, with nothing to undo.
