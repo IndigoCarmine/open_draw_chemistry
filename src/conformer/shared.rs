@@ -13,7 +13,11 @@
 //! has its own random numbers. The card takes another path downhill than the processor, so some
 //! starts end in another minimum on it (4 to 8 % for small molecules, more for long chains), and
 //! its chains of hops part from the processor's. A part both did (see [`share`]) counts once:
-//! what was there first.
+//! what was there first. Of hops the minima of both are listed.
+//!
+//! Starting geometries are minimised on threads of the search's own. Hops need the library's
+//! pool: while other long searches have all of its threads, a Monte Carlo search waits for them
+//! (Cancel still ends it, see [`share`]).
 //!
 //! Monte Carlo of many chains is done in parts also where no card may help, so that the same
 //! seed gives the same list whenever none does.
@@ -527,7 +531,7 @@ impl Work for Starts {
         // The library leaves the last of a call to the processor, one for each thread.
         let least = 2 * engine().num_threads();
         if most < least {
-            return lane.off(Off::TooLarge);
+            return lane.too_large();
         }
         let limits = Limits {
             first: FIRST_STARTS.min(most),
@@ -626,14 +630,22 @@ struct HopsFound {
 }
 
 impl HopsFound {
-    /// Keep `parts`, those that are not there already: where both devices did one, the first
-    /// counts, whole. So once every part is there, no copy stopped halfway gets in.
-    fn keep(&mut self, parts: impl IntoIterator<Item = (usize, Part)>, cpu: bool) {
+    /// Keep `parts`, `whole` if their chains ran to their end. Where both devices did a part, the
+    /// first counts. Of the second only the minima are kept, and only of a whole one: once every
+    /// part is there, no copy stopped halfway gets in. (They are kept because a minimum several
+    /// chains found is handed over once, under one of them: a chain of another part may count on
+    /// it.)
+    fn keep(&mut self, parts: Vec<(usize, Part)>, cpu: bool, whole: bool) {
+        use std::collections::btree_map::Entry;
         for (number, part) in parts {
-            if let std::collections::btree_map::Entry::Vacant(place) = self.parts.entry(number) {
-                self.kept += part.hops;
-                self.kept_cpu += if cpu { part.hops } else { 0 };
-                place.insert(part);
+            match self.parts.entry(number) {
+                Entry::Vacant(place) => {
+                    self.kept += part.hops;
+                    self.kept_cpu += if cpu { part.hops } else { 0 };
+                    place.insert(part);
+                }
+                Entry::Occupied(mut first) if whole => first.get_mut().minima.extend(part.minima),
+                Entry::Occupied(_) => {}
             }
         }
     }
@@ -855,17 +867,18 @@ impl Work for Hops {
             }
         });
         let result = result.map(|mut result| {
-            if result.cancelled {
+            let whole = !result.cancelled;
+            if !whole {
                 let minima = std::mem::take(&mut result.minima);
                 result.minima = relaxed(&self.mol, &*self.builder, minima);
             }
-            self.split(&parts, result)
+            (self.split(&parts, result), whole)
         });
         let mut found = lock(&self.found);
         found.cpu_now.remove(&part);
         match result {
-            Ok(done) => {
-                found.keep(done, true);
+            Ok((done, whole)) => {
+                found.keep(done, true, whole);
                 true
             }
             Err(MoError::Cancelled) => false,
@@ -906,7 +919,7 @@ impl Work for Hops {
             0
         };
         if most == 0 {
-            return lane.off(Off::TooLarge);
+            return lane.too_large();
         }
         let limits = Limits {
             first: 1,
@@ -946,7 +959,8 @@ impl Work for Hops {
                 drop(found);
                 return lane.off(Off::Failed);
             };
-            found.keep(self.split(&parts, result), false);
+            let whole = !result.cancelled;
+            found.keep(self.split(&parts, result), false, whole);
             drop(found);
             // The first time the programs are compiled before there is a hop.
             let begun = if std::mem::replace(&mut compiled, true) {
@@ -1277,7 +1291,8 @@ mod tests {
         search.hop_work(options).unwrap()
     }
 
-    /// Both devices did parts 1 and 2: their hops are not counted twice, nor their minima.
+    /// Both devices did parts 1 and 2: their hops are not counted twice. What either found is
+    /// listed, except by a copy cut short.
     #[test]
     fn a_part_done_on_both_devices_counts_once() {
         let work = work("CCCC", 4 * BLOCK, 10);
@@ -1302,27 +1317,82 @@ mod tests {
         found.keep(
             work.split(&(1..2), result(BLOCK, 640, vec![minimum(3, -2.0)])),
             true,
+            true,
         );
         // A copy still under way is not counted beside it.
         assert_eq!((found.hops(), found.cpu_hops()), (640 + 600, 640));
         found.cpu_now.clear();
         found.gpu_now = None;
         // The card has made a few more hops than asked for.
-        let both = vec![minimum(3, -3.0), minimum(BLOCK + 1, -1.0)];
-        found.keep(work.split(&(1..4), result(3 * BLOCK, 1923, both)), false);
+        let both = vec![minimum(3, -2.001), minimum(BLOCK + 1, -1.0)];
+        found.keep(
+            work.split(&(1..4), result(3 * BLOCK, 1923, both)),
+            false,
+            true,
+        );
         assert_eq!((found.hops(), found.cpu_hops()), (640 + 2 * 641, 640));
         // The processor's copy of a part the card had done, cut short: left out.
         let rough = BasinHoppingResult {
             cancelled: true,
             ..result(BLOCK, 7, vec![minimum(0, -9.0)])
         };
-        found.keep(work.split(&(2..3), rough), true);
+        found.keep(work.split(&(2..3), rough), true, false);
         let parts = std::mem::take(&mut found.parts);
         drop(found);
         let all = work.together(parts);
         assert_eq!((all.hops, all.chain_best.len()), (640 + 2 * 641, 3 * BLOCK));
         let seen: Vec<_> = all.minima.iter().map(|m| (m.chain, m.energy)).collect();
-        assert_eq!(seen, [(BLOCK + 3, -2.0), (2 * BLOCK + 1, -1.0)]);
+        let kept = [
+            (BLOCK + 3, -2.0),
+            (BLOCK + 3, -2.001),
+            (2 * BLOCK + 1, -1.0),
+        ];
+        assert_eq!(seen, kept);
+        // The same minimum from both is listed once.
+        let listed = work.finished(all.minima, || true);
+        let listed: Vec<f64> = listed.iter().map(|m| m.energy).collect();
+        assert_eq!(listed, [-2.001, -1.0]);
+    }
+
+    /// Chains of parts 0 and 1 found the lowest minimum on the card, which hands it over under
+    /// part 0's; the processor had done part 0 without finding it. It is in the list all the same.
+    #[test]
+    fn a_minimum_found_in_two_parts_outlives_the_copy_it_is_listed_under() {
+        let work = work("CCCC", 2 * BLOCK, 10);
+        // Apart in shape as in energy.
+        let minimum = |chain, energy: f64| BasinMinimum {
+            coords: work
+                .mol
+                .coords
+                .iter()
+                .map(|p| p.map(|x| x * (1.0 - energy)))
+                .collect(),
+            energy,
+            chain,
+            status: MinimizeStatus::Converged,
+        };
+        let mut found = lock(&work.found);
+        let first = BasinHoppingResult {
+            minima: vec![minimum(0, -1.0)],
+            chain_best: vec![-1.0; BLOCK],
+            hops: 640,
+            ..Default::default()
+        };
+        found.keep(work.split(&(0..1), first), true, true);
+        let card = BasinHoppingResult {
+            minima: vec![minimum(5, -5.0)],
+            chain_best: vec![-5.0; 2 * BLOCK],
+            hops: 1280,
+            ..Default::default()
+        };
+        found.keep(work.split(&(0..2), card), false, true);
+        let parts = std::mem::take(&mut found.parts);
+        drop(found);
+        let all = work.together(parts);
+        assert_eq!((all.hops, all.chain_best.len()), (1280, 2 * BLOCK));
+        let best = all.chain_best.iter().copied().fold(f64::INFINITY, f64::min);
+        let listed = work.finished(all.minima, || true);
+        assert_eq!((listed[0].energy, best), (-5.0, -5.0));
     }
 
     /// Searches that wait for others: each has a thread of its own, so the next one starts and

@@ -51,6 +51,8 @@ pub enum Off {
     Failed,
     /// The app ended without warning while the card was computing, the last time.
     Crashed,
+    /// Its use cannot be noted (see [`gpu`]): should it end the app, it would do so every time.
+    Unnoted,
 }
 
 impl Off {
@@ -63,6 +65,7 @@ impl Off {
             Off::Battery => t!("compute.off.battery"),
             Off::Failed => t!("compute.off.failed"),
             Off::Crashed => t!("compute.off.crashed"),
+            Off::Unnoted => t!("compute.off.unnoted"),
         }
     }
 }

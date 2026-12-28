@@ -302,6 +302,14 @@ impl Lane<'_> {
         self.give_back(&mut state);
     }
 
+    /// The card is not used, because the least it can be given takes it too long. Not said of a
+    /// calculation that is over: then it was the trial that was cut short.
+    pub fn too_large(&mut self) {
+        if !self.over() {
+            self.off(Off::TooLarge);
+        }
+    }
+
     /// The card, called `name`, is ready.
     pub fn opened(&mut self, name: &str, limits: Limits) {
         self.limits = Some(limits);
@@ -746,6 +754,48 @@ mod tests {
             });
             work.over.store(true, Ordering::Relaxed);
             assert!(ended.cancelled && !work.all_done());
+        }
+    }
+
+    /// Cancelled while it is tried how much the card can do at once: that says nothing about it.
+    #[test]
+    fn a_trial_cut_short_is_not_blamed_on_the_card() {
+        /// Whether the card is tried to the end.
+        struct Tried(bool, AtomicBool);
+        impl Work for Tried {
+            fn parts(&self) -> usize {
+                10
+            }
+            fn worth(&self) -> Duration {
+                Duration::ZERO
+            }
+            fn on_cpu(&self, _: usize, stop: &AtomicBool) -> bool {
+                while !stop.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                false
+            }
+            fn on_gpu(&self, lane: &mut Lane<'_>) {
+                self.1.store(true, Ordering::Relaxed);
+                while !self.0 && !lane.over() {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                lane.too_large();
+            }
+        }
+        for (whole, off) in [(false, None), (true, Some(Off::TooLarge))] {
+            let work = Arc::new(Tried(whole, AtomicBool::new(false)));
+            let seen = Mutex::new(false);
+            let ended = run(&work, 2, true, Status::default(), || {
+                // Once the card is at it, and a look later.
+                let mut seen = seen.lock().unwrap();
+                std::mem::replace(&mut *seen, work.1.load(Ordering::Relaxed)) && {
+                    std::thread::sleep(Duration::from_millis(50));
+                    true
+                }
+            });
+            assert!(ended.cancelled);
+            assert_eq!(ended.status.off, off);
         }
     }
 

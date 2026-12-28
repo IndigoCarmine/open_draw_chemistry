@@ -1668,6 +1668,7 @@ missing = "사용할 수 있는 GPU가 없습니다"
 battery = "배터리 사용 중에는 GPU를 쓰지 않습니다"
 failed = "GPU 계산에 실패하여 CPU가 이어서 계산했습니다"
 crashed = "GPU를 사용하던 중 앱이 비정상 종료되어 사용하지 않습니다. 다시 시도하려면 ‘자동’을 다시 선택하세요"
+unnoted = "앱의 설정 폴더에 잠금 파일을 만들 수 없어 GPU를 사용하지 않습니다"
 
 [compute.dropped]
 slower = "GPU도 작업의 {percent}%를 맡았지만 느려서 도중에 CPU만 사용했습니다"

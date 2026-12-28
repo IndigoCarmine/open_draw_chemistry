@@ -1633,6 +1633,7 @@ missing = "使える GPU がありません"
 battery = "バッテリー駆動中は GPU を使いません"
 failed = "GPU の計算に失敗したため、CPU で続けました"
 crashed = "前回 GPU の使用中にアプリが異常終了したため、使いません。もう一度「自動」を選ぶと再び試します"
+unnoted = "アプリの設定フォルダーにロックファイルを作れないため、GPU は使いません"
 
 [compute.dropped]
 slower = "GPU も計算の {percent}% を担当しましたが、遅いため途中から CPU だけにしました"

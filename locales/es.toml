@@ -1646,6 +1646,7 @@ missing = "no hay una GPU utilizable"
 battery = "con batería no se usa la GPU"
 failed = "la GPU falló; continuó la CPU"
 crashed = "la GPU está desactivada porque la aplicación se cerró inesperadamente mientras la usaba. Elija Automático de nuevo para reintentar"
+unnoted = "no se usa la GPU porque la aplicación no puede crear un archivo de bloqueo en su carpeta de configuración"
 
 [compute.dropped]
 slower = "la GPU hizo el {percent} % del trabajo y luego se dejó de usar por ser demasiado lenta"

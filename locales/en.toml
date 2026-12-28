@@ -2193,6 +2193,7 @@ missing = "no usable GPU"
 battery = "the GPU is not used on battery power"
 failed = "the GPU failed; the CPU took over"
 crashed = "the GPU is off, because the app ended unexpectedly while using it. Choose Automatic again to retry"
+unnoted = "the GPU is not used, because the app cannot keep a lock file in its settings folder"
 
 # Instead of [compute.off] when the GPU did {percent}% of the search first
 [compute.dropped]

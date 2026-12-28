@@ -7,7 +7,7 @@
 //! Vulkan driver or layer can end the process (see `graphics.rs`), so each use is noted in a
 //! file of the process's own beforehand and the note cleared after ([`Note`]); one left over
 //! keeps the card from being used, however often the app is started, until the user asks for it
-//! again ([`allow_again`]).
+//! again ([`allow_again`]). Where no note can be made the card is not used at all.
 //!
 //! wgpu reports a lost device or memory run out by panicking, in the thread that uses it. Those
 //! are caught ([`Session::run`]), and the card is then left alone until the app is restarted.
@@ -60,14 +60,15 @@ enum State {
 static CARD: Mutex<State> = Mutex::new(State::Unopened);
 
 /// Where the notes go; none until [`note_in`].
-static NOTES: OnceLock<PathBuf> = OnceLock::new();
+static NOTES: OnceLock<Option<PathBuf>> = OnceLock::new();
 
-/// Note uses of the card in `dir` (the app's own start does; tests and tools leave no notes).
-pub fn note_in(dir: &Path) {
-    if !left_over(dir).is_empty() {
+/// Note uses of the card in `dir`, or do not use it if there is no such folder. (The app's own
+/// start says so; tests and tools leave no notes.)
+pub fn note_in(dir: Option<PathBuf>) {
+    if dir.as_deref().is_some_and(|dir| !left_over(dir).is_empty()) {
         *lock() = State::Off(Off::Crashed);
     }
-    let _ = NOTES.set(dir.to_owned());
+    let _ = NOTES.set(dir);
 }
 
 /// The notes in `dir` nobody holds: of apps that ended while the card computed.
@@ -97,7 +98,12 @@ pub fn allow_again() {
     };
     if matches!(*state, State::Off(_)) {
         *state = State::Unopened;
-        for note in NOTES.get().map_or_else(Vec::new, |dir| left_over(dir)) {
+        for note in NOTES
+            .get()
+            .iter()
+            .flat_map(|dir| dir.iter())
+            .flat_map(|dir| left_over(dir))
+        {
             let _ = std::fs::remove_file(note);
         }
     }
@@ -131,7 +137,7 @@ impl Session {
         if super::on_battery() {
             return Err(Off::Battery);
         }
-        write_note();
+        write_note()?;
         if matches!(*state, State::Unopened) {
             *state = match catch_unwind(open_card) {
                 Ok(Some(card)) => State::Open(card),
@@ -189,6 +195,7 @@ impl Note {
         // It gets its name once it is locked: until then it would look left over.
         let unlocked = dir.join(format!("{name}.tmp"));
         let path = dir.join(name + NOTE_END);
+        std::fs::create_dir_all(dir).ok()?;
         let file = File::create(&unlocked).ok()?;
         if file.try_lock().is_err() || std::fs::rename(&unlocked, &path).is_err() {
             drop(file);
@@ -216,11 +223,17 @@ impl Drop for Note {
 /// The note of the use under way.
 static HELD: Mutex<Option<Note>> = Mutex::new(None);
 
-fn write_note() {
+fn write_note() -> Result<(), Off> {
+    clear_note();
     if let Some(dir) = NOTES.get() {
-        clear_note();
-        *HELD.lock().unwrap_or_else(|e| e.into_inner()) = Note::write(dir);
+        *HELD.lock().unwrap_or_else(|e| e.into_inner()) = Some(noted(dir.as_deref())?);
     }
+    Ok(())
+}
+
+/// A note in `dir`, without which the card is not to be used.
+fn noted(dir: Option<&Path>) -> Result<Note, Off> {
+    dir.and_then(Note::write).ok_or(Off::Unnoted)
 }
 
 /// Take this process's own note away. One an earlier process left stays: [`allow_again`].
@@ -436,6 +449,21 @@ mod tests {
         assert!(crashed.exists() && other.exists());
         drop(computing);
         assert_eq!(left_over(&dir).len(), 2);
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn without_a_note_the_card_is_not_used() {
+        assert_eq!(noted(None).err(), Some(Off::Unnoted));
+        let dir = std::env::temp_dir().join(format!("odc-gpu-unnoted-{}", std::process::id()));
+        // The app's folder is made at the first start.
+        let own = dir.join("new");
+        assert!(noted(Some(&own)).is_ok());
+        assert!(own.is_dir());
+        // A file is in its place: nothing can be written there.
+        let file = dir.join("file");
+        File::create(&file).unwrap();
+        assert_eq!(noted(Some(&file)).err(), Some(Off::Unnoted));
         std::fs::remove_dir_all(&dir).unwrap();
     }
 

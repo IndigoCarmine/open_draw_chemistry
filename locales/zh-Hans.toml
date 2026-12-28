@@ -1665,6 +1665,7 @@ missing = "没有可用的 GPU"
 battery = "使用电池时不使用 GPU"
 failed = "GPU 计算失败，已由 CPU 继续"
 crashed = "上次使用 GPU 时应用意外退出，因此未使用。再次选择“自动”可重试"
+unnoted = "应用无法在其设置文件夹中创建锁定文件，因此不使用 GPU"
 
 [compute.dropped]
 slower = "GPU 承担了计算的 {percent}%，但因太慢，之后只用 CPU"
