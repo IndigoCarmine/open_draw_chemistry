@@ -140,7 +140,8 @@ fn next_chunk(left: usize, cpu: f64, limits: &Limits, last: Option<&Pace>, best:
     if left == 0 {
         return Next::Done;
     }
-    let take = |parts: f64| match parts as usize {
+    // (To the nearest: the very last part goes to the faster of the two.)
+    let take = |parts: f64| match parts.round() as usize {
         n if n >= limits.least.max(1) => Next::Take(n),
         _ => Next::Done,
     };
@@ -838,8 +839,8 @@ mod tests {
 
     #[test]
     fn a_slow_card_is_let_go() {
-        // 20 parts take it as long as the processor needs for several hundred.
-        let mut fake = Fake::new(1000, 2000, 20_000);
+        // 20 parts take it as long as the processor needs for a thousand or more.
+        let mut fake = Fake::new(4000, 2000, 40_000);
         fake.most = 20;
         let (work, ended) = go(fake, true);
         assert!(work.all_done());
@@ -1043,6 +1044,11 @@ mod tests {
         assert_eq!(next(200, 100.0, Some(same), 100.0), Next::Take(100));
         let faster = pace(300, 1000);
         assert_eq!(next(400, 100.0, Some(faster), 300.0), Next::Take(300));
+        // The last one is the faster's.
+        let one = Limits { least: 1, ..limits };
+        let last_one = |pace: Pace| next_chunk(1, 100.0, &one, Some(&pace), pace.per_second());
+        assert_eq!(last_one(faster), Next::Take(1));
+        assert_eq!(last_one(pace(100, 2000)), Next::Done);
         // Step by step, and never more than keeps the display going.
         let fast = pace(100, 100);
         assert_eq!(next(100_000, 100.0, Some(fast), 1000.0), Next::Take(400));
@@ -1262,7 +1268,7 @@ mod tests {
             assert!(work.all_done());
             ended
         };
-        let mut fake = Fake::new(1000, 2000, 20_000);
+        let mut fake = Fake::new(4000, 2000, 40_000);
         fake.most = 20;
         let ended = with(fake, known(1500.0));
         assert_eq!(ended.status.off, Some(Off::Slower), "{ended:?}");
