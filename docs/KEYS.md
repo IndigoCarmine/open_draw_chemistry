@@ -302,6 +302,7 @@ What is not listed here is as in the Select tool; the keys are those of [2.2](#2
 | Tool | Operation | Condition | Effect |
 | --- | --- | --- | --- |
 | Eraser | Click | On an atom, object or bond | Delete it. Quick clicks delete one thing each |
+| Eraser | Drag | | Delete everything the pointer passes over, as one undo step; `Esc` during the drag brings it back. A carbon left without a bond goes too |
 | Arrow | Drag | | Draw an arrow. Its direction snaps to 15° |
 | Arrow | `Shift`+drag | | Draw an arrow in any direction |
 | Arrow | Click | | Place an arrow of the default length pointing right. Quick clicks place one arrow each |
@@ -600,7 +601,7 @@ The keys, `Ctrl`+drag, `Alt`+drag, the rotation handle and the flip button work 
 
 | Operation | Tools it works in |
 | --- | --- |
-| Lasso (drag from empty space) | Select, Bond, Eraser and Text tools (in the Arrow, Curly arrow and 3D rotate tools a drag draws or turns instead) |
+| Lasso (drag from empty space) | Select, Bond and Text tools (in the Eraser, Arrow, Curly arrow and 3D rotate tools a drag erases, draws or turns instead) |
 | Clearing the selection by a click on empty space | Select, Curly arrow and 3D rotate tools |
 | Fitting the drawing by a double-click on empty space | Select, Eraser, Curly arrow and 3D rotate tools |
 | Moving the selection by `Shift`+drag | Every tool but the Arrow and Curly arrow tools |
