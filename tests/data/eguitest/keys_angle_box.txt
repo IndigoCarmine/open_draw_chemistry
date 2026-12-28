@@ -1,0 +1,184 @@
+## 30°
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ ran = ToggleProperties
++ selected = 6 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key R down, key R up
++ asked 1 = select "90"
+~ box = angle
+@3 hold Modifiers::NONE
+- asked 1
+@8 key Enter down, key Enter up
+~ box = none
+~ history = 3 undo 0 redo
+~ places = 0.2010 -0.7500 0.2010 0.7500 1.5000 1.5000 2.7990 0.7500 2.7990 -0.7500 1.5000 -1.5000
+@end 10
+
+## -45°
+@0 as 30°
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key R down, key R up
++ asked 1 = select "90"
+~ box = angle
+@3 hold Modifiers::NONE
+- asked 1
+@9 key Enter down, key Enter up
+~ box = none
+~ history = 3 undo 0 redo
+~ places = 0.4393 1.0606 1.8882 1.4489 2.9489 0.3882 2.5606 -1.0606 1.1117 -1.4488 0.0511 -0.3882
+@end 11
+
+## 12.5°
+@0 as 30°
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key R down, key R up
++ asked 1 = select "90"
+~ box = angle
+@3 hold Modifiers::NONE
+- asked 1
+@10 key Enter down, key Enter up
+~ box = none
+~ history = 3 undo 0 redo
+~ places = 0.0356 -0.3247 0.4866 1.1059 1.9510 1.4306 2.9644 0.3247 2.5133 -1.1059 1.0489 -1.4306
+@end 12
+
+## 90° in full-width digits
+@0 as 30°
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key R down, key R up
++ asked 1 = select "90"
+~ box = angle
+@3 hold Modifiers::NONE
+- asked 1
+@8 key Enter down, key Enter up
+~ box = none
+~ history = 3 undo 0 redo
+~ places = 1.5000 -1.4999 0.2009 -0.7499 0.2009 0.7500 1.4999 1.5000 2.7990 0.7500 2.7990 -0.7500
+@end 10
+
+## no number, and Enter
+@0 as 30°
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key R down, key R up
++ asked 1 = select "90"
+~ box = angle
+@3 hold Modifiers::NONE
+- asked 1
+@10
++ asked 1 = select "abc"
+@11
+- asked 1
+@end 11
+
+## Escape
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = angle
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 6 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Escape down, key Escape up
+~ box = none
+@end 3
+
+## a click elsewhere
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 6 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key R down, key R up
++ asked 1 = select "90"
+~ box = angle
+@3 hold Modifiers::NONE
+- asked 1
+@11 release Primary
+~ box = none
+@end 13
+
+## from the menu
+@0 as a click elsewhere
+@10 release Primary
+~ box = angle
++ ran = RotateSelection
+@11
+- ran
++ asked 1 = select "90"
+@12
+- asked 1
+@end 13
+
+## one atom is not turned
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ ran = ToggleProperties
++ selected = 1 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@end 5
+

@@ -1,0 +1,405 @@
+## letters and digits with Ctrl
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@end 11
+
+## letters and digits with Alt
+@0 as letters and digits with Ctrl
+@1 hold Modifiers { alt: true }
+- ran
+@end 11
+
+## 1 held down
+@0
++ atoms = C
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 1 undo 0 redo
++ hotspot = #0
++ kinds
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 Key { key: Num1, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }
+- ran
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 0 redo
+~ hotspot = #1
+~ kinds = None
+~ places = 0.0000 0.0000 0.7500 1.2990
+@end 6
+
+## an arrow held down
+@0
++ atoms = C
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 1 undo 0 redo
++ hotspot = none
++ kinds
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 Key { key: ArrowRight, physical_key: None, pressed: true, repeat: false, modifiers: Modifiers::NONE }
+- ran
+@end 6
+
+## the same keys, tool: Single bond
+@0
++ atoms
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 0 undo 0 redo
++ hotspot = none
++ kinds
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to "Single bond"
+- ran
+@6 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.0000 0.0000
+~ unsaved = true
+@7 hold Modifiers::NONE
+- asked 1
+@11 key Num1 down, key Num1 up
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 0 redo
+~ hotspot = #1
+~ kinds = None
+~ places = 0.0000 0.0000 0.7500 1.2990
+@16 key ArrowLeft down, key ArrowLeft up
+~ hotspot = #0
+@21 key N down, key N up
+~ atoms = C N
+~ history = 3 undo 0 redo
+@26 key ArrowRight down, key ArrowRight up
+~ hotspot = #1
+@31 key Num1 down, key Num1 up
+~ atoms = C C N
+~ bonds = Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@36 key G down, key G up
+~ selected = 1 atoms 0 bonds
+@41 key ArrowDown down, key ArrowDown up
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 2.7990
+@end 44
+
+## the same keys, tool: Select
+@0 as the same keys, tool: Single bond
+@1 pointer to "Select"
+- ran
+@4 release Primary
+~ tool = Select C
+@6 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.0000 0.0000
+~ unsaved = true
+@7 hold Modifiers::NONE
+- asked 1
+@11 key Num1 down, key Num1 up
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 0 redo
+~ hotspot = #1
+~ kinds = None
+~ places = 0.0000 0.0000 0.7500 1.2990
+@16 key ArrowLeft down, key ArrowLeft up
+~ hotspot = #0
+@21 key N down, key N up
+~ atoms = C N
+~ history = 3 undo 0 redo
+@26 key ArrowRight down, key ArrowRight up
+~ hotspot = #1
+@31 key Num1 down, key Num1 up
+~ atoms = C C N
+~ bonds = Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@36 key G down, key G up
+~ selected = 1 atoms 0 bonds
+@41 key ArrowDown down, key ArrowDown up
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 2.7990
+@end 44
+
+## the same keys, tool: Eraser
+@0 as the same keys, tool: Single bond
+@1 pointer to "Eraser"
+- ran
+@4 release Primary
+~ tool = Eraser C
+@6 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.0000 0.0000
+~ unsaved = true
+@7 hold Modifiers::NONE
+- asked 1
+@11 key Num1 down, key Num1 up
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 0 redo
+~ hotspot = #1
+~ kinds = None
+~ places = 0.0000 0.0000 0.7500 1.2990
+@16 key ArrowLeft down, key ArrowLeft up
+~ hotspot = #0
+@21 key N down, key N up
+~ atoms = C N
+~ history = 3 undo 0 redo
+@26 key ArrowRight down, key ArrowRight up
+~ hotspot = #1
+@31 key Num1 down, key Num1 up
+~ atoms = C C N
+~ bonds = Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@36 key G down, key G up
+~ selected = 1 atoms 0 bonds
+@41 key ArrowDown down, key ArrowDown up
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 2.7990
+@end 44
+
+## the same keys, tool: Reaction arrow
+@0 as the same keys, tool: Single bond
+@1 pointer to "Reaction arrow"
+- ran
+@4 release Primary
+~ tool = Arrow(Reaction) C
+@6 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.0000 0.0000
+~ unsaved = true
+@7 hold Modifiers::NONE
+- asked 1
+@11 key Num1 down, key Num1 up
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 0 redo
+~ hotspot = #1
+~ kinds = None
+~ places = 0.0000 0.0000 0.7500 1.2990
+@16 key ArrowLeft down, key ArrowLeft up
+~ hotspot = #0
+@21 key N down, key N up
+~ atoms = C N
+~ history = 3 undo 0 redo
+@26 key ArrowRight down, key ArrowRight up
+~ hotspot = #1
+@31 key Num1 down, key Num1 up
+~ atoms = C C N
+~ bonds = Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@36 key G down, key G up
+~ selected = 1 atoms 0 bonds
+@41 key ArrowDown down, key ArrowDown up
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 2.7990
+@end 44
+
+## the same keys, tool: Curly arrow
+@0 as the same keys, tool: Single bond
+@1 pointer to "Curly arrow"
+- ran
+@4 release Primary
+~ tool = CurlyArrow(Pair) C
+@6 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.0000 0.0000
+~ unsaved = true
+@7 hold Modifiers::NONE
+- asked 1
+@11 key Num1 down, key Num1 up
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 0 redo
+~ hotspot = #1
+~ kinds = None
+~ places = 0.0000 0.0000 0.7500 1.2990
+@16 key ArrowLeft down, key ArrowLeft up
+~ hotspot = #0
+@21 key N down, key N up
+~ atoms = C N
+~ history = 3 undo 0 redo
+@26 key ArrowRight down, key ArrowRight up
+~ hotspot = #1
+@31 key Num1 down, key Num1 up
+~ atoms = C C N
+~ bonds = Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@36 key G down, key G up
+~ selected = 1 atoms 0 bonds
+@41 key ArrowDown down, key ArrowDown up
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 2.7990
+@end 44
+
+## the same keys, tool: Text
+@0 as the same keys, tool: Single bond
+@1 pointer to "Text"
+- ran
+@4 release Primary
+~ tool = Text C
+@6 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.0000 0.0000
+~ unsaved = true
+@7 hold Modifiers::NONE
+- asked 1
+@11 key Num1 down, key Num1 up
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 0 redo
+~ hotspot = #1
+~ kinds = None
+~ places = 0.0000 0.0000 0.7500 1.2990
+@16 key ArrowLeft down, key ArrowLeft up
+~ hotspot = #0
+@21 key N down, key N up
+~ atoms = C N
+~ history = 3 undo 0 redo
+@26 key ArrowRight down, key ArrowRight up
+~ hotspot = #1
+@31 key Num1 down, key Num1 up
+~ atoms = C C N
+~ bonds = Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@36 key G down, key G up
+~ selected = 1 atoms 0 bonds
+@41 key ArrowDown down, key ArrowDown up
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 2.7990
+@end 44
+
+## the same keys, tool: 3D rotate
+@0 as the same keys, tool: Single bond
+@1 pointer to "3D rotate"
+- ran
+@4 release Primary
+~ tool = Rotate3D C
+@6 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.0000 0.0000
+~ unsaved = true
+@7 hold Modifiers::NONE
+- asked 1
+@11 key Num1 down, key Num1 up
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 0 redo
+~ hotspot = #1
+~ kinds = None
+~ places = 0.0000 0.0000 0.7500 1.2990
+@16 key ArrowLeft down, key ArrowLeft up
+~ hotspot = #0
+@21 key N down, key N up
+~ atoms = C N
+~ history = 3 undo 0 redo
+@26 key ArrowRight down, key ArrowRight up
+~ hotspot = #1
+@31 key Num1 down, key Num1 up
+~ atoms = C C N
+~ bonds = Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@36 key G down, key G up
+~ selected = 1 atoms 0 bonds
+@41 key ArrowDown down, key ArrowDown up
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 2.7990
+@end 44
+

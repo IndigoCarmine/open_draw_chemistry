@@ -1,0 +1,453 @@
+## label: what is off
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = "label \"C\""
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ ran = ToggleProperties
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@end 30
+
+## label: Ctrl+3 is on
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = "label \"C\""
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key Num3 down, key Num3 up
+~ tool = Eraser C
+@end 5
+
+## label: Ctrl+K is on
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = "label \"C\""
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Eraser C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key K down, key K up
+~ box = "label \"\""
+~ history = 3 undo 0 redo
+@end 5
+
+## label: Ctrl+K stops it too
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = "label \"\""
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Eraser C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 5
+
+## text: what is off
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = "text \"\""
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ ran = ToggleProperties
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Text C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
++ cursor = Text
+@end 20
+
+## text: Ctrl+3 is on
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = "text \"\""
++ cursor = Text
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Text C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key Num3 down, key Num3 up
+~ tool = Eraser C
+@end 5
+
+## text: Ctrl+K is on
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = "text \"\""
++ cursor = Text
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Eraser C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key K down, key K up
+~ history = 3 undo 0 redo
+@end 5
+
+## text: Ctrl+K stops it too
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = "text \"\""
++ cursor = Text
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Eraser C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 5
+
+## field of a window: what is off
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = none
++ cursor = Text
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ ran = ToggleProperties ManageFragments
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@end 30
+
+## field of a window: Ctrl+3 is on
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = none
++ cursor = Text
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key Num3 down, key Num3 up
+~ tool = Eraser C
+@end 5
+
+## field of a window: Ctrl+K is on
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = none
++ cursor = Text
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Eraser C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key K down, key K up
+~ history = 3 undo 0 redo
+@end 5
+
+## field of a window: Ctrl+K stops it too
+@0
++ atoms = C C C C C
++ bond target = none
++ bonds = Single Single Single Single
++ box = none
++ cursor = Text
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #2
++ kinds = None None None None
++ objects = 0 and 0 selected
++ pan = -60.0000 40.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990
++ selected = 3 atoms 0 bonds
++ status
++ texts
++ tool = Eraser C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 5
+
+## label: Ctrl+Z undoes the drawing
+@0
++ atoms = C C C
++ bond target = none
++ bonds = Single Single
++ box = none
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #1
++ kinds = None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Backtick down, key Backtick up
+- ran
+~ box = "label \"C\""
+@2
++ asked 1 = select "C"
+@3
+- asked 1
+@4 Text("P")
+~ box = "label \"P\""
+@5 Text("h")
+~ box = "label \"Ph\""
+@7 key Z down, key Z up
+~ atoms = C C
+~ bonds = Single
+~ box = none
+~ history = 2 undo 1 redo
+~ kinds = None
+~ places = 0.0000 0.0000 0.7500 1.2990
+@end 10
+
+## label: Ctrl+Y does it again
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 1 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key Y down, key Y up
+~ atoms = C C C
+~ bonds = Single Single
+~ history = 3 undo 0 redo
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@end 5
+
+## text: Ctrl+Z undoes the typing
+@0
++ atoms = C C C
++ bond target = none
++ bonds = Single Single
++ box = "text \"text\""
++ cursor = Text
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #2
++ kinds = None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Text C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key Z down, key Z up
+~ box = "text \"\""
+@end 5
+
+## angle: Ctrl+Z undoes the typing
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = angle
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ ran = ToggleProperties
++ selected = 6 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key Z down, key Z up
++ asked 1 = select "90"
+@3 hold Modifiers::NONE
+- asked 1
+@end 5
+
+## field: Ctrl+Z undoes the drawing
+@0
++ atoms = C C C
++ bond target = none
++ bonds = Single Single
++ box = none
++ cursor = Text
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #2
++ kinds = None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
++ ran = ToggleProperties ManageFragments
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key Z down, key Z up
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 1 redo
+~ hotspot = #1
+~ kinds = None
+~ places = 0.0000 0.0000 0.7500 1.2990
+@end 5
+

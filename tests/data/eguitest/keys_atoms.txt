@@ -1,0 +1,720 @@
+## 0 on an atom
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers::NONE
+- ran
+@2 key Num0 down, key Num0 up
+~ atoms = C C C
+~ bonds = Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@end 5
+
+## 1 on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Num1 down, key Num1 up
+~ atoms = C C C
+~ bonds = Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@end 5
+
+## z on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Z down, key Z up
+~ atoms = C C C C
+~ bonds = Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #3
+~ kinds = None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000
+@end 5
+
+## Z on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key Z down, key Z up
+~ atoms = C C C C C C
+~ bonds = Single Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #5
+~ kinds = None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990 3.0000 -2.5981
+@end 5
+
+## v on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key V down, key V up
+~ atoms = C C C C
+~ bonds = Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #3
+~ kinds = None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 1.5000 2.5981
+@end 5
+
+## 4 on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Num4 down, key Num4 up
+~ atoms = C C C C C
+~ bonds = Single Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #4
+~ kinds = None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 2.2500 2.7990 0.7500 2.7990
+@end 5
+
+## u on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key U down, key U up
+~ atoms = C C C C C
+~ bonds = Single Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #4
+~ kinds = None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 2.2500 2.7990 0.7500 2.7990
+@end 5
+
+## 5 on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Num5 down, key Num5 up
+~ atoms = C C C C C C
+~ bonds = Single Single Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #5
+~ kinds = None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 2.7135 2.7256 1.5000 3.6073 0.2865 2.7256
+@end 5
+
+## 6 on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Num6 down, key Num6 up
+~ atoms = C C C C C C C
+~ bonds = Single Single Single Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #6
+~ kinds = None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 2.5981 2.2500 3.8971 0.7500 3.8971 0.0000 2.5981
+@end 5
+
+## 7 on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Num7 down, key Num7 up
+~ atoms = C C C C C C C C
+~ bonds = Single Single Single Single Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #7
+~ kinds = None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.1852 2.4718 2.8515 3.9342 1.5000 4.5850 0.1485 3.9342 -0.1852 2.4718
+@end 5
+
+## 8 on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Num8 down, key Num8 up
+~ atoms = C C C C C C C C C
+~ bonds = Single Single Single Single Single Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #8
+~ kinds = None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.3107 2.3597 3.3107 3.8597 2.2500 4.9204 0.7500 4.9204 -0.3107 3.8597 -0.3107 2.3597
+@end 5
+
+## a on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key A down, key A up
+~ atoms = C C C C C C C
+~ bonds = Single Single Double Single Double Single Double
+~ history = 3 undo 0 redo
+~ hotspot = #6
+~ kinds = None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 2.5980 2.2500 3.8970 0.7500 3.8970 0.0000 2.5980
+@end 5
+
+## 3 on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Num3 down, key Num3 up
+~ atoms = C C C C C C C
+~ bonds = Single Single Double Single Double Single Double
+~ history = 3 undo 0 redo
+~ hotspot = #6
+~ kinds = None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 2.5980 2.2500 3.8970 0.7500 3.8970 0.0000 2.5980
+@end 5
+
+## P on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key P down, key P up
+~ atoms = C C C C C C C
+~ bonds = Single Single Double Single Double Single Double
+~ history = 3 undo 0 redo
+~ hotspot = #6
+~ kinds = None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 2.5980 2.2500 3.8970 0.7500 3.8970 0.0000 2.5980
+@end 5
+
+## 2 on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Num2 down, key Num2 up
+~ atoms = C C O
+~ bonds = Single Double
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@end 5
+
+## e on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key E down, key E up
+~ atoms = C C C
+~ bonds = Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2499 1.2990
+@end 5
+
+## A on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key A down, key A up
+~ atoms = C C C O
+~ bonds = Single Double Single
+~ history = 3 undo 0 redo
+~ hotspot = #3
+~ kinds = None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 0.0000 2.5981
+@end 5
+
+## E on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key E down, key E up
+~ atoms = C C C O O
+~ bonds = Single Double Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #4
+~ kinds = None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 -0.0002 2.5982 0.7494 3.8974
+@end 5
+
+## F on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key F down, key F up
+~ atoms = C C F F F
+~ bonds = Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #4
+~ kinds = None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 1.5000 2.5982 -0.7501 1.2991 1.5001 0.0000
+@end 5
+
+## Q on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key Q down, key Q up
+~ atoms = C C C C C C O O
+~ bonds = Single Double Single Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #7
+~ kinds = None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2501 1.2990 -0.0001 2.5981 0.7499 3.8972 1.5003 5.1960 2.0489 3.1470 -0.5490 4.6475
+@end 5
+
+## y on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Y down, key Y up
+~ atoms = C C C C C C O O
+~ bonds = Single Double Single Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #7
+~ kinds = None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2501 1.2990 -0.0001 2.5981 0.7499 3.8972 1.5003 5.1960 2.0489 3.1470 -0.5490 4.6475
+@end 5
+
+## H on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key H down, key H up
+~ atoms = C C C C C C C C C O O
+~ bonds = Single Double Single Single Single Single Double Single Double Single Double
+~ history = 3 undo 0 redo
+~ hotspot = #10
+~ kinds = None None None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 0.0001 2.5981 0.7505 3.8968 0.0011 5.1962 0.7518 6.4949 0.0025 7.7943 -1.4975 7.7950 -2.2482 6.4963 -1.4989 5.1969
+@end 5
+
+## o on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key O down, key O up
+~ atoms = C H O
+~ bonds = Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2499 1.2990
+@end 5
+
+## O on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key O down, key O up
+~ atoms = C O
+~ history = 3 undo 0 redo
+@end 5
+
+## q on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Q down, key Q up
+~ atoms = C C O
+~ bonds = Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2499 1.2990
+@end 5
+
+## n on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key N down, key N up
+~ atoms = C H N
+~ bonds = Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2499 1.2990
+@end 5
+
+## w on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key W down, key W up
+~ atoms = C H N
+~ bonds = Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2499 1.2990
+@end 5
+
+## N on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key N down, key N up
+~ atoms = C N
+~ history = 3 undo 0 redo
+@end 5
+
+## 9 on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Num9 down, key Num9 up
+~ atoms = C N N N
+~ bonds = Single Double Double
+~ history = 3 undo 0 redo
+~ hotspot = #3
+~ kinds = None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2501 1.2990 3.7502 1.2990
+@end 5
+
+## s on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key S down, key S up
+~ atoms = C H S
+~ bonds = Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2499 1.2990
+@end 5
+
+## S on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key S down, key S up
+~ atoms = C H H H Si
+~ bonds = Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #4
+~ kinds = None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 1.5000 2.5982 -0.7501 1.2991 1.5001 0.0000
+@end 5
+
+## p on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key P down, key P up
+~ atoms = C H H P
+~ bonds = Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #3
+~ kinds = None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2499 1.2990 0.0000 2.5979
+@end 5
+
+## f on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key F down, key F up
+~ atoms = C F
+~ history = 3 undo 0 redo
+@end 5
+
+## C on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key C down, key C up
+~ atoms = C Cl
+~ history = 3 undo 0 redo
+@end 5
+
+## l on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key L down, key L up
+~ atoms = C Cl
+~ history = 3 undo 0 redo
+@end 5
+
+## b on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key B down, key B up
+~ atoms = Br C
+~ history = 3 undo 0 redo
+@end 5
+
+## i on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key I down, key I up
+~ atoms = C I
+~ history = 3 undo 0 redo
+@end 5
+
+## I on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key I down, key I up
+~ atoms = C I
+~ history = 3 undo 0 redo
+@end 5
+
+## h on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key H down, key H up
+~ atoms = C H
+~ history = 3 undo 0 redo
+@end 5
+
+## d on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key D down, key D up
+~ atoms = C D
+~ history = 3 undo 0 redo
+@end 5
+
+## B on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key B down, key B up
+~ atoms = B C H H
+~ bonds = Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #3
+~ kinds = None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 0.0000 2.5981
+@end 5
+
+## L on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key L down, key L up
+~ atoms = C Li
+~ history = 3 undo 0 redo
+@end 5
+
+## M on an atom
+@0 as 0 on an atom
+@1 hold Modifiers { shift: true }
+- ran
+@2 key M down, key M up
+~ atoms = Br C Mg
+~ bonds = Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ kinds = None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2499 1.2990
+@end 5
+
+## + on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Plus down, key Plus up
+~ history = 3 undo 0 redo
+@end 5
+
+## = on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Equals down, key Equals up
+~ history = 3 undo 0 redo
+@end 5
+
+## - on an atom
+@0 as 0 on an atom
+@1 hold Modifiers::NONE
+- ran
+@2 key Minus down, key Minus up
+~ history = 3 undo 0 redo
+@end 5
+
+## c on an O
+@0
++ atoms = C O
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers::NONE
+- ran
+@2 key C down, key C up
+~ atoms = C C
+~ history = 4 undo 0 redo
+@end 5
+
+## m on an O
+@0 as c on an O
+@1 hold Modifiers::NONE
+- ran
+@2 key M down, key M up
+~ atoms = C C
+~ history = 4 undo 0 redo
+@end 5
+
+## a on an N keeps it
+@0
++ atoms = N
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 1 undo 0 redo
++ hotspot = #0
++ kinds
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers::NONE
+- ran
+@2 key A down, key A up
+~ atoms = C C C C C N
+~ bonds = Single Double Single Double Single Double
+~ history = 2 undo 0 redo
+~ hotspot = #5
+~ kinds = None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@end 5
+
+## aaa: ring by ring
+@0
++ atoms = C
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 1 undo 0 redo
++ hotspot = #0
++ kinds
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers::NONE
+- ran
+@2 key A down, key A up
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 2 undo 0 redo
+~ hotspot = #5
+~ kinds = None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@7 key A down, key A up
+~ atoms = C C C C C C C C C C
+~ bonds = Single Double Single Double Single Double Single Double Single Double Single
+~ history = 3 undo 0 redo
+~ hotspot = #0
+~ kinds = None None None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 -1.5000 -2.5981 -2.2500 -1.2991 -1.5000 0.0000
+@12 key A down, key A up
+~ atoms = C C C C C C C C C C C C C
+~ bonds = Single Double Single Double Single Double Single Double Single Double Single Single Double Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #9
+~ kinds = None None None None None None None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 0.0000 -2.5981 -1.5000 -2.5981 -2.2500 -1.2991 -1.5000 0.0000 0.0000 2.5981 -1.4999 2.5980 -2.2499 1.2990
+@end 15
+
+## 666: ring by ring
+@0 as aaa: ring by ring
+@1 hold Modifiers::NONE
+- ran
+@2 key Num6 down, key Num6 up
+~ atoms = C C C C C C
+~ bonds = Single Single Single Single Single Single
+~ history = 2 undo 0 redo
+~ hotspot = #5
+~ kinds = None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990 0.7500 -1.2990
+@7 key Num6 down, key Num6 up
+~ atoms = C C C C C C C C C C
+~ bonds = Single Single Single Single Single Single Single Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #0
+~ kinds = None None None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990 0.7500 -1.2990 0.0000 -2.5981 -1.5000 -2.5981 -2.2500 -1.2990 -1.5000 0.0000
+@12 key Num6 down, key Num6 up
+~ atoms = C C C C C C C C C C C C C
+~ bonds = Single Single Single Single Single Single Single Single Single Single Single Single Single Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #9
+~ kinds = None None None None None None None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000 2.2500 -1.2990 0.7500 -1.2990 0.0000 -2.5981 -1.5000 -2.5981 -2.2500 -1.2990 -1.5000 0.0000 0.0000 2.5981 -1.5000 2.5981 -2.2500 1.2990
+@end 15
+
+## 55: ring by ring
+@0 as aaa: ring by ring
+@1 hold Modifiers::NONE
+- ran
+@2 key Num5 down, key Num5 up
+~ atoms = C C C C C
+~ bonds = Single Single Single Single Single
+~ history = 2 undo 0 redo
+~ hotspot = #4
+~ kinds = None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2172 0.9872 2.3740 -0.5046 1.0037 -1.1147
+@7 key Num5 down, key Num5 up
+~ atoms = C C C C C C C C C
+~ bonds = Single Single Single Single Single Single Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #8
+~ kinds = None None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2172 0.9872 2.3740 -0.5046 1.0037 -1.1147 0.6918 -2.5819 -0.8000 -2.7387 -1.4101 -1.3684 -0.2953 -0.3647
+@end 10
+

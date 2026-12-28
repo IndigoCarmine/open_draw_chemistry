@@ -10,11 +10,22 @@
 //! Structures are computed in threads, which take another number of frames every time: scripts
 //! [`settled`] wait for them, and what tells that they run is left out.
 
+use chembuider_rs::molecule::ReactionTable;
+use chembuider_rs::molecule::reaction_table::TableState;
+use chembuider_rs::reaction::{BlockKind, CellRef, REACTANT_ROWS, TableBlock};
 use egui::accesskit::Role;
 use egui::{Key, Modifiers, Pos2, pos2, vec2};
+use eguitest::egui_kittest::kittest::Queryable as _;
 use eguitest::{At, Harness, Pace, Script, Seen, Suite, Widget, harness, scripts};
 
 use super::*;
+
+#[cfg(not(windows))]
+mod chlorophyll;
+pub(super) mod coverage;
+#[cfg(not(windows))]
+mod gallate;
+mod keys_2d;
 
 type App = Harness<'static, OpenDrawApp>;
 
@@ -111,12 +122,24 @@ fn drawn() -> App {
 }
 
 fn suite(file: &str) -> Suite<OpenDrawApp> {
+    // Dropped with the suite: did it run the commands that the ledger says it does?
+    let claims = coverage::Claims::of(file);
     Suite::new(
         env!("CARGO_MANIFEST_DIR"),
         &format!("tests/data/eguitest/{file}.txt"),
     )
     .observe(see)
-    .leave_out(is_late)
+    .leave_out(move |widget| {
+        let _ = &claims;
+        is_late(widget)
+    })
+}
+
+/// For scripts that select whole structures: what the panel then says of them comes from a thread,
+/// in a frame that is another each time. What is drawn is compared, the widgets are not, and
+/// scripts are to say themselves how many frames to wait for that.
+fn drawing_only(file: &str) -> Suite<OpenDrawApp> {
+    suite(file).widgets(false).settle(0)
 }
 
 fn see(app: &OpenDrawApp, seen: &mut Seen) {
@@ -164,6 +187,20 @@ fn see(app: &OpenDrawApp, seen: &mut Seen) {
         ),
     );
     seen.set("unsaved", doc.has_unsaved_work());
+}
+
+/// Where the two buttons called "3D" are, which the name alone does not tell apart: the menu, and
+/// under it the view switch. Looked up, since the menus are elsewhere on every OS (see
+/// `icons::brand`).
+fn three_d_buttons(app: &App) -> [Pos2; 2] {
+    let mut found: Vec<_> = app
+        .query_all_by_role_and_label(Role::Button, "3D")
+        .map(|button| button.rect().center())
+        .collect();
+    found.sort_by(|a, b| a.y.total_cmp(&b.y));
+    found
+        .try_into()
+        .expect("the 3D menu and the 3D of the view switch")
 }
 
 fn menu(menu: &str, item: &str) -> Script {
@@ -215,6 +252,361 @@ fn drawing() {
             .click(At::from(A + (B - A) / 2.0).within([45.0, 16.0])),
     );
     table("drawing", &suite);
+    suite.check();
+}
+
+/// How long a bond is, in the drawing's own units.
+const BOND: f32 = 1.5;
+/// Half as high as a ring that lies on a side.
+const RING: f32 = BOND * 0.866_025_4;
+
+/// Each as its benzene ring may be drawn: the double bonds one way, or the other.
+const QUINAZOLINEDIONE: [&str; 2] = ["O=C1NC(=O)C2=CC=CC=C2N1", "O=C1NC(=O)C2=C(N1)C=CC=C2"];
+const AMINOBENZOIC_ACID: [&str; 2] = ["OC(=O)C1=CC=CC=C1N", "OC(=O)C1=C(N)C=CC=C1"];
+const UREA: [&str; 1] = ["NC(=O)N"];
+
+/// Whether `molecule` is the one that all of `meant` are. A formula would not tell isomers apart.
+#[track_caller]
+fn assert_drawn(molecule: &chembuider_rs::Molecule, meant: &[&str]) {
+    let config = Config::default();
+    let smiles = |molecule: &_| crate::smiles::compute(molecule, &config).expect("a SMILES");
+    let drawn = smiles(molecule);
+    let same = |text: &&str| smiles(&crate::mechanism::testkit::molecule(text)) == drawn;
+    assert!(meant.iter().any(same), "{drawn} is none of {meant:?}");
+}
+
+/// Quinazoline-2,4(1H,3H)-dione drawn with the palette, the middle of its benzene ring at `x` `y`
+/// of the drawing. `at` tells where on the screen a place of the drawing is.
+fn quinazolinedione(at: impl Fn(f32, f32) -> Pos2, x: f32, y: f32) -> Script {
+    let atom = |dx: f32, dy: f32| At::from(at(x + dx, y + dy)).within([30.0, 30.0]);
+    // The other ring lies over the bond at the upper right of the benzene.
+    let (n1, c2) = (atom(2.0 * BOND, 0.0), atom(2.5 * BOND, -RING));
+    let (n3, c4) = (atom(2.0 * BOND, -2.0 * RING), atom(BOND, -2.0 * RING));
+    let fused = At::from(at(x + 0.75 * BOND, y - RING / 2.0)).within([16.0, 16.0]);
+    Script::new()
+        .click("Benzene ring")
+        .click(At::from(at(x, y)).within([60.0, 60.0]))
+        .wait(20)
+        .click("Cyclohexane")
+        .click(fused)
+        .wait(20)
+        .move_to(n1)
+        .wait(2)
+        .key(Key::N)
+        .wait(2)
+        .move_to(n3)
+        .wait(2)
+        .key(Key::N)
+        .wait(2)
+        .click(At::role(Role::Button, "O"))
+        .click("Double bond")
+        .click(c2)
+        .wait(20)
+        .click(c4)
+        .wait(20)
+}
+
+/// 2-Aminobenzoic acid drawn with the palette, the middle of its ring at `x` `y`.
+fn aminobenzoic_acid(at: impl Fn(f32, f32) -> Pos2, x: f32, y: f32) -> Script {
+    let atom = |dx: f32, dy: f32| At::from(at(x + dx, y + dy)).within([30.0, 30.0]);
+    let pick = |element: &str, bond: &str| {
+        Script::new()
+            .click(At::role(Role::Button, element))
+            .click(bond)
+    };
+    let carboxyl = atom(BOND, -2.0 * RING);
+    Script::new()
+        .click("Benzene ring")
+        .click(At::from(at(x, y)).within([60.0, 60.0]))
+        .wait(20)
+        .then(pick("N", "Single bond"))
+        .click(atom(BOND, 0.0))
+        .wait(20)
+        .then(pick("C", "Single bond"))
+        .click(atom(BOND / 2.0, -RING))
+        .wait(20)
+        .then(pick("O", "Double bond"))
+        .click(carboxyl.clone())
+        .wait(20)
+        .then(pick("O", "Single bond"))
+        .click(carboxyl)
+        .wait(20)
+}
+
+/// Urea drawn with the palette, its carbon at `x` `y`.
+fn urea(at: impl Fn(f32, f32) -> Pos2, x: f32, y: f32) -> Script {
+    let atom = |dx: f32, dy: f32| At::from(at(x + dx, y + dy)).within([30.0, 30.0]);
+    let carbon = atom(0.0, 0.0);
+    Script::new()
+        .click(At::role(Role::Button, "C"))
+        .click("Single bond")
+        .click(carbon.clone())
+        .wait(20)
+        .click(At::role(Role::Button, "O"))
+        .click("Double bond")
+        .drag_to(carbon.clone(), atom(0.0, -BOND), 6)
+        .wait(20)
+        .click(At::role(Role::Button, "N"))
+        .click("Single bond")
+        .drag_to(carbon.clone(), atom(-RING, BOND / 2.0), 6)
+        .wait(20)
+        .drag_to(carbon, atom(RING, BOND / 2.0), 6)
+        .wait(20)
+}
+
+/// These keys one after the other: arrows, `_` for Space, and what is typed, capitals with Shift.
+fn keys(typed: &str) -> Script {
+    typed.chars().fold(Script::new(), |script, c| {
+        let key = match c {
+            '←' => Key::ArrowLeft,
+            '→' => Key::ArrowRight,
+            '↑' => Key::ArrowUp,
+            '↓' => Key::ArrowDown,
+            '_' => Key::Space,
+            _ => Key::from_name(&c.to_uppercase().to_string()).expect("a key"),
+        };
+        let held = match c.is_uppercase() {
+            true => Modifiers::SHIFT,
+            false => Modifiers::NONE,
+        };
+        script.then(chord(held, key)).wait(2)
+    })
+}
+
+/// Turns the wheel this many notches, for room on the page.
+fn zoom_out(app: &mut App, notches: usize) {
+    let (wheel, line) = (egui::MouseWheelSource::Wheel, egui::MouseWheelUnit::Line);
+    let out = |script: Script, _| {
+        script
+            .wheel(wheel, line, egui::TouchPhase::Move, vec2(0.0, -1.0))
+            .wait(20)
+    };
+    (0..notches)
+        .fold(Script::new().move_to(FREE).hold(scripts::CTRL), out)
+        .hold(Modifiers::NONE)
+        // Off the page again: the keys would work on what the pointer is over.
+        .move_to(At::from("Fit to window"))
+        .wait(2)
+        .run(app);
+}
+
+/// Where on the screen a place of the drawing is now. It moves the pointer over the canvas, which
+/// the editor then tells the place of.
+fn page(app: &mut App) -> impl Fn(f32, f32) -> Pos2 + use<> {
+    Script::new().move_to(FREE).wait(2).run(app);
+    let editor = &app.state().docs[0].editor;
+    let [x0, y0] = editor.last_mouse_mol;
+    let scale = editor.zoom * chembuider_rs::widget::SCALE_FACTOR;
+    move |x, y| FREE + vec2(x - x0, y - y0) * scale
+}
+
+/// The reaction table of the drawing, if it has one.
+fn reaction_table(app: &OpenDrawApp) -> Option<&ReactionTable> {
+    let objects = &app.docs[0].editor.molecule.objects;
+    objects.iter().find_map(|object| object.as_table())
+}
+
+/// What the reaction table says, a row each: what it is of, and its value for each structure.
+fn table_rows(app: &OpenDrawApp) -> Vec<(String, String)> {
+    let Some(table) = reaction_table(app) else {
+        return Vec::new();
+    };
+    let state = TableState::of(&app.docs[0].editor.molecule, table);
+    let rows_of = |block: TableBlock| {
+        let title = block.title;
+        let columns = block.columns;
+        block
+            .row_labels
+            .into_iter()
+            .enumerate()
+            .map(move |(row, label)| {
+                let values: Vec<_> = columns.iter().map(|column| column[row].plain()).collect();
+                (format!("{title} {label}"), values.join(" | "))
+            })
+    };
+    state.blocks().into_iter().flat_map(rows_of).collect()
+}
+
+/// Where the value of `row` is in the table for the reactant `column`, as it is drawn now.
+fn reactant_cell(app: &App, column: usize, row: &str) -> At {
+    let row = REACTANT_ROWS.iter().position(|label| *label == row);
+    let cell = CellRef::new(BlockKind::Reactants, column, row.expect("a row"));
+    let editor = &app.state().docs[0].editor;
+    let table = reaction_table(app.state()).expect("a table").id;
+    let screen = app.ctx.content_rect();
+    let mut found = egui::Rect::NOTHING;
+    for y in (0..screen.height() as usize).step_by(2) {
+        for x in (0..screen.width() as usize).step_by(4) {
+            let at = pos2(x as f32, y as f32);
+            if editor.table_cell_at(table, at) == Some(cell) {
+                found.extend_with(at);
+            }
+        }
+    }
+    assert!(found.is_positive(), "{cell:?} is not on the screen");
+    At::from(found.center()).within(found.size())
+}
+
+/// Quinazoline-2,4(1H,3H)-dione drawn as a user would, then made 3D from the menu.
+#[test]
+fn quinazolinedione_to_3d() {
+    let mut suite = suite("quinazolinedione");
+    let mut app = start();
+    let [menu_3d, _] = three_d_buttons(&app);
+    let at = page(&mut app);
+    let script = quinazolinedione(at, -1.0, 0.5)
+        .click(menu_3d)
+        .wait(3)
+        .click("Generate 3D from 2D ")
+        .wait_for("Generated the 3D model (C8H6N2O2, 18 atoms)");
+    let app = suite.play("drawn, then made 3D", app, settled(script));
+
+    assert_drawn(&app.state().docs[0].editor.molecule, &QUINAZOLINEDIONE);
+    assert_eq!(app.state().view, ViewMode::ThreeD);
+    table("quinazolinedione", &suite);
+    suite.check();
+}
+
+/// 2-Aminobenzoic acid + urea -> quinazolinedione, and the table of its amounts: once drawn with
+/// the palette, and once with the keys as far as there are any. An arrow, the "+" and the table
+/// have none.
+#[test]
+fn quinazolinedione_from_aminobenzoic_acid() {
+    /// Weighed out, and how much urea to each of it: one, as the equation has it. In the lab it
+    /// is often more.
+    const ACID_MASS: &str = "1.00g";
+    const UREA_EQUIVALENTS: &str = "1.00";
+
+    let mut suite = suite("quinazolinedione_synthesis").observe(|app, seen| {
+        see(app, seen);
+        let objects = &app.docs[0].editor.molecule.objects;
+        let arrows = objects.iter().filter(|o| o.as_arrow().is_some()).count();
+        let texts = objects.iter().filter_map(|o| o.as_text());
+        seen.set("arrows", arrows);
+        seen.set(
+            "texts",
+            texts.map(|t| t.text.as_str()).collect::<Vec<_>>().join(" "),
+        );
+        for (what, values) in table_rows(app) {
+            seen.set(&what, values);
+        }
+    });
+
+    // All of it on the page: three notches out.
+    let mut app = start();
+    zoom_out(&mut app, 3);
+    let at = page(&mut app);
+    let palette = aminobenzoic_acid(&at, -12.0, 0.0)
+        .then(urea(&at, -3.5, -1.0))
+        .then(quinazolinedione(&at, 6.2, 0.0));
+    let app_of_palette = suite.play("palette: the structures", app, palette);
+
+    // Space leaves the structure, and the arrows then move where the next begins.
+    let typed = keys("ca12←1o↓→↓↓1n")
+        .then(keys("_→→→→→→↑c2↑1n↓↓1n"))
+        .then(keys("_→→→→→→→↓ca6←N←2→↑N→2"));
+    let app_of_keys = suite.play("keys: the structures", start(), typed);
+
+    let button = Script::new().click("Fit to window");
+    let key = chord(scripts::CTRL, Key::Num0);
+    // Where the "+" is, and the arrow from and to.
+    let ways = [
+        ("palette", app_of_palette, button, [-7.5, -0.3, 3.7]),
+        ("keys", app_of_keys, key, [4.4, 11.4, 14.6]),
+    ];
+    let mut tables = Vec::new();
+    for (way, app, fit, [plus, tail, head]) in ways {
+        let mut app = suite.play(format!("{way}: all in sight"), app, fit.clone().wait(20));
+        let at = page(&mut app);
+        let line = -RING;
+        let equation = Script::new()
+            .click("Reaction arrow")
+            .drag_to(at(tail, line), at(head, line), 6)
+            .wait(20)
+            .click("Text")
+            .click(at(plus, line))
+            .wait(2)
+            .type_text("+")
+            .key(Key::Enter)
+            .wait(20)
+            .click("Insert reaction table")
+            .wait(20)
+            .then(fit)
+            .wait(20);
+        let mut app = suite.play(format!("{way}: the equation and its table"), app, equation);
+
+        for (column, row, amount) in [
+            (0, "Sample Mass", ACID_MASS),
+            (1, "Equivalents", UREA_EQUIVALENTS),
+        ] {
+            // Looked up each time: the columns are as wide as what is in them.
+            let cell = reactant_cell(&app, column, row);
+            let typed = Script::new()
+                .click(cell.clone())
+                .click(cell)
+                .wait(2)
+                .type_text(amount)
+                .key(Key::Enter)
+                .wait(20);
+            app = suite.play(format!("{way}: {row} {amount}"), app, settled(typed));
+        }
+
+        let molecule = &app.state().docs[0].editor.molecule;
+        let columns = molecule.reaction_table_columns(reaction_table(app.state()).unwrap());
+        let [acid, urea] = &columns.reactants[..] else {
+            panic!("{way}: {} reactants", columns.reactants.len());
+        };
+        let [product] = &columns.products[..] else {
+            panic!("{way}: {} products", columns.products.len());
+        };
+        assert_drawn(&molecule.substructure(acid), &AMINOBENZOIC_ACID);
+        assert_drawn(&molecule.substructure(urea), &UREA);
+        assert_drawn(&molecule.substructure(product), &QUINAZOLINEDIONE);
+        tables.push(table_rows(app.state()));
+    }
+    for (what, values) in &tables[0] {
+        println!("{what}: {values}");
+    }
+    assert_eq!(tables[0], tables[1], "both ways give the same table");
+    table("quinazolinedione_synthesis", &suite);
+    suite.check();
+}
+
+/// What a copy of the selection puts on the clipboard, pasted as Cmd+V gives it to the editor.
+///
+/// Not by Ctrl+C: that writes to the clipboard of whoever runs the tests. Not on Windows, where
+/// the app answers the event by reading the real one.
+#[cfg(not(windows))]
+fn paste_copied(app: &App) -> Script {
+    let copied = app.state().docs[0].editor.copy_to_string();
+    let copied = copied.expect("something to copy");
+    Script::new().events(vec![egui::Event::Paste(copied)])
+}
+
+/// A structure copied and pasted is there twice, and the paste is one step to undo.
+#[cfg(not(windows))]
+#[test]
+fn copy_and_paste() {
+    let mut suite = drawing_only("copy_and_paste");
+    let app = start();
+    let app = suite.play("a benzene by keys, all selected", app, {
+        keys("ca").then(chord(scripts::CTRL, Key::A)).wait(2)
+    });
+    let paste = paste_copied(&app).wait(20);
+    let app = suite.play("pasted", app, paste);
+    let ring = "C1=CC=CC=C1";
+    let molecule = &app.state().docs[0].editor.molecule;
+    let rings = chembuider_rs::molecule::reaction_table::structures(molecule);
+    assert_eq!(rings.len(), 2);
+    for atoms in &rings {
+        assert_drawn(&molecule.substructure(atoms), &[ring]);
+    }
+    let app = suite.play(
+        "pasted, then undone",
+        app,
+        chord(scripts::CTRL, Key::Z).wait(20),
+    );
+    assert_drawn(&app.state().docs[0].editor.molecule, &[ring]);
     suite.check();
 }
 
@@ -374,10 +766,12 @@ fn documents() {
         );
     }
     suite.play("close an empty one", start(), chord(scripts::CTRL, Key::W));
+    // A tab has no name of its own, but what closes it has: the title is left of that.
+    let first = At::from("Close (unsaved changes)").offset(vec2(-46.0, 0.0));
     suite.play(
         "a second one",
         drawn(),
-        Script::new().click("+").wait(20).click(pos2(120.0, 96.0)),
+        Script::new().click("+").wait(20).click(first),
     );
     table("documents", &suite);
     suite.check();
@@ -389,8 +783,10 @@ fn views() {
     suite.play("2D, assembly and back", drawn(), {
         Script::new().click("Assembly").wait(20).click("2D")
     });
-    suite.play("empty: 3D and back", start(), {
-        Script::new().click(pos2(1173.0, 50.0)).wait(20).click("2D")
+    let empty = start();
+    let [_, view_3d] = three_d_buttons(&empty);
+    suite.play("empty: 3D and back", empty, {
+        Script::new().click(view_3d).wait(20).click("2D")
     });
     suite.play("the right panel", drawn(), {
         let folded = Script::new()
@@ -436,6 +832,7 @@ fn every_widget() {
 #[test]
 fn every_menu_item() {
     let mut suite = suite("every_menu_item");
+    let [menu_3d, _] = three_d_buttons(&drawn());
     for name in [
         "File",
         "Edit",
@@ -448,7 +845,7 @@ fn every_menu_item() {
         "Help",
     ] {
         let at = match name {
-            "3D" => At::from(pos2(467.5, 13.0)),
+            "3D" => At::from(menu_3d),
             _ => At::from(name),
         };
         let open = Script::new().click(at).wait(3);

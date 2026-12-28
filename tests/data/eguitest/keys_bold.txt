@@ -1,0 +1,416 @@
+## Ctrl+B: a label
+@0
++ atoms = N O
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #1
++ kinds = None
++ labels bold italic = 00 00
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties
++ selected = 1 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key B down, key B up
+~ history = 4 undo 0 redo
+~ labels bold italic = 00 10
++ ran = TextFormat
+@3 hold Modifiers::NONE
+- ran
+@end 5
+
+## Ctrl+B: two labels, one of them so
+@0
++ atoms = N O
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 4 undo 0 redo
++ hotspot = #1
++ kinds = None
++ labels bold italic = 00 10
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ selected = 1 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key ArrowLeft down, key ArrowLeft up
+~ hotspot = #0
+@7 key G down, key G up
+~ selected = 2 atoms 0 bonds
+@12 key B down, key B up
+~ history = 5 undo 0 redo
+~ labels bold italic = 10 10
++ ran = TextFormat
+@13 hold Modifiers::NONE
+- ran
+@end 15
+
+## Ctrl+B: both so
+@0
++ atoms = N O
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 5 undo 0 redo
++ hotspot = #0
++ kinds = None
++ labels bold italic = 10 10
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ selected = 2 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key B down, key B up
+~ history = 6 undo 0 redo
+~ labels bold italic = 00 00
++ ran = TextFormat
+@3 hold Modifiers::NONE
+- ran
+@end 5
+
+## Ctrl+B: a text
+@0
++ atoms
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 1 undo 0 redo
++ hotspot = none
++ kinds
++ labels bold italic
++ objects = 1 and 1 selected
++ pan = 0.0000 0.0000
++ places
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts = "\"text\""
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key B down, key B up
+~ history = 2 undo 0 redo
++ ran = TextFormat
+~ texts = "\"**text**\""
+@3 hold Modifiers::NONE
+- ran
+@end 5
+
+## Ctrl+B: the text again
+@0
++ atoms
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = none
++ kinds
++ labels bold italic
++ objects = 1 and 1 selected
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ texts = "\"**text**\""
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key B down, key B up
+~ history = 3 undo 0 redo
++ ran = TextFormat
+~ texts = "\"text\""
+@3 hold Modifiers::NONE
+- ran
+@end 5
+
+## Ctrl+B: new texts
+@0
++ atoms
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 0 undo 0 redo
++ hotspot = none
++ kinds
++ labels bold italic
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key B down, key B up
++ ran = TextFormat
+@3 hold Modifiers::NONE
+- ran
+@9 release Primary
+~ tool = Text C
+@13 release Primary
+~ box = "text \"\""
+@16 Text("n")
+~ box = "text \"n\""
++ cursor = Text
+@17 Text("e")
+~ box = "text \"ne\""
+@18 Text("w")
+~ box = "text \"new\""
+@19 key Enter down, key Enter up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ box = none
+~ history = 1 undo 0 redo
+~ objects = 1 and 0 selected
+~ texts = "\"**new**\""
+~ unsaved = true
+@20
+- asked 1
+- cursor
+@end 39
+
+## Ctrl+B: the text box
+@0 as Ctrl+B: new texts
+@1 pointer to "Text"
+- ran
+@4 release Primary
+~ tool = Text C
+@8 release Primary
+~ box = "text \"\""
+@11 Text("b")
+~ box = "text \"b\""
++ cursor = Text
+@12 Text("o")
+~ box = "text \"bo\""
+@13 Text("x")
+~ box = "text \"box\""
+@15 key B down, key B up
+~ box = "text \"**box**\""
++ ran = TextFormat
+@16 hold Modifiers::NONE
+- ran
+@19 key Enter down, key Enter up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ box = none
+~ history = 1 undo 0 redo
+~ objects = 1 and 0 selected
+~ texts = "\"**box**\""
+~ unsaved = true
+@20
+- asked 1
+- cursor
+@end 21
+
+## Ctrl+I: a label
+@0 as Ctrl+B: a label
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key I down, key I up
+~ history = 4 undo 0 redo
+~ labels bold italic = 00 01
++ ran = TextFormat
+@3 hold Modifiers::NONE
+- ran
+@end 5
+
+## Ctrl+I: two labels, one of them so
+@0
++ atoms = N O
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 4 undo 0 redo
++ hotspot = #1
++ kinds = None
++ labels bold italic = 00 01
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ selected = 1 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key ArrowLeft down, key ArrowLeft up
+~ hotspot = #0
+@7 key G down, key G up
+~ selected = 2 atoms 0 bonds
+@12 key I down, key I up
+~ history = 5 undo 0 redo
+~ labels bold italic = 01 01
++ ran = TextFormat
+@13 hold Modifiers::NONE
+- ran
+@end 15
+
+## Ctrl+I: both so
+@0
++ atoms = N O
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 5 undo 0 redo
++ hotspot = #0
++ kinds = None
++ labels bold italic = 01 01
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ selected = 2 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key I down, key I up
+~ history = 6 undo 0 redo
+~ labels bold italic = 00 00
++ ran = TextFormat
+@3 hold Modifiers::NONE
+- ran
+@end 5
+
+## Ctrl+I: a text
+@0 as Ctrl+B: a text
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key I down, key I up
+~ history = 2 undo 0 redo
++ ran = TextFormat
+~ texts = "\"//text//\""
+@3 hold Modifiers::NONE
+- ran
+@end 5
+
+## Ctrl+I: the text again
+@0
++ atoms
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = none
++ kinds
++ labels bold italic
++ objects = 1 and 1 selected
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ texts = "\"//text//\""
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key I down, key I up
+~ history = 3 undo 0 redo
++ ran = TextFormat
+~ texts = "\"text\""
+@3 hold Modifiers::NONE
+- ran
+@end 5
+
+## Ctrl+I: new texts
+@0 as Ctrl+B: new texts
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key I down, key I up
++ ran = TextFormat
+@3 hold Modifiers::NONE
+- ran
+@9 release Primary
+~ tool = Text C
+@13 release Primary
+~ box = "text \"\""
+@16 Text("n")
+~ box = "text \"n\""
++ cursor = Text
+@17 Text("e")
+~ box = "text \"ne\""
+@18 Text("w")
+~ box = "text \"new\""
+@19 key Enter down, key Enter up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ box = none
+~ history = 1 undo 0 redo
+~ objects = 1 and 0 selected
+~ texts = "\"//new//\""
+~ unsaved = true
+@20
+- asked 1
+- cursor
+@end 39
+
+## Ctrl+I: the text box
+@0 as Ctrl+B: new texts
+@1 pointer to "Text"
+- ran
+@4 release Primary
+~ tool = Text C
+@8 release Primary
+~ box = "text \"\""
+@11 Text("b")
+~ box = "text \"b\""
++ cursor = Text
+@12 Text("o")
+~ box = "text \"bo\""
+@13 Text("x")
+~ box = "text \"box\""
+@15 key I down, key I up
+~ box = "text \"//box//\""
++ ran = TextFormat
+@16 hold Modifiers::NONE
+- ran
+@19 key Enter down, key Enter up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ box = none
+~ history = 1 undo 0 redo
+~ objects = 1 and 0 selected
+~ texts = "\"//box//\""
+~ unsaved = true
+@20
+- asked 1
+- cursor
+@end 21
+
