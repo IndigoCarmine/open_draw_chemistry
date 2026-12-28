@@ -387,16 +387,16 @@ fn prompt_threads(threads: usize) -> usize {
     (threads / 2).max(2)
 }
 
-/// An engine whose threads run as soon as they have something to do. They mostly wait for the
-/// card; with the processor busy on every thread, Windows would let one that the card has answered
-/// wait for tens of milliseconds, and the card with it. So the others stand back.
+/// An engine whose threads run as soon as they have something to do ([`super::ahead`]). They mostly
+/// wait for the card: did they wait for the processor too once it has answered, so would the card.
 fn prompt_engine(threads: usize) -> Engine {
-    super::stand_back();
-    Engine::new(EngineConfig {
+    let engine = Engine::new(EngineConfig {
         num_threads: Some(threads),
         ..EngineConfig::default()
     })
-    .expect("thread pool")
+    .expect("thread pool");
+    engine.pool().broadcast(|_| super::ahead());
+    engine
 }
 
 /// [`Engine::spawn`] on a thread of its own, for a calculation that mostly waits for the devices

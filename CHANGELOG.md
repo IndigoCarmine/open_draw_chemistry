@@ -18,9 +18,10 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   in use; Compute on > CPU only turns the GPU off. With the GPU, the same seed can give a slightly
   different list.
 - **The balance between CPU and GPU fits your computer**: how fast each was is remembered, by kind
-  of search, force field and number of atoms, so a GPU that helped before starts at once with its
-  share, and one that was too slow is left out for a week before it is tried again. The speeds stay
-  on your computer and are forgotten with a new GPU, driver, processor or version of the app.
+  and size of search, force field and number of atoms, so a GPU that helped before starts at once
+  with its share, and one that was too slow is left out for a week before it is tried again. The
+  speeds stay on your computer and are forgotten with a new GPU, driver, processor or version of the
+  app.
 
 ### Changed
 

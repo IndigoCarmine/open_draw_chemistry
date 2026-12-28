@@ -165,37 +165,31 @@ fn pmset_says_battery(answer: &str) -> bool {
     first.contains("'Battery Power'")
 }
 
-/// Have the library's threads calculate behind the window's own. Where every thread of the
-/// processor calculates, Windows lets the window wait for about 30 ms before each frame otherwise,
-/// however many there are.
-pub fn stand_back() {
-    static ONCE: std::sync::Once = std::sync::Once::new();
-    // Not waited for: they may be busy.
-    ONCE.call_once(|| Engine::global().pool().spawn_broadcast(|_| behind()));
-}
-
-/// Have the calling thread run only when no other wants to. (Only on Windows: Linux and macOS give
-/// a thread that wakes up its turn soon.)
-pub fn behind() {
+/// Have the calling thread run before those that calculate, as soon as it has something to do: for
+/// one that mostly waits, such as the window's. Where every thread of the processor calculates,
+/// Windows lets it wait for about 30 ms each time otherwise, however many there are. (Linux and
+/// macOS give a thread that wakes up its turn soon.)
+///
+/// The others are not put behind instead: beside another program that keeps the processor busy they
+/// would hardly run at all, and take seconds to answer Cancel.
+pub fn ahead() {
     #[cfg(windows)]
     {
         use windows::Win32::System::Threading::{
-            GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
+            GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL,
         };
-        // SAFETY: the handle is this thread's own. If it fails the window is only slower.
-        let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) };
+        // SAFETY: the handle is this thread's own. If it fails the thread is only slower.
+        let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) };
     }
 }
 
-/// A pool of one thread that runs [`behind`] the others. `None` if there can be none.
-pub fn one_behind() -> Option<Engine> {
+/// A pool of one thread. `None` if there can be none.
+pub fn one_thread() -> Option<Engine> {
     let one = Engine::new(EngineConfig {
         num_threads: Some(1),
         ..EngineConfig::default()
     });
-    let one = one.ok()?;
-    one.pool().spawn(behind);
-    Some(one)
+    one.ok()
 }
 
 /// [`Devices`] as the user has set it, for the calculations to read.

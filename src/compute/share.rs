@@ -120,6 +120,8 @@ pub struct Lane<'a> {
     limits: Option<Limits>,
     /// The best pace so far.
     best: f64,
+    /// The most parts it has had at once.
+    largest: usize,
 }
 
 /// What [`next_chunk`] decides.
@@ -132,7 +134,12 @@ enum Next {
 }
 
 /// How many of the `left` parts the card takes, with the processor doing `cpu` parts a second.
+/// `best`: its best pace before `last`.
 fn next_chunk(left: usize, cpu: f64, limits: &Limits, last: Option<&Pace>, best: f64) -> Next {
+    // Then it does not matter any more how fast it is.
+    if left == 0 {
+        return Next::Done;
+    }
     let take = |parts: f64| match parts as usize {
         n if n >= limits.least.max(1) => Next::Take(n),
         _ => Next::Done,
@@ -144,17 +151,22 @@ fn next_chunk(left: usize, cpu: f64, limits: &Limits, last: Option<&Pace>, best:
     let room = limits.most as f64 / last.parts.max(1) as f64;
     let most = last.parts as f64 * room.min(GROWTH);
     let pace = last.per_second();
-    // A card is faster the more it has at once, up to a point: only judged there, unless it could
-    // not help even were it twice as fast with twice as many.
-    let growing = room >= 2.0 && (best <= 0.0 || pace > 1.2 * best) && pace * room >= HELPS * cpu;
     if pace >= HELPS * cpu {
         // Both done at the same time, if they keep their pace.
         take((left as f64 * pace / (pace + cpu)).min(most))
-    } else if growing {
+    } else if growing(cpu, limits, last, best) {
         take((left as f64 / GROWTH).min(most))
     } else {
         Next::Slower
     }
+}
+
+/// A card is faster the more it has at once, up to a point: only judged there, unless it could not
+/// help even were it twice as fast with twice as many.
+fn growing(cpu: f64, limits: &Limits, last: &Pace, best: f64) -> bool {
+    let room = limits.most as f64 / last.parts.max(1) as f64;
+    let pace = last.per_second();
+    room >= 2.0 && (best <= 0.0 || pace > 1.2 * best) && pace * room >= HELPS * cpu
 }
 
 struct State {
@@ -178,6 +190,7 @@ struct State {
     cpu_pace: f64,
     /// How many parts it has had at once, where it has not done anything yet.
     in_hand: usize,
+    /// Once that says how fast it is.
     gpu_pace: Option<f64>,
     /// Since when the card computes what it has.
     computing: Option<Instant>,
@@ -319,9 +332,8 @@ impl Shared {
                 if left / pace + self.cpu_needs(work, &state) > work.worth().as_secs_f64() {
                     return true;
                 }
-                if left == 0.0 {
-                    return false;
-                }
+                // (Not given up once all is given out: what is known of the processor may be too
+                // good for what it has this time.)
             }
             state = self
                 .changed
@@ -397,6 +409,19 @@ impl Lane<'_> {
         let cpu = self.shared.cpu_pace(work, &state);
         let known = self.shared.known.and_then(|known| known.gpu);
         let likely = last.or(known.map(|gpu| Pace::known(limits.most.min(left.max(1)), gpu)));
+        // Of fewer parts than it has done at once (the last ones left) it is slower: that says
+        // nothing about it.
+        let likely = likely.map(|pace| {
+            if pace.parts < self.largest && pace.per_second() < self.best {
+                Pace::known(pace.parts, self.best)
+            } else {
+                pace
+            }
+        });
+        // Too slow with few at once, it may not be with more: that is not remembered.
+        let judged = likely.is_some_and(|pace| {
+            pace.per_second() >= HELPS * cpu || !growing(cpu, &limits, &pace, self.best)
+        });
         let next = match next_chunk(left, cpu, &limits, likely.as_ref(), self.best) {
             // Only what it does now is held against it.
             Next::Slower if last.is_none() => next_chunk(left, cpu, &limits, None, 0.0),
@@ -404,7 +429,10 @@ impl Lane<'_> {
         };
         if let Some(pace) = last {
             self.best = self.best.max(pace.per_second());
-            state.gpu_pace = Some(self.best);
+            self.largest = self.largest.max(pace.parts);
+            if judged {
+                state.gpu_pace = Some(self.best);
+            }
         }
         match next {
             Next::Take(n) => {
@@ -480,6 +508,32 @@ pub struct Ended {
 }
 
 impl State {
+    /// None of so many `parts` given out yet.
+    fn new(parts: usize) -> State {
+        State {
+            front: 0,
+            back: parts,
+            returned: Vec::new(),
+            gpu: None,
+            cpu: BTreeSet::new(),
+            done: vec![false; parts],
+            left: parts,
+            by_cpu: 0,
+            by_gpu: 0,
+            cpu_made: 0,
+            kept: 0,
+            cpu_pace: 0.0,
+            in_hand: 0,
+            gpu_pace: None,
+            computing: None,
+            lanes: 0,
+            gpu_gone: false,
+            gpu_wanted: false,
+            status: Status::default(),
+            panicked: None,
+        }
+    }
+
     /// See [`Ended::speed`], when all was done `after` so long.
     fn speed(&self, after: Duration, settled: Duration) -> Option<Speed> {
         // It has not done those it has: it is slower than this.
@@ -510,7 +564,6 @@ pub fn run(
     status: Status,
     mut cancelled: impl FnMut() -> bool,
 ) -> Ended {
-    super::stand_back();
     let parts = work.parts();
     let lanes = lanes.max(1);
     let known = known.filter(|k| gpu && k.cpu > 0.0);
@@ -524,26 +577,11 @@ pub fn run(
     let settled = work.worth().mul_f64(SETTLE);
     let shared = Arc::new(Shared {
         state: Mutex::new(State {
-            front: 0,
-            back: parts,
-            returned: Vec::new(),
-            gpu: None,
-            cpu: BTreeSet::new(),
-            done: vec![false; parts],
-            left: parts,
-            by_cpu: 0,
-            by_gpu: 0,
-            cpu_made: 0,
             kept,
-            cpu_pace: 0.0,
-            in_hand: 0,
-            gpu_pace: None,
-            computing: None,
             lanes,
-            gpu_gone: false,
             gpu_wanted: gpu,
             status,
-            panicked: None,
+            ..State::new(parts)
         }),
         changed: Condvar::new(),
         stop: AtomicBool::new(parts == 0),
@@ -553,7 +591,6 @@ pub fn run(
     for lane in 0..lanes {
         let (work, shared) = (work.clone(), shared.clone());
         std::thread::spawn(move || {
-            super::behind();
             let done = catch_unwind(AssertUnwindSafe(|| {
                 while let Some(part) = shared.next_cpu(lane == 0 && lanes > 2) {
                     let done = work.on_cpu(part, &shared.stop);
@@ -584,6 +621,7 @@ pub fn run(
                 shared: &shared,
                 limits: None,
                 best: 0.0,
+                largest: 0,
             };
             if shared.worth_it(&*work)
                 && catch_unwind(AssertUnwindSafe(|| work.on_gpu(&mut lane))).is_err()
@@ -1012,6 +1050,108 @@ mod tests {
         assert_eq!(next(10_000, 100.0, Some(slow), 10.0), Next::Slower);
         let slow = pace(1000, 100_000);
         assert_eq!(next(10_000, 100.0, Some(slow), 0.0), Next::Slower);
+        // With nothing left to give it that is no reason to let it go.
+        assert_eq!(next(0, 100.0, Some(slow), 0.0), Next::Done);
+    }
+
+    /// The last few parts take a card nearly as long as many: it has helped all the same, and is
+    /// remembered as what it was with many. One slow with few, where more may help, is not known.
+    #[test]
+    fn a_card_is_judged_by_what_it_does_with_many_parts() {
+        struct Idle;
+        impl Work for Idle {
+            fn parts(&self) -> usize {
+                1000
+            }
+            fn on_cpu(&self, _: usize, _: &AtomicBool) -> bool {
+                false
+            }
+            fn on_gpu(&self, _: &mut Lane<'_>) {}
+            // 100 a second.
+            fn cpu_made(&self) -> Option<f64> {
+                Some(1000.0)
+            }
+        }
+        let after = |paces: &[(usize, u64)], left: usize| {
+            let shared = Shared {
+                state: Mutex::new(State::new(1000)),
+                changed: Condvar::new(),
+                stop: AtomicBool::new(false),
+                started: Instant::now().checked_sub(Duration::from_secs(10)).unwrap(),
+                known: None,
+            };
+            let mut lane = Lane {
+                shared: &shared,
+                limits: Some(Limits {
+                    first: 10,
+                    least: 1,
+                    most: 400,
+                }),
+                best: 0.0,
+                largest: 0,
+            };
+            for (k, &(parts, millis)) in paces.iter().enumerate() {
+                if k + 1 == paces.len() {
+                    let mut state = shared.lock();
+                    state.front = state.back - left;
+                }
+                let took = Duration::from_millis(millis);
+                lane.take(&Idle, Some(Pace { parts, took }));
+            }
+            let state = shared.lock();
+            (state.gpu_pace, state.status.off)
+        };
+        let fast = (400, 1000);
+        // 5 parts a second.
+        let last = (5, 1000);
+        for left in [0, 3] {
+            assert_eq!(after(&[fast, last], left), (Some(400.0), None));
+        }
+        assert_eq!(after(&[last], 0), (None, None));
+        let slow = (400, 40_000);
+        assert_eq!(after(&[slow], 100), (Some(10.0), Some(Off::Slower)));
+        assert_eq!(after(&[slow], 0), (Some(10.0), None));
+    }
+
+    /// A few long parts, all given out at once, by a processor remembered as much faster: the card
+    /// comes once they have taken too long for that.
+    #[test]
+    fn a_card_comes_also_where_the_processor_was_faster_before() {
+        struct Stuck;
+        impl Work for Stuck {
+            fn parts(&self) -> usize {
+                4
+            }
+            fn worth(&self) -> Duration {
+                Duration::from_millis(100)
+            }
+            fn on_cpu(&self, _: usize, stop: &AtomicBool) -> bool {
+                while !stop.load(Ordering::Relaxed) {
+                    std::thread::sleep(Duration::from_millis(1));
+                }
+                false
+            }
+            fn on_gpu(&self, lane: &mut Lane<'_>) {
+                let limits = Limits {
+                    first: 4,
+                    least: 1,
+                    most: 4,
+                };
+                lane.opened("fast", limits);
+                let mut last = None;
+                while let Some(parts) = lane.take(self, last) {
+                    last = Some(Pace::known(parts.len(), 1000.0));
+                }
+            }
+        }
+        let known = Some(Speed {
+            cpu: 1000.0,
+            gpu: None,
+        });
+        let ended = run(&Arc::new(Stuck), 4, true, known, Status::default(), || {
+            false
+        });
+        assert_eq!((ended.cancelled, ended.status.share), (false, 1.0));
     }
 
     /// The part of a card known to be fast is there when it comes, and nobody waits for one that
@@ -1113,26 +1253,11 @@ mod tests {
     fn a_device_that_does_not_finish_is_known_to_be_slow() {
         let ago = |s: u64| Instant::now().checked_sub(Duration::from_secs(s));
         let mut state = State {
-            front: 0,
-            back: 0,
-            returned: Vec::new(),
             gpu: Some((0..10, 0)),
-            cpu: BTreeSet::new(),
-            done: Vec::new(),
-            left: 0,
-            by_cpu: 0,
-            by_gpu: 0,
-            cpu_made: 0,
-            kept: 0,
             cpu_pace: 100.0,
             in_hand: 8,
-            gpu_pace: None,
             computing: ago(2),
-            lanes: 0,
-            gpu_gone: false,
-            gpu_wanted: true,
-            status: Status::default(),
-            panicked: None,
+            ..State::new(0)
         };
         let after = Duration::from_secs(4);
         let of = |state: &State| state.speed(after, Duration::ZERO).unwrap();

@@ -152,7 +152,7 @@ on Windows, `~/Library/Application Support/OpenDrawChemistry` on macOS and
 | `fragments/` | The user's fragments (Manage Fragments). | `src/fragments.rs` |
 | `recovery/` | Autosaved copies of documents with unsaved changes: one `session-<pid>-<time>/` folder per running app, holding `<n>.odchem` (the package Save would write) and `<n>.json` (the file it belongs to, its title, when it was written). `unreadable/` keeps copies that could not be restored. | `src/recovery/`, `src/app/recovery.rs` |
 | `crash-reports/` | One `crash-<time>-<pid>.log` per panic that ended the app (message, place, version, stack), the newest 20 kept. | `src/recovery/crash.rs`, `src/fatal.rs` |
-| `compute-speeds.json` | How fast the processor and the graphics card were, by kind of calculation and number of atoms. Safe to delete. | `src/compute/speeds.rs` |
+| `compute-speeds.json` | How fast the processor and the graphics card were, by kind and size of calculation and number of atoms, with the names of both. Several running apps add to it. Safe to delete. | `src/compute/speeds.rs` |
 | `gpu-compute-<pid>.txt` | There while that app computes on the graphics card; one left over keeps the card unused until the user chooses it again. | `src/compute/gpu.rs` |
 
 Documents with unsaved changes are copied every 60 seconds (encoded and written on a thread of

@@ -16,6 +16,7 @@
 
 use std::collections::VecDeque;
 use std::ops::ControlFlow;
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -115,7 +116,7 @@ fn descend(
 ) -> Option<Fall> {
     let (tables, stop, mut to) = (tables.clone(), stop.clone(), from.to_vec());
     // The search still has a rounded step to make: it must end within its own limit.
-    let (to, energy) = alone(move || {
+    let (to, energy) = alone(move || -> Option<_> {
         let energy = fall(&tables, &mut to, 0.9 * flat, &stop)?;
         Some((to, energy))
     })?;
@@ -129,17 +130,24 @@ fn descend(
 /// Run `work` on a thread of the calling one's own while that waits. `minimize_aggregate` adds up
 /// its blocks in as many portions as its pool has threads, so that its result would depend on
 /// that number in the last digits, and a long search on those. (Waiting for a pool the library's
-/// thread would take up another chain meanwhile, and be back only once that has ended.)
-fn alone<T: Send + 'static>(work: impl FnOnce() -> Option<T> + Send + 'static) -> Option<T> {
+/// thread would take up another chain meanwhile, and be back only once that has ended.) A panic
+/// goes on in the calling thread: out of a pool's own it would end the app.
+pub(super) fn alone<T: Send + 'static>(work: impl FnOnce() -> T + Send + 'static) -> T {
     thread_local! {
-        static OWN: Option<Engine> = compute::one_behind();
+        static OWN: Option<Engine> = compute::one_thread();
     }
     OWN.with(|own| {
+        let Some(own) = own else {
+            return work();
+        };
         let (send, receive) = std::sync::mpsc::sync_channel(1);
-        own.as_ref()?.pool().spawn(move || {
-            let _ = send.send(work());
+        own.pool().spawn(move || {
+            let _ = send.send(catch_unwind(AssertUnwindSafe(work)));
         });
-        receive.recv().ok()?
+        match receive.recv().expect("it always answers") {
+            Ok(done) => done,
+            Err(why) => resume_unwind(why),
+        }
     })
 }
 
@@ -194,7 +202,8 @@ fn fall(tables: &FastForceField, at: &mut [f64], flat: f64, stop: &AtomicBool) -
 }
 
 /// `minimize_with` of `field` by `options`, from close to a minimum, nearly all of the way with the
-/// quick minimiser where `tables` of the same force field are given.
+/// quick minimiser where `tables` of the same force field are given: then the last digits depend on
+/// the number of threads of the pool this is called in.
 pub(super) fn to_the_end(
     field: &dyn Field,
     tables: Option<&FastForceField>,
@@ -203,8 +212,6 @@ pub(super) fn to_the_end(
     stop: &AtomicBool,
 ) -> MinimizeResult {
     if let Some(tables) = tables {
-        // On all of the pool's threads: there are few to do, and the minimum is the same but for
-        // the last digits.
         fall(tables, at, NEAR, stop);
     }
     optim::minimize_with(field, at, options, false, &mut super::shared::until(stop))
@@ -386,6 +393,27 @@ mod tests {
             }
             assert_eq!(on(5).0.minima, found.minima);
         }
+    }
+
+    /// It would end the app where a pool's own thread panics.
+    #[test]
+    fn a_panic_beside_the_calling_thread_is_that_threads() {
+        let bad = || catch_unwind(|| alone(|| -> usize { panic!("bad hop") }));
+        let why = bad().unwrap_err();
+        assert_eq!(why.downcast_ref::<&str>(), Some(&"bad hop"));
+        // The thread is still there for the next.
+        assert!(bad().is_err());
+        assert_eq!(alone(|| 7), 7);
+        // In one of the library's searches it is the search's error.
+        let one = Engine::new(EngineConfig {
+            num_threads: Some(2),
+            ..EngineConfig::default()
+        });
+        let job = one
+            .unwrap()
+            .spawn((), 0, |_| Ok(alone(|| -> usize { panic!("bad hop") })));
+        let error = job.wait_blocking().unwrap_err().to_string();
+        assert!(error.contains("bad hop"), "{error}");
     }
 
     /// Away from a minimum it leads to the one below, and stopped nowhere.

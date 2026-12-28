@@ -293,7 +293,7 @@ impl OpenDrawApp {
         // it instead, leaving the UI tiny on a display scaled to 150% or 200%.)
         app.ui_zoom = sanitized_ui_zoom(app.ui_zoom);
         cc.egui_ctx.set_zoom_factor(app.ui_zoom);
-        crate::compute::stand_back();
+        crate::compute::ahead();
         crate::compute::set_devices(app.devices);
         crate::compute::gpu::note_in(crate::user_dir());
         let window = cc.wgpu_render_state.as_ref().map(|state| {

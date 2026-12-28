@@ -1,11 +1,12 @@
-//! How fast this computer's processor and graphics card were, by kind of calculation and number
-//! of atoms: a calculation is shared out by what the last like it showed ([`super::share`]), and
-//! corrected as it runs.
+//! How fast this computer's processor and graphics card were, by kind and size of calculation and
+//! number of atoms: a calculation is shared out by what the last like it showed
+//! ([`super::share`]), and corrected as it runs.
 //!
 //! Kept in [`FILE`] in the app's [`crate::user_dir`], on this computer only. All of it is
-//! forgotten when the app's version, the number of the processor's threads, the card or its driver
-//! is another. A file that is missing or cannot be read is an empty one, and one that cannot be
-//! written means that the speeds last until the app is closed.
+//! forgotten when the app's version, the processor, the number of its threads, the card or its
+//! driver is another. A file that is missing or cannot be read is an empty one, and one that cannot
+//! be written means that the speeds last until the app is closed. Several running apps add to the
+//! same file: each takes in what is there before it writes.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, MutexGuard};
@@ -51,6 +52,8 @@ struct Entry {
     gpu: Option<f64>,
     /// When the card was measured (seconds since 1970).
     at: u64,
+    /// When either was.
+    noted: u64,
 }
 
 impl Entry {
@@ -58,12 +61,19 @@ impl Entry {
         let good = |speed: f64| speed.is_finite() && speed > 0.0;
         good(self.cpu) && self.gpu.is_none_or(good)
     }
+
+    /// Whether it is of the same `kind` with as many `atoms`, or nearly.
+    fn same(&self, kind: &str, atoms: usize) -> bool {
+        self.kind == kind && self.atoms.abs_diff(atoms) * 20 <= atoms
+    }
 }
 
 /// What the speeds were measured with.
 #[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 struct Computer {
     app: String,
+    /// The processor's name, where it tells it ([`processor`]).
+    processor: Option<String>,
     threads: usize,
     /// What the window is drawn with, which is known without opening the card.
     window: Option<String>,
@@ -82,27 +92,54 @@ struct Speeds {
 impl Speeds {
     /// Those in `dir`, if they are of this `computer` (whose card is not known yet).
     fn load(dir: Option<&Path>, computer: Computer) -> Speeds {
-        let file = dir.map(|dir| dir.join(FILE));
-        let read = || {
-            let text = std::fs::read(file.as_ref()?).ok()?;
-            serde_json::from_slice::<Speeds>(&text).ok()
+        let mut speeds = Speeds {
+            computer,
+            speeds: Vec::new(),
+            file: dir.map(|dir| dir.join(FILE)),
         };
-        let mut speeds = read().unwrap_or_default();
-        let same = Computer {
-            card: speeds.computer.card.clone(),
-            ..computer.clone()
-        };
-        if speeds.computer != same {
-            speeds = Speeds {
-                computer,
-                ..Speeds::default()
-            };
-        }
-        speeds.speeds.retain(Entry::sound);
-        Speeds { file, ..speeds }
+        speeds.take_in();
+        speeds
     }
 
-    fn save(&self) {
+    /// Take in what the file has of this computer: another running app may have added to it. Of
+    /// the same measured twice the later counts.
+    fn take_in(&mut self) {
+        let read = || {
+            let text = std::fs::read(self.file.as_ref()?).ok()?;
+            serde_json::from_slice::<Speeds>(&text).ok()
+        };
+        let Some(theirs) = read() else {
+            return;
+        };
+        let card = self.computer.card.clone().or(theirs.computer.card.clone());
+        let ours = Computer {
+            card: theirs.computer.card.clone().and(card.clone()),
+            ..self.computer.clone()
+        };
+        if theirs.computer != ours {
+            return;
+        }
+        self.computer.card = card;
+        for entry in theirs.speeds.into_iter().filter(Entry::sound) {
+            let known = |e: &Entry| e.same(&entry.kind, entry.atoms) && e.noted >= entry.noted;
+            if !self.speeds.iter().any(known) {
+                self.put(entry);
+            }
+        }
+    }
+
+    /// In the place of that for as many atoms, or nearly.
+    fn put(&mut self, entry: Entry) {
+        self.speeds.retain(|e| !e.same(&entry.kind, entry.atoms));
+        self.speeds.push(entry);
+        // The oldest go.
+        self.speeds.sort_by_key(|e| e.noted);
+        let more = self.speeds.len().saturating_sub(MOST);
+        self.speeds.drain(..more);
+    }
+
+    fn save(&mut self) {
+        self.take_in();
         let Some(file) = &self.file else {
             return;
         };
@@ -112,10 +149,10 @@ impl Speeds {
     }
 
     fn card_is(&mut self, card: &str) {
-        if self.computer.card.as_deref() != Some(card) {
+        if self.computer.card.as_deref().is_some_and(|c| c != card) {
             self.speeds.clear();
-            self.computer.card = Some(card.to_owned());
         }
+        self.computer.card = Some(card.to_owned());
     }
 
     fn of(&self, kind: &str, atoms: usize, now: u64) -> Option<Speed> {
@@ -144,23 +181,43 @@ impl Speeds {
             cpu: speed.cpu,
             gpu: speed.gpu,
             at: now,
+            noted: now,
         };
         if !entry.sound() {
             return;
         }
-        // It takes the place of that for as many atoms, or nearly.
-        let same = |e: &Entry| e.kind == kind && e.atoms.abs_diff(atoms) * 20 <= atoms;
-        if let Some(last) = self.speeds.iter().find(|e| same(e))
+        if let Some(last) = self.speeds.iter().find(|e| e.same(kind, atoms))
             && entry.gpu.is_none()
         {
             // The card took no part this time.
             (entry.gpu, entry.at) = (last.gpu, last.at);
         }
-        self.speeds.retain(|e| !same(e));
-        self.speeds.push(entry);
-        let more = self.speeds.len().saturating_sub(MOST);
-        self.speeds.drain(..more);
+        self.put(entry);
     }
+}
+
+/// The processor's name as it gives it itself. `None` for one that is not of the x86 family: a
+/// Mac's then has the name of its graphics, which is looked at too.
+fn processor() -> Option<String> {
+    #[cfg(target_arch = "x86_64")]
+    {
+        use std::arch::x86_64::__cpuid;
+        // SAFETY: every x86-64 processor has the instruction; which leaves it knows is asked first.
+        #[allow(unused_unsafe)] // Safe to call in later versions of Rust.
+        let leaf = |leaf| unsafe { __cpuid(leaf) };
+        if leaf(0x8000_0000).eax < 0x8000_0004 {
+            return None;
+        }
+        let name: Vec<u8> = (0x8000_0002..=0x8000_0004)
+            .map(leaf)
+            .flat_map(|r| [r.eax, r.ebx, r.ecx, r.edx])
+            .flat_map(u32::to_le_bytes)
+            .take_while(|&b| b != 0)
+            .collect();
+        Some(String::from_utf8_lossy(&name).trim().to_owned())
+    }
+    #[cfg(not(target_arch = "x86_64"))]
+    None
 }
 
 static SPEEDS: Mutex<Option<Speeds>> = Mutex::new(None);
@@ -179,6 +236,7 @@ fn now() -> u64 {
 pub fn keep_in(dir: Option<&Path>, window: Option<String>) {
     let computer = Computer {
         app: crate::APP_VERSION.to_owned(),
+        processor: processor(),
         threads: std::thread::available_parallelism().map_or(0, usize::from),
         window,
         card: None,
@@ -210,6 +268,7 @@ mod tests {
     fn computer() -> Computer {
         Computer {
             app: "1.0.0".to_owned(),
+            processor: Some("Processor 1".to_owned()),
             threads: 8,
             window: Some("Card, driver 1".to_owned()),
             card: None,
@@ -295,6 +354,10 @@ mod tests {
                 ..computer()
             },
             Computer {
+                processor: Some("Processor 2".to_owned()),
+                ..computer()
+            },
+            Computer {
                 window: Some("Card, driver 2".to_owned()),
                 ..computer()
             },
@@ -310,6 +373,50 @@ mod tests {
         assert_eq!(again.speeds.len(), 1);
         again.card_is("Card 2");
         assert!(again.speeds.is_empty());
+        // Another app still has the first: neither spoils what the other knows.
+        again.save();
+        assert!(again.speeds.is_empty());
+        speeds.save();
+        assert_eq!(load(computer()), speeds);
+    }
+
+    #[test]
+    fn apps_running_side_by_side_add_to_the_same_file() {
+        let dir = tempfile::tempdir().unwrap();
+        let load = || Speeds::load(Some(dir.path()), computer());
+        let (mut one, mut other) = (load(), load());
+        one.card_is("Card 1");
+        one.note("a", 100, speed(10.0, 40.0), 1000);
+        one.note("b", 100, speed(1.0, 4.0), 1000);
+        one.save();
+        // This one has not opened the card.
+        let alone = Speed {
+            cpu: 7.0,
+            gpu: None,
+        };
+        other.note("c", 100, alone, 1500);
+        other.note("a", 100, speed(12.0, 44.0), 2000);
+        other.save();
+        one.note("d", 100, speed(2.0, 3.0), 3000);
+        one.save();
+        for speeds in [one, load()] {
+            assert_eq!(speeds.of("a", 100, 3000), Some(speed(12.0, 44.0)));
+            assert_eq!(speeds.of("b", 100, 3000), Some(speed(1.0, 4.0)));
+            assert_eq!(speeds.of("c", 100, 3000), Some(alone));
+            assert_eq!(speeds.of("d", 100, 3000), Some(speed(2.0, 3.0)));
+            assert_eq!(speeds.speeds.len(), 4);
+        }
+        // One that cannot write to it still knows its own.
+        other.note("e", 100, alone, 4000);
+        other.take_in();
+        assert!(other.of("e", 100, 4000).is_some() && other.of("d", 100, 4000).is_some());
+    }
+
+    #[test]
+    fn a_processor_of_the_x86_family_has_a_name() {
+        let name = processor();
+        assert_eq!(name.is_some(), cfg!(target_arch = "x86_64"));
+        assert!(name.is_none_or(|n| n.len() > 3));
     }
 
     #[test]
