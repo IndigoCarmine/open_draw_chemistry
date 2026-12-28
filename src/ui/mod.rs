@@ -13,6 +13,7 @@ use crate::three_d::{Export3d, ForceField, Solvation};
 pub mod appearance;
 pub mod assembly;
 pub mod background;
+pub mod button;
 pub mod canvas_tools;
 pub mod color_edit;
 pub mod compare;
@@ -23,9 +24,11 @@ pub mod dimer;
 pub mod eyedropper;
 pub mod format_bar;
 pub mod fragments;
+pub mod glide;
 pub mod hover_slider;
 pub mod icons;
 pub mod interactions;
+pub mod layout_panel;
 pub mod live;
 pub mod look_picker;
 pub mod mechanism_preview;
@@ -57,7 +60,7 @@ pub struct Searches {
 /// What the window's central area shows: the 2D drawing, the 3D model or the molecular
 /// assembly, one at a time. The right panel follows it (2D 構造 for the drawing, 3D 編集 for the
 /// model, 集合体 for the assembly; see [`panel`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Hash)]
 #[serde(from = "SavedViewMode")]
 pub enum ViewMode {
     #[default]
@@ -131,6 +134,10 @@ impl ViewMode {
             | Command::RotateSelection
             | Command::FlipSelection
             | Command::Rotate3dTool
+            | Command::AddLayout(_)
+            | Command::Layout(..)
+            | Command::ReleaseLayout(_)
+            | Command::LayoutTab
             | Command::Bracket(_)
             | Command::BracketShape(_)
             | Command::ArrowTool(_)
@@ -254,6 +261,8 @@ pub enum Command {
     Make3d(Option<Vec<u32>>),
     /// Minimise the active document's 3D model further.
     Optimize3d,
+    /// Give up the generation or optimisation running, leaving the model as it was.
+    Cancel3d,
     Export3d(Export3d),
     /// Save the 3D view as a picture with a transparent background (PNG).
     Export3dImage,
@@ -309,6 +318,14 @@ pub enum Command {
     AssemblyOpen,
     /// Put a reaction (stoichiometry) table under the active document's reaction.
     InsertReactionTable,
+    /// 枠に並べる: put the selected structures in a row, a column or a grid.
+    AddLayout(chembuider_rs::molecule::LayoutKind),
+    /// Change this layout frame in the 配置 tab ([`layout_panel`]).
+    Layout(u32, layout_panel::LayoutChange),
+    /// 枠を解除: remove this layout frame and leave what is in it where it is.
+    ReleaseLayout(u32),
+    /// Show the 配置 tab in the right panel, if that is open: a layout frame was clicked.
+    LayoutTab,
     /// 括弧で囲む: put polymer / repeating-unit brackets of this usage around the selected
     /// atoms (or give the selected brackets this usage).
     Bracket(chembuider_rs::molecule::BracketUsage),

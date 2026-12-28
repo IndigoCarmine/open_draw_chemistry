@@ -223,6 +223,7 @@ flip = "Retourner autour de la liaison de jonction"
 rotate_3d = "Rotation 3D"
 bracket_sru = "Mettre entre crochets (motif de répétition)"
 bracket_kind = "Type et forme des crochets"
+layout = "Disposer dans un cadre"
 
 [menu.format]
 title = "Format"
@@ -658,6 +659,7 @@ fishhook_arrow = "Flèche en hameçon"
 bracket = "Crochet"
 insert_reaction_table = "Insérer un tableau de réaction"
 rotate_3d = "Rotation 3D"
+layout = "Disposer dans un cadre"
 bond = "Liaison"
 
 [palette.heading]
@@ -725,6 +727,7 @@ background = "Arrière-plan"
 background_tip = "Couleur d’arrière-plan des vues 3D et assemblage, quelle que soit l’apparence (à l’écran seulement : les images enregistrées et copiées gardent un fond transparent)"
 background_look = "Par défaut de l’apparence"
 background_look_tip = "Revenir au fond propre à l’apparence"
+compiling_shaders = "Compilation des shaders…"
 render_failed = "Échec de la vue 3D : {error}"
 fixed = "Fixé"
 redone = "Rétabli : {label}"
@@ -803,9 +806,11 @@ solvent_tip = "Écranter les charges par la constante diélectrique ε du solvan
 distance_dependent = "Dépendant de la distance (ε·r)"
 distance_dependent_tip = "Utiliser une constante diélectrique dépendant de la distance ε·r au lieu d’un ε constant, pour que les charges éloignées soient davantage écrantées"
 # Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "UFF et MACE n’ont pas de charges à écranter, le solvant n’a donc aucun effet ; choisissez MMFF94, MMFF94s, GAFF ou GAFF2"
+solvent_uff_hint = "UFF et MACE n’ont pas de charges à écranter et AM1 est calculé en phase gazeuse, le solvant n’a donc aucun effet ; choisissez MMFF94, MMFF94s, GAFF ou GAFF2"
 distance_dependent_mmff_hint = "Seuls MMFF94 et MMFF94s acceptent une constante diélectrique dépendant de la distance"
 gaff_tip = "Les charges sont de type AM1-BCC, calculées la première fois pour chaque molécule : quelques secondes pour une petite, une minute ou plus pour environ 90 atomes"
+am1_tip = "Une méthode quantique semi-empirique, pas un champ de force : bien plus lente, surtout pour les grandes structures. Phase gazeuse uniquement (sans solvant) ; molécules à couches fermées de H, C, N, O, F, Si, P, S, Cl, Br et I. Décrit mal les liaisons hydrogène et l’empilement"
+heat_of_formation = "chaleur de formation"
 mace_model = "Fichier de modèle MACE…"
 mace_model_tip = "Choisir un modèle MACE exporté en TorchScript (.pt). Aucun modèle n’est fourni avec l’application ; chacun a sa propre licence"
 regenerate = "Régénérer depuis la 2D"
@@ -813,7 +818,7 @@ regenerate_tip = "Reconstruire le modèle 3D à partir de la structure 2D"
 optimize = "Optimiser la structure"
 optimize_tip = "Optimiser la structure avec le champ de force"
 conformer_search = "Recherche de conformères…"
-conformer_search_tip = "Rechercher les conformères de basse énergie du modèle (ETKDG ou torsions aléatoires, minimisés avec le champ de force)"
+conformer_search_tip = "Rechercher les conformères de basse énergie du modèle (ETKDG, torsions aléatoires ou Monte-Carlo, minimisés avec le champ de force)"
 optimize_constrained_tip = { one = "Optimiser en respectant {n} contrainte", many = "Optimiser en respectant {n} de contraintes", other = "Optimiser en respectant {n} contraintes" }
 no_model_hint = "Cliquez droit sur une molécule dans la vue 2D et choisissez « Passer en 3D », ou utilisez « Régénérer depuis la 2D », pour créer un modèle 3D"
 idle_hint = "Cliquez droit sur une molécule dans la vue 2D et choisissez « Passer en 3D », ou utilisez « Régénérer depuis la 2D » dans le panneau de droite,\npour générer un modèle 3D à partir de la structure 2D"
@@ -999,6 +1004,7 @@ optimizing = "Optimisation de la structure…"
 start_failed = "Démarrage impossible : {error}"
 generated = { one = "Modèle 3D généré ({formula}, {n} atome)", many = "Modèle 3D généré ({formula}, {n} d'atomes)", other = "Modèle 3D généré ({formula}, {n} atomes)" }
 optimized = "Structure optimisée (E = {energy} {unit})"
+cancelled = "Calcul annulé"
 undo_optimize = "Optimisation de la structure"
 undo_generate = "Régénérer depuis la 2D"
 regenerate_failed = "{error} (le modèle 3D reste tel qu'il était)"
@@ -1016,6 +1022,11 @@ carried_and_dropped = "Repris du modèle précédent : {kept}. Abandonné, car l
 [three_d.molfile]
 note_polymer_unit = "Passage en 3D d'un seul motif de répétition (n = 1, avec les groupes terminaux)"
 note_written_out = "Passage en 3D avec les répétitions des crochets développées"
+
+[three_d.caveat]
+left_out = "{force_field} n'a pas de type d'atome pour {elements} : ces atomes sont laissés de côté, rien ne les maintient en place et l'énergie ne les compte pas"
+gaff_water = "Les paramètres de {force_field} pour l'eau correspondent aux charges du modèle TIP3P, pas aux charges AM1-BCC utilisées ici : les énergies avec de l'eau sont approximatives"
+gaff_conjugated = "Les types d'atomes de {force_field} ne distinguent pas les liaisons simples des doubles dans une partie de ce système conjugué : sa forme et son énergie peuvent y être inexactes"
 
 [three_d.error]
 empty = "Aucune structure dessinée"
@@ -1617,6 +1628,8 @@ etkdg = "Plongement ETKDG"
 etkdg_tip = "Replonge la structure de nombreuses fois avec ETKDG : les cycles sont aussi échantillonnés, la stéréochimie du modèle est conservée"
 random_torsion = "Torsions aléatoires"
 random_torsion_tip = "Tourne chaque liaison rotative du modèle à des angles aléatoires : les cycles restent tels quels ; le premier départ est le modèle lui-même"
+monte_carlo = "Monte-Carlo (Metropolis)"
+monte_carlo_tip = "Plusieurs chaînes partent du modèle et sautent de minimum en minimum : chaque saut tourne des liaisons, déforme un cycle ou déplace une molécule au hasard, est minimisé, puis gardé ou non selon le critère de Metropolis. La stéréochimie est conservée. Convient aux molécules longues et flexibles et aux modèles de plusieurs molécules"
 dimer = "Dimère (pose de deux molécules)"
 dimer_tip = "Cherche par basin hopping comment deux molécules s'assemblent : la molécule du modèle contre une copie d'elle-même, ou ses deux molécules ; les dimères sont listés avec leurs énergies de liaison et d'interaction"
 
@@ -1653,6 +1666,26 @@ energy = "E ({unit})"
 converged = "Convergé"
 apply_tip = "Appliquer ce conformère au modèle 3D (annulable)"
 not_converged_tip = "La minimisation s'est arrêtée avant de converger ; optimisez le modèle pour la terminer"
+intro_hops = "Des chaînes de sauts au hasard depuis le modèle, chacun minimisé et gardé ou non selon le critère de Metropolis ; les doublons sont écartés et le reste trié par énergie."
+molecules_move = "Le modèle a {count} molécules : cette méthode les déplace aussi les unes par rapport aux autres. Pour garder leur disposition, choisissez une autre méthode."
+chains = "Chaînes"
+chains_tip = "Nombre de chaînes indépendantes partant du modèle. Elles sont calculées en parallèle sur les cœurs du processeur"
+hops = "Sauts par chaîne"
+hops_tip = "Nombre de sauts (un déplacement puis une minimisation, gardé ou non selon le critère de Metropolis) de chaque chaîne"
+temperature = "Température"
+temperature_tip = "Facilité avec laquelle un saut vers une énergie plus haute est gardé (critère de Metropolis) : plus haute, elle explore davantage. Actuellement kT = {kt} {unit}. Elle ne fait que guider la recherche : les conformères ne sont pas une distribution à cette température"
+slow_hops = "Avec {force_field}, les sauts se font avec MMFF94 (UFF s'il n'a pas de paramètres) ; les minima les plus bas sont ensuite minimisés avec {force_field}."
+finalists = "Minimisés avec {force_field}"
+finalists_tip = "Nombre de minima les plus bas trouvés à minimiser avec {force_field}, ce qui prend l'essentiel du temps"
+progress_hops = "{done} / {total} sauts, {elapsed}"
+progress_best = ", plus basse jusqu'ici {energy} {unit}"
+cancelled_hops = "Annulée : {found} conformères depuis {done} des {total} sauts ({elapsed})"
+done_hops = "{found} conformères depuis {total} sauts ({elapsed})"
+refused_hops = "{failed} sauts refusés : la minimisation a échoué, ou la stéréochimie ou un atome fixé aurait changé"
+nothing_to_move = "Cette molécule n'a rien à déplacer : ni liaison à tourner, ni cycle flexible, ni seconde molécule"
+all_held = "Les atomes fixés ne laissent rien à déplacer. Fixez moins d'atomes ou choisissez ETKDG"
+no_minimum = "Aucun saut n'a atteint un minimum. Optimisez d'abord le modèle ou choisissez une autre méthode"
+most_listed = "Seuls les {count} de plus basse énergie sont affichés"
 
 [conformer.apply]
 done = "Conformère {rank} appliqué (ΔE = {energy} {unit})"
@@ -1829,6 +1862,60 @@ contrast = "Pleins et déliés"
 [design_panel.status]
 changed = "Design modifié"
 unchanged = "Le design n’a pas changé"
+
+[layout_panel]
+title = "Disposition"
+hint = "Sélectionnez des structures pour les placer en ligne, en colonne ou en grille"
+create = "Disposer les structures sélectionnées"
+frame = "Cadre"
+grid_mode = "Espacement de la grille"
+columns = "Colonnes"
+align = "Aligner"
+spacing = "Espacer également selon"
+across = "Horizontal"
+down = "Vertical"
+gap = "Espace"
+least_gap = "Espace minimal"
+release = "Retirer le cadre"
+release_tip = "Retire le cadre et laisse les structures en place"
+
+[layout_panel.kind]
+row = "Ligne"
+column = "Colonne"
+grid = "Grille"
+
+[layout_panel.mode]
+rows = "Horizontal d’abord"
+rows_tip = "Espaces égaux dans chaque ligne ; les colonnes peuvent ne pas s’aligner"
+columns = "Vertical d’abord"
+columns_tip = "Espaces égaux dans chaque colonne ; les lignes peuvent ne pas s’aligner"
+both = "Grille complète"
+both_tip = "Les lignes et les colonnes sont alignées"
+
+[layout_panel.align_to]
+left = "Gauche"
+center = "Centre"
+right = "Droite"
+top = "Haut"
+middle = "Milieu"
+bottom = "Bas"
+
+[layout_panel.even]
+gap = "Espaces"
+gap_tip = "Les espaces entre les structures, étiquettes et légendes comprises"
+centroid = "Centroïde"
+centroid_tip = "Les moyennes des positions des atomes"
+visual = "Centroïde visuel"
+visual_tip = "Les centroïdes de l’image : les parties sombres et épaisses comptent davantage"
+box_center = "Centre du contour"
+box_center_tip = "Les centres des contours des structures et de leurs légendes"
+
+[layout_panel.status]
+added = "Disposé dans un cadre : {kind}"
+nothing = "Sélectionnez les structures à disposer"
+changed = "Disposition modifiée"
+unchanged = "La disposition n’a pas changé"
+released = "Cadre retiré"
 
 [compare.view]
 heading = "Comparaison"

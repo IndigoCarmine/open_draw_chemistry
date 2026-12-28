@@ -299,6 +299,8 @@ rotate_3d = "3D rotate"
 bracket_sru = "Enclose in brackets (repeating unit)"
 # Submenu: bracket type and shape.
 bracket_kind = "Bracket type and shape"
+# Submenu: put the selected structures in a row, a column or a grid.
+layout = "Arrange in a frame"
 
 [menu.format]
 title = "Format"
@@ -857,6 +859,7 @@ bracket = "Bracket"
 insert_reaction_table = "Insert reaction table"
 # Tool: drag to turn the selection (or the structure dragged) in 3D, as in ChemDraw.
 rotate_3d = "3D rotate"
+layout = "Arrange in a frame"
 # Bond tool with a bond style that has no palette button.
 bond = "Bond"
 
@@ -949,6 +952,7 @@ background_tip = "Background color of the 3D and assembly views, in any look (on
 background_look = "Look's default"
 background_look_tip = "Back to the look's own background"
 # {error} is the renderer's error message.
+compiling_shaders = "Compiling shaders…"
 render_failed = "The 3D view failed: {error}"
 # Short tag next to an atom fixed in place (anchor), and the label of that atom in the panel.
 fixed = "Fixed"
@@ -1049,10 +1053,13 @@ solvent_tip = "Screen the charges by the solvent's dielectric constant ε (MMFF 
 # Check box: the dielectric grows with the distance between the charges (ε·r).
 distance_dependent = "Distance-dependent (ε·r)"
 distance_dependent_tip = "Use a distance-dependent dielectric ε·r instead of a constant ε, so charges far apart are screened more"
-# Shown on the greyed-out solvent controls while UFF or MACE is chosen.
-solvent_uff_hint = "UFF and MACE have no charges to screen, so the solvent has no effect; choose MMFF94, MMFF94s, GAFF or GAFF2"
+# Shown on the greyed-out solvent controls while UFF, MACE or AM1 is chosen.
+solvent_uff_hint = "UFF and MACE have no charges to screen and AM1 is computed in the gas phase, so the solvent has no effect; choose MMFF94, MMFF94s, GAFF or GAFF2"
 distance_dependent_mmff_hint = "Only MMFF94 and MMFF94s take a distance-dependent dielectric"
 gaff_tip = "The charges are AM1-BCC, computed the first time a molecule is met: seconds for a small one, a minute or more for about 90 atoms"
+am1_tip = "A semi-empirical quantum method, not a force field: much slower, and slower still the larger the structure. Gas phase only (no solvent); closed-shell molecules of H, C, N, O, F, Si, P, S, Cl, Br and I. Weak on hydrogen bonds and stacking"
+# After an AM1 energy, and as its row's label: what that energy is.
+heat_of_formation = "heat of formation"
 mace_model = "MACE model file…"
 mace_model_tip = "Pick a MACE model exported as TorchScript (.pt). No model comes with the app; each has its own license"
 # Button: build the 3D model again from the 2D drawing.
@@ -1063,7 +1070,7 @@ optimize = "Optimize structure"
 optimize_tip = "Optimize the structure with the force field"
 # Opens the conformer search window.
 conformer_search = "Conformer search…"
-conformer_search_tip = "Search the model's low-energy conformers (ETKDG or random torsions, minimised with the force field)"
+conformer_search_tip = "Search the model's low-energy conformers (ETKDG, random torsions or Monte Carlo, minimised with the force field)"
 optimize_constrained_tip = { one = "Optimize keeping {n} constraint", other = "Optimize keeping {n} constraints" }
 # "Make 3D" is the 2D view's context menu item that builds a 3D model.
 no_model_hint = "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
@@ -1304,6 +1311,8 @@ start_failed = "Couldn't start: {error}"
 generated = { one = "Generated the 3D model ({formula}, {n} atom)", other = "Generated the 3D model ({formula}, {n} atoms)" }
 # {energy} is a number, {unit} the energy unit.
 optimized = "Optimized the structure (E = {energy} {unit})"
+# Status bar: the generation or optimization running was cancelled; the 3D model is as before.
+cancelled = "Calculation cancelled"
 # Name of the step in the undo history.
 undo_optimize = "Structure optimization"
 # Name of the step in the undo history: the 3D model replaced by one generated again from the drawing.
@@ -1331,6 +1340,15 @@ carried_and_dropped = "Kept from the previous model: {kept}. Let go, as their at
 # Status bar notes when making a drawing with brackets 3D.
 note_polymer_unit = "Making one repeat unit 3D (n = 1, with the end groups)"
 note_written_out = "Making 3D with the bracket repeats written out"
+
+[three_d.caveat]
+# 3D panel, scan, conformer and dimer panels, and the status bar: what to know about an energy.
+# {force_field} is a force field name such as UFF, {elements} a list of element symbols.
+left_out = "{force_field} has no type for {elements}: those atoms are left out, so nothing holds them in place and the energy lacks them"
+# {force_field} is GAFF.
+gaff_water = "{force_field}'s parameters for water were made for the charges of the TIP3P model, not the AM1-BCC charges used here: take energies with water as approximate"
+# {force_field} is GAFF or GAFF2.
+gaff_conjugated = "{force_field}'s atom types can't tell the single from the double bonds in part of this conjugated system: its shape and energy there may be off"
 
 [three_d.error]
 empty = "No structure is drawn"
@@ -2156,6 +2174,8 @@ etkdg = "ETKDG embedding"
 etkdg_tip = "Embeds the structure afresh many times with ETKDG: rings are sampled too, and the model's stereochemistry is kept"
 random_torsion = "Random torsions"
 random_torsion_tip = "Turns every rotatable bond of the current model to random angles: rings stay as they are; the first start is the model itself"
+monte_carlo = "Monte Carlo (Metropolis)"
+monte_carlo_tip = "Several chains start at the model and hop from minimum to minimum: each hop turns bonds, distorts a ring or moves a molecule at random, is minimised, and is kept or not by the Metropolis criterion. Stereochemistry is kept. Suits long, flexible molecules and models of several molecules"
 # The dimer search, a method of the conformer search
 dimer = "Dimer (two molecules' pose)"
 dimer_tip = "Search how two molecules sit against each other by basin hopping: the model's molecule against a copy of itself, or its two molecules; the dimers listed by binding and interaction energy"
@@ -2197,6 +2217,32 @@ energy = "E ({unit})"
 converged = "Converged"
 apply_tip = "Put this conformer into the 3D model (undoable)"
 not_converged_tip = "The minimisation stopped before converging; Optimize the model to finish it"
+intro_hops = "Chains of random hops from the model, each minimised and kept or not by the Metropolis criterion; duplicates are dropped and the rest listed lowest energy first."
+molecules_move = "The model has {count} molecules: this method also moves them against each other. To keep their arrangement, choose another method."
+chains = "Chains"
+chains_tip = "How many independent chains start at the model. They run side by side on the processor's cores"
+hops = "Hops per chain"
+hops_tip = "How many hops (a move, then a minimisation, kept or not by the Metropolis criterion) each chain makes"
+temperature = "Temperature"
+# {kt}: the temperature as an energy; {unit}: its unit, as in the dimer search's kT.
+temperature_tip = "How readily a hop uphill is kept (Metropolis criterion): higher explores more. Now kT = {kt} {unit}. It only steers the search: the conformers are not a distribution at this temperature"
+# {force_field}: AM1 or MACE.
+slow_hops = "Under {force_field} the hops are made with MMFF94 (UFF where it has no parameters); the lowest minima found are then minimised under {force_field}."
+finalists = "Minimised under {force_field}"
+finalists_tip = "How many of the lowest minima the hops find are minimised under {force_field}, which takes most of the time"
+# A Monte Carlo search running.
+progress_hops = "{done} / {total} hops, {elapsed}"
+# Appended to the line above. {energy}: the lowest energy reached so far.
+progress_best = ", lowest so far {energy} {unit}"
+cancelled_hops = "Cancelled: {found} conformers from {done} of {total} hops ({elapsed})"
+done_hops = "{found} conformers from {total} hops ({elapsed})"
+# Under a finished Monte Carlo search.
+refused_hops = "{failed} hops were refused: the minimisation failed, or stereochemistry or a held atom would have changed"
+nothing_to_move = "This molecule has nothing to move: no bond to turn, no flexible ring and no second molecule"
+# Every possible hop would move the fixed atoms against each other.
+all_held = "The fixed atoms leave nothing to move. Fix fewer atoms, or choose ETKDG"
+no_minimum = "No hop reached a minimum. Optimize the model first, or choose another method"
+most_listed = "Only the {count} lowest are listed"
 
 [conformer.apply]
 # {rank}: the conformer's number in the list; {energy}: its energy above the lowest.
@@ -2401,6 +2447,67 @@ contrast = "Thick and thin"
 [design_panel.status]
 changed = "Changed the design"
 unchanged = "The design did not change"
+
+[layout_panel]
+# The right panel's tab for layout frames: rows, columns and grids of structures.
+title = "Layout"
+hint = "Select structures to put them in a row, a column or a grid"
+create = "Arrange the selected structures"
+frame = "Frame"
+grid_mode = "Grid spacing"
+columns = "Columns"
+align = "Align"
+# Heading above what is evenly spaced ([layout_panel.even]).
+spacing = "Space evenly by"
+# Which axis of a grid the choice below it is for.
+across = "Across"
+down = "Down"
+# The space between two structures (a length).
+gap = "Gap"
+least_gap = "Smallest gap"
+release = "Release frame"
+release_tip = "Removes the frame and leaves the structures where they are"
+
+[layout_panel.kind]
+row = "Row"
+column = "Column"
+grid = "Grid"
+
+# How a grid is spaced: evenly along its rows, along its columns, or straight both ways.
+[layout_panel.mode]
+rows = "Across first"
+rows_tip = "Even gaps along each row; columns need not line up"
+columns = "Down first"
+columns_tip = "Even gaps along each column; rows need not line up"
+both = "Full grid"
+both_tip = "Rows and columns both line up"
+
+[layout_panel.align_to]
+left = "Left"
+center = "Center"
+right = "Right"
+top = "Top"
+middle = "Middle"
+bottom = "Bottom"
+
+# What is equally far apart.
+[layout_panel.even]
+gap = "Gaps"
+gap_tip = "The gaps between the structures, labels and captions included"
+centroid = "Centroid"
+centroid_tip = "The means of the atom positions"
+visual = "Visual centroid"
+visual_tip = "The centroids as seen: darker and heavier parts count more"
+box_center = "Box centers"
+box_center_tip = "The centers of the boxes around the structures and their captions"
+
+# {kind}: a frame kind ([layout_panel.kind]).
+[layout_panel.status]
+added = "Arranged in a frame: {kind}"
+nothing = "Select the structures to arrange"
+changed = "Changed the layout"
+unchanged = "The layout did not change"
+released = "Released the frame"
 
 [compare.view]
 # Bar over the panes of structures compared side by side in the 3D view.

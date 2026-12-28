@@ -269,6 +269,10 @@ impl CanvasTools {
         {
             return false;
         }
+        // The border of a layout frame: the click selected the frame.
+        if editor.layout_border_at(at, center).is_some() {
+            return false;
+        }
         if let Some(selection) = selection {
             selection.restore(editor);
         }
@@ -315,11 +319,12 @@ impl CanvasTools {
                     .map(|before| std::mem::replace(&mut editor.molecule, before));
                 let from = editor.hit_test_atom(origin, center);
                 let on_other = editor.hit_test_object(origin, center).is_some()
-                    || editor.hit_test_bond(origin, center).is_some();
+                    || editor.hit_test_bond(origin, center).is_some()
+                    || editor.layout_border_at(origin, center).is_some();
                 if let Some(moved) = moved {
                     editor.molecule = moved;
                 }
-                // From a bond or an object the drag is the Select tool's (a lasso, a move).
+                // From a bond, an object or a layout frame's border the drag is the Select tool's (a lasso, a move).
                 if from.is_some() || !on_other {
                     // Give up the lasso or move the Select tool has just begun (switching tools
                     // does that, putting back anything it moved).

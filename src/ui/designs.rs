@@ -37,7 +37,7 @@ const COLUMNS: usize = 5;
 pub fn items(ui: &mut egui::Ui, selection: Option<Selection>, out: &mut Vec<Command>) {
     let applies = match selection {
         Some(s) if s.everything => Some(t!("format.design_scope_all")),
-        Some(s) if s.structure => Some(t!("format.design_scope_selection")),
+        Some(s) if s.has_structures() => Some(t!("format.design_scope_selection")),
         _ => None,
     };
     ui.weak(applies.unwrap_or(t!("format.shadow_scope_none")));

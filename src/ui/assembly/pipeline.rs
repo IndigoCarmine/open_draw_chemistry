@@ -205,6 +205,7 @@ fn step_card(
                 Rect::from_center_size(handle_rect.center(), vec2(12.0, 12.0)),
                 Icon::DragHandle,
                 color,
+                color,
             );
             outcome.drag_started = handle.drag_started();
             outcome.drag_stopped = handle.drag_stopped();

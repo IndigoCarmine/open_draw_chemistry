@@ -212,7 +212,7 @@ impl Appearance {
                 let draft = &mut self.shadow;
                 draft.color.set_rgb(rgb);
                 draft.shadow.color = [r, g, b, draft.shadow.color[3]];
-                if selection.everything || selection.structure {
+                if selection.has_structures() {
                     out.push(Command::Shadow(Some(draft.shadow)));
                 }
             }
@@ -254,6 +254,8 @@ pub struct Selection {
     /// Atoms or bonds are selected: there is a ring to fill or clear, and structures for a
     /// shadow.
     pub structure: bool,
+    /// A layout frame is selected: a shadow or a design goes to the structures in it.
+    pub frame: bool,
     /// The colours and widths of what the submenus would change, which they open on.
     pub colors: Colors,
 }
@@ -262,12 +264,18 @@ impl Selection {
     pub fn of(editor: &ChemStructEditor) -> Self {
         Self {
             shadow: editor.selected_shadow(),
-            everything: editor.selected_atoms.is_empty()
-                && editor.selected_bonds.is_empty()
-                && editor.selected_objects.is_empty(),
+            everything: nothing_selected(editor),
             structure: structure_selected(editor),
+            frame: editor
+                .selected_layout()
+                .is_some_and(|f| f.cells.iter().any(|c| !c.atoms.is_empty())),
             colors: Colors::of(editor),
         }
+    }
+
+    /// Whether there are structures a shadow or a design would go to.
+    pub fn has_structures(self) -> bool {
+        self.everything || self.structure || self.frame
     }
 }
 
@@ -342,6 +350,15 @@ impl Colors {
             fill: Value::of(fill),
         }
     }
+}
+
+/// Whether nothing at all is selected, a layout frame neither: what a command for the selection
+/// takes as the whole drawing.
+pub fn nothing_selected(editor: &ChemStructEditor) -> bool {
+    editor.selected_atoms.is_empty()
+        && editor.selected_bonds.is_empty()
+        && editor.selected_objects.is_empty()
+        && editor.selected_layout().is_none()
 }
 
 /// Whether atoms or bonds are selected.
@@ -599,10 +616,10 @@ fn shadow_draft_items(
     draft.follow(current);
     // Page objects alone (texts, arrows) belong to no structure, so a shadow would change
     // nothing.
-    let structures = selection.is_some_and(|s| s.everything || s.structure);
+    let structures = selection.is_some_and(Selection::has_structures);
     ui.weak(match selection {
         Some(s) if s.everything => t!("format.shadow_scope_all"),
-        Some(s) if s.structure => t!("format.shadow_scope_selection"),
+        Some(s) if s.has_structures() => t!("format.shadow_scope_selection"),
         _ => t!("format.shadow_scope_none"),
     });
     let mut on = current.is_some();
@@ -718,6 +735,7 @@ pub fn run(editor: &mut ChemStructEditor, command: &Command) -> Option<&'static 
             false => t!("format.status.style_unchanged"),
         },
         Command::Design(change) => super::design_panel::run(editor, change),
+        Command::Layout(id, change) => super::layout_panel::run(editor, id, change),
         Command::ApplyColorStyle(id) => match ColorStyle::by_id(id) {
             Some(style) if editor.apply_color_style(style) => {
                 t!("format.status.color_style_applied")
@@ -825,7 +843,8 @@ pub(crate) mod tests {
             Self {
                 ctx,
                 last: None,
-                size: vec2(1200.0, 900.0),
+                // As wide as the app's window opens: room for the whole format section.
+                size: vec2(1280.0, 900.0),
             }
         }
 
@@ -852,6 +871,15 @@ pub(crate) mod tests {
         /// The last frame's nodes, in layout order (see [`nodes_in_order`]).
         fn nodes(&self) -> Vec<&egui::accesskit::Node> {
             self.last.as_ref().map(nodes_in_order).unwrap_or_default()
+        }
+
+        /// Where the last frame's widgets labelled `label` are, in layout order.
+        pub fn all_pos(&self, label: &str) -> Vec<egui::Pos2> {
+            let of = self.nodes().into_iter();
+            of.filter(|n| n.label() == Some(label))
+                .filter_map(|n| n.bounds())
+                .map(|b| egui::pos2((b.x0 + b.x1) as f32 * 0.5, (b.y0 + b.y1) as f32 * 0.5))
+                .collect()
         }
 
         /// The last frame's (first) node labelled `label`.
@@ -980,6 +1008,20 @@ pub(crate) mod tests {
         }
     }
 
+    /// A selected layout frame is a selection: a shadow goes to the structures in it, and there is
+    /// no ring to fill.
+    #[test]
+    fn a_selected_frame_is_not_nothing() {
+        use chembuider_rs::molecule::LayoutKind;
+        let (mut editor, id) = crate::ui::layout_panel::tests::framed(2, LayoutKind::Row);
+        let selection = Selection::of(&editor);
+        assert!(!selection.everything && !selection.structure);
+        assert!(selection.frame && selection.has_structures());
+        editor.remove_layout(id);
+        let selection = Selection::of(&editor);
+        assert!(selection.everything && !selection.frame);
+    }
+
     /// A click on a swatch in the 環を塗りつぶす submenu fills at once with that colour, the
     /// opacity chosen staying, and leaves the submenu open; its button fills with the colour as
     /// it is.
@@ -991,6 +1033,7 @@ pub(crate) mod tests {
             shadow: None,
             everything: false,
             structure: true,
+            frame: false,
             colors: Colors::default(),
         });
         let mut h = Harness::new();
@@ -1107,6 +1150,7 @@ pub(crate) mod tests {
             shadow: None,
             everything: true,
             structure: false,
+            frame: false,
             colors: Colors::default(),
         };
         let mut appearance = Appearance::default();
@@ -1121,6 +1165,7 @@ pub(crate) mod tests {
         assert!(out.is_empty(), "{out:?}");
         let ring = Selection {
             structure: true,
+            frame: false,
             everything: false,
             ..nothing
         };
@@ -1168,6 +1213,7 @@ pub(crate) mod tests {
             shadow: None,
             everything: false,
             structure: false,
+            frame: false,
             colors: Colors::default(),
         };
         let mut appearance = Appearance::default();
@@ -1183,6 +1229,7 @@ pub(crate) mod tests {
         }
         let atoms = Selection {
             structure: true,
+            frame: false,
             ..texts
         };
         let (out, labels) = walk(&mut appearance, atoms, &[t!("format.shadow"), "#DC2626"]);
@@ -1206,6 +1253,7 @@ pub(crate) mod tests {
             shadow: None,
             everything: false,
             structure: true,
+            frame: false,
             colors: Colors::default(),
         };
         let mut appearance = Appearance {
@@ -1235,6 +1283,7 @@ pub(crate) mod tests {
             shadow: None,
             everything: false,
             structure: true,
+            frame: false,
             colors: Colors::default(),
         };
         let mut appearance = Appearance::default();
@@ -1326,6 +1375,7 @@ pub(crate) mod tests {
         let line = t!("format.line_color");
         let with = |colors: Colors| Selection {
             structure: true,
+            frame: false,
             colors,
             ..Selection::default()
         };

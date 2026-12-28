@@ -294,9 +294,9 @@ impl Evaluator {
             }
             let shortest = segment <= SHORTEST_HELD_SEGMENT;
             let most = segment.min(steps - taken);
-            // From where the atoms are: a segment of the library's BFGS, whose first iteration
-            // is a line search along the forces (a step of steepest descent).
-            taken += three_d::descend(self.field.as_ref(), &mut self.at, most);
+            // From where the atoms are: a segment of the force field's minimiser, whose first
+            // iteration is a step along the forces (steepest descent).
+            taken += three_d::descend(self.field.as_ref(), self.force_field, &mut self.at, most);
             let free = self.coords();
             let mut coords = free.clone();
             hold(&mut coords);
@@ -474,6 +474,51 @@ mod tests {
         };
         assert!(terms[0].energy(&coords).unwrap() < 0.5, "{coords:?}");
         assert!((energy - plain.energy(&coords) - terms[0].energy(&coords).unwrap()).abs() < 1e-9);
+    }
+
+    /// Under AM1 a relaxation held (each water's centre where it was) ends converged, lower than
+    /// it started, at the energy of the structure given back.
+    #[test]
+    fn a_held_relaxation_lowers_the_am1_energy() {
+        let (mut atoms, mut bonds) = water(0.0);
+        let (more, more_bonds) = water(3.2);
+        atoms.extend(more);
+        bonds.extend(more_bonds.into_iter().map(|b| Bond3d {
+            begin: b.begin + 3,
+            end: b.end + 3,
+            order: b.order,
+        }));
+        let text = molfile(&atoms, &bonds);
+        let start: Vec<Vec3> = atoms.iter().map(|a| a.pos).collect();
+        let centre = |water: &[Vec3]| -> Vec3 {
+            std::array::from_fn(|k| water.iter().map(|p| p[k]).sum::<f64>() / 3.0)
+        };
+        let centres: Vec<Vec3> = start.chunks(3).map(centre).collect();
+        let hold = |coords: &mut [Vec3]| {
+            for (water, want) in coords.chunks_mut(3).zip(&centres) {
+                let have = centre(water);
+                for p in water {
+                    *p = std::array::from_fn(|k| p[k] + want[k] - have[k]);
+                }
+            }
+        };
+        let mut am1 = Evaluator::new(&text, ForceField::Am1, Solvation::default()).unwrap();
+        let before = am1.energy(&start);
+        let never = AtomicBool::new(false);
+        let Relaxation::Done {
+            coords,
+            energy,
+            converged,
+        } = am1.relax_held(&start, 2000, &never, &hold)
+        else {
+            panic!("not relaxed");
+        };
+        assert!(converged);
+        assert!(energy < before, "{before} -> {energy}");
+        for (water, want) in coords.chunks(3).zip(&centres) {
+            assert!(crate::three_d::geom::distance(centre(water), *want) < 1e-9);
+        }
+        assert!((am1.energy(&coords) - energy).abs() < 1e-6);
     }
 
     #[test]

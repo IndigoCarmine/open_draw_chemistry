@@ -227,6 +227,7 @@ flip = "Inverter sobre a ligação de junção"
 rotate_3d = "Rotação 3D"
 bracket_sru = "Colocar entre colchetes (unidade repetitiva)"
 bracket_kind = "Tipo e forma dos colchetes"
+layout = "Dispor em uma moldura"
 
 [menu.format]
 title = "Formatar"
@@ -662,6 +663,7 @@ fishhook_arrow = "Seta de anzol"
 bracket = "Colchete"
 insert_reaction_table = "Inserir tabela de reação"
 rotate_3d = "Rotação 3D"
+layout = "Dispor em uma moldura"
 bond = "Ligação"
 
 [palette.heading]
@@ -729,6 +731,7 @@ background = "Fundo"
 background_tip = "Cor de fundo das visualizações 3D e de montagem, em qualquer aparência (somente na tela: as imagens salvas e copiadas mantêm o fundo transparente)"
 background_look = "Padrão da aparência"
 background_look_tip = "Voltar ao fundo próprio da aparência"
+compiling_shaders = "Compilando shaders…"
 render_failed = "Falha na visualização 3D: {error}"
 fixed = "Fixo"
 redone = "Refeito: {label}"
@@ -807,9 +810,11 @@ solvent_tip = "Blinda as cargas pela constante dielétrica ε do solvente (apena
 distance_dependent = "Dependente da distância (ε·r)"
 distance_dependent_tip = "Usa uma constante dielétrica dependente da distância ε·r em vez de um ε constante, de modo que cargas mais distantes são mais blindadas"
 # Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "O UFF e o MACE não têm cargas para blindar, então o solvente não tem efeito; escolha MMFF94, MMFF94s, GAFF ou GAFF2"
+solvent_uff_hint = "O UFF e o MACE não têm cargas para blindar e o AM1 é calculado em fase gasosa, então o solvente não tem efeito; escolha MMFF94, MMFF94s, GAFF ou GAFF2"
 distance_dependent_mmff_hint = "Só o MMFF94 e o MMFF94s aceitam uma constante dielétrica dependente da distância"
 gaff_tip = "As cargas são AM1-BCC, calculadas na primeira vez para cada molécula: segundos para uma pequena, um minuto ou mais para cerca de 90 átomos"
+am1_tip = "Um método quântico semiempírico, não um campo de força: bem mais lento, e mais ainda quanto maior a estrutura. Só fase gasosa (sem solvente); moléculas de camada fechada de H, C, N, O, F, Si, P, S, Cl, Br e I. Descreve mal ligações de hidrogênio e empilhamento"
+heat_of_formation = "calor de formação"
 mace_model = "Arquivo de modelo MACE…"
 mace_model_tip = "Escolha um modelo MACE exportado como TorchScript (.pt). O aplicativo não inclui nenhum; cada um tem sua própria licença"
 regenerate = "Regenerar a partir do 2D"
@@ -817,7 +822,7 @@ regenerate_tip = "Reconstrói o modelo 3D a partir da estrutura 2D"
 optimize = "Otimizar estrutura"
 optimize_tip = "Otimiza a estrutura com o campo de força"
 conformer_search = "Busca conformacional…"
-conformer_search_tip = "Busca os confôrmeros de baixa energia do modelo (ETKDG ou torções aleatórias, minimizados com o campo de força)"
+conformer_search_tip = "Busca os confôrmeros de baixa energia do modelo (ETKDG, torções aleatórias ou Monte Carlo, minimizados com o campo de força)"
 optimize_constrained_tip = { one = "Otimizar mantendo {n} restrição", other = "Otimizar mantendo {n} restrições" }
 no_model_hint = "Clique com o botão direito em uma molécula na visualização 2D e escolha “Criar 3D”, ou use “Regenerar a partir do 2D”, para criar um modelo 3D"
 idle_hint = "Clique com o botão direito em uma molécula na visualização 2D e escolha “Criar 3D”, ou use “Regenerar a partir do 2D” no painel direito,\npara gerar um modelo 3D a partir da estrutura 2D"
@@ -1002,6 +1007,7 @@ optimizing = "Otimizando a estrutura…"
 start_failed = "Não foi possível iniciar: {error}"
 generated = { one = "Modelo 3D gerado ({formula}, {n} átomo)", other = "Modelo 3D gerado ({formula}, {n} átomos)" }
 optimized = "Estrutura otimizada (E = {energy} {unit})"
+cancelled = "Cálculo cancelado"
 undo_optimize = "Otimização da estrutura"
 undo_generate = "Regenerar a partir do 2D"
 regenerate_failed = "{error} (o modelo 3D foi mantido como estava)"
@@ -1019,6 +1025,11 @@ carried_and_dropped = "Mantido do modelo anterior: {kept}. Descartado porque seu
 [three_d.molfile]
 note_polymer_unit = "Gerando em 3D uma unidade repetitiva (n = 1, com os grupos terminais)"
 note_written_out = "Gerando em 3D com as repetições dos colchetes expandidas"
+
+[three_d.caveat]
+left_out = "{force_field} não tem tipo de átomo para {elements}: esses átomos ficam de fora, então nada os mantém no lugar e a energia não os inclui"
+gaff_water = "Os parâmetros de {force_field} para a água foram feitos para as cargas do modelo TIP3P, não para as cargas AM1-BCC usadas aqui: energias com água são aproximadas"
+gaff_conjugated = "Os tipos de átomo de {force_field} não distinguem as ligações simples das duplas em parte deste sistema conjugado: a forma e a energia ali podem ser imprecisas"
 
 [three_d.error]
 empty = "Nenhuma estrutura desenhada"
@@ -1620,6 +1631,8 @@ etkdg = "Imersão ETKDG"
 etkdg_tip = "Reimerge a estrutura muitas vezes com ETKDG: os anéis também são amostrados e a estereoquímica do modelo é mantida"
 random_torsion = "Torções aleatórias"
 random_torsion_tip = "Gira cada ligação rotacionável do modelo para ângulos aleatórios: os anéis ficam como estão; o primeiro início é o próprio modelo"
+monte_carlo = "Monte Carlo (Metropolis)"
+monte_carlo_tip = "Várias cadeias partem do modelo e saltam de mínimo em mínimo: cada salto gira ligações, deforma um anel ou move uma molécula ao acaso, é minimizado e aceito ou não pelo critério de Metropolis. A estereoquímica é mantida. Indicado para moléculas longas e flexíveis e para modelos de várias moléculas"
 dimer = "Dímero (posição de duas moléculas)"
 dimer_tip = "Busca por basin hopping como duas moléculas se encaixam: a molécula do modelo contra uma cópia de si mesma, ou suas duas moléculas; os dímeros listados com energia de ligação e de interação"
 
@@ -1656,6 +1669,26 @@ energy = "E ({unit})"
 converged = "Convergiu"
 apply_tip = "Aplicar este confôrmero ao modelo 3D (pode ser desfeito)"
 not_converged_tip = "A minimização parou antes de convergir; otimize o modelo para concluí-la"
+intro_hops = "Cadeias de saltos ao acaso a partir do modelo, cada um minimizado e aceito ou não pelo critério de Metropolis; as duplicatas são descartadas e o resto é ordenado por energia."
+molecules_move = "O modelo tem {count} moléculas: este método também move umas em relação às outras. Para manter o arranjo, escolha outro método."
+chains = "Cadeias"
+chains_tip = "Quantas cadeias independentes partem do modelo. São calculadas em paralelo nos núcleos do processador"
+hops = "Saltos por cadeia"
+hops_tip = "Quantos saltos (um movimento, depois uma minimização, aceito ou não pelo critério de Metropolis) cada cadeia faz"
+temperature = "Temperatura"
+temperature_tip = "Com que facilidade um salto para energia maior é aceito (critério de Metropolis): mais alta explora mais. Agora kT = {kt} {unit}. Ela só guia a busca: os confôrmeros não são uma distribuição nessa temperatura"
+slow_hops = "Com {force_field} os saltos são feitos com MMFF94 (UFF se não houver parâmetros); os mínimos mais baixos são depois minimizados com {force_field}."
+finalists = "Minimizados com {force_field}"
+finalists_tip = "Quantos dos mínimos mais baixos encontrados são minimizados com {force_field}, o que toma a maior parte do tempo"
+progress_hops = "{done} / {total} saltos, {elapsed}"
+progress_best = ", menor até agora {energy} {unit}"
+cancelled_hops = "Cancelada: {found} confôrmeros de {done} de {total} saltos ({elapsed})"
+done_hops = "{found} confôrmeros de {total} saltos ({elapsed})"
+refused_hops = "{failed} saltos recusados: a minimização falhou, ou a estereoquímica ou um átomo fixo teria mudado"
+nothing_to_move = "Esta molécula não tem nada a mover: nenhuma ligação giratória, anel flexível ou segunda molécula"
+all_held = "Os átomos fixos não deixam nada a mover. Fixe menos átomos ou escolha ETKDG"
+no_minimum = "Nenhum salto chegou a um mínimo. Otimize antes o modelo ou escolha outro método"
+most_listed = "Só os {count} de menor energia são listados"
 
 [conformer.apply]
 done = "Confôrmero {rank} aplicado (ΔE = {energy} {unit})"
@@ -1832,6 +1865,60 @@ contrast = "Contraste de espessura"
 [design_panel.status]
 changed = "Design alterado"
 unchanged = "O design não mudou"
+
+[layout_panel]
+title = "Disposição"
+hint = "Selecione estruturas para colocá-las em linha, coluna ou grade"
+create = "Dispor as estruturas selecionadas"
+frame = "Moldura"
+grid_mode = "Espaçamento da grade"
+columns = "Colunas"
+align = "Alinhar"
+spacing = "Espaçar igualmente por"
+across = "Horizontal"
+down = "Vertical"
+gap = "Espaço"
+least_gap = "Espaço mínimo"
+release = "Remover moldura"
+release_tip = "Remove a moldura e deixa as estruturas onde estão"
+
+[layout_panel.kind]
+row = "Linha"
+column = "Coluna"
+grid = "Grade"
+
+[layout_panel.mode]
+rows = "Horizontal primeiro"
+rows_tip = "Espaços iguais em cada linha; as colunas podem não se alinhar"
+columns = "Vertical primeiro"
+columns_tip = "Espaços iguais em cada coluna; as linhas podem não se alinhar"
+both = "Grade completa"
+both_tip = "Linhas e colunas ficam alinhadas"
+
+[layout_panel.align_to]
+left = "Esquerda"
+center = "Centro"
+right = "Direita"
+top = "Topo"
+middle = "Meio"
+bottom = "Base"
+
+[layout_panel.even]
+gap = "Espaços"
+gap_tip = "Os espaços entre as estruturas, com rótulos e legendas"
+centroid = "Centroide"
+centroid_tip = "As médias das posições dos átomos"
+visual = "Centroide visual"
+visual_tip = "Os centroides da imagem: partes mais escuras e grossas contam mais"
+box_center = "Centro da caixa"
+box_center_tip = "Os centros das caixas em volta das estruturas e legendas"
+
+[layout_panel.status]
+added = "Disposto em uma moldura: {kind}"
+nothing = "Selecione as estruturas a dispor"
+changed = "Disposição alterada"
+unchanged = "A disposição não mudou"
+released = "Moldura removida"
 
 [compare.view]
 heading = "Comparação"

@@ -11,6 +11,7 @@
 //! [`job`] runs the slow part on a background thread.
 
 use std::fmt;
+use std::sync::atomic::AtomicBool;
 
 use chembuider_rs::{Config, Molecule};
 
@@ -37,7 +38,7 @@ pub use segments::{Segment, Segments};
 
 /// Minimiser iterations (BFGS) spent relaxing a freshly generated model, times the engine's
 /// generate budget.
-const GENERATE_STEPS: u32 = 500;
+pub(crate) const GENERATE_STEPS: u32 = 500;
 /// Minimiser iterations spent by an explicit "optimise" on an existing model.
 pub const OPTIMIZE_STEPS: u32 = 2500;
 
@@ -56,17 +57,20 @@ pub enum ForceField {
     Gaff2,
     /// The machine-learned potential, usable only in a build with the feature `mace`.
     Mace,
+    /// The semi-empirical quantum method AM1: no force field, but chosen and used as one.
+    Am1,
 }
 crate::serde_compat::lenient_unit_enum!(ForceField);
 
 impl ForceField {
     /// The force fields that need nothing but the app.
-    pub const ALL: [ForceField; 5] = [
+    pub const ALL: [ForceField; 6] = [
         ForceField::Mmff94,
         ForceField::Mmff94s,
         ForceField::Uff,
         ForceField::Gaff,
         ForceField::Gaff2,
+        ForceField::Am1,
     ];
 
     /// The force fields this build offers: [`ForceField::ALL`], and MACE when built with it.
@@ -75,11 +79,12 @@ impl ForceField {
         ForceField::ALL.into_iter().chain(mace)
     }
 
-    /// Whether it has charges for a solvent to screen.
+    /// Whether it has charges for a solvent to screen (AM1, whose charges are its electrons', is
+    /// computed in the gas phase).
     pub fn has_charges(self) -> bool {
         match self {
             ForceField::Mmff94 | ForceField::Mmff94s | ForceField::Gaff | ForceField::Gaff2 => true,
-            ForceField::Uff | ForceField::Mace => false,
+            ForceField::Uff | ForceField::Mace | ForceField::Am1 => false,
         }
     }
 
@@ -97,6 +102,7 @@ impl ForceField {
             ForceField::Gaff => "GAFF",
             ForceField::Gaff2 => "GAFF2",
             ForceField::Mace => "MACE",
+            ForceField::Am1 => "AM1",
         }
     }
 }
@@ -109,7 +115,8 @@ impl fmt::Display for ForceField {
 
 /// The medium the electrostatics are computed in: its relative permittivity ε divides every
 /// charge–charge term, as RDKit's `setMMFFDielectricConstant` does. MMFF94/94s and GAFF/GAFF2
-/// have such terms; UFF and MACE have none, so a solvent changes nothing under them. It is the
+/// have such terms; UFF and MACE have none and AM1 is computed in the gas phase, so a solvent
+/// changes nothing under them. It is the
 /// continuum's screening of the charges and nothing more: no cavity, no solvation free energy.
 /// One a later version added reads as a vacuum (see [`crate::serde_compat`]).
 #[derive(
@@ -224,7 +231,7 @@ impl Solvent {
 /// How the charges are screened: by the solvent's ε, and whether that also grows with the
 /// distance (ε·r, RDKit's distance-dependent dielectric, a common stand-in for the solvent
 /// that gets between charges far apart). The default — a vacuum, ε a constant 1 — is MMFF as
-/// it was parametrised. GAFF takes the constant ε only; UFF and MACE, without charges, ignore it.
+/// it was parametrised. GAFF takes the constant ε only; UFF, MACE and AM1 ignore it.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
 )]
@@ -241,7 +248,7 @@ impl Solvation {
     }
 
     /// The setting as it applies under `force_field`: itself under MMFF, the solvent's constant
-    /// ε under GAFF, a vacuum under UFF and MACE (which have no charges for a solvent to
+    /// ε under GAFF, a vacuum under UFF, MACE and AM1 (which have no charges for a solvent to
     /// screen), so what was computed in effect is what is recorded and shown.
     pub fn under(self, force_field: ForceField) -> Solvation {
         if !force_field.has_charges() {
@@ -325,13 +332,14 @@ pub struct Bond3d {
 pub struct Model3d {
     pub atoms: Vec<Atom3d>,
     pub bonds: Vec<Bond3d>,
-    /// The force field the geometry was relaxed with, and its final energy.
+    /// The force field the geometry was relaxed with, and its final energy (AM1's is the heat
+    /// of formation).
     pub force_field: ForceField,
     pub energy: f64,
     /// The energy's unit (kcal/mol).
     pub energy_unit: String,
     /// The solvent the charges were screened by, for the geometry and the energy (always a
-    /// vacuum under UFF and MACE, which have no charges).
+    /// vacuum under UFF, MACE and AM1, which have no charges to screen).
     pub solvation: Solvation,
     /// The molecular formula, hydrogens included (Hill order).
     pub formula: String,
@@ -375,6 +383,8 @@ pub enum Error {
     Mace(String),
     /// The model could not be written in this format.
     ExportFailed(Export3d),
+    /// The cancel flag was raised part-way.
+    Cancelled,
 }
 
 impl fmt::Display for Error {
@@ -401,6 +411,7 @@ impl fmt::Display for Error {
                 "three_d.error.export_failed",
                 format = export.description()
             )),
+            Error::Cancelled => f.write_str(t!("three_d.job.cancelled")),
         }
     }
 }
@@ -425,14 +436,24 @@ pub fn generate_from_molfile(
     force_field: ForceField,
     solvation: Solvation,
 ) -> Result<Model3d, Error> {
+    generate_unless(molfile, force_field, solvation, None)
+}
+
+/// [`generate_from_molfile`], given up with [`Error::Cancelled`] once `cancel` is raised.
+fn generate_unless(
+    molfile: &str,
+    force_field: ForceField,
+    solvation: Solvation,
+    cancel: Option<&AtomicBool>,
+) -> Result<Model3d, Error> {
     with_uff_fallback(force_field, |ff| {
-        engine::generate(molfile, ff, solvation, GENERATE_STEPS)
+        engine::generate(molfile, ff, solvation, GENERATE_STEPS, cancel)
     })
 }
 
 /// `work` under `force_field`, or under UFF when `force_field` has no type for one of the
-/// structure's atoms: MMFF94 knows no metal, UFF the whole periodic table, so a complex is
-/// still built and relaxed. The model says which force field it was made with — and, as UFF
+/// structure's atoms: MMFF94 and AM1 know no metal, UFF the whole periodic table, so a complex
+/// is still built and relaxed. The model says which force field it was made with — and, as UFF
 /// ignores the solvent, a model that fell back says it was made in a vacuum.
 fn with_uff_fallback(
     force_field: ForceField,
@@ -463,6 +484,18 @@ pub fn optimize_with(
     constraints: &[Constraint],
     terms: &[PeriodicTorsion],
 ) -> Result<Model3d, Error> {
+    optimize_unless(model, force_field, solvation, constraints, terms, None)
+}
+
+/// [`optimize_with`], given up with [`Error::Cancelled`] once `cancel` is raised.
+fn optimize_unless(
+    model: &Model3d,
+    force_field: ForceField,
+    solvation: Solvation,
+    constraints: &[Constraint],
+    terms: &[PeriodicTorsion],
+    cancel: Option<&AtomicBool>,
+) -> Result<Model3d, Error> {
     with_uff_fallback(force_field, |ff| {
         engine::optimize(
             &model.molfile,
@@ -471,6 +504,7 @@ pub fn optimize_with(
             OPTIMIZE_STEPS,
             constraints,
             terms,
+            cancel,
         )
     })
 }
@@ -478,9 +512,10 @@ pub fn optimize_with(
 /// The minimiser behind [`optimize_with`]: a relaxed scan minimises each point with it (see
 /// `scan::energy`).
 pub(crate) use engine::{
-    ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, check, descend, field, field_for_job, formula,
-    fragment_count, model as checked_model, molblock, push_live, read as read_molfile, relax,
-    restrained_builder, restraint_energy, sdf_record, soft_core,
+    ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, caveats, check, descend, field, field_for_job,
+    formula, fragment_count, minimizer, model as checked_model, molblock, prepare, push_live,
+    read as read_molfile, relax, restrained_builder, restraint_energy, sdf_record, soft_core,
+    start_for,
 };
 
 #[cfg(feature = "mace")]
@@ -544,6 +579,31 @@ pub fn export_with(
 mod tests {
     use super::*;
 
+    /// A cancelled job is not one the force field failed for: UFF does not take over.
+    #[test]
+    fn a_cancelled_job_does_not_fall_back_to_uff() {
+        let raised = AtomicBool::new(true);
+        let vacuum = Solvation::default();
+        let drawn = include_str!("../../tests/data/drawn/ethanol.mol");
+        let model = generate_from_molfile(drawn, ForceField::Uff, vacuum).unwrap();
+        for ff in ForceField::ALL {
+            if ff == ForceField::Mace {
+                continue;
+            }
+            let made = generate_unless(drawn, ff, vacuum, Some(&raised));
+            assert_eq!(made, Err(Error::Cancelled), "{ff}");
+            let relaxed = optimize_unless(&model, ff, vacuum, &[], &[], Some(&raised));
+            assert_eq!(relaxed, Err(Error::Cancelled), "{ff}");
+        }
+        let tried = std::cell::RefCell::new(Vec::new());
+        let outcome = with_uff_fallback(ForceField::Am1, |ff| {
+            tried.borrow_mut().push(ff);
+            Err(Error::Cancelled)
+        });
+        assert_eq!(outcome, Err(Error::Cancelled));
+        assert_eq!(*tried.borrow(), [ForceField::Am1]);
+    }
+
     #[test]
     fn a_solvent_applies_as_far_as_the_force_field_has_charges() {
         let set = Solvation {
@@ -559,6 +619,21 @@ mod tests {
         assert_eq!(set.under(ForceField::Gaff2), constant);
         assert!(set.under(ForceField::Uff).is_vacuum());
         assert!(set.under(ForceField::Mace).is_vacuum());
+        assert!(set.under(ForceField::Am1).is_vacuum());
+    }
+
+    /// AM1 is among the choices and saved by name; a name this version does not know (as AM1's is
+    /// to an older one) reads as the default.
+    #[test]
+    fn am1_is_offered_and_saved_by_name() {
+        assert!(ForceField::offered().any(|ff| ff == ForceField::Am1));
+        for ff in ForceField::ALL {
+            let json = serde_json::to_string(&ff).unwrap();
+            assert_eq!(serde_json::from_str::<ForceField>(&json).unwrap(), ff);
+        }
+        assert_eq!(serde_json::to_string(&ForceField::Am1).unwrap(), "\"Am1\"");
+        let unknown = serde_json::from_str::<ForceField>("\"Pm9\"").unwrap();
+        assert_eq!(unknown, ForceField::default());
     }
 
     /// With a model file (named in `OPEN_DRAW_MACE_MODEL`; skipped without one), MACE makes a

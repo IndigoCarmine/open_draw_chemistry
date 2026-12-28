@@ -45,6 +45,9 @@ enum Action {
     /// Opens the bracket chooser ([`bracket_menu`]): what the brackets put around the selected
     /// atoms mean, and their shape.
     BracketMenu,
+    /// Opens the choice of a row, a column or a grid for the selected structures
+    /// ([`super::layout_panel::menu`]).
+    LayoutMenu,
     /// A ring or chain tool, which the app works around the editor widget
     /// ([`super::canvas_tools`]).
     Canvas(CanvasTool),
@@ -115,7 +118,7 @@ impl BondKind {
     }
 }
 
-const BUTTONS: [(Icon, Action); 21] = [
+const BUTTONS: [(Icon, Action); 22] = [
     (Icon::Select, Action::Tool(PaletteTool::Select)),
     (Icon::Eraser, Action::Tool(PaletteTool::Eraser)),
     (Icon::Single, Action::Bond(BondKind::Single)),
@@ -161,6 +164,7 @@ const BUTTONS: [(Icon, Action); 21] = [
         Action::Command(PaletteCommand::InsertReactionTable),
     ),
     (Icon::Rotate3D, Action::Tool(PaletteTool::Rotate3D)),
+    (Icon::LayoutGrid, Action::LayoutMenu),
 ];
 
 /// The name of the palette button with `icon` (its tooltip, and the tool in the status bar).
@@ -187,6 +191,7 @@ fn button_name(icon: Icon) -> &'static str {
         Icon::Bracket => t!("palette.tool.bracket"),
         Icon::Table => t!("palette.tool.insert_reaction_table"),
         Icon::Rotate3D => t!("palette.tool.rotate_3d"),
+        Icon::LayoutGrid => t!("palette.tool.layout"),
         _ => "",
     }
 }
@@ -204,7 +209,7 @@ fn is_selected(editor: &ChemStructEditor, canvas: Option<CanvasTool>, action: Ac
                 && editor.current_bond_order == order
                 && editor.current_bond_stereo == stereo
         }
-        Action::Command(_) | Action::BracketMenu => false,
+        Action::Command(_) | Action::BracketMenu | Action::LayoutMenu => false,
     }
 }
 
@@ -217,7 +222,7 @@ fn apply(editor: &mut ChemStructEditor, action: Action) {
             editor.current_bond_stereo = stereo;
             editor.set_tool(Tool::Bond);
         }
-        Action::Command(_) | Action::BracketMenu | Action::Canvas(_) => {}
+        Action::Command(_) | Action::BracketMenu | Action::LayoutMenu | Action::Canvas(_) => {}
     }
 }
 
@@ -229,7 +234,7 @@ fn press(editor: &mut ChemStructEditor, canvas: &mut CanvasTools, action: Action
             canvas.select(editor, None);
             apply(editor, action);
         }
-        Action::Command(_) | Action::BracketMenu => apply(editor, action),
+        Action::Command(_) | Action::BracketMenu | Action::LayoutMenu => apply(editor, action),
     }
 }
 
@@ -456,13 +461,17 @@ pub fn palette(
                             true,
                             button_name(icon),
                         );
-                        if action == Action::BracketMenu {
+                        if matches!(action, Action::BracketMenu | Action::LayoutMenu) {
                             egui::Popup::menu(&response)
                                 .align(egui::RectAlign::RIGHT_START)
                                 .gap(6.0)
                                 .show(|ui| {
                                     ui.set_style(popup_style.clone());
-                                    if bracket_menu(ui, out) {
+                                    let chosen = match action {
+                                        Action::LayoutMenu => super::layout_panel::menu(ui, out),
+                                        _ => bracket_menu(ui, out),
+                                    };
+                                    if chosen {
                                         ui.close();
                                     }
                                 });
@@ -539,7 +548,7 @@ fn periodic_table_button(
                 if ui
                     .add_enabled(
                         valid,
-                        egui::Button::new(t!("palette.periodic_table.set_symbol")),
+                        super::button::Button::new(t!("palette.periodic_table.set_symbol")),
                     )
                     .clicked()
                     || (entered && valid)
@@ -916,7 +925,7 @@ mod tests {
     #[test]
     fn exactly_one_button_is_selected_for_each_available_action() {
         for (icon, action) in BUTTONS {
-            if matches!(action, Action::BracketMenu) {
+            if matches!(action, Action::BracketMenu | Action::LayoutMenu) {
                 continue;
             }
             let mut editor = ChemStructEditor::default();

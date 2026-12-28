@@ -31,17 +31,20 @@ use serde::{Deserialize, Serialize};
 use crate::ole_server::model3d::Look3d;
 use crate::three_d::segments::{SegmentColor, SegmentStyle};
 use crate::three_d::{Atom3d, Bond3d, Model3d, Segments};
+use crate::ui::glide::{self, Glide};
 
 #[cfg(test)]
 mod feel_tests;
 mod look;
 mod pick;
+mod shaders;
 
 use look::{ActiveRenderer, theme_for};
 pub use look::{
     LookKind, OutlineMode, Outlines, Paint, RingStyle, SchematicColors, SketchMedium, ViewLook,
     deserialize_saved,
 };
+use shaders::Shaders;
 
 /// Å → nm, the viewer's unit.
 const NM_PER_ANGSTROM: f32 = 0.1;
@@ -301,11 +304,50 @@ impl CameraState {
     }
 }
 
+/// The camera glides to a centre and a distance while it turns, at the same trapezoid's speed
+/// about one axis, to a direction.
+impl glide::View for CameraState {
+    fn towards(self, to: Self, s: f32) -> Self {
+        let (radius, along) = glide::scale_towards(self.radius, to.radius, s);
+        let center = std::array::from_fn(|k| {
+            let (from, to) = (self.center[k], to.center[k]);
+            from + (to - from) * along
+        });
+        Self {
+            center,
+            radius,
+            rotation: turned_towards(self.rotation, to.rotation, s),
+        }
+    }
+}
+
+/// The rotation (a unit quaternion) the part `s` of the way from `from` to `to`, turning about
+/// one axis at an even rate, the shorter way round.
+fn turned_towards(from: [f32; 4], to: [f32; 4], s: f32) -> [f32; 4] {
+    let dot: f32 = from.iter().zip(&to).map(|(a, b)| a * b).sum();
+    // A quaternion and its negative are the same rotation.
+    let sign = if dot < 0.0 { -1.0 } else { 1.0 };
+    let angle = dot.abs().min(1.0).acos();
+    let (a, b) = if angle < 1e-3 {
+        (1.0 - s, s)
+    } else {
+        let sin = angle.sin();
+        (((1.0 - s) * angle).sin() / sin, (s * angle).sin() / sin)
+    };
+    let mixed: [f32; 4] = std::array::from_fn(|k| a * from[k] + b * sign * to[k]);
+    let length = mixed.iter().map(|v| v * v).sum::<f32>().sqrt();
+    mixed.map(|v| v / length)
+}
+
 pub struct Viewport3d {
     viewer: MoleculeViewer,
     camera: OrbitalCamera,
+    /// The camera on its way to framing the model ([`Viewport3d::fit_view`]).
+    glide: Glide<CameraState>,
     /// What draws the view: the standard renderer, or the one of the look chosen.
     renderer: ActiveRenderer,
+    /// Whether that renderer has its shaders ([`Viewport3d::compile_shaders`]).
+    shaders: Shaders,
     look: ViewLook,
     /// Renderers replaced by another look, whose egui textures go at the next
     /// [`Viewport3d::show`] (or [`Viewport3d::free`]), where the GPU is at hand.
@@ -447,7 +489,9 @@ impl Viewport3d {
         Self {
             viewer: MoleculeViewer::new(),
             camera,
+            glide: Glide::default(),
             renderer,
+            shaders: Shaders::None,
             look,
             retired: Vec::new(),
             paints: Vec::new(),
@@ -486,9 +530,15 @@ impl Viewport3d {
 
     /// Put the camera at `state` (ignored when it is not usable).
     pub fn set_camera_state(&mut self, state: &CameraState) {
-        if !state.is_usable() {
+        // Where it is already (panes linked together): a glide goes on.
+        if !state.is_usable() || *state == self.camera_state() {
             return;
         }
+        self.glide.stop();
+        self.place_camera(state);
+    }
+
+    fn place_camera(&mut self, state: &CameraState) {
         let [x, y, z] = state.center;
         let [w, qx, qy, qz] = state.rotation;
         self.camera.center = Vec3::new(x, y, z);
@@ -590,15 +640,74 @@ impl Viewport3d {
         }
         self.look = look;
         if !self.renderer.draws(look) {
-            let mut renderer = ActiveRenderer::new(look);
-            self.overlays = add_overlays(&mut renderer, look);
-            renderer.set_render_style(self.style.render_style());
-            let old = std::mem::replace(&mut self.renderer, renderer);
-            self.retired.push(old);
+            self.replace_renderer(ActiveRenderer::new(look));
+            if let Shaders::Ready = self.shaders {
+                self.shaders = Shaders::None;
+            }
         }
         // The new renderer at the screen's scale, with its colours.
         self.set_outline_scale(self.pixels_per_point);
         self.recolor();
+    }
+
+    /// Draw with `renderer`, a new one for the look, given the overlays and the style.
+    fn replace_renderer(&mut self, mut renderer: ActiveRenderer) {
+        self.overlays = add_overlays(&mut renderer, self.look);
+        renderer.set_render_style(self.style.render_style());
+        let old = std::mem::replace(&mut self.renderer, renderer);
+        self.retired.push(old);
+    }
+
+    /// Compile the shaders the look is drawn with on a thread of their own, unless they are:
+    /// whether they are, so that [`Viewport3d::show`] draws at once. When they are done `ctx` is
+    /// asked for a frame. Without this the first frame drawn compiles them.
+    pub fn compile_shaders(
+        &mut self,
+        render_state: &egui_wgpu::RenderState,
+        ctx: &egui::Context,
+    ) -> bool {
+        self.take_compiled(false);
+        if let Shaders::None = self.shaders {
+            self.shaders = Shaders::compile(self.look, render_state, ctx);
+        }
+        matches!(self.shaders, Shaders::Ready)
+    }
+
+    /// Take over the renderer whose shaders were being compiled, if it has arrived or, with
+    /// `wait`, once it has.
+    fn take_compiled(&mut self, wait: bool) {
+        let Some(renderer) = self.shaders.arrived(wait) else {
+            return;
+        };
+        if renderer.draws(self.look) {
+            self.replace_renderer(renderer);
+            self.set_outline_scale(self.pixels_per_point);
+            self.recolor();
+        } else {
+            // Another look was chosen meanwhile.
+            self.retired.push(renderer);
+            self.shaders = Shaders::None;
+        }
+    }
+
+    /// Where [`Viewport3d::show`] would draw, while the shaders are being compiled: say so in
+    /// `ui` instead (in its text colour). Whether it did.
+    pub fn show_compiling(
+        &mut self,
+        ui: &mut egui::Ui,
+        render_state: &egui_wgpu::RenderState,
+    ) -> bool {
+        if self.compile_shaders(render_state, ui.ctx()) {
+            return false;
+        }
+        ui.centered_and_justified(|ui| {
+            ui.vertical_centered(|ui| {
+                ui.add_space((ui.available_height() / 2.0 - 24.0).max(0.0));
+                ui.spinner();
+                ui.label(t!("three_d.view.compiling_shaders"));
+            });
+        });
+        true
     }
 
     /// The look the view is drawn in.
@@ -953,14 +1062,26 @@ impl Viewport3d {
     /// Place the camera for a model just loaded: where [`Viewport3d::prefer_camera`] asked, or
     /// framing the whole model.
     fn frame_new_model(&mut self) {
+        self.glide.stop();
         match self.preferred_camera {
             Some(state) => self.set_camera_state(&state),
             None => self.reset_view(),
         }
     }
 
-    /// Frame the whole model.
-    pub fn reset_view(&mut self) {
+    /// Bring the whole model into view, seen from the direction the camera has at first: it
+    /// glides and turns there over the next frames.
+    pub fn fit_view(&mut self) {
+        let from = self.camera_state();
+        self.reset_view();
+        self.camera.rotation = OrbitalCamera::default().rotation;
+        let to = self.camera_state();
+        self.place_camera(&from);
+        self.glide.start(from, to);
+    }
+
+    /// Frame the whole model at once.
+    fn reset_view(&mut self) {
         let Some(molecule) = self.viewer.molecule() else {
             return;
         };
@@ -1034,6 +1155,9 @@ impl Viewport3d {
         if std::mem::take(&mut self.reframe) {
             self.frame_new_model();
         }
+        if let Some(state) = self.glide.step(ui.ctx()) {
+            self.place_camera(&state);
+        }
         self.render(render_state, width, height, false)?;
         // A look that drew a quicker frame while the camera moved draws the full one next,
         // though nothing else asks for a repaint.
@@ -1049,7 +1173,13 @@ impl Viewport3d {
             egui::Image::from_texture(egui::load::SizedTexture::new(texture, available))
                 .sense(Sense::click_and_drag()),
         );
-        Ok(self.interact(ui.ctx(), &response, claim_wheel))
+        let glided = self.camera_state();
+        let frame = self.interact(ui.ctx(), &response, claim_wheel);
+        if self.camera_state() != glided {
+            // The user moves it: it is theirs from there.
+            self.glide.stop();
+        }
+        Ok(frame)
     }
 
     /// Draw the scene as the camera sees it at `width` × `height`: into the on-screen target,
@@ -1062,6 +1192,9 @@ impl Viewport3d {
         height: u32,
         export: bool,
     ) -> Result<Drawn, String> {
+        // A picture asked for while they are compiled: that is under way already.
+        self.take_compiled(true);
+        self.shaders = Shaders::Ready;
         let view_proj = self.camera.view_projection().data;
         let rotation = self.camera.camera_rotation();
         // The presentation renderer sizes the atoms from their van der Waals radii itself.
@@ -1325,7 +1458,8 @@ impl Viewport3d {
             && let Some(pointer) = response.interact_pointer_pos()
             && self.pick(pointer, rect) == Hit::Nothing
         {
-            self.reset_view();
+            self.fit_view();
+            ctx.request_repaint();
         } else if response.clicked_by(PointerButton::Primary)
             && let Some(pointer) = response.interact_pointer_pos()
         {
@@ -2203,6 +2337,165 @@ pub(crate) mod tests {
             .sum();
         let mean = differ as f64 / screen.len() as f64;
         (mean, rim_pixels(screen), rim_pixels(&over))
+    }
+
+    /// A camera on its way turns at an even rate about one axis, the shorter way round, whichever
+    /// sign the quaternions have.
+    #[test]
+    fn a_camera_turns_evenly_the_shorter_way() {
+        let about_z = |degrees: f32| {
+            let half = degrees.to_radians() / 2.0;
+            [half.cos(), 0.0, 0.0, half.sin()]
+        };
+        let same = |a: [f32; 4], b: [f32; 4]| {
+            let dot: f32 = a.iter().zip(&b).map(|(a, b)| a * b).sum();
+            assert!(dot.abs() > 1.0 - 1e-6, "{a:?} {b:?}");
+        };
+        let origin = about_z(0.0);
+        for (degrees, turn) in [
+            (100.0, 100.0),
+            (170.0, 170.0),
+            (260.0, -100.0),
+            (0.01, 0.01),
+        ] {
+            for from in [about_z(degrees), about_z(degrees).map(|v| -v)] {
+                for s in [0.0, 0.25, 0.5, 1.0] {
+                    same(turned_towards(from, origin, s), about_z(turn * (1.0 - s)));
+                }
+            }
+        }
+        // Half a turn has no shorter way, but is one all the same.
+        let half = turned_towards(about_z(180.0), origin, 0.5);
+        assert!(
+            (half[3].abs() - 45f32.to_radians().sin()).abs() < 1e-5,
+            "{half:?}"
+        );
+    }
+
+    /// Fitting the view brings the whole model into it from the first direction.
+    #[test]
+    fn fitting_the_view_turns_it_back_too() {
+        let mut view = Viewport3d::new();
+        view.sync(Some(&crate::ole_server::model3d::tests::ethanol()));
+        view.frame_new_model();
+        let first = view.camera_state();
+        view.camera.orbit(1.2, -0.7);
+        view.camera.radius *= 3.0;
+        view.camera.center.x += 0.4;
+        let away = view.camera_state();
+        view.fit_view();
+        assert_eq!(view.camera_state(), away, "nothing jumps");
+        let ctx = egui::Context::default();
+        let mut angles = Vec::new();
+        for k in 0..=30 {
+            let raw = egui::RawInput {
+                time: Some(1.0 + f64::from(k) / 60.0),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                if let Some(state) = view.glide.step(ui.ctx()) {
+                    view.place_camera(&state);
+                }
+            });
+            output.textures_delta.clear();
+            let [w, ..] = view.camera_state().rotation;
+            angles.push(2.0 * w.abs().min(1.0).acos().to_degrees());
+        }
+        assert_eq!(view.camera_state(), first);
+        assert!(
+            angles[0] > 60.0 && angles.is_sorted_by(|a, b| a >= b),
+            "{angles:?}"
+        );
+        let longest = angles.windows(2).map(|a| a[0] - a[1]).fold(0.0, f32::max);
+        assert!(longest < angles[0] / 10.0, "{angles:?}");
+    }
+
+    /// The shaders are compiled off the UI thread, the view saying so meanwhile; then it draws
+    /// what it draws when it compiles them itself. A look chosen while another's are compiled
+    /// gets its own, and a picture asked for meanwhile is drawn.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn shaders_are_compiled_beside_the_ui() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let model = crate::ole_server::model3d::tests::ethanol();
+        let ctx = egui::Context::default();
+        let kinds = [
+            LookKind::Standard,
+            LookKind::ALL
+                .into_iter()
+                .find(|k| k.presentation().is_some())
+                .unwrap(),
+            LookKind::Schematic,
+            LookKind::Sketch,
+        ];
+        // The longest frame while they are compiled, the frame that then draws, the pixels.
+        let shown = |view: &mut Viewport3d, wait: bool| {
+            view.sync(Some(&model));
+            let (mut compiling, mut longest) = (0, std::time::Duration::ZERO);
+            loop {
+                let start = std::time::Instant::now();
+                let mut drawn = false;
+                let raw = egui::RawInput {
+                    screen_rect: Some(Rect::from_min_size(Pos2::ZERO, egui::vec2(240.0, 180.0))),
+                    ..Default::default()
+                };
+                let mut output = ctx.run_ui(raw, |ui| {
+                    drawn = !wait || !view.show_compiling(ui, &render_state);
+                    if drawn {
+                        view.show(ui, &render_state, false).expect("drawn");
+                    }
+                });
+                output.textures_delta.clear();
+                if drawn {
+                    let last = start.elapsed();
+                    let pixels = view.renderer.read_rgba(&render_state).expect("read back");
+                    return (compiling, longest, last, pixels);
+                }
+                longest = longest.max(start.elapsed());
+                compiling += 1;
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        };
+        for kind in kinds {
+            let look = ViewLook {
+                kind,
+                ..ViewLook::STANDARD
+            };
+            let [mut view, mut plain] = [(); 2].map(|()| Viewport3d::new());
+            view.set_look(look);
+            plain.set_look(look);
+            let (_, _, itself, expected) = shown(&mut plain, false);
+            let (compiling, longest, first, pixels) = shown(&mut view, true);
+            eprintln!(
+                "{kind:?}: compiling in the frame {itself:?}; beside it {compiling} frames of at \
+                 most {longest:?}, then {first:?}"
+            );
+            assert!(compiling > 0, "{kind:?}: said to be compiling");
+            assert!(pixels == expected, "{kind:?}: the same picture");
+            view.free(&render_state);
+            plain.free(&render_state);
+        }
+
+        // Another look chosen meanwhile.
+        let mut view = Viewport3d::new();
+        assert!(!view.compile_shaders(&render_state, &ctx));
+        view.set_look(ViewLook {
+            kind: LookKind::Schematic,
+            ..ViewLook::STANDARD
+        });
+        shown(&mut view, true);
+        assert!(matches!(view.renderer, ActiveRenderer::Schematic(_)));
+        view.free(&render_state);
+
+        // A frame drawn without waiting.
+        let mut view = Viewport3d::new();
+        assert!(!view.compile_shaders(&render_state, &ctx));
+        shown(&mut view, false);
+        assert!(view.compile_shaders(&render_state, &ctx));
+        view.free(&render_state);
     }
 
     /// Every picture drawn off screen shows the model as the screen does: the same framing,

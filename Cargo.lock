@@ -727,7 +727,7 @@ dependencies = [
 [[package]]
 name = "chembuider-rs"
 version = "0.5.0"
-source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=ccdfc41e779ac3ef1ff032cb619602fdae4e975b#ccdfc41e779ac3ef1ff032cb619602fdae4e975b"
+source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=4e967bef78e9d3d3487d4e2e1d8aaf86ce46563b#4e967bef78e9d3d3487d4e2e1d8aaf86ce46563b"
 dependencies = [
  "cdx-file-rs",
  "cfb",
@@ -2526,8 +2526,8 @@ dependencies = [
 
 [[package]]
 name = "molecule_optimizer_rs"
-version = "0.4.0"
-source = "git+https://github.com/IndigoCarmine/molecule_optimizer_rs?rev=30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e#30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e"
+version = "0.5.0"
+source = "git+https://github.com/IndigoCarmine/molecule_optimizer_rs?rev=210d3d9f02682fee1adaaecb349d13e4621d24d7#210d3d9f02682fee1adaaecb349d13e4621d24d7"
 dependencies = [
  "arc-swap",
  "futures",
@@ -3179,7 +3179,7 @@ checksum = "9f7c3e4beb33f85d45ae3e3a1792185706c8e16d043238c593331cc7cd313b50"
 
 [[package]]
 name = "open_draw_chemistry"
-version = "0.18.1"
+version = "0.20.0"
 dependencies = [
  "acauda-embed",
  "chembuider-rs",
@@ -4768,7 +4768,7 @@ checksum = "009dbb7700f11c55ef83aebbe4c0e9cf1f1ac0844bd8d6f00dc38f302026e13a"
 [[package]]
 name = "torch-sys"
 version = "0.27.0"
-source = "git+https://github.com/IndigoCarmine/molecule_optimizer_rs?rev=30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e#30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e"
+source = "git+https://github.com/IndigoCarmine/molecule_optimizer_rs?rev=210d3d9f02682fee1adaaecb349d13e4621d24d7#210d3d9f02682fee1adaaecb349d13e4621d24d7"
 dependencies = [
  "anyhow",
  "cc",

@@ -7,6 +7,103 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Added
 
+- **`Shift` with a two-finger swipe turns the 3D and assembly views**, on a Mac and on Linux with
+  Wayland.
+
+### Changed
+
+- **On Linux with Wayland, a two-finger swipe on a trackpad moves the view**, as on a Mac; it used
+  to zoom. A mouse wheel still zooms.
+
+## 0.20.0
+
+### Added
+
+- **Structures in rows, columns and grids**: select structures and choose Structure > Arrange in a
+  frame (also in the tool palette and the canvas's right-click menu). The frame lines them up,
+  captions following their structures, and spaces them evenly: by the gaps between them, their
+  centroids, their centroids as seen (darker and heavier parts count more) or the centers of their
+  boxes, chosen for a grid's two axes each. A grid is spaced evenly across, down, or straight both
+  ways. The frame stays: structures in it are arranged again when they change, and are dragged in,
+  out and to another place in it. In a grid only the row dropped into moves (or the column, in a
+  grid spaced down), its columns are added as needed, a drop between two rows makes a new one, and
+  slots can stay blank. Its settings are the Layout tab of the right panel. Pictures and ChemDraw
+  show no frame; versions before this one open the drawing without it, the structures in place.
+- **AM1 structure optimization**, chosen where the force fields are: the 3D panel, the parameter
+  scan, and the conformer and dimer searches. AM1 is a semi-empirical quantum method, so it is far
+  slower than a force field, and more so the larger the structure (about a second for 30 atoms,
+  five for 50, minutes for 100). It takes closed-shell molecules of H, C, N, O, F, Si, P, S, Cl,
+  Br and I in the gas phase, without a solvent; anything else is relaxed under UFF, as with
+  MMFF94. Its energy is the heat of formation, and the 3D panel says so. It has no dispersion and
+  describes hydrogen bonds and stacking poorly, which matters for dimers. As with GAFF, a
+  soft-core optimization brings the molecules together under MMFF94 first.
+- **Monte Carlo (Metropolis) conformer search**, a third method beside ETKDG and random torsions.
+  Chains start at the model and hop from minimum to minimum, each hop kept or not by the
+  Metropolis criterion; you choose the chains, the hops and the temperature. It finds lower
+  conformers of long, flexible molecules than ETKDG's 50 starts, and moves the molecules of a
+  model of several against each other. For small molecules ETKDG is as good and faster. Under AM1
+  the hops are made with MMFF94 and the lowest minima found minimized with AM1.
+- **Generating and optimizing the 3D model can be cancelled**, under every force field: while one
+  runs, the button that started it (or its item in the 3D menu) is Cancel. The model stays as it
+  was, with nothing to undo.
+- **What a force field's energies leave out is said** in the 3D panel, the scan, and the conformer
+  and dimer searches, and in the status bar: an element UFF has no type for, water under GAFF
+  (its parameters were made for other charges), and conjugated systems GAFF's atom types can't
+  tell the bonds of.
+
+### Changed
+
+- **The reaction table has a plainer look**: three horizontal rules to each half instead of a
+  frame and column lines, values at the right of their column, row labels and units in grey, what
+  you entered in bold, set in Segoe UI (or a font like it). It is as wide as before, and is saved
+  to CDX and CDXML as before. A document made in ChemDraw keeps ChemDraw's table.
+- **Fit to window glides there** instead of jumping, in the drawing, the 3D and assembly views and
+  the comparison: speeding up, holding and slowing down over 0.4 s. In 3D it also turns the view
+  back to its first direction, which it left as it was before. A press or a scroll on the way takes
+  hold of the view where it is.
+- **New icons, in two colours**: the lines in the text colour, the part that matters in orange.
+  The palette, the toolbars, the panels and the format section (bold, italic, sub- and
+  superscript, Symbol, colours, line width, ring fill and shadow, until now letters and shapes
+  of their own) are one set, slightly larger on the toolbars and panels. A selected tool is
+  tinted and edged in orange, its icon keeping its two colours.
+- **The toolbar's buttons with words have an icon too**: Fit to window, Clean up, Optimize
+  structure, Conformer search, To 2D and Save image. Where the window is too narrow for them all,
+  the last ones show the icon alone, with the words as a tooltip.
+- The text and line colour buttons show the selection's colour as part of the icon.
+- **The first 3D view no longer freezes the window**: its shaders are compiled in the background
+  from the start of the app (and of a look, when it is first chosen), and the view says so if it is
+  opened before they are ready.
+- **Buttons stay put while something runs**: one that turns into Stop or Cancel (Clean up, Optimize
+  structure, Regenerate from 2D, the searches, the scan and the assembly's soft-core optimization)
+  has room for both from the start, and the 3D panel keeps a row for what is running.
+- **3D generation and AM1 follow the newest version of the calculation engine**
+  (molecule_optimizer_rs 0.5.0): a structure generated or searched again can come out in a
+  slightly different shape. GAFF and GAFF2 are faster on large structures.
+
+### Fixed
+
+- **GAFF no longer pulls an OH hydrogen onto another atom**, which gave energies millions of
+  kcal/mol too low. Other GAFF energies of molecules with OH change slightly, typically by
+  0.03 kcal/mol, so ones from before are not to be compared with new ones.
+- **GAFF's and GAFF2's charges** could be computed for an excited state of the molecule, or fail.
+- **A greyed-out button of the format section says why** when the pointer is on it: the colours,
+  line width and ring fill did not.
+- The colour, line width, ring fill and shadow buttons line up with the rest of the toolbar.
+
+## 0.18.3
+
+### Fixed
+
+- **Deleting the selection and then pressing a key no longer crashes the 2D editor.** `1` (one
+  more carbon) did, with nothing under the pointer, when the atom last drawn was among what was
+  deleted.
+- **Mac: a pinch the trackpad reports without a size no longer zooms the 3D and assembly views
+  all the way in.**
+
+## 0.18.2
+
+### Added
+
 - **Curly arrows suggested for a drawn reaction.** Select the reaction arrow between reactants
   and products, and the electron flow between them is worked out and shown faintly; the Apply
   button beside the arrow (or `Ctrl`+`Enter`, or Reaction > Apply suggested curly arrows) draws
@@ -33,10 +130,7 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **On a Mac trackpad, a two-finger swipe moves the view** in the 2D editor, the 3D view and the
   assembly view, in any direction; it used to zoom. A pinch zooms, now in 3D too, as does a swipe
   with `Cmd`. A mouse wheel still zooms, and with `Shift` moves the 2D view sideways. A bond being
-  turned with a swipe stops when the fingers lift. On Linux with Wayland a swipe moves the view
-  too.
-- **`Shift` with a two-finger swipe turns the 3D and assembly views**, on a Mac and on Linux with
-  Wayland.
+  turned with a swipe stops when the fingers lift.
 - **Drawings from ChemDraw (CDX, CDXML) look as they do in ChemDraw**: how bonds join, where
   they stop at a label, the gaps where they cross, wedges and hashes, ring fills, rounded boxes
   with shadows, brackets and arrows. Edits show in the same look.
@@ -63,11 +157,6 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   Control worked there, and it still does.
 - **Mac: a letter or digit pressed with Cmd no longer draws.** Cmd+A fused a benzene ring onto
   the marked atom.
-- **Deleting the selection and then pressing a key no longer crashes the 2D editor.** `1` (one
-  more carbon) did, with nothing under the pointer, when the atom last drawn was among what was
-  deleted.
-- **Mac: a pinch the trackpad reports without a size no longer zooms the 3D and assembly views
-  all the way in.**
 - **Edit > Paste pastes on Mac.** It always said there was no structure on the clipboard;
   only Cmd+V pasted.
 - **macOS: a copied drawing pastes into Word, PowerPoint, Pages and Keynote as a picture**, at the

@@ -9,6 +9,7 @@ use super::OpenDrawApp;
 use crate::document::Document;
 use crate::recovery::{self, Autosave, Entry, crash};
 use crate::ui::ViewMode;
+use crate::ui::button::Button;
 
 impl OpenDrawApp {
     /// Autosave this app's documents, and take what an app that ended unexpectedly left: its
@@ -120,23 +121,23 @@ impl OpenDrawApp {
             ui.add_space(8.0);
             ui.horizontal(|ui| {
                 if offered.is_empty() {
-                    if ui.button(t!("recovery.ok")).clicked() {
+                    if ui.add(Button::new(t!("recovery.ok"))).clicked() {
                         choice = Some(Choice::Later);
                     }
                     return;
                 }
-                if ui.button(t!("recovery.restore")).clicked() {
+                if ui.add(Button::new(t!("recovery.restore"))).clicked() {
                     choice = Some(Choice::Restore);
                 }
                 if ui
-                    .button(t!("recovery.discard"))
+                    .add(Button::new(t!("recovery.discard")))
                     .on_hover_text(t!("recovery.discard_hint"))
                     .clicked()
                 {
                     choice = Some(Choice::Discard);
                 }
                 if ui
-                    .button(t!("recovery.later"))
+                    .add(Button::new(t!("recovery.later")))
                     .on_hover_text(t!("recovery.later_hint"))
                     .clicked()
                 {

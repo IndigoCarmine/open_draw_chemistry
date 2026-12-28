@@ -28,6 +28,7 @@ use super::viewport3d::{CameraState, Display3d, Viewport3d};
 use crate::document::Document;
 use crate::theme::OnGround;
 use crate::three_d::{ENERGY_UNIT, Model3d};
+use crate::ui::button::Button;
 
 /// The most panes shown at once (3 × 2), the model's included.
 pub const MAX_PANES: usize = 6;
@@ -407,12 +408,12 @@ impl CompareView {
                 ui.toggle_value(&mut self.linked, t!("compare.view.link"))
                     .on_hover_text(t!("compare.view.link_tip"));
                 fit = ui
-                    .button(t!("compare.view.fit"))
+                    .add(Button::new(t!("compare.view.fit")))
                     .on_hover_text(t!("compare.view.fit_tip"))
                     .clicked();
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if ui
-                        .button(t!("compare.view.close"))
+                        .add(Button::new(t!("compare.view.close")))
                         .on_hover_text(t!("compare.view.close_tip"))
                         .clicked()
                     {
@@ -421,12 +422,18 @@ impl CompareView {
                 });
             },
         );
-        if fit || self.linked != was_linked {
+        if self.linked != was_linked {
             // Linked again, the first pane's camera becomes every pane's.
             self.camera = None;
         }
         if fit {
-            self.frame = true;
+            // Linked, the others follow the first one.
+            let panes = if self.linked { 1 } else { n };
+            self.panes
+                .iter_mut()
+                .take(panes)
+                .for_each(Viewport3d::fit_view);
+            ui.ctx().request_repaint();
         }
 
         let area = Rect::from_min_max(egui::pos2(full.min.x, bar.max.y), full.max).shrink(GAP);
@@ -474,10 +481,7 @@ impl CompareView {
                             }
                             let can_use = usable.get(i).copied().unwrap_or(false);
                             if ui
-                                .add_enabled(
-                                    can_use,
-                                    egui::Button::new(t!("compare.view.use")).small(),
-                                )
+                                .add_enabled(can_use, Button::new(t!("compare.view.use")).small())
                                 .on_hover_text(t!("compare.view.use_tip"))
                                 .on_disabled_hover_text(t!("compare.view.use_disabled_tip"))
                                 .clicked()
@@ -502,10 +506,15 @@ impl CompareView {
                     UiBuilder::new()
                         .id_salt(("compare_pane", i))
                         .max_rect(image),
-                    |ui| pane.show(ui, render_state, false),
+                    |ui| {
+                        if pane.show_compiling(ui, render_state) {
+                            return Ok(false);
+                        }
+                        pane.show(ui, render_state, false).map(|_| true)
+                    },
                 )
                 .inner;
-            if let Err(e) = shown {
+            if let Err(e) = &shown {
                 ui.painter().text(
                     image.center(),
                     egui::Align2::CENTER_CENTER,
@@ -516,6 +525,10 @@ impl CompareView {
             }
             ui.painter()
                 .rect_stroke(rect, 2.0, border, egui::StrokeKind::Inside);
+            if let Ok(false) = shown {
+                // Its shaders are being compiled: it has framed nothing the others could follow.
+                continue;
+            }
 
             let after = pane.camera_state();
             if self.linked && (shared.is_none() || after != before) {
@@ -788,6 +801,12 @@ mod tests {
         view.open(1, items);
         let ctx = egui::Context::default();
         let mut time = 0.0;
+        frame(&ctx, &render_state, &mut view, &mut time, Vec::new());
+        for pane in &mut view.panes {
+            while !pane.compile_shaders(&render_state, &ctx) {
+                std::thread::yield_now();
+            }
+        }
         for _ in 0..2 {
             frame(&ctx, &render_state, &mut view, &mut time, Vec::new());
         }

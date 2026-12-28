@@ -16,6 +16,7 @@ use crate::document::Document;
 use crate::scan::run::format_duration;
 use crate::theme;
 use crate::three_d::ENERGY_UNIT;
+use crate::ui::button::{Button, Press};
 
 /// The panel's state (not saved).
 #[derive(Debug, Default)]
@@ -247,6 +248,10 @@ fn setup(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) {
             });
     });
 
+    if let Some(m) = doc.three_d.model() {
+        crate::ui::view3d::caveats_of_model(ui, m, win.settings.force_field);
+    }
+
     let kind = match doc.three_d.model() {
         None => Err(t!("dimer.window.no_model").to_owned()),
         Some(model) => crate::dimer::kind_of(model),
@@ -311,24 +316,17 @@ fn setup(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) {
         },
     ));
 
-    ui.horizontal(|ui| {
-        if running {
-            if ui.button(t!("common.cancel")).clicked()
-                && let Some(run) = &mut doc.dimers
-            {
-                run.cancel();
-            }
-        } else {
-            let ready = kind.is_ok() && !doc.three_d.is_running();
-            if ui
-                .add_enabled(ready, egui::Button::new(t!("dimer.window.start")))
-                .on_disabled_hover_text(t!("dimer.window.start_disabled_tip"))
-                .clicked()
-            {
-                start(win, doc);
-            }
-        }
-    });
+    let ready = kind.is_ok() && !doc.three_d.is_running();
+    let (button, run) = Button::new(t!("dimer.window.start"))
+        .enabled(ready)
+        .stops(t!("common.cancel"), running)
+        .show(ui);
+    button.on_disabled_hover_text(t!("dimer.window.start_disabled_tip"));
+    match (run, &mut doc.dimers) {
+        (Some(Press::Start), _) => start(win, doc),
+        (Some(Press::Stop), Some(run)) => run.cancel(),
+        _ => {}
+    }
 }
 
 fn start(win: &mut DimerPanel, doc: &mut Document) {
@@ -423,10 +421,7 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
         ui.label(muted(ui, t!("compare.list.hint", max = compare::MAX_PANES)));
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
             if ui
-                .add_enabled(
-                    !run.is_running(),
-                    egui::Button::new(t!("dimer.window.save_sdf")),
-                )
+                .add_enabled(!run.is_running(), Button::new(t!("dimer.window.save_sdf")))
                 .on_hover_text(t!("dimer.window.save_sdf_tip"))
                 .clicked()
             {
@@ -617,7 +612,7 @@ fn cluster_row(ui: &mut egui::Ui, win: &mut DimerPanel, run: &Run) -> Option<Clu
             if ui
                 .add_enabled(
                     c.count >= 2 && !run.is_running(),
-                    egui::Button::new(t!("dimer.cluster.compare", count = shown)),
+                    Button::new(t!("dimer.cluster.compare", count = shown)),
                 )
                 .on_hover_text(t!("dimer.cluster.compare_tip", max = compare::MAX_PANES))
                 .clicked()

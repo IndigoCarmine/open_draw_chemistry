@@ -1,6 +1,6 @@
 [package]
 name = "open_draw_chemistry"
-version = "0.18.1"
+version = "0.20.0"
 edition = "2024"
 # Raised from edition 2024's 1.85 by the egui-winit fork in [patch.crates-io].
 rust-version = "1.95"
@@ -25,7 +25,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 
 # The 2D structure editor widget, reaction schemes and CDX/CDXML codecs. Pinned to a rev
 # because it is not on crates.io; it must share this app's egui version.
-chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "ccdfc41e779ac3ef1ff032cb619602fdae4e975b" }
+chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "4e967bef78e9d3d3487d4e2e1d8aaf86ce46563b" }
 rfd = "0.18.0"
 # The per-user config directory, where the user's own fragments are kept.
 dirs = "7.0.0"
@@ -59,12 +59,13 @@ lin_alg = { version = "1.4.3", features = ["computer_graphics"] }
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80", default-features = false }
 
 # Molecular mechanics (see `src/three_d/engine.rs` and `src/scan/energy.rs`): UFF, MMFF94/94s
-# and GAFF/GAFF2 (with AM1-BCC charges) energies and minimisation, and the ETKDG embedding that builds 3D models from the
-# drawing; also reading 3D files and laying a read structure out in 2D (`src/three_d/read.rs`).
+# and GAFF/GAFF2 (with AM1-BCC charges) energies and minimisation, AM1's too, and the ETKDG
+# embedding that builds 3D models from the drawing; also reading 3D files and laying a read
+# structure out in 2D (`src/three_d/read.rs`).
 # Pure Rust (ports of RDKit's, BSD-3-Clause; the AM1 part from OpenMOPAC, Apache-2.0, and
-# openff-recharge, MIT). Not on crates.io. Pinned to a commit of its master after v0.4.0 (which
-# has no GAFF charges), like the forks in [patch.crates-io].
-molecule_optimizer_rs = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", rev = "30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e" }
+# openff-recharge, MIT). Not on crates.io. Pinned to the commit of its tag v0.5.0, like
+# the forks in [patch.crates-io].
+molecule_optimizer_rs = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", rev = "210d3d9f02682fee1adaaecb349d13e4621d24d7" }
 
 # The 解析 panel's physical-property estimates (see `src/thermo/`): homosegmented
 # group-contribution PC-SAFT (Sauer et al. 2014) through feos. MIT OR Apache-2.0. Only the
@@ -148,7 +149,7 @@ objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std"
 [patch.crates-io]
 # Only for the feature `mace`: molecule_optimizer_rs's copy of torch-sys, fixed for MSVC. A
 # dependency's own [patch] does not count here. Same rev as molecule_optimizer_rs above.
-torch-sys = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", rev = "30f3b4f6737bb5e3678a9da76dcad45a5ced3f9e" }
+torch-sys = { git = "https://github.com/IndigoCarmine/molecule_optimizer_rs", rev = "210d3d9f02682fee1adaaecb349d13e4621d24d7" }
 # Branch `wayland-native-dnd`.
 winit = { git = "https://github.com/IndigoCarmine/winit", rev = "f74cc5c8123fc59b25559f67ae4aa69f1d50fd3e" }
 # Branch `main`.
@@ -162,7 +163,7 @@ winresource = "0.1.34"
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80" }
 # `feel`: the recorded traces of how the controls feel (see "How the controls feel" in
 # docs/DEVELOPMENT.md). Same rev as above.
-chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "ccdfc41e779ac3ef1ff032cb619602fdae4e975b", features = ["feel"] }
+chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "4e967bef78e9d3d3487d4e2e1d8aaf86ce46563b", features = ["feel"] }
 
 # The window-size test makes a window of its own (see `src/app/window_size.rs`).
 [target.'cfg(windows)'.dev-dependencies]

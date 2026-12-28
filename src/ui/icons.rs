@@ -1,11 +1,16 @@
 //! Vector icons for the toolbar and palette, and the brand mark.
 //!
-//! Each icon is the design's inline SVG redrawn with the egui painter in the same 20 × 20
-//! coordinate space, so it stays sharp at any size and takes the theme's text colour.
+//! An icon is drawn once, by `scripts/icons.py`, on a 20 × 20 grid in two roles, the ink and the
+//! accent; [`data`] is its shapes as lines and polygons, so it stays sharp at any size. How it
+//! looks hovered, selected or disabled is never drawn: [`button_colors`] works out the colours of
+//! every button from the theme's and the button's [`State`].
 
-use egui::{Color32, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, Vec2, vec2};
+use egui::{Color32, Mesh, Pos2, Rect, Response, Sense, Shape, Stroke, Ui, Vec2, vec2};
 
 use crate::theme;
+
+#[rustfmt::skip]
+mod data;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Icon {
@@ -35,6 +40,12 @@ pub enum Icon {
     Curly,
     /// An arc ending in half an arrowhead: the fish-hook (single-electron) arrow.
     FishHook,
+    /// Boxes side by side: structures in a row.
+    LayoutRow,
+    /// Boxes under each other: structures in a column.
+    LayoutColumn,
+    /// Two by two boxes: structures in a grid.
+    LayoutGrid,
     Bracket,
     /// A small grid: the reaction (stoichiometry) table.
     Table,
@@ -68,371 +79,293 @@ pub enum Icon {
     Eye,
     /// An eye struck through: hidden.
     EyeClosed,
+    Bold,
+    Italic,
+    Subscript,
+    Superscript,
+    /// "Σ": ChemDraw's Symbol font.
+    Symbol,
+    /// An A over a bar in the texts' colour (see [`paint_with_value`]).
+    TextColor,
+    /// A line over a bar in the lines' colour (see [`paint_with_value`]).
+    LineColor,
+    /// Three lines, each wider than the one above.
+    LineWidth,
+    /// A filled hexagon.
+    RingFill,
+    /// A hexagon over its shadow.
+    Shadow,
+    /// A bent chain and an arrow down, in energy: the model relaxed by a force field.
+    Optimize,
+    /// A broom: the drawing tidied.
+    Cleanup,
+    /// A ring within a frame's corners: all of it in view.
+    Fit,
+    /// Two minima of an energy curve: the conformational search.
+    Conformers,
+    /// "2D": the model's conformation taken to the drawing.
+    To2D,
+    /// A picture: the view saved as an image.
+    SaveImage,
+    /// A square: what runs is stopped.
+    Stop,
 }
 
-/// Maps the 20 × 20 design space into `rect`.
-struct Canvas<'a> {
-    painter: &'a egui::Painter,
+/// The colour a part of an icon takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Role {
+    Ink,
+    Accent,
+    /// The bar showing the selection's colour, in [`Icon::TextColor`] and [`Icon::LineColor`].
+    Value,
+}
+
+/// How a part's points are drawn.
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Paint {
+    /// A line this wide, its ends and corners round.
+    Line(f32),
+    /// The same, closed.
+    Loop(f32),
+    /// A convex polygon, this opaque.
+    Fill(f32),
+}
+
+/// One shape of an icon, on the 20 × 20 grid.
+#[derive(Debug, Clone, Copy)]
+struct Part {
+    role: Role,
+    paint: Paint,
+    points: &'static [(f32, f32)],
+}
+
+/// The side of the grid the icons are drawn on.
+const GRID: f32 = 20.0;
+
+/// `icon` in the square `rect`, in the colours of its two roles.
+pub fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, ink: Color32, accent: Color32) {
+    paint_with_value(painter, rect, icon, (ink, accent), &[]);
+}
+
+/// [`paint`], with the bar of a colour's icon in the colours `value`, side by side: the
+/// selection's, several where it is mixed, the ink with none.
+pub fn paint_with_value(
+    painter: &egui::Painter,
     rect: Rect,
-    stroke: Stroke,
-}
-
-impl Canvas<'_> {
-    fn p(&self, x: f32, y: f32) -> Pos2 {
-        self.rect.min + vec2(x, y) * (self.rect.width() / 20.0)
-    }
-    fn line(&self, pts: &[(f32, f32)]) {
-        let pts: Vec<Pos2> = pts.iter().map(|&(x, y)| self.p(x, y)).collect();
-        self.painter.add(Shape::line(pts, self.stroke));
-    }
-    fn closed(&self, pts: &[(f32, f32)]) {
-        let pts: Vec<Pos2> = pts.iter().map(|&(x, y)| self.p(x, y)).collect();
-        self.painter.add(Shape::closed_line(pts, self.stroke));
-    }
-    fn filled(&self, pts: &[(f32, f32)]) {
-        let pts: Vec<Pos2> = pts.iter().map(|&(x, y)| self.p(x, y)).collect();
-        self.painter
-            .add(Shape::convex_polygon(pts, self.stroke.color, Stroke::NONE));
-    }
-    /// A filled dot of radius `r` about (`cx`, `cy`).
-    fn dot(&self, cx: f32, cy: f32, r: f32) {
-        let scale = self.rect.width() / 20.0;
-        self.painter
-            .circle_filled(self.p(cx, cy), r * scale, self.stroke.color);
-    }
-    /// A circle's outline of radius `r` about (`cx`, `cy`).
-    fn ring(&self, cx: f32, cy: f32, r: f32) {
-        let scale = self.rect.width() / 20.0;
-        self.painter
-            .circle_stroke(self.p(cx, cy), r * scale, self.stroke);
-    }
-    /// A half circle of radius `r` about (`cx`, `cy`), from the top to the bottom, bulging to
-    /// the right when `right`.
-    fn half_circle(&self, cx: f32, cy: f32, r: f32, right: bool) -> Vec<(f32, f32)> {
-        let side = if right { 1.0 } else { -1.0 };
-        (0..=12)
-            .map(|i| {
-                let a = std::f32::consts::PI * (i as f32 / 12.0 - 0.5);
-                (cx + side * r * a.cos(), cy + r * a.sin())
-            })
-            .collect()
-    }
-}
-
-pub fn paint(painter: &egui::Painter, rect: Rect, icon: Icon, color: Color32) {
-    let width = 1.6 * rect.width() / 20.0;
-    let c = Canvas {
-        painter,
-        rect,
-        stroke: Stroke::new(width, color),
-    };
-    match icon {
-        Icon::New => {
-            c.closed(&[
-                (5.0, 2.5),
-                (12.0, 2.5),
-                (15.5, 6.0),
-                (15.5, 17.5),
-                (5.0, 17.5),
-            ]);
-            c.line(&[(12.0, 2.5), (12.0, 6.0), (15.5, 6.0)]);
-        }
-        Icon::Open => c.closed(&[
-            (2.5, 5.5),
-            (7.5, 5.5),
-            (9.0, 7.5),
-            (17.5, 7.5),
-            (17.5, 16.0),
-            (2.5, 16.0),
-        ]),
-        Icon::Save => {
-            c.closed(&[
-                (3.0, 3.0),
-                (14.0, 3.0),
-                (17.0, 6.0),
-                (17.0, 17.0),
-                (3.0, 17.0),
-            ]);
-            c.line(&[(6.0, 3.0), (6.0, 7.0), (13.0, 7.0), (13.0, 3.0)]);
-            c.line(&[(6.0, 17.0), (6.0, 12.0), (14.0, 12.0), (14.0, 17.0)]);
-        }
-        Icon::Undo => {
-            c.line(&[(7.0, 4.0), (3.0, 8.0), (7.0, 12.0)]);
-            let mut path = vec![(3.0, 8.0)];
-            path.extend(c.half_circle(12.0, 13.0, 5.0, true));
-            path.push((9.0, 18.0));
-            c.line(&path);
-        }
-        Icon::Redo => {
-            c.line(&[(13.0, 4.0), (17.0, 8.0), (13.0, 12.0)]);
-            let mut path = vec![(17.0, 8.0)];
-            path.extend(c.half_circle(8.0, 13.0, 5.0, false));
-            path.push((11.0, 18.0));
-            c.line(&path);
-        }
-        Icon::Select => c.closed(&[(5.0, 3.0), (15.0, 9.5), (10.5, 10.7), (8.5, 15.5)]),
-        Icon::Eraser => {
-            c.closed(&[
-                (3.5, 13.0),
-                (11.0, 4.5),
-                (16.5, 9.0),
-                (10.0, 16.5),
-                (6.0, 16.5),
-            ]);
-            c.line(&[(7.5, 8.5), (13.0, 13.0)]);
-            c.line(&[(10.0, 16.5), (17.0, 16.5)]);
-        }
-        Icon::Single => c.line(&[(4.0, 16.0), (16.0, 4.0)]),
-        Icon::Double => {
-            c.line(&[(3.0, 14.0), (14.0, 3.0)]);
-            c.line(&[(6.0, 17.0), (17.0, 6.0)]);
-        }
-        Icon::Triple => {
-            c.line(&[(2.5, 12.5), (12.5, 2.5)]);
-            c.line(&[(4.5, 15.5), (15.5, 4.5)]);
-            c.line(&[(7.5, 17.5), (17.5, 7.5)]);
-        }
-        Icon::Wedge => c.filled(&[(4.0, 16.0), (14.5, 3.5), (17.0, 6.0)]),
-        Icon::Hash => {
-            for (a, b) in [
-                ((4.5, 15.5), (5.1, 16.1)),
-                ((6.6, 12.6), (8.4, 14.4)),
-                ((8.6, 9.6), (11.6, 12.6)),
-                ((10.7, 6.7), (14.8, 10.8)),
-                ((12.8, 3.8), (18.0, 9.0)),
-            ] {
-                c.line(&[a, b]);
+    icon: Icon,
+    (ink, accent): (Color32, Color32),
+    value: &[Color32],
+) {
+    let scale = rect.width() / GRID;
+    for part in data::parts(icon) {
+        let points: Vec<Pos2> = part
+            .points
+            .iter()
+            .map(|&(x, y)| rect.min + vec2(x, y) * scale)
+            .collect();
+        let draw = |painter: &egui::Painter, color: Color32| match part.paint {
+            Paint::Line(width) | Paint::Loop(width) => {
+                let closed = matches!(part.paint, Paint::Loop(_));
+                let feather = 1.0 / painter.pixels_per_point();
+                painter.add(stroke_mesh(&points, closed, width * scale, feather, color));
             }
-        }
-        Icon::Wavy => {
-            // Three waves along the diagonal from (3, 16) to (17, 4).
-            let (from, to) = (vec2(3.0, 16.0), vec2(17.0, 4.0));
-            let along = to - from;
-            let normal = vec2(along.y, -along.x).normalized();
-            let pts: Vec<(f32, f32)> = (0..=36)
-                .map(|i| {
-                    let t = i as f32 / 36.0;
-                    let q =
-                        from + along * t + normal * (2.0 * (t * 6.0 * std::f32::consts::PI).sin());
-                    (q.x, q.y)
-                })
-                .collect();
-            c.line(&pts);
-        }
-        Icon::Dative => {
-            // The single bond's diagonal, ending in a filled arrowhead at the top right.
-            c.line(&[(4.0, 16.0), (13.1, 6.9)]);
-            c.filled(&[(17.0, 3.0), (15.2, 9.0), (11.0, 4.8)]);
-        }
-        Icon::Chain => c.line(&[
-            (2.0, 13.5),
-            (6.0, 7.5),
-            (10.0, 13.5),
-            (14.0, 7.5),
-            (18.0, 13.5),
-        ]),
-        Icon::Benzene => {
-            c.closed(&HEXAGON);
-            c.line(&[(10.0, 4.6), (14.7, 7.3)]);
-            c.line(&[(14.7, 12.7), (10.0, 15.4)]);
-            c.line(&[(5.3, 12.7), (5.3, 7.3)]);
-        }
-        Icon::Cyclopentane => c.closed(&[
-            (10.0, 2.5),
-            (17.6, 8.0),
-            (14.7, 17.0),
-            (5.3, 17.0),
-            (2.4, 8.0),
-        ]),
-        Icon::Cyclohexane => c.closed(&HEXAGON),
-        Icon::Text => {
-            c.line(&[(4.0, 4.5), (16.0, 4.5)]);
-            c.line(&[(10.0, 4.5), (10.0, 16.5)]);
-        }
-        Icon::Arrow => {
-            c.line(&[(2.0, 10.0), (14.0, 10.0)]);
-            c.filled(&[(18.5, 10.0), (13.0, 6.8), (13.0, 13.2)]);
-        }
-        Icon::Equilibrium => {
-            c.line(&[(2.0, 8.0), (17.0, 8.0), (13.0, 4.5)]);
-            c.line(&[(18.0, 12.0), (3.0, 12.0), (7.0, 15.5)]);
-        }
-        Icon::Curly | Icon::FishHook => {
-            // Two thirds of a circle about (10, 11), from the lower left over the top, its
-            // head coming down on the right.
-            let arc: Vec<(f32, f32)> = (0..=24)
-                .map(|i| {
-                    let a = (150.0 + 200.0 * i as f32 / 24.0).to_radians();
-                    (10.0 + 6.5 * a.cos(), 11.5 + 6.5 * a.sin())
-                })
-                .collect();
-            c.line(&arc[..22]);
-            // The head carries the arc on to its tip, its barbs either side of where the
-            // line ends.
-            let tip = (16.6, 12.6);
-            if icon == Icon::Curly {
-                c.filled(&[tip, (17.6, 7.3), (13.3, 8.6)]);
-            } else {
-                // Only the outer half: the barb on the outside of the arc.
-                c.filled(&[tip, (17.6, 7.3), (15.3, 7.8)]);
+            Paint::Fill(opacity) => {
+                let fill = color.gamma_multiply(opacity);
+                painter.add(Shape::convex_polygon(points.clone(), fill, Stroke::NONE));
             }
-        }
-        Icon::Bracket => {
-            c.line(&[(7.0, 3.0), (4.0, 3.0), (4.0, 17.0), (7.0, 17.0)]);
-            c.line(&[(13.0, 3.0), (16.0, 3.0), (16.0, 17.0), (13.0, 17.0)]);
-        }
-        Icon::Table => {
-            c.line(&[
-                (3.0, 4.0),
-                (17.0, 4.0),
-                (17.0, 16.0),
-                (3.0, 16.0),
-                (3.0, 4.0),
-            ]);
-            c.line(&[(8.0, 4.0), (8.0, 16.0)]);
-            c.line(&[(3.0, 8.0), (17.0, 8.0)]);
-            c.line(&[(3.0, 12.0), (17.0, 12.0)]);
-        }
-        Icon::Rotate3D => {
-            use std::f32::consts::TAU;
-            // The axis it turns about, seen edge-on as an upright ellipse.
-            let upright: Vec<(f32, f32)> = (0..=24)
-                .map(|i| {
-                    let a = TAU * i as f32 / 24.0;
-                    (10.0 + 3.0 * a.cos(), 10.0 + 7.5 * a.sin())
-                })
-                .collect();
-            c.closed(&upright);
-            // The orbit, open at the front right, with its head where it ends.
-            let (rx, ry) = (8.0, 3.4);
-            let (start, end) = (0.45_f32, TAU - 0.5);
-            let orbit: Vec<(f32, f32)> = (0..=28)
-                .map(|i| {
-                    let a = start + (end - start) * i as f32 / 28.0;
-                    (10.0 + rx * a.cos(), 10.0 + ry * a.sin())
-                })
-                .collect();
-            c.line(&orbit);
-            let tip = vec2(10.0 + rx * end.cos(), 10.0 + ry * end.sin());
-            let along = vec2(-rx * end.sin(), ry * end.cos()).normalized();
-            let across = vec2(-along.y, along.x);
-            let head = tip + along * 3.0;
-            let (l, r) = (tip + across * 2.0, tip - across * 2.0);
-            c.filled(&[(head.x, head.y), (l.x, l.y), (r.x, r.y)]);
-        }
-        Icon::ChevronsRight => {
-            for chevron in CHEVRONS_RIGHT {
-                c.line(&chevron);
-            }
-        }
-        Icon::ChevronsLeft => {
-            for chevron in CHEVRONS_RIGHT {
-                c.line(&chevron.map(mirror_x));
-            }
-        }
-        Icon::DragHandle => {
-            for x in [7.5, 12.5] {
-                for y in [4.5, 10.0, 15.5] {
-                    c.dot(x, y, 1.5);
+        };
+        match part.role {
+            Role::Ink => draw(painter, ink),
+            Role::Accent => draw(painter, accent),
+            Role::Value if value.is_empty() => draw(painter, ink),
+            Role::Value => {
+                let bar = Rect::from_points(&points);
+                let width = bar.width() / value.len() as f32;
+                for (k, &color) in value.iter().enumerate() {
+                    // The outer ones reach past the bar, for its soft edge.
+                    let mut clip = bar.expand(1.0);
+                    if k > 0 {
+                        clip.min.x = bar.left() + k as f32 * width;
+                    }
+                    if k + 1 < value.len() {
+                        clip.max.x = bar.left() + (k + 1) as f32 * width;
+                    }
+                    draw(&painter.with_clip_rect(clip), color);
                 }
             }
         }
-        Icon::Duplicate => {
-            c.line(&[
-                (7.0, 7.0),
-                (7.0, 3.0),
-                (17.0, 3.0),
-                (17.0, 13.0),
-                (13.0, 13.0),
-            ]);
-            c.closed(&[(3.0, 7.0), (13.0, 7.0), (13.0, 17.0), (3.0, 17.0)]);
-        }
-        Icon::Close => {
-            c.line(&[(5.0, 5.0), (15.0, 15.0)]);
-            c.line(&[(15.0, 5.0), (5.0, 15.0)]);
-        }
-        Icon::More => {
-            for x in [4.0, 10.0, 16.0] {
-                c.dot(x, 10.0, 1.7);
+    }
+}
+
+/// A line through `points`, `width` wide with round ends and corners, its edge fading out over
+/// `feather`. egui's own lines end square and have mitred or cut corners, and dots put over
+/// those would darken their edges (and a translucent colour); here nothing is covered twice.
+///
+/// It is a band of cross-sections, each the two directions from a point of the line to the
+/// band's sides: at a corner the outer one turns while the inner one stays, at an end both turn
+/// to meet ahead of it.
+fn stroke_mesh(points: &[Pos2], closed: bool, width: f32, feather: f32, color: Color32) -> Mesh {
+    use std::f32::consts::FRAC_PI_2;
+    /// The steps of a quarter turn.
+    const QUARTER: f32 = 5.0;
+
+    let half = width / 2.0;
+    // A line thinner than the feather is a ridge as wide as that, the fainter the thinner.
+    let outer = (half + feather / 2.0).max(feather);
+    let inner = (half - feather / 2.0).max(0.0);
+    let color = color.gamma_multiply((width / feather).min(1.0));
+
+    let turned = |v: Vec2, angle: f32| egui::emath::Rot2::from_angle(angle) * v;
+    let n = points.len();
+    // The direction of the segment from point `i`, and its length.
+    let segment = |i: usize| {
+        let along = points[(i + 1) % n] - points[i % n];
+        (along.normalized(), along.length())
+    };
+    let mut sections: Vec<(Pos2, Vec2, Vec2)> = Vec::new();
+    for (i, &at) in points.iter().enumerate() {
+        if !closed && (i == 0 || i + 1 == n) {
+            let start = i == 0;
+            let (along, _) = segment(if start { 0 } else { n - 2 });
+            let steps = QUARTER as usize;
+            for k in 0..=steps {
+                let k = if start { steps - k } else { k };
+                // From straight across to straight ahead, out of the line.
+                let angle = k as f32 / QUARTER * FRAC_PI_2;
+                let angle = if start { angle } else { -angle };
+                let across = along.rot90();
+                sections.push((at, turned(across, -angle), turned(-across, angle)));
             }
+            continue;
         }
-        Icon::ChevronDown => c.line(&CHEVRON_DOWN),
-        Icon::ChevronUp => c.line(&CHEVRON_DOWN.map(mirror_y)),
-        Icon::ToggleOn => {
-            c.ring(10.0, 10.0, 7.0);
-            c.dot(10.0, 10.0, 3.6);
+        let ((before, len_before), (after, len_after)) = (segment(i + n - 1), segment(i));
+        let turn = (before.x * after.y - before.y * after.x).atan2(before.dot(after));
+        let (across, across_after) = (before.rot90(), after.rot90());
+        // Where the sides of the two segments meet, but not past the segments themselves.
+        let miter = (across + across_after) / (1.0 + across.dot(across_after)).max(1e-3);
+        if turn.abs() < 0.3 {
+            sections.push((at, miter, -miter));
+            continue;
         }
-        Icon::ToggleOff => c.ring(10.0, 10.0, 7.0),
-        Icon::Eyedropper => {
-            // The bulb, the collar and the tube, down to the tip at the lower left.
-            c.ring(14.2, 5.8, 2.6);
-            c.line(&[(9.6, 6.6), (13.4, 10.4)]);
-            c.closed(&[(3.6, 14.6), (10.6, 7.6), (12.4, 9.4), (5.4, 16.4)]);
-            c.line(&[(4.5, 15.5), (2.5, 17.5)]);
+        let reach = len_before.min(len_after) / (miter.length() * outer);
+        let miter = miter * reach.min(1.0);
+        let steps = (turn.abs() / FRAC_PI_2 * QUARTER).ceil();
+        for k in 0..=steps as usize {
+            let angle = turn * k as f32 / steps;
+            let around = turned(across, angle);
+            // `rot90` is to the left on the screen, so a left turn has its corner on the right.
+            sections.push(if turn < 0.0 {
+                (at, miter, -around)
+            } else {
+                (at, around, -miter)
+            });
         }
-        Icon::Eye | Icon::EyeClosed => {
-            // The lids, two arcs meeting at the corners, and the pupil.
-            let lid = |sign: f32| -> Vec<(f32, f32)> {
-                (0..=12)
-                    .map(|i| {
-                        let t = i as f32 / 12.0;
-                        (2.0 + 16.0 * t, 10.0 - sign * 11.0 * t * (1.0 - t))
-                    })
-                    .collect()
-            };
-            c.line(&lid(1.0));
-            c.line(&lid(-1.0));
-            c.ring(10.0, 10.0, 2.6);
-            if icon == Icon::EyeClosed {
-                c.line(&[(3.5, 16.5), (16.5, 3.5)]);
-            }
+    }
+
+    let mut mesh = Mesh::default();
+    for &(at, left, right) in &sections {
+        mesh.colored_vertex(at + left * outer, Color32::TRANSPARENT);
+        mesh.colored_vertex(at + left * inner, color);
+        mesh.colored_vertex(at + right * inner, color);
+        mesh.colored_vertex(at + right * outer, Color32::TRANSPARENT);
+    }
+    let count = sections.len() as u32;
+    for i in 0..if closed { count } else { count - 1 } {
+        let (a, b) = (4 * i, 4 * ((i + 1) % count));
+        for side in 0..3 {
+            mesh.add_triangle(a + side, a + side + 1, b + side);
+            mesh.add_triangle(a + side + 1, b + side, b + side + 1);
         }
-        Icon::Globe => {
-            c.ring(10.0, 10.0, 7.5);
-            // The central meridian, and an ellipse for the meridians either side of it.
-            c.line(&[(10.0, 2.5), (10.0, 17.5)]);
-            let ellipse: Vec<(f32, f32)> = (0..=24)
-                .map(|i| {
-                    let a = std::f32::consts::TAU * i as f32 / 24.0;
-                    (10.0 + 3.6 * a.cos(), 10.0 + 7.5 * a.sin())
-                })
-                .collect();
-            c.closed(&ellipse);
-            // The equator and two parallels.
-            c.line(&[(2.5, 10.0), (17.5, 10.0)]);
-            c.line(&[(3.9, 6.0), (16.1, 6.0)]);
-            c.line(&[(3.9, 14.0), (16.1, 14.0)]);
+    }
+    mesh
+}
+
+/// What a button is in, for its colours.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum State {
+    Normal,
+    /// Under the pointer.
+    Hover,
+    Selected,
+    /// A toggle some of the selection has: half-lit.
+    Mixed,
+    Disabled,
+}
+
+impl State {
+    /// A button's that is selected or not.
+    pub fn of(selected: bool, hovered: bool, enabled: bool) -> Self {
+        if selected {
+            State::Selected
+        } else if !enabled {
+            State::Disabled
+        } else if hovered {
+            State::Hover
+        } else {
+            State::Normal
         }
     }
 }
 
-/// "▾" as a stroke; "▴" is the same mirrored by [`mirror_y`].
-const CHEVRON_DOWN: [(f32, f32); 3] = [(5.0, 7.5), (10.0, 12.5), (15.0, 7.5)];
-
-/// Mirrors a point of the 20 × 20 design space about its horizontal centre line.
-fn mirror_y((x, y): (f32, f32)) -> (f32, f32) {
-    (x, 20.0 - y)
+/// A button's colours: its tile and border, and its icon's two roles.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct ButtonColors {
+    pub ground: Color32,
+    pub border: Color32,
+    pub ink: Color32,
+    pub accent: Color32,
 }
 
-/// The two strokes of "»"; "«" is the same mirrored by [`mirror_x`].
-const CHEVRONS_RIGHT: [[(f32, f32); 3]; 2] = [
-    [(4.5, 5.0), (9.5, 10.0), (4.5, 15.0)],
-    [(10.5, 5.0), (15.5, 10.0), (10.5, 15.0)],
-];
-
-/// Mirrors a point of the 20 × 20 design space about its vertical centre line.
-fn mirror_x((x, y): (f32, f32)) -> (f32, f32) {
-    (20.0 - x, y)
+/// The colours of a button in `state`, for every icon alike.
+pub fn button_colors(dark: bool, state: State) -> ButtonColors {
+    use theme::{dark as d, light as l};
+    let (tile, hover, border, ink) = if dark {
+        (d::RAISED, d::HOVER, d::BORDER, d::TEXT)
+    } else {
+        (Color32::WHITE, l::HOVER, l::BORDER, l::TEXT)
+    };
+    let (tint, on_tint) = if dark {
+        (d::TINT, theme::ORANGE_ON_DARK)
+    } else {
+        (theme::TINT, theme::ORANGE_TEXT)
+    };
+    let normal = ButtonColors {
+        ground: tile,
+        border,
+        ink,
+        accent: theme::accent(dark),
+    };
+    match state {
+        State::Normal => normal,
+        State::Hover => ButtonColors {
+            ground: hover,
+            ..normal
+        },
+        // The tile is tinted and edged with the accent; the icon keeps its two colours, the
+        // accent in the orange that reads on the tint.
+        State::Selected => ButtonColors {
+            ground: tint,
+            border: normal.accent,
+            ink,
+            accent: on_tint,
+        },
+        // Half way there.
+        State::Mixed => ButtonColors {
+            ground: theme::mix(tile, tint, 0.5),
+            border: theme::mix(border, normal.accent, 0.5),
+            ink,
+            accent: on_tint,
+        },
+        State::Disabled => {
+            let faded = theme::mix(tile, ink, 0.35);
+            ButtonColors {
+                ink: faded,
+                accent: faded,
+                ..normal
+            }
+        }
+    }
 }
-
-const HEXAGON: [(f32, f32); 6] = [
-    (10.0, 2.0),
-    (17.0, 6.0),
-    (17.0, 14.0),
-    (10.0, 18.0),
-    (3.0, 14.0),
-    (3.0, 6.0),
-];
 
 /// How an [`icon_button`] is framed when it is not selected.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -442,6 +375,9 @@ pub enum Frame {
     /// No background until hovered: the toolbar.
     Flat,
 }
+
+/// The side of an [`icon_button`]'s icon to its own: 18 in the toolbar's 32.
+const GLYPH_SCALE: f32 = 0.56;
 
 /// A square button showing `icon`, with `tooltip` on hover.
 pub fn icon_button(
@@ -456,7 +392,7 @@ pub fn icon_button(
     icon_button_with_glyph(
         ui,
         icon,
-        (size, (size.x.min(size.y) * 0.46).round()),
+        (size, (size.x.min(size.y) * GLYPH_SCALE).round()),
         frame,
         selected,
         enabled,
@@ -481,39 +417,46 @@ pub fn icon_button_with_glyph(
         Sense::hover()
     };
     let (rect, response) = ui.allocate_exact_size(size, sense);
-    if ui.is_rect_visible(rect) {
-        let visuals = ui.visuals();
-        let dark = visuals.dark_mode;
-        let (fill, border, color) = if selected {
-            let fill = visuals.selection.bg_fill;
-            (fill, theme::accent(dark), visuals.selection.stroke.color)
-        } else if response.hovered() && enabled {
-            let w = &visuals.widgets.hovered;
-            (w.weak_bg_fill, w.bg_stroke.color, w.fg_stroke.color)
-        } else {
-            let w = &visuals.widgets.inactive;
-            let color = if enabled {
-                w.fg_stroke.color
-            } else {
-                w.fg_stroke.color.gamma_multiply(0.35)
-            };
-            match frame {
-                Frame::Tile => (w.weak_bg_fill, w.bg_stroke.color, color),
-                Frame::Flat => (Color32::TRANSPARENT, Color32::TRANSPARENT, color),
-            }
-        };
-        let painter = ui.painter();
+    let state = State::of(selected, response.hovered(), enabled);
+    paint_button(ui, rect, (icon, glyph_side), frame, state, &[]);
+    response.on_hover_text(tooltip)
+}
+
+/// A button in `rect` in `state`, showing `icon` at `glyph_side` (`value`: see
+/// [`paint_with_value`]).
+pub fn paint_button(
+    ui: &Ui,
+    rect: Rect,
+    (icon, glyph_side): (Icon, f32),
+    frame: Frame,
+    state: State,
+    value: &[Color32],
+) {
+    if !ui.is_rect_visible(rect) {
+        return;
+    }
+    let colors = button_colors(ui.visuals().dark_mode, state);
+    let painter = ui.painter();
+    if frame == Frame::Tile || !matches!(state, State::Normal | State::Disabled) {
         painter.rect(
             rect,
             6.0,
-            fill,
-            Stroke::new(1.0, border),
+            colors.ground,
+            Stroke::new(1.0, colors.border),
             egui::StrokeKind::Inside,
         );
-        let icon_rect = Rect::from_center_size(rect.center(), Vec2::splat(glyph_side));
-        paint(painter, icon_rect, icon, color);
     }
-    response.on_hover_text(tooltip)
+    let icon_rect = Rect::from_center_size(rect.center(), Vec2::splat(glyph_side));
+    paint_with_value(painter, icon_rect, icon, (colors.ink, colors.accent), value);
+}
+
+/// Room for a button painted by [`paint_button`]. Not `enabled`, it takes no clicks and shows
+/// its `on_disabled_hover_text`; unlike `Ui::add_enabled` alone, which fades a widget, its
+/// colours are left to [`State::Disabled`].
+pub fn button_cell(ui: &mut Ui, size: Vec2, enabled: bool) -> Response {
+    ui.add_enabled(enabled, |ui: &mut Ui| {
+        ui.allocate_response(size, Sense::click())
+    })
 }
 
 /// The brand mark (brand sheet 5a, "Hex Nib"): a white hexagonal nib on an orange tile.
@@ -585,53 +528,165 @@ pub fn brand(ui: &mut Ui) {
 mod tests {
     use super::*;
 
-    #[test]
-    fn the_expand_chevron_points_down_and_its_mirror_up() {
-        assert!(CHEVRON_DOWN[1].1 > CHEVRON_DOWN[0].1);
-        let up = CHEVRON_DOWN.map(mirror_y);
-        assert!(up[1].1 < up[0].1);
-        assert_eq!(up.map(mirror_y), CHEVRON_DOWN);
+    /// The part's half width, which its points keep from the grid's edge.
+    fn half_width(part: &Part) -> f32 {
+        match part.paint {
+            Paint::Line(width) | Paint::Loop(width) => width / 2.0,
+            Paint::Fill(_) => 0.0,
+        }
     }
 
-    /// Every icon paints without panicking.
-    #[test]
-    fn the_panel_icons_paint() {
+    /// The shapes `icon` paints at `side`, tessellated.
+    fn painted(icon: Icon, side: f32, value: &[Color32]) -> Vec<egui::ClippedPrimitive> {
         let ctx = egui::Context::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            for icon in [
-                Icon::DragHandle,
-                Icon::Duplicate,
-                Icon::Close,
-                Icon::More,
-                Icon::ChevronDown,
-                Icon::ChevronUp,
-                Icon::ToggleOn,
-                Icon::ToggleOff,
-                Icon::Globe,
-                Icon::Eyedropper,
-                Icon::Eye,
-                Icon::EyeClosed,
-            ] {
-                let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(14.0));
-                paint(ui.painter(), rect, icon, Color32::WHITE);
-            }
+            let rect = Rect::from_min_size(Pos2::ZERO, Vec2::splat(side));
+            let inks = (Color32::WHITE, Color32::RED);
+            paint_with_value(ui.painter(), rect, icon, inks, value);
         });
         output.textures_delta.clear();
+        ctx.tessellate(output.shapes, output.pixels_per_point)
     }
 
+    /// Every icon has shapes, within the grid with their lines' width, and paints them.
     #[test]
-    fn chevrons_point_away_from_each_other() {
-        for chevron in CHEVRONS_RIGHT {
-            // "»": the tip is the rightmost point of each stroke.
-            assert!(chevron[1].0 > chevron[0].0 && chevron[1].0 > chevron[2].0);
-            // "«": mirrored, the tip is the leftmost, and mirroring twice is the identity.
-            let left = chevron.map(mirror_x);
-            assert!(left[1].0 < left[0].0 && left[1].0 < left[2].0);
-            assert_eq!(left.map(mirror_x), chevron);
-            // Both stay inside the design space.
-            for (x, y) in chevron.into_iter().chain(left) {
-                assert!((0.0..=20.0).contains(&x) && (0.0..=20.0).contains(&y));
+    fn every_icon_is_drawn_within_its_grid() {
+        for (icon, _) in data::ALL {
+            let parts = data::parts(icon);
+            assert!(!parts.is_empty(), "{icon:?}");
+            for part in parts {
+                assert!(part.points.len() >= 2, "{icon:?}");
+                let half = half_width(part);
+                for &(x, y) in part.points {
+                    for v in [x, y] {
+                        assert!(v - half >= 0.0 && v + half <= GRID, "{icon:?}: ({x}, {y})");
+                    }
+                }
             }
+            for side in [10.0, 16.0, 64.0] {
+                let meshes = painted(icon, side, &[]);
+                assert!(!meshes.is_empty(), "{icon:?}");
+                for primitive in meshes {
+                    let egui::epaint::Primitive::Mesh(mesh) = primitive.primitive else {
+                        panic!("{icon:?}: not a mesh");
+                    };
+                    assert!(mesh.is_valid() && !mesh.is_empty(), "{icon:?}");
+                    let within = Rect::from_min_size(Pos2::ZERO, Vec2::splat(side)).expand(1.0);
+                    // The soft edge of a sharp corner may end, transparent, further out.
+                    let mut inked = mesh.vertices.iter().filter(|v| v.color.a() > 0);
+                    assert!(inked.all(|v| within.contains(v.pos)), "{icon:?} at {side}");
+                }
+            }
+        }
+    }
+
+    /// egui fills convex polygons only.
+    #[test]
+    fn the_fills_are_convex() {
+        for (icon, _) in data::ALL {
+            for part in data::parts(icon) {
+                if let Paint::Fill(opacity) = part.paint {
+                    assert!(opacity > 0.0 && opacity <= 1.0, "{icon:?}");
+                    let p: Vec<Vec2> = part.points.iter().map(|&(x, y)| vec2(x, y)).collect();
+                    let n = p.len();
+                    for k in 0..n {
+                        let (a, b) = (p[(k + 1) % n] - p[k], p[(k + 2) % n] - p[(k + 1) % n]);
+                        assert!(a.x * b.y - a.y * b.x > -2e-3, "{icon:?} at {:?}", p[k]);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The table is of the SVGs in the repository: neither was changed without the other.
+    #[test]
+    fn the_table_is_made_from_the_svgs() {
+        use sha2::Digest;
+        let mut hash = sha2::Sha256::new();
+        for (_, svg) in data::ALL {
+            hash.update(svg.replace("\r\n", "\n"));
+        }
+        let hex: String = hash.finalize().iter().map(|b| format!("{b:02x}")).collect();
+        assert_eq!(hex, data::SVGS_SHA256, "run: python scripts/icons.py");
+    }
+
+    /// The icons that show a colour have the one bar for it, and no other icon has.
+    #[test]
+    fn the_colour_icons_have_a_value_bar() {
+        for (icon, _) in data::ALL {
+            let bars = data::parts(icon)
+                .iter()
+                .filter(|part| part.role == Role::Value)
+                .count();
+            let colour = matches!(icon, Icon::TextColor | Icon::LineColor);
+            assert_eq!(bars, usize::from(colour), "{icon:?}");
+        }
+        // Each colour of a mixed value in its own third of the bar.
+        let mixed = [Color32::RED, Color32::GREEN, Color32::BLUE];
+        let thirds: Vec<Rect> = painted(Icon::LineColor, 100.0, &mixed)
+            .iter()
+            .filter(|p| p.clip_rect.width() < 100.0)
+            .map(|p| p.clip_rect)
+            .collect();
+        assert_eq!(thirds.len(), 3);
+        assert!(thirds.windows(2).all(|w| w[0].right() == w[1].left()));
+    }
+
+    /// Both roles stand out from the tile (3:1, WCAG's for graphics) in every state but the
+    /// disabled one, which is one faint colour; the states look different.
+    #[test]
+    fn the_icons_are_legible_in_every_state() {
+        use State::{Disabled, Hover, Mixed, Normal, Selected};
+        for dark in [false, true] {
+            for state in [Normal, Hover, Mixed, Selected] {
+                let c = button_colors(dark, state);
+                for color in [c.ink, c.accent] {
+                    let contrast = theme::contrast(color, c.ground);
+                    assert!(contrast >= 3.0, "dark {dark} {state:?}: {contrast}");
+                }
+            }
+            let c = button_colors(dark, Disabled);
+            assert_eq!(c.ink, c.accent);
+            assert!(theme::contrast(c.ink, c.ground) < 3.0);
+            let all = [Normal, Hover, Mixed, Selected, Disabled].map(|s| button_colors(dark, s));
+            for (k, a) in all.iter().enumerate() {
+                assert!(!all[..k].contains(a), "dark {dark}: two states alike");
+            }
+        }
+    }
+
+    /// A line covers what it should, once: its area is its length times its width and the
+    /// round ends, thinner than a pixel too, and a corner adds no more than its round part.
+    #[test]
+    fn a_line_has_round_ends_and_no_overlap() {
+        // The mesh's coverage: the integral of its (linear) alpha.
+        let coverage = |mesh: &Mesh| -> f32 {
+            mesh.indices
+                .chunks(3)
+                .map(|t| {
+                    let v = [0, 1, 2].map(|k| mesh.vertices[t[k] as usize]);
+                    let (a, b) = (v[1].pos - v[0].pos, v[2].pos - v[0].pos);
+                    let alpha: f32 = v.iter().map(|v| f32::from(v.color.a()) / 255.0).sum();
+                    (a.x * b.y - a.y * b.x).abs() / 2.0 * alpha / 3.0
+                })
+                .sum()
+        };
+        let line = [Pos2::new(0.0, 0.0), Pos2::new(30.0, 0.0)];
+        let mesh = stroke_mesh(&line, false, 4.0, 0.01, Color32::WHITE);
+        let area = 30.0 * 4.0 + std::f32::consts::PI * 4.0;
+        assert!((coverage(&mesh) - area).abs() < 0.5, "{}", coverage(&mesh));
+        let bounds = mesh.calc_bounds();
+        assert!((bounds.left() + 2.0).abs() < 0.02 && (bounds.right() - 32.0).abs() < 0.02);
+
+        let thin = stroke_mesh(&line, false, 0.5, 1.0, Color32::WHITE);
+        assert!((coverage(&thin) - 15.0).abs() < 1.0, "{}", coverage(&thin));
+
+        // A right angle, either way: two legs overlapping in a square, less its outer corner.
+        for y in [30.0, -30.0] {
+            let corner = [line[0], line[1], Pos2::new(30.0, y)];
+            let mesh = stroke_mesh(&corner, false, 4.0, 0.01, Color32::WHITE);
+            let area = 2.0 * 30.0 * 4.0 - 4.0 + std::f32::consts::PI * (4.0 + 1.0);
+            assert!((coverage(&mesh) - area).abs() < 0.5, "{}", coverage(&mesh));
         }
     }
 }

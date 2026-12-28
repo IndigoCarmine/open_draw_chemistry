@@ -223,6 +223,7 @@ flip = "An der Verbindungsbindung spiegeln"
 rotate_3d = "3D-Drehung"
 bracket_sru = "In Klammern setzen (Wiederholeinheit)"
 bracket_kind = "Klammertyp und -form"
+layout = "In einem Rahmen anordnen"
 
 [menu.format]
 title = "Format"
@@ -658,6 +659,7 @@ fishhook_arrow = "Halbpfeil"
 bracket = "Klammer"
 insert_reaction_table = "Reaktionstabelle einfügen"
 rotate_3d = "3D-Drehung"
+layout = "In einem Rahmen anordnen"
 bond = "Bindung"
 
 [palette.heading]
@@ -725,6 +727,7 @@ background = "Hintergrund"
 background_tip = "Hintergrundfarbe der 3D- und der Aggregatansicht, in jeder Darstellung (nur auf dem Bildschirm: gespeicherte und kopierte Bilder behalten einen transparenten Hintergrund)"
 background_look = "Standard der Darstellung"
 background_look_tip = "Zurück zum eigenen Hintergrund der Darstellung"
+compiling_shaders = "Shader werden kompiliert…"
 render_failed = "3D-Ansicht fehlgeschlagen: {error}"
 fixed = "Fixiert"
 redone = "Wiederholt: {label}"
@@ -803,9 +806,11 @@ solvent_tip = "Die Ladungen durch die Dielektrizitätskonstante ε des Lösungsm
 distance_dependent = "Abstandsabhängig (ε·r)"
 distance_dependent_tip = "Eine abstandsabhängige Dielektrizitätskonstante ε·r statt eines konstanten ε verwenden, sodass weit entfernte Ladungen stärker abgeschirmt werden"
 # Shown on the greyed-out solvent controls while UFF is chosen.
-solvent_uff_hint = "UFF und MACE haben keine Ladungen zum Abschirmen, daher wirkt sich das Lösungsmittel nicht aus; wählen Sie MMFF94, MMFF94s, GAFF oder GAFF2"
+solvent_uff_hint = "UFF und MACE haben keine Ladungen zum Abschirmen und AM1 rechnet in der Gasphase, daher wirkt sich das Lösungsmittel nicht aus; wählen Sie MMFF94, MMFF94s, GAFF oder GAFF2"
 distance_dependent_mmff_hint = "Eine abstandsabhängige Dielektrizitätskonstante gibt es nur bei MMFF94 und MMFF94s"
 gaff_tip = "Die Ladungen sind AM1-BCC-Ladungen und werden beim ersten Mal je Molekül berechnet: Sekunden bei kleinen, eine Minute oder mehr bei etwa 90 Atomen"
+am1_tip = "Eine semiempirische Quantenmethode, kein Kraftfeld: viel langsamer, erst recht bei großen Strukturen. Nur Gasphase (kein Lösungsmittel); geschlossenschalige Moleküle aus H, C, N, O, F, Si, P, S, Cl, Br und I. Schwach bei Wasserstoffbrücken und Stapelung"
+heat_of_formation = "Bildungswärme"
 mace_model = "MACE-Modelldatei…"
 mace_model_tip = "Ein als TorchScript exportiertes MACE-Modell (.pt) wählen. Der App liegt kein Modell bei; jedes hat seine eigene Lizenz"
 regenerate = "Neu aus 2D erzeugen"
@@ -813,7 +818,7 @@ regenerate_tip = "3D-Modell aus der 2D-Struktur neu aufbauen"
 optimize = "Struktur optimieren"
 optimize_tip = "Struktur mit dem Kraftfeld optimieren"
 conformer_search = "Konformerensuche…"
-conformer_search_tip = "Energiearme Konformere des Modells suchen (ETKDG oder zufällige Torsionen, mit dem Kraftfeld minimiert)"
+conformer_search_tip = "Energiearme Konformere des Modells suchen (ETKDG, zufällige Torsionen oder Monte Carlo, mit dem Kraftfeld minimiert)"
 optimize_constrained_tip = { one = "Optimieren unter Beibehaltung von {n} Randbedingung", other = "Optimieren unter Beibehaltung von {n} Randbedingungen" }
 no_model_hint = "Klicken Sie in der 2D-Ansicht mit der rechten Maustaste auf ein Molekül und wählen Sie „3D erzeugen“, oder verwenden Sie „Neu aus 2D erzeugen“, um ein 3D-Modell zu erstellen"
 idle_hint = "Klicken Sie in der 2D-Ansicht mit der rechten Maustaste auf ein Molekül und wählen Sie „3D erzeugen“, oder verwenden Sie „Neu aus 2D erzeugen“ im rechten Bereich,\num aus der 2D-Struktur ein 3D-Modell zu erzeugen"
@@ -999,6 +1004,7 @@ optimizing = "Struktur wird optimiert…"
 start_failed = "Start fehlgeschlagen: {error}"
 generated = { one = "3D-Modell erzeugt ({formula}, {n} Atom)", other = "3D-Modell erzeugt ({formula}, {n} Atome)" }
 optimized = "Struktur optimiert (E = {energy} {unit})"
+cancelled = "Berechnung abgebrochen"
 undo_optimize = "Strukturoptimierung"
 undo_generate = "Neu aus 2D erzeugen"
 regenerate_failed = "{error} (das 3D-Modell bleibt unverändert)"
@@ -1016,6 +1022,11 @@ carried_and_dropped = "Vom vorigen Modell übernommen: {kept}. Aufgehoben, da ih
 [three_d.molfile]
 note_polymer_unit = "Eine Wiederholeinheit wird 3D (n = 1, mit Endgruppen)"
 note_written_out = "3D mit ausgeschriebenen Klammerwiederholungen"
+
+[three_d.caveat]
+left_out = "{force_field} hat keinen Atomtyp für {elements}: Diese Atome werden ausgelassen, nichts hält sie an ihrem Platz, und sie fehlen in der Energie"
+gaff_water = "Die Wasserparameter von {force_field} gehören zu den Ladungen des TIP3P-Modells, nicht zu den hier verwendeten AM1-BCC-Ladungen: Energien mit Wasser sind nur Näherungen"
+gaff_conjugated = "Die Atomtypen von {force_field} können in einem Teil dieses konjugierten Systems Einfach- und Doppelbindungen nicht unterscheiden: Form und Energie können dort ungenau sein"
 
 [three_d.error]
 empty = "Es ist keine Struktur gezeichnet"
@@ -1617,6 +1628,8 @@ etkdg = "ETKDG-Einbettung"
 etkdg_tip = "Bettet die Struktur viele Male neu mit ETKDG ein: auch Ringe werden variiert, die Stereochemie des Modells bleibt erhalten"
 random_torsion = "Zufällige Torsionen"
 random_torsion_tip = "Dreht jede drehbare Bindung des Modells auf zufällige Winkel: Ringe bleiben, wie sie sind; der erste Start ist das Modell selbst"
+monte_carlo = "Monte Carlo (Metropolis)"
+monte_carlo_tip = "Mehrere Ketten starten beim Modell und springen von Minimum zu Minimum: Jeder Sprung dreht zufällig Bindungen, verformt einen Ring oder bewegt ein Molekül, wird minimiert und nach dem Metropolis-Kriterium behalten oder nicht. Die Stereochemie bleibt erhalten. Geeignet für lange, flexible Moleküle und Modelle aus mehreren Molekülen"
 dimer = "Dimer (Lage zweier Moleküle)"
 dimer_tip = "Sucht per Basin Hopping, wie zwei Moleküle aneinanderliegen: das Molekül des Modells mit einer Kopie seiner selbst oder seine zwei Moleküle; die Dimere mit Bindungs- und Wechselwirkungsenergie aufgelistet"
 
@@ -1653,6 +1666,26 @@ energy = "E ({unit})"
 converged = "Konvergiert"
 apply_tip = "Dieses Konformer ins 3D-Modell übernehmen (rückgängig machbar)"
 not_converged_tip = "Die Minimierung endete vor der Konvergenz; optimieren Sie das Modell, um sie abzuschließen"
+intro_hops = "Ketten zufälliger Sprünge vom Modell aus, jeder minimiert und nach dem Metropolis-Kriterium behalten oder nicht; Duplikate entfallen, der Rest wird nach Energie sortiert."
+molecules_move = "Das Modell hat {count} Moleküle: Diese Methode bewegt sie auch gegeneinander. Um ihre Anordnung zu behalten, wählen Sie eine andere Methode."
+chains = "Ketten"
+chains_tip = "Wie viele unabhängige Ketten beim Modell starten. Sie laufen parallel auf den Prozessorkernen"
+hops = "Sprünge pro Kette"
+hops_tip = "Wie viele Sprünge (eine Bewegung, dann eine Minimierung, nach dem Metropolis-Kriterium behalten oder nicht) jede Kette macht"
+temperature = "Temperatur"
+temperature_tip = "Wie leicht ein Sprung zu höherer Energie behalten wird (Metropolis-Kriterium): höher erkundet mehr. Derzeit kT = {kt} {unit}. Sie lenkt nur die Suche: Die Konformere sind keine Verteilung bei dieser Temperatur"
+slow_hops = "Mit {force_field} erfolgen die Sprünge unter MMFF94 (UFF, wo ihm Parameter fehlen); die tiefsten Minima werden dann mit {force_field} minimiert."
+finalists = "Mit {force_field} minimiert"
+finalists_tip = "Wie viele der tiefsten gefundenen Minima mit {force_field} minimiert werden; das braucht die meiste Zeit"
+progress_hops = "{done} / {total} Sprünge, {elapsed}"
+progress_best = ", bisher tiefste {energy} {unit}"
+cancelled_hops = "Abgebrochen: {found} Konformere aus {done} von {total} Sprüngen ({elapsed})"
+done_hops = "{found} Konformere aus {total} Sprüngen ({elapsed})"
+refused_hops = "{failed} Sprünge abgelehnt: Die Minimierung schlug fehl, oder Stereochemie oder ein fixiertes Atom hätte sich geändert"
+nothing_to_move = "An diesem Molekül lässt sich nichts bewegen: keine drehbare Bindung, kein flexibler Ring, kein zweites Molekül"
+all_held = "Die fixierten Atome lassen nichts zu bewegen übrig. Fixieren Sie weniger Atome oder wählen Sie ETKDG"
+no_minimum = "Kein Sprung erreichte ein Minimum. Optimieren Sie zuerst das Modell oder wählen Sie eine andere Methode"
+most_listed = "Nur die {count} energieärmsten sind aufgelistet"
 
 [conformer.apply]
 done = "Konformer {rank} übernommen (ΔE = {energy} {unit})"
@@ -1829,6 +1862,60 @@ contrast = "Dick-Dünn-Kontrast"
 [design_panel.status]
 changed = "Design geändert"
 unchanged = "Das Design hat sich nicht geändert"
+
+[layout_panel]
+title = "Anordnung"
+hint = "Strukturen auswählen, um sie in einer Zeile, einer Spalte oder einem Raster anzuordnen"
+create = "Ausgewählte Strukturen anordnen"
+frame = "Rahmen"
+grid_mode = "Rasterabstände"
+columns = "Spalten"
+align = "Ausrichten"
+spacing = "Gleiche Abstände nach"
+across = "Waagerecht"
+down = "Senkrecht"
+gap = "Abstand"
+least_gap = "Kleinster Abstand"
+release = "Rahmen auflösen"
+release_tip = "Entfernt den Rahmen; die Strukturen bleiben an ihrem Platz"
+
+[layout_panel.kind]
+row = "Zeile"
+column = "Spalte"
+grid = "Raster"
+
+[layout_panel.mode]
+rows = "Waagerecht zuerst"
+rows_tip = "Gleiche Abstände in jeder Zeile; die Spalten müssen nicht fluchten"
+columns = "Senkrecht zuerst"
+columns_tip = "Gleiche Abstände in jeder Spalte; die Zeilen müssen nicht fluchten"
+both = "Volles Raster"
+both_tip = "Zeilen und Spalten fluchten"
+
+[layout_panel.align_to]
+left = "Links"
+center = "Mitte"
+right = "Rechts"
+top = "Oben"
+middle = "Mittig"
+bottom = "Unten"
+
+[layout_panel.even]
+gap = "Zwischenräumen"
+gap_tip = "Die Räume zwischen den Strukturen, einschließlich Beschriftungen"
+centroid = "Schwerpunkt"
+centroid_tip = "Die Mittelwerte der Atompositionen"
+visual = "Optischem Schwerpunkt"
+visual_tip = "Die Schwerpunkte des Bildes: dunklere und kräftigere Teile zählen mehr"
+box_center = "Rahmenmitte"
+box_center_tip = "Die Mitten der Rahmen um Strukturen und Beschriftungen"
+
+[layout_panel.status]
+added = "Im Rahmen angeordnet: {kind}"
+nothing = "Die anzuordnenden Strukturen auswählen"
+changed = "Anordnung geändert"
+unchanged = "Die Anordnung hat sich nicht geändert"
+released = "Rahmen aufgelöst"
 
 [compare.view]
 heading = "Vergleich"

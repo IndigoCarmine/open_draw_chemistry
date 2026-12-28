@@ -87,6 +87,24 @@ cargo run --release --features mace            # LIBTORCH が指す libtorch を
 `()`・`[]`・`{}` は何重にも入れ子にでき、全角の括弧と数字は半角と同じに読みます。未知の基を含む
 組成式や括弧が対応していない組成式には分子量が付かず、ステータスバーにその旨が表示されます。
 
+## アイコン
+
+アイコンはすべて [`scripts/icons.py`](../scripts/icons.py) で、20 × 20 の格子に、線の色（ink）と
+アクセント色の 2 つの役割で一度だけ描きます。変更・追加するときはこのファイルを編集して
+`python scripts/icons.py`（Python 3 のみ、追加インストール不要）を実行します。
+[`assets/icons/`](../assets/icons) の SVG と、アプリが描画に使う表 `src/ui/icons/data.rs` が
+書き出されます。追加するときは `Icon`（`src/ui/icons.rs`）にも名前を足します。SVG と表が
+食い違うと `cargo test` が失敗します。ホバー・選択・無効の絵は描きません。どのアイコンも、
+両方のテーマで、`src/ui/icons.rs` の `button_colors` が決める色になります。
+`python scripts/icons.py --preview icons.html` で全部を一覧できます。
+
+## ボタン
+
+文字のある押しボタンには、egui のものではなく `src/ui/button.rs` の `Button` を使います。`.icon(…)` で
+文字の前にアイコンを付け、`.or(…)` で別の時に出る文字の幅も確保し、`.stops(…)` で、始めた処理を
+同じ場所・同じ幅で止めるボタンに変わるようにします。アイコンだけのボタンは `icons::icon_button`、
+メニュー項目と一覧の升目は egui のままです。
+
 ## ファイル形式
 
 文書は 3 層で保存され、それぞれが前の層を含みます：標準 CDXML ⊂ 拡張 CDXML ⊂ `.odchem`。
@@ -155,7 +173,7 @@ ChemDraw ファイルに保存してもコピーはそれらを残し、復元�
 3. **git の依存はすべて `rev` で固定する。** 固定先は、その依存のリポジトリのデフォルトブランチから
    たどれるコミットにします。`branch` や `tag` の指定、マージされていないブランチにしかないコミットは不可です。
    ブランチは force-push や削除を、タグは付け替えをされることがあり、リリースしたタグはあとからでも
-   ソースからビルドできる必要があるためです（`molecule_optimizer_rs` は、そのタグ `v0.4.0` のコミットで固定しています）。
+   ソースからビルドできる必要があるためです（`molecule_optimizer_rs` は、そのタグ `v0.5.0` のコミットで固定しています）。
    `[patch.crates-io]` のフォークや、依存の依存の git 依存（chembuider-rs 経由の `cdx_file_rs`）も対象です。
    `Cargo.lock` に、すべての `git+` の取得元がコミットとともに載っています。
 4. **シークレット `UPDATE_SIGNING_KEY` が設定されていることを確かめる。** `resources/update-signing.pub`

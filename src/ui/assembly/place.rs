@@ -21,6 +21,7 @@ use crate::assembly::math::{self, Vec3};
 use crate::assembly::place as geometry;
 use crate::assembly::{AssemblyState, Built};
 use crate::theme::dark;
+use crate::ui::button::Button;
 
 /// Up to this many atoms the clash check runs on the UI thread (a few milliseconds).
 const INLINE_ATOMS: usize = 8_000;
@@ -238,7 +239,7 @@ pub(super) fn section(
             .response
             .on_hover_text(t!("assembly.place.component_tip"));
         if ui
-            .button(t!("assembly.place.add"))
+            .add(Button::new(t!("assembly.place.add")))
             .on_hover_text(t!("assembly.place.add_tip"))
             .clicked()
         {
@@ -287,7 +288,7 @@ pub(super) fn section(
         ui.horizontal_wrapped(|ui| {
             ui.label(ink.muted(tn!("assembly.place.excluded", state.design.excluded.len())));
             if ui
-                .small_button(t!("assembly.place.restore"))
+                .add(Button::new(t!("assembly.place.restore")).small())
                 .on_hover_text(t!("assembly.place.restore_tip"))
                 .clicked()
             {
@@ -320,7 +321,7 @@ pub(super) fn section(
                 ui.label(RichText::new(t!("assembly.place.step_title", molecule = m + 1)).strong());
                 ui.label(ink.muted(t!("assembly.place.step_note")));
                 if ui
-                    .button(t!("assembly.place.detach"))
+                    .add(Button::new(t!("assembly.place.detach")))
                     .on_hover_text(t!("assembly.place.detach_tip"))
                     .clicked()
                 {
@@ -330,7 +331,7 @@ pub(super) fn section(
         }
         ui.horizontal_wrapped(|ui| {
             if ui
-                .button(t!("assembly.place.duplicate"))
+                .add(Button::new(t!("assembly.place.duplicate")))
                 .on_hover_text(t!("assembly.place.duplicate_tip"))
                 .clicked()
             {
@@ -342,7 +343,7 @@ pub(super) fn section(
                 t!("assembly.place.remove_step_tip")
             };
             if ui
-                .button(t!("assembly.place.remove"))
+                .add(Button::new(t!("assembly.place.remove")))
                 .on_hover_text(tip)
                 .clicked()
             {

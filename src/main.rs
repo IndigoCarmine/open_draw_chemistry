@@ -135,6 +135,7 @@ fn run() -> eframe::Result<()> {
                 note_created(cc);
                 Ok(Box::new(
                     OpenDrawApp::new(cc, files)
+                        .with_shaders(cc)
                         .with_update_check()
                         .with_recovery(),
                 ))

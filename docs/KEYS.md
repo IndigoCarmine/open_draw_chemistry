@@ -283,6 +283,17 @@ What the Select tool does is the default for every tool. Its keys are those of [
 | `Shift`+drag | Same | Move that end in any direction |
 | Drag | From empty space or a bond | Lasso. It replaces the selection |
 
+A layout frame (Structure > Arrange in a frame) works alike in every tool:
+
+| Operation | Condition | Effect |
+| --- | --- | --- |
+| Click | On the frame's border | Select the frame and show its settings (the Layout tab). What is drawn there wins over the border |
+| Drag | From the frame's border | Move the frame with everything in it |
+| `Delete` | Frame selected | Release the frame; its structures stay. Cut and Copy take them along |
+| Drag a structure or text | Into, within or out of the frame | Put it in at the place the line shows, move it to another place, or take it out |
+| Drag a structure or text | Into a grid | Within a row, only that row moves on, and a column is added if it is full. Between two rows, above the first or below the last: a new row. On a blank slot (outlined): fills it. With "Down first", the same by columns |
+| `Shift`+arrow or `Ctrl`+arrow | Structures in the frame selected | A structure moved goes back to its place, its caption with it: only a drag takes it out. With every structure of the frame selected, the frame moves |
+
 ### 2.5 Eraser, Arrow tool, Curly arrow tool, Text tool, 3D rotate tool
 
 What is not listed here is as in the Select tool; the keys are those of [2.2](#22-operations-that-work-in-every-tool) in every tool.
@@ -344,7 +355,7 @@ Shows and edits the 3D model. The keys work only while the cursor is not in a fi
 | Two-finger swipe (Mac, Wayland) | Same | Pan. With `Cmd` (`Ctrl`), zoom |
 | `Shift`+two-finger swipe (Mac, Wayland) | Same | Orbit |
 | Pinch | | Zoom |
-| Double-click | Empty space | Frame the whole model (same as `Ctrl`+`0`, Fit on the toolbar and View ▸ Fit to window) |
+| Double-click | Empty space | Frame the whole model, from its first direction (same as `Ctrl`+`0`, Fit on the toolbar and View ▸ Fit to window) |
 | `Shift`+drag, `Alt`+drag | There is nothing to move ([3.3](#33-moving-a-molecule-turning-a-bond)) | Nothing: they neither pan nor orbit |
 
 ### 3.2 Picking, selecting and fixing atoms
@@ -414,7 +425,7 @@ Builds an assembly out of molecules. The keys work only while the cursor is not 
 | Wheel, pinch | | Zoom |
 | Two-finger swipe (Mac, Wayland) | | Pan. With `Cmd` (`Ctrl`), zoom |
 | `Shift`+two-finger swipe (Mac, Wayland) | | Orbit |
-| Double-click | Empty space | Frame the whole assembly (same as `Ctrl`+`0`, Fit on the toolbar and Reset view in the Display tab) |
+| Double-click | Empty space | Frame the whole assembly, from its first direction (same as `Ctrl`+`0`, Fit on the toolbar and Reset view in the Display tab) |
 | Click | On an atom or bond, normally | Select its molecule, and only it (a click on a periodic image of a crystal selects the molecule it repeats) |
 | Click | Empty space, normally | Clear the selection |
 | `Ctrl`+click | On an atom or bond, normally | Add its molecule to the selection, or take it out |
