@@ -216,6 +216,35 @@ def draw_marks():
 
     icon("bracket", "Bracket", line("M6.8 3H3.5V17H6.8M13.2 3H16.5V17H13.2"))
     icon(
+        "more-arrows",
+        "MoreArrows",
+        line("M6 5.5H14"),
+        head((18, 5.5), (13.6, 5.5), 2.2),
+        head((2, 5.5), (6.4, 5.5), 2.2),
+        line("M2.5 12.4H11.5V10.2L17.5 14.2L11.5 18.2V16H2.5Z"),
+    )
+    icon(
+        "symbols",
+        "Symbols",
+        '<circle cx="7.6" cy="12.4" r="5"/>',
+        line("M5 12.4H10.2M7.6 9.8V15"),
+        accent(dots([(13, 3.8), (17, 3.8)], 1.5)),
+    )
+    icon(
+        "shapes",
+        "Shapes",
+        line("M2.5 2.5H12V11H2.5Z"),
+        accent('<circle cx="12.6" cy="12.6" r="4.9"/>'),
+    )
+    lobe = "M10 10C5.2 6 5.6 1.8 10 1.8C14.4 1.8 14.8 6 10 10Z"
+    icon(
+        "orbitals",
+        "Orbitals",
+        tint(lobe),
+        accent(line(lobe)),
+        line("M10 10C5.2 14 5.6 18.2 10 18.2C14.4 18.2 14.8 14 10 10Z"),
+    )
+    icon(
         "table",
         "Table",
         tint("M2.5 8V5.5A1.5 1.5 0 0 1 4 4H16A1.5 1.5 0 0 1 17.5 5.5V8Z"),
@@ -253,6 +282,14 @@ def draw_format():
     icon("subscript", "Subscript", line("M3 4.5L10.2 13.5M10.2 4.5L3 13.5"), accent(two(11.6)))
     icon("superscript", "Superscript", line("M3 7.5L10.2 16.5M10.2 7.5L3 16.5"), accent(two(2.6)))
     icon("symbol", "Symbol", line("M15 6V4H5L10.8 10L5 16H15V14"))
+    icon("align-left", "AlignLeft", line("M3 4.5H17M3 11.5H17"), accent(line("M3 8H11M3 15H11")))
+    icon(
+        "align-center",
+        "AlignCenter",
+        line("M3 4.5H17M3 11.5H17"),
+        accent(line("M6 8H14M6 15H14")),
+    )
+    icon("align-right", "AlignRight", line("M3 4.5H17M3 11.5H17"), accent(line("M9 8H17M9 15H17")))
     icon("text-color", "TextColor", line("M5 13L10 2.5L15 13M6.7 9.5H13.3"), VALUE_BAR)
     icon("line-color", "LineColor", line("M4.5 12.7L15.5 2.7"), VALUE_BAR)
     icon(

@@ -3,7 +3,7 @@
 //! A document is kept in memory as a [`Molecule`] (its structures, and the reaction arrows and
 //! texts on the page as [`Molecule::objects`]) plus, when it came from a file, that file's
 //! ChemDraw object tree as CDX bytes. Saving merges the edited structures, arrows and texts
-//! back into that tree ([`merge_into_cdx`]), so shapes, brackets, curved arrows and the other
+//! back into that tree ([`merge_into_cdx`]), so tables, spectra and the other
 //! objects the editor cannot show yet survive an open → edit → save round trip. CDXML is the same object tree written as XML, so
 //! both formats share one path.
 //!
@@ -229,6 +229,10 @@ impl Loaded {
         if brackets > 0 {
             parts.push(tn!("io.summary.brackets", brackets));
         }
+        let shapes = self.molecule.page_shapes().count();
+        if shapes > 0 {
+            parts.push(tn!("io.summary.shapes", shapes));
+        }
         let mut out = String::new();
         if !parts.is_empty() {
             out.push_str(&t!("io.summary.editable", items = join_list(&parts)));
@@ -339,9 +343,14 @@ pub fn decode(format: Format, bytes: &[u8]) -> Result<Loaded, Error> {
     .ok_or_else(unreadable)?;
     let (tagged, extended) = cdx_ext::tagged_molecule(&tree, &import.molecule);
     let molecule = match tagged {
-        // The tag does not hold the page's shapes (rectangles, ovals, …): the file does.
-        Some(mut molecule) => {
-            molecule.take_shapes_of(&import.molecule);
+        // The page's shapes (rectangles, symbols, …) are those of the file when the tag has none
+        // of them (written before they could be edited) or others were made of them since.
+        Some((mut molecule, shapes_hold)) => {
+            if shapes_hold {
+                molecule.take_charges_of(&import.molecule);
+            } else {
+                molecule.take_shapes_of(&import.molecule);
+            }
             molecule
         }
         None => import.molecule,
@@ -634,8 +643,8 @@ mod tests {
             )
         };
         let loaded = decode(Format::Cdxml, xml("").as_bytes()).unwrap();
-        assert_eq!(loaded.summary(), "");
-        assert!(loaded.molecule.is_blank() && !loaded.molecule.draws_nothing());
+        assert_eq!(loaded.summary(), "2 shapes and symbols can be edited");
+        assert!(!loaded.molecule.draws_nothing());
         #[cfg(windows)]
         assert!(export(Export::Png, &loaded.molecule, &StyleConfig::default()).is_ok());
 
@@ -650,12 +659,79 @@ mod tests {
             let mut alone = back.molecule.clone();
             let ids: Vec<u32> = alone.atoms.iter().map(|a| a.id).collect();
             ids.into_iter().for_each(|id| alone.remove_atom(id));
-            assert!(!alone.draws_nothing(), "{format:?}: the shapes are there");
+            assert_eq!(alone.page_shapes().count(), 2, "{format:?}: the shapes");
         }
 
         let table = xml(r#"<table id="4" BoundingBox="150 40 200 90"/>"#);
         let loaded = decode(Format::Cdxml, table.as_bytes()).unwrap();
-        assert_eq!(loaded.summary(), "1 hidden object will be kept when saving");
+        assert!(
+            loaded
+                .summary()
+                .ends_with("1 hidden object will be kept when saving")
+        );
+    }
+
+    /// What is drawn with the Shape tool comes back from every format as it was, and a second
+    /// save doubles nothing.
+    #[test]
+    fn shapes_drawn_here_come_back() {
+        use chembuider_rs::molecule::{PageObject, PageShape};
+        let mut mol = ethanol();
+        for (k, kind) in crate::ui::page_objects::Group::ALL
+            .into_iter()
+            .flat_map(|g| g.kinds())
+            .enumerate()
+        {
+            let at = [10.0 + 6.0 * (k % 8) as f32, 12.0 + 7.0 * (k / 8) as f32];
+            let mut shape = PageShape::new(kind, at, [at[0] + 3.0, at[1] + 2.0], &mol);
+            shape.set_over(k % 5 == 0);
+            mol.push_object(PageObject::Shape(shape));
+            if k == 20 {
+                mol.add_text([5.0, 5.0], "between them");
+            }
+        }
+        for format in Format::ALL {
+            let bytes = encode(format, &mol, None).unwrap();
+            let back = decode(format, &bytes).unwrap();
+            assert_eq!(back.extended, Extended::Used, "{format:?}");
+            assert_eq!(back.molecule, mol, "{format:?}");
+            let again = encode(format, &back.molecule, Some(&back.original)).unwrap();
+            let back = decode(format, &again).unwrap();
+            assert_eq!(back.molecule, mol, "{format:?} saved again");
+        }
+    }
+
+    /// Of a file whose shapes were edited in ChemDraw since, the shapes are the file's and the
+    /// rest is what was saved here; so of one written before shapes could be edited.
+    #[test]
+    fn shapes_edited_elsewhere_are_taken_from_the_file() {
+        use chembuider_rs::molecule::{PageObject, PageShape, ShapeKind};
+        let mut mol = ethanol();
+        mol.name = "kept".to_owned();
+        for x in [10.0, 20.0] {
+            let circle = PageShape::new(ShapeKind::Circle, [x, 10.0], [x + 3.0, 13.0], &mol);
+            mol.push_object(PageObject::Shape(circle));
+        }
+        let xml = String::from_utf8(encode(Format::Cdxml, &mol, None).unwrap()).unwrap();
+        // One circle taken away.
+        let from = xml.find("<graphic").unwrap();
+        let to = from + xml[from..].find("/>").unwrap() + 2;
+        let edited = format!("{}{}", &xml[..from], &xml[to..]);
+        let back = decode(Format::Cdxml, edited.as_bytes()).unwrap();
+        assert_eq!(back.extended, Extended::Used);
+        assert_eq!(back.molecule.name, "kept");
+        assert_eq!(back.molecule.page_shapes().count(), 1);
+        // The tag as earlier versions wrote it, saying nothing of shapes.
+        let start = xml.find("%22shapes%22").or(xml.find("&quot;shapes&quot;"));
+        let start = start.expect("the tag says what the shapes were");
+        let older = format!(
+            "{}{}",
+            &xml[..start],
+            xml[start..].replacen("shapes", "sh4pes", 1)
+        );
+        let back = decode(Format::Cdxml, older.as_bytes()).unwrap();
+        assert_eq!(back.extended, Extended::Used);
+        assert_eq!(back.molecule.page_shapes().count(), 2);
     }
 
     #[test]

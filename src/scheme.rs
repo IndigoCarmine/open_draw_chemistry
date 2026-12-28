@@ -25,6 +25,8 @@ const ON_LINE: f32 = 1.5;
 /// How far under a structure a text may start and still be its caption, as for the reaction
 /// clean-up (`Ctrl+Shift+K`).
 const CAPTION: f32 = 1.5;
+/// How far past a structure a symbol or shape that is on it reaches, in the editor's units.
+const BESIDE: f32 = 1.4;
 
 /// Why there is no scheme.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -107,7 +109,7 @@ pub fn arrange(editor: &mut ChemStructEditor) -> Result<usize, Refused> {
 /// A structure, and what goes along with it.
 struct Part {
     atoms: HashSet<u32>,
-    /// Its brackets, the curly arrows on it alone and its caption.
+    /// Its brackets, the curly arrows on it alone, its caption, and the symbols and shapes on it.
     objects: HashSet<u32>,
     /// The room it takes, with those.
     bounds: Bounds,
@@ -178,7 +180,7 @@ impl Page {
             let on = match object {
                 PageObject::Bracket(b) => b.atoms.clone(),
                 PageObject::Curly(c) => c.atoms(mol),
-                PageObject::Text(_) => Vec::new(),
+                PageObject::Text(_) | PageObject::Shape(_) => Vec::new(),
                 PageObject::Arrow(_) | PageObject::Table(_) => continue,
             };
             let Some(room) = self.object(object.id()) else {
@@ -191,6 +193,10 @@ impl Page {
                         && (own.min[0]..=own.max[0]).contains(&x)
                         && (-0.1..=CAPTION).contains(&below)
                 }
+                // A lone pair beside one of its atoms, an orbital on one, a box round it.
+                PageObject::Shape(_) => (0..2).all(|k| {
+                    room.min[k] >= own.min[k] - BESIDE && room.max[k] <= own.max[k] + BESIDE
+                }),
                 _ => !on.is_empty() && on.iter().all(|a| part.atoms.contains(a)),
             };
             if along {
@@ -712,6 +718,45 @@ mod tests {
         let mut without = mol.clone();
         without.remove_object(id);
         assert_scheme(&without, reactants, product);
+    }
+
+    /// A lone pair beside an atom and an orbital on one go with their structure; a frame round all
+    /// of the page and what is drawn elsewhere stay.
+    #[test]
+    fn the_symbols_and_shapes_on_a_structure_go_along() {
+        use chembuider_rs::molecule::{OrbitalKind, PageShape, ShapeKind, SymbolKind};
+        let mut editor = ChemStructEditor::default();
+        let mol = &mut editor.molecule;
+        acid(mol, [0.0, 0.0]);
+        let urea = urea(mol, [14.0, 9.0]);
+        let at = mol.atom_by_id(urea[0]).unwrap().pos;
+        let mut add = |kind, from: [f32; 2], to: [f32; 2]| {
+            let shape = PageShape::new(kind, from, to, mol);
+            mol.push_object(PageObject::Shape(shape))
+        };
+        let beside = [at[0], at[1] - 0.95];
+        let pair = add(ShapeKind::Symbol(SymbolKind::LonePair), beside, beside);
+        let orbital = add(
+            ShapeKind::Orbital(OrbitalKind::Lobe),
+            at,
+            [at[0], at[1] - 1.0],
+        );
+        let frame = add(ShapeKind::Rectangle, [-20.0, -20.0], [40.0, 40.0]);
+        let place = |mol: &Molecule, id: u32| match mol.object_by_id(id) {
+            Some(PageObject::Shape(s)) => s.bounds().unwrap()[0],
+            _ => panic!("the shape is kept"),
+        };
+        let before = editor.molecule.clone();
+        arrange(&mut editor).unwrap();
+        let after = &editor.molecule;
+        let now = after.atom_by_id(urea[0]).unwrap().pos;
+        let moved = [now[0] - at[0], now[1] - at[1]];
+        assert!(moved[0].abs() + moved[1].abs() > 1.0, "{moved:?}");
+        for (id, by) in [(pair, moved), (orbital, moved), (frame, [0.0, 0.0])] {
+            let (was, is) = (place(&before, id), place(after, id));
+            let off = (0..2).map(|k| (is[k] - was[k] - by[k]).abs()).sum::<f32>();
+            assert!(off < 0.01, "{id}: {was:?} {is:?}");
+        }
     }
 
     #[test]

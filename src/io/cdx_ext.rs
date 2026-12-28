@@ -7,7 +7,7 @@
 //! the document object, goes one persistent object tag, [`TAG`], whose value is JSON:
 //!
 //! ```json
-//! {"v":1,"fingerprint":"<SHA-256, lower-case hex>","outline":{…},"molecule":{…the Molecule's serde JSON…}}
+//! {"v":1,"fingerprint":"<SHA-256, lower-case hex>","outline":{…},"shapes":"<SHA-256>","molecule":{…the Molecule's serde JSON…}}
 //! ```
 //!
 //! ChemDraw keeps the tag when it saves the file again and shows nothing of it. Beside the
@@ -18,6 +18,9 @@
 //! standard read, losing what a plain file loses. A file edited in ChemDraw only in objects the
 //! editor does not show keeps the tag's molecule, as it should: those objects are kept apart
 //! ([`super::Loaded::original`]).
+//!
+//! The page's shapes (rectangles, symbols, other arrows, …) are checked by themselves (`shapes`,
+//! [`shapes_print`]): one changed in ChemDraw is taken from the file, the rest from the tag.
 //!
 //! What the standard reader got is said twice:
 //!
@@ -86,19 +89,20 @@ pub(super) fn write_tagged(format: Format, doc: &mut CdxObject, mol: &Molecule) 
         let Some(read) = standard_read(format, &bytes) else {
             break;
         };
-        let (Some(fingerprint), Ok(outline)) = (
+        let (Some(fingerprint), Ok(outline), Some(shapes)) = (
             fingerprint(&read),
             serde_json::to_string(&Outline::of(&read)),
+            shapes_print(&read),
         ) else {
             break;
         };
-        let check = (fingerprint, outline);
+        let check = (fingerprint, outline, shapes);
         if tagged.as_ref() == Some(&check) {
             return bytes;
         }
-        let (fingerprint, outline) = &check;
+        let (fingerprint, outline, shapes) = &check;
         let value = format!(
-            r#"{{"v":{VERSION},"fingerprint":"{fingerprint}","outline":{outline},"molecule":{molecule}}}"#
+            r#"{{"v":{VERSION},"fingerprint":"{fingerprint}","outline":{outline},"shapes":"{shapes}","molecule":{molecule}}}"#
         );
         set_document_tag(doc, TAG, &value);
         bytes = write(format, doc);
@@ -142,11 +146,12 @@ impl Extended {
 /// The molecule the tag of `doc` holds, when it is still the document: `standard` (the standard
 /// reader's molecule of the same file) is what the reader got when the tag was written. `None`
 /// when there is no tag, or it is stale, of another version or not readable; the second value
-/// says which.
+/// says which. Beside the molecule, whether its page shapes are still those of the file
+/// ([`shapes_print`]).
 pub(super) fn tagged_molecule(
     doc: &CdxObject,
     standard: &Molecule,
-) -> (Option<Molecule>, Extended) {
+) -> (Option<(Molecule, bool)>, Extended) {
     let Some(value) = document_tag(doc, TAG) else {
         return (None, Extended::Absent);
     };
@@ -162,7 +167,7 @@ pub(super) fn tagged_molecule(
 
 /// The tag's molecule, or why it is not to be used ([`Extended::Changed`] or
 /// [`Extended::Unreadable`]).
-fn parse(value: &str, standard: &Molecule) -> Result<Molecule, Extended> {
+fn parse(value: &str, standard: &Molecule) -> Result<(Molecule, bool), Extended> {
     let mut json: serde_json::Value =
         serde_json::from_str(value).map_err(|_| Extended::Unreadable("not JSON"))?;
     if json.get("v").and_then(serde_json::Value::as_u64) != Some(VERSION) {
@@ -186,6 +191,8 @@ fn parse(value: &str, standard: &Molecule) -> Result<Molecule, Extended> {
     if !unchanged {
         return Err(Extended::Changed);
     }
+    let shapes = json.get("shapes").and_then(serde_json::Value::as_str);
+    let shapes_hold = shapes.is_some_and(|s| Some(s) == shapes_print(standard).as_deref());
     let mol: Molecule = serde_json::from_value(json["molecule"].take())
         .map_err(|_| Extended::Unreadable("not a molecule"))?;
     if !consistent(&mol) {
@@ -193,7 +200,7 @@ fn parse(value: &str, standard: &Molecule) -> Result<Molecule, Extended> {
             "the molecule's references do not hold",
         ));
     }
-    Ok(mol)
+    Ok((mol, shapes_hold))
 }
 
 /// `doc` written in `format`, one of [`Format::CHEMDRAW`].
@@ -239,8 +246,28 @@ const STEPS_PER_UNIT: f64 = 1000.0;
 /// for them. It is of whatever chembuider-rs's serde makes of the molecule, so it holds only
 /// while chembuider-rs reads and serialises a file as it did when the file was written: it is
 /// not to be relied on in 1.x, nor changed (the files of 0.14 to 0.16 have it as it is).
+///
+/// The page's shapes are left out: the readers of those versions made nothing of them.
 fn fingerprint(mol: &Molecule) -> Option<String> {
-    Some(hash(&serde_json::to_value(mol).ok()?))
+    let mut json = serde_json::to_value(mol).ok()?;
+    json.as_object_mut()?.remove("shapes");
+    Some(hash(&json))
+}
+
+/// The same for the shapes on the page (rectangles, symbols, other arrows, …): the tag's
+/// `shapes`, from 0.21 on. The rest of the tag holds whatever became of them, as it did when they
+/// could not be edited; where this does not hold, or is not there, the shapes are read from the
+/// file, which has all there is of them but their ids.
+fn shapes_print(mol: &Molecule) -> Option<String> {
+    let shapes: Vec<_> = mol
+        .page_shapes()
+        .map(|s| {
+            let mut json = serde_json::to_value(s).ok()?;
+            json.as_object_mut()?.remove("id");
+            Some(json)
+        })
+        .collect::<Option<_>>()?;
+    Some(hash(&serde_json::Value::Array(shapes)))
 }
 
 /// The SHA-256 of `json` written canonically ([`write_canonical`]), in lower-case hex.
@@ -388,20 +415,24 @@ impl Outline {
         let objects = mol
             .objects
             .iter()
-            .map(|o| match o {
-                PageObject::Arrow(a) => OutlineObject::Arrow(at(a.tail), at(a.head)),
-                PageObject::Text(t) => {
-                    let lines: Vec<String> = t.lines().iter().map(rich_characters).collect();
-                    OutlineObject::Text(at(t.pos), lines.join("\n"))
-                }
-                PageObject::Table(t) => OutlineObject::Table(at(t.pos)),
-                PageObject::Bracket(b) => OutlineObject::Bracket(
-                    b.atoms
-                        .iter()
-                        .filter_map(|a| index.get(a).copied())
-                        .collect(),
-                ),
-                PageObject::Curly(_) => OutlineObject::Curly,
+            .filter_map(|o| {
+                Some(match o {
+                    PageObject::Arrow(a) => OutlineObject::Arrow(at(a.tail), at(a.head)),
+                    PageObject::Text(t) => {
+                        let lines: Vec<String> = t.lines().iter().map(rich_characters).collect();
+                        OutlineObject::Text(at(t.pos), lines.join("\n"))
+                    }
+                    PageObject::Table(t) => OutlineObject::Table(at(t.pos)),
+                    PageObject::Bracket(b) => OutlineObject::Bracket(
+                        b.atoms
+                            .iter()
+                            .filter_map(|a| index.get(a).copied())
+                            .collect(),
+                    ),
+                    PageObject::Curly(_) => OutlineObject::Curly,
+                    // Not made anything of when this was defined ([`shapes_print`] is of them).
+                    PageObject::Shape(_) => return None,
+                })
             })
             .collect();
         Outline {

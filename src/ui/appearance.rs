@@ -33,6 +33,7 @@ use super::eyedropper::{ColorTarget, Eyedropper};
 use super::format_bar::Value;
 use super::hover_slider::HoverSlider;
 use super::live::Change;
+use super::page_objects;
 
 /// The line widths offered next to the number, in points: ChemDraw's (ACS) 0.6 and wider ones.
 const WIDTHS: [f32; 4] = [Bond::DEFAULT_WIDTH, 1.0, 1.5, 2.0];
@@ -258,6 +259,8 @@ pub struct Selection {
     pub frame: bool,
     /// The colours and widths of what the submenus would change, which they open on.
     pub colors: Colors,
+    /// The arrows, shapes and texts selected on the page.
+    pub objects: page_objects::Chosen,
 }
 
 impl Selection {
@@ -270,6 +273,7 @@ impl Selection {
                 .selected_layout()
                 .is_some_and(|f| f.cells.iter().any(|c| !c.atoms.is_empty())),
             colors: Colors::of(editor),
+            objects: page_objects::Chosen::of(editor),
         }
     }
 
@@ -283,7 +287,7 @@ impl Selection {
 /// the toolbar and the submenus: no value where nothing selected takes that colour.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Colors {
-    /// Of the bonds [`ChemStructEditor::set_selected_bond_color`] colours.
+    /// Of the bonds and shapes [`ChemStructEditor::set_selected_bond_color`] colours.
     pub line: Option<Value<Option<[u8; 4]>>>,
     /// The line widths of those bonds, in points (`None` for the style's).
     pub width: Option<Value<Option<f32>>>,
@@ -320,6 +324,10 @@ impl Colors {
             .filter(|o| editor.selected_objects.contains(&o.id()))
             .filter_map(|o| o.as_text())
             .map(|t| t.color);
+        // Black is a shape's style's, as it is a bond's.
+        let shapes = editor
+            .selected_shapes()
+            .map(|s| Some(s.color()).filter(|c| *c != [0, 0, 0, 255]));
         let mut sel: Vec<u32> = atoms.iter().copied().collect();
         for b in editor.molecule.bonds.iter() {
             if editor.selected_bonds.contains(&b.id) {
@@ -344,7 +352,7 @@ impl Colors {
             })
             .map(|f| f.color);
         Self {
-            line: Value::of(bonds.iter().map(|b| b.color)),
+            line: Value::of(bonds.iter().map(|b| b.color).chain(shapes)),
             width: Value::of(bonds.iter().map(|b| b.width)),
             text: Value::of(labels.chain(texts)),
             fill: Value::of(fill),
@@ -454,6 +462,8 @@ pub fn items(
         submenu(ui, t!("format.design"), |ui| {
             super::designs::items(ui, selection, out)
         });
+        ui.separator();
+        page_objects::items(ui, selection.map(|s| s.objects), out);
     });
 }
 
@@ -1032,6 +1042,7 @@ pub(crate) mod tests {
         let mut appearance = Appearance::default();
         let out = std::cell::RefCell::new(Vec::new());
         let selection = Some(Selection {
+            objects: page_objects::Chosen::default(),
             shadow: None,
             everything: false,
             structure: true,
@@ -1149,6 +1160,7 @@ pub(crate) mod tests {
     #[test]
     fn the_ring_items_need_a_selection() {
         let nothing = Selection {
+            objects: page_objects::Chosen::default(),
             shadow: None,
             everything: true,
             structure: false,
@@ -1166,6 +1178,7 @@ pub(crate) mod tests {
         let (out, _) = walk(&mut appearance, nothing, &[t!("format.fill_ring")]);
         assert!(out.is_empty(), "{out:?}");
         let ring = Selection {
+            objects: page_objects::Chosen::default(),
             structure: true,
             frame: false,
             everything: false,
@@ -1212,6 +1225,7 @@ pub(crate) mod tests {
     #[test]
     fn the_shadow_submenu_says_texts_cast_none() {
         let texts = Selection {
+            objects: page_objects::Chosen::default(),
             shadow: None,
             everything: false,
             structure: false,
@@ -1230,6 +1244,7 @@ pub(crate) mod tests {
             );
         }
         let atoms = Selection {
+            objects: page_objects::Chosen::default(),
             structure: true,
             frame: false,
             ..texts
@@ -1252,6 +1267,7 @@ pub(crate) mod tests {
     #[test]
     fn line_and_text_colours_are_opaque() {
         let selection = Selection {
+            objects: page_objects::Chosen::default(),
             shadow: None,
             everything: false,
             structure: true,
@@ -1282,6 +1298,7 @@ pub(crate) mod tests {
     #[test]
     fn a_line_width_applies_as_it_is_chosen() {
         let selection = Selection {
+            objects: page_objects::Chosen::default(),
             shadow: None,
             everything: false,
             structure: true,

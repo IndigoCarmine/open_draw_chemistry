@@ -310,6 +310,7 @@ bracket_sru = "Enclose in brackets (repeating unit)"
 bracket_kind = "Bracket type and shape"
 # Submenu: put the selected structures in a row, a column or a grid.
 layout = "Arrange in a frame"
+add_shape = "Add a symbol or shape"
 
 [menu.format]
 title = "Format"
@@ -566,6 +567,8 @@ curly_arrows = { one = "{n} curly arrow", other = "{n} curly arrows" }
 texts = { one = "{n} text", other = "{n} texts" }
 tables = { one = "{n} reaction table", other = "{n} reaction tables" }
 brackets = { one = "{n} bracket", other = "{n} brackets" }
+# Arrows of other kinds, symbols, rectangles, orbitals, … on the page
+shapes = { one = "{n} shape or symbol", other = "{n} shapes and symbols" }
 # Between list items except the last two (note the trailing space)
 list_separator = ", "
 # Between the last two list items (note the spaces)
@@ -873,6 +876,10 @@ rotate_3d = "3D rotate"
 layout = "Arrange in a frame"
 # Bond tool with a bond style that has no palette button.
 bond = "Bond"
+more_arrows = "Other arrows"
+symbols = "Symbols"
+shapes = "Shapes"
+orbitals = "Orbitals"
 
 # Section headings of the palette.
 [palette.heading]
@@ -921,14 +928,104 @@ random = "Random copolymer (ran)"
 block = "Block copolymer (blk)"
 generic = "Polymer (generic, gen)"
 mixture = "Mixture (mix)"
-# Any other bracket usage.
-unknown = "Bracket"
+monomer = "Monomer (mon)"
+mer = "Mer: does not self-polymerize (mer)"
+crosslink = "Crosslink (xl)"
+graft = "Graft (grf)"
+modification = "Modification (mod)"
+component = "Component of a mixture (c)"
+mixture_ordered = "Ordered mixture (f)"
+unspecified = "No meaning given"
 
 # Bracket shapes (bracket menu items).
 [palette.bracket.shape]
 square = "Square brackets [ ]"
 round = "Parentheses ( )"
 curly = "Braces { }"
+
+# The arrows of the palette's Other arrows menu: names of the menu items and of the tool.
+[shape.arrow]
+resonance = "Resonance (double-headed)"
+retrosynthetic = "Retrosynthesis (open)"
+hollow = "Hollow block arrow"
+crossed = "Crossed out (no reaction)"
+struck = "Struck through (no reaction)"
+arc = "Arc arrow"
+
+# Chemical symbols (menu items, tool names). Keep the sign or abbreviation in each.
+[shape.symbol]
+lone_pair = "Lone pair (dots)"
+lone_pair_bar = "Lone pair (bar)"
+electron = "Radical (one electron)"
+radical_cation = "Radical cation"
+radical_anion = "Radical anion"
+circle_plus = "Circled plus"
+circle_minus = "Circled minus"
+plus = "Plus +"
+minus = "Minus −"
+dagger = "Dagger †"
+double_dagger = "Double dagger ‡ (transition state)"
+racemic = "Racemic (Rac)"
+absolute = "Absolute stereo (Abs)"
+relative = "Relative stereo (Rel)"
+
+# Shapes (menu items, tool names). "Free" brackets are only drawn: they enclose no atoms.
+[shape.kind]
+line = "Line"
+arc = "Arc"
+curve = "Curve"
+rectangle = "Rectangle"
+rounded_rectangle = "Rounded rectangle"
+ellipse = "Ellipse"
+circle = "Circle"
+tlc_plate = "TLC plate"
+brackets_square = "Free square brackets [ ]"
+brackets_round = "Free parentheses ( )"
+brackets_curly = "Free braces { }"
+
+# Orbitals (menu items, tool names).
+[shape.orbital]
+s = "s orbital"
+oval = "σ orbital (oval)"
+lobe = "Single lobe"
+p = "p orbital"
+hybrid_plus = "Hybrid orbital, small lobe filled"
+hybrid_minus = "Hybrid orbital, large lobe filled"
+dz2_plus = "dz² orbital, ring filled"
+dz2_minus = "dz² orbital, lobes filled"
+dxy = "dxy orbital"
+
+# What is done to the arrows, curly arrows, shapes and texts selected on the page (the
+# Format menu and the canvas's right-click menu), and the status bar's messages about it.
+[objects]
+arrow_kind = "Kind of arrow"
+line = "Line of arrows and shapes"
+dashed = "Dashed"
+bold = "Bold"
+fill = "Fill of shapes"
+fill_none = "None"
+fill_shaded = "Shaded"
+fill_solid = "Solid"
+front = "Bring shapes in front of structures"
+back = "Send shapes behind structures"
+closed = "Closed curve"
+add_lane = "Add a TLC lane"
+remove_lane = "Remove the last TLC lane"
+curly = "Curly arrow settings"
+curly_pair = "Electron pair (full head)"
+curly_single = "One electron (fish-hook)"
+curly_dots = "Show the lone pair it starts from"
+align = "Text alignment"
+align_left = "Align left"
+align_center = "Center"
+align_right = "Align right"
+align_not_for_labels = "Atom labels are not aligned; select a text"
+changed = "Changed the selected objects"
+unchanged = "Nothing selected to change that way"
+align_new = "New texts will be aligned this way"
+drawing_hint = "Drag to draw, or click for the usual size. Drag the handles to reshape"
+drawing_hint_symbol = "Click an atom to put the symbol beside it, or anywhere else on the page"
+drawing_hint_points = "Drag to draw. A double-click on it adds a knot or a spot, or takes one away"
 
 # The button that opens the periodic table, and the symbol field below the table.
 [palette.periodic_table]
@@ -2092,7 +2189,7 @@ ring_needs_selection = "Select the atoms or bonds of a ring to fill or clear it"
 fill = "Fill"
 clear_fill = "Clear ring fill"
 line_color = "Line color"
-line_color_hint = "For the selected bonds"
+line_color_hint = "For the selected bonds and shapes"
 text_color = "Text color"
 text_color_hint = "For the selected atom labels and texts"
 default_color = "Default color"
@@ -2162,7 +2259,7 @@ size_input = "Type a size, Enter"
 # Why the toolbar's text color button is greyed out.
 text_color_needs = "Select atom labels or texts to color them"
 # Why the toolbar's line color button is greyed out.
-line_color_needs = "Select bonds to color their lines"
+line_color_needs = "Select bonds or shapes to color their lines"
 line_width_needs = "Select bonds to change their line width"
 # Why the toolbar's format section is greyed out.
 no_document = "Create or open a document to format it"
@@ -2173,7 +2270,7 @@ no_ring = "Select the atoms or bonds of a ring to fill it"
 fill_cleared = "Cleared the ring fill"
 no_fill = "No filled ring in the selection"
 line_color_set = "Changed the line color"
-no_bonds = "Select bonds to change their line color"
+no_bonds = "Select bonds or shapes to change their line color"
 line_width_set = "Changed the line width"
 no_bonds_width = "Select bonds to change their line width"
 text_color_set = "Changed the text color"
