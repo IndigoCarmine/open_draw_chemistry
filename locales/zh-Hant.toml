@@ -63,6 +63,7 @@ pasted = "已貼上"
 pasted_smiles = "已從 SMILES 貼上結構"
 pasted_smiles_left_out = "已從 SMILES 貼上結構。未繪出：{items}"
 not_drawn_stereo = "立體化學"
+not_drawn_double_bonds = "雙鍵構型"
 not_drawn_isotopes = "同位素"
 not_drawn_atom_maps = "原子對應編號"
 not_drawn_hydrogens = "氫原子數（自由基）"
@@ -256,6 +257,8 @@ reset_curly_arrow = "恢復自動形狀"
 apply_mechanism = "套用建議的彎箭頭"
 suggest_mechanism = "自動建議彎箭頭"
 conditions_text = "反應條件文字"
+arrange_scheme = "排成反應式"
+arrange_scheme_tip = "將所選結構（未選則全部）用 + 和箭頭排成一列，並在下方插入反應表。按閱讀順序最後（右下）的結構為產物"
 insert_table = "插入反應表"
 
 [mechanism]
@@ -689,6 +692,12 @@ bond = "鍵"
 [palette.heading]
 draw = "繪製"
 elements = "元素"
+
+[scheme]
+arranged = "已排成反應式：{n} 個反應物，按閱讀順序最後的結構為產物"
+too_few = "請至少繪製兩個結構，或選取兩個以上"
+has_arrow = "這裡已有箭頭。要另作反應式，請只選取其結構"
+in_layout = "這些結構位於框中。請先解除框"
 
 [palette.reaction_table]
 inserted = "已插入反應表。按兩下儲存格可輸入當量、質量等（按 Enter 確認欄位）"

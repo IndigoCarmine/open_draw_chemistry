@@ -498,6 +498,16 @@ pub fn menu_bar(
                 ui.close();
             }
             ui.separator();
+            let arrange = Command::ArrangeScheme;
+            let button = egui::Button::new(t!("menu.reaction.arrange_scheme"));
+            if ui
+                .add_enabled(state.has_document && state.view.applies(&arrange), button)
+                .on_hover_text(t!("menu.reaction.arrange_scheme_tip"))
+                .clicked()
+            {
+                out.push(arrange);
+                ui.close();
+            }
             item(
                 ui,
                 state.view,
@@ -1105,6 +1115,7 @@ pub(crate) mod tests {
             Command::ResetCurlyArrows,
             Command::ApplyMechanism,
             Command::ToggleMechanism,
+            Command::ArrangeScheme,
             Command::InsertReactionTable,
             Command::FillRing([1, 2, 3, 255]),
             Command::ClearRingFill,

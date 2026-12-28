@@ -1128,6 +1128,20 @@ impl OpenDrawApp {
             Command::SetBackground3d(rgb) => self.view3d.background = rgb,
             Command::OpenScan => self.open_search(ui::view3d::Tab3d::Scan),
             Command::OpenConformers => self.open_search(ui::view3d::Tab3d::Conformers),
+            Command::ArrangeScheme => {
+                if let Some(doc) = self.active_doc_mut() {
+                    self.status = match crate::scheme::arrange(&mut doc.editor) {
+                        Ok(n) => {
+                            // As for the table alone, and all of it in sight.
+                            doc.canvas_tools.select(&mut doc.editor, None);
+                            doc.editor.set_tool(chembuider_rs::Tool::Select);
+                            doc.editor.request_fit();
+                            t!("scheme.arranged", n = n)
+                        }
+                        Err(refused) => refused.message().to_owned(),
+                    };
+                }
+            }
             Command::InsertReactionTable => {
                 if let Some(doc) = self.active_doc_mut() {
                     // They leave the Select tool on, to edit what they put in with a double-click.
@@ -6541,6 +6555,7 @@ mod tests {
                     t!("menu.reaction.reset_curly_arrow"),
                     t!("menu.reaction.apply_mechanism"),
                     t!("menu.reaction.suggest_mechanism"),
+                    t!("menu.reaction.arrange_scheme"),
                     t!("menu.reaction.insert_table"),
                 ],
             ),
@@ -8138,6 +8153,35 @@ mod tests {
         paste(&mut w);
         let typed = w.app.docs[0].editor.table_edit.as_ref().unwrap();
         assert!(typed.text.contains("CCO"));
+    }
+
+    /// 反応式に組み立てる from the menu: the whole scheme in sight, its table selected with the
+    /// Select tool, one step to undo; and a second time it says why not.
+    #[test]
+    fn a_scheme_is_arranged_from_the_menu() {
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let before = app.docs[0].editor.molecule.clone();
+        app.docs[0].editor.tool = chembuider_rs::Tool::Bond;
+        let mut w = Window::new(app);
+        let choose = |w: &mut Window| {
+            w.click(t!("menu.reaction.title"));
+            w.click(t!("menu.reaction.arrange_scheme"));
+            w.frame(Vec::new());
+            w.frame(Vec::new());
+        };
+        choose(&mut w);
+        assert_eq!(w.app.status, t!("scheme.arranged", n = 1usize));
+        let editor = &w.app.docs[0].editor;
+        assert_eq!(editor.tool, chembuider_rs::Tool::Select);
+        assert_eq!(editor.molecule.objects.len(), 2, "the arrow and the table");
+        assert_eq!(editor.selected_objects.len(), 1);
+        choose(&mut w);
+        assert_eq!(w.app.status, t!("scheme.has_arrow"));
+        let editor = &mut w.app.docs[0].editor;
+        assert_eq!(editor.molecule.objects.len(), 2);
+        assert!(editor.undo());
+        assert_eq!(editor.molecule, before);
     }
 
     /// The UI scale steps by tenths, as egui's own keyboard zoom did, within its range.

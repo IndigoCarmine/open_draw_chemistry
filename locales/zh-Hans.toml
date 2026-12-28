@@ -60,6 +60,7 @@ pasted = "已粘贴"
 pasted_smiles = "已从 SMILES 粘贴结构"
 pasted_smiles_left_out = "已从 SMILES 粘贴结构。未绘出：{items}"
 not_drawn_stereo = "立体化学"
+not_drawn_double_bonds = "双键构型"
 not_drawn_isotopes = "同位素"
 not_drawn_atom_maps = "原子映射编号"
 not_drawn_hydrogens = "氢原子数（自由基）"
@@ -253,6 +254,8 @@ reset_curly_arrow = "恢复自动形状"
 apply_mechanism = "应用建议的弯箭头"
 suggest_mechanism = "自动建议弯箭头"
 conditions_text = "反应条件文本"
+arrange_scheme = "排成反应式"
+arrange_scheme_tip = "将所选结构（未选则全部）用 + 和箭头排成一行，并在下方插入反应表。按阅读顺序最后（右下）的结构为产物"
 insert_table = "插入反应表"
 
 [mechanism]
@@ -686,6 +689,12 @@ bond = "键"
 [palette.heading]
 draw = "绘制"
 elements = "元素"
+
+[scheme]
+arranged = "已排成反应式：{n} 个反应物，按阅读顺序最后的结构为产物"
+too_few = "请至少绘制两个结构，或选择两个以上"
+has_arrow = "这里已有箭头。要另作反应式，请只选择其结构"
+in_layout = "这些结构位于布局框中。请先解除布局框"
 
 [palette.reaction_table]
 inserted = "已插入反应表。双击单元格可输入当量、质量等（按 Enter 确认输入）"

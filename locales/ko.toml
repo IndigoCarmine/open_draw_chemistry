@@ -63,6 +63,7 @@ pasted = "붙여넣었습니다"
 pasted_smiles = "SMILES에서 구조를 붙여넣었습니다"
 pasted_smiles_left_out = "SMILES에서 구조를 붙여넣었습니다. 그려지지 않은 항목: {items}"
 not_drawn_stereo = "입체화학"
+not_drawn_double_bonds = "이중 결합의 기하 구조"
 not_drawn_isotopes = "동위원소"
 not_drawn_atom_maps = "원자 맵 번호"
 not_drawn_hydrogens = "수소 수(라디칼)"
@@ -256,6 +257,8 @@ reset_curly_arrow = "자동 모양으로 되돌리기"
 apply_mechanism = "제안된 굽은 화살표 적용"
 suggest_mechanism = "굽은 화살표 자동 제안"
 conditions_text = "반응 조건 텍스트"
+arrange_scheme = "반응식으로 정렬"
+arrange_scheme_tip = "선택한 구조(없으면 전체)를 +와 화살표로 한 줄에 놓고 아래에 반응표를 넣습니다. 읽는 순서로 마지막(오른쪽 아래) 구조가 생성물이 됩니다"
 insert_table = "반응표 삽입"
 
 [mechanism]
@@ -689,6 +692,12 @@ bond = "결합"
 [palette.heading]
 draw = "그리기"
 elements = "원소"
+
+[scheme]
+arranged = "반응식으로 정렬했습니다: 반응물 {n}개, 읽는 순서로 마지막 구조가 생성물입니다"
+too_few = "구조를 두 개 이상 그리거나 두 개 이상 선택하세요"
+has_arrow = "이미 화살표가 있습니다. 다른 반응식을 만들려면 그 구조만 선택하세요"
+in_layout = "구조가 배치 틀에 들어 있습니다. 먼저 틀을 해제하세요"
 
 [palette.reaction_table]
 inserted = "반응표를 삽입했습니다. 셀을 더블클릭하면 당량, 질량 등을 입력할 수 있습니다(Enter로 입력 확정)"

@@ -54,6 +54,7 @@ pasted = "Eingefügt"
 pasted_smiles = "Struktur aus SMILES eingefügt"
 pasted_smiles_left_out = "Struktur aus SMILES eingefügt. Nicht gezeichnet: {items}"
 not_drawn_stereo = "Stereochemie"
+not_drawn_double_bonds = "Doppelbindungsgeometrie"
 not_drawn_isotopes = "Isotope"
 not_drawn_atom_maps = "Atom-Map-Nummern"
 not_drawn_hydrogens = "Wasserstoffzahlen (Radikale)"
@@ -245,6 +246,8 @@ reset_curly_arrow = "Automatische Form wiederherstellen"
 apply_mechanism = "Vorgeschlagene gebogene Pfeile übernehmen"
 suggest_mechanism = "Gebogene Pfeile automatisch vorschlagen"
 conditions_text = "Text für Reaktionsbedingungen"
+arrange_scheme = "Als Reaktionsschema anordnen"
+arrange_scheme_tip = "Ordnet die ausgewählten Strukturen (oder alle) mit + und Pfeil in einer Reihe an, darunter eine Reaktionstabelle. Die in Leserichtung letzte (unten rechts) wird das Produkt"
 insert_table = "Reaktionstabelle einfügen"
 
 [mechanism]
@@ -671,6 +674,12 @@ bond = "Bindung"
 [palette.heading]
 draw = "Zeichnen"
 elements = "Elemente"
+
+[scheme]
+arranged = "Als Reaktionsschema angeordnet: Edukte: {n}, die in Leserichtung letzte Struktur ist das Produkt"
+too_few = "Zeichnen Sie mindestens zwei Strukturen oder wählen Sie zwei oder mehr aus"
+has_arrow = "Hier gibt es bereits einen Pfeil. Wählen Sie für ein weiteres Schema nur dessen Strukturen aus"
+in_layout = "Diese Strukturen liegen in einem Layoutrahmen. Lösen Sie zuerst den Rahmen auf"
 
 [palette.reaction_table]
 inserted = "Reaktionstabelle eingefügt. Doppelklicken Sie auf eine Zelle, um Äquivalente, Massen usw. einzugeben (Enter bestätigt das Feld)"
