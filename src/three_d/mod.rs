@@ -518,6 +518,9 @@ pub(crate) use engine::{
     start_for,
 };
 
+#[cfg(test)]
+pub(crate) use engine::iterations;
+
 #[cfg(feature = "mace")]
 pub use mace::{model_path as mace_model_path, set_model_path as set_mace_model_path};
 

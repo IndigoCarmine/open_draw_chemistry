@@ -747,6 +747,8 @@ pub(crate) fn relax(
         let mut stall = StallWatch::default();
         let mut stalled = false;
         let mut watch = |info: &IterationInfo<'_>| {
+            #[cfg(test)]
+            iterations::note();
             if raised(cancel) {
                 ControlFlow::Break(())
             } else if stall.stalled(info.iteration, info.energy) {
@@ -782,6 +784,35 @@ pub(crate) fn relax(
                 converged: settled && converged,
             });
         }
+    }
+}
+
+/// What a test does at each iteration of this thread's [`relax`], such as to raise its cancel
+/// flag at a given one.
+#[cfg(test)]
+pub(crate) mod iterations {
+    use std::cell::RefCell;
+
+    type Hook = Box<dyn FnMut()>;
+
+    thread_local! {
+        static HOOK: RefCell<Option<Hook>> = const { RefCell::new(None) };
+    }
+
+    pub(super) fn note() {
+        HOOK.with_borrow_mut(|hook| {
+            if let Some(hook) = hook {
+                hook();
+            }
+        });
+    }
+
+    /// Run `f`, calling `hook` at each iteration, before the cancel flag is looked at.
+    pub(crate) fn watched<R>(hook: impl FnMut() + 'static, f: impl FnOnce() -> R) -> R {
+        HOOK.set(Some(Box::new(hook)));
+        let result = f();
+        HOOK.set(None);
+        result
     }
 }
 
