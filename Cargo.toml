@@ -160,6 +160,8 @@ winresource = "0.1.34"
 
 # The manifest feature: the tests prove the sample manifest finds ChemDraw's objects.
 [dev-dependencies]
+# A trial: records how the whole window behaves (see `src/app/eguitest_trial.rs`).
+eguitest = { git = "https://github.com/IndigoCarmine/eguitest", rev = "7de0d248", features = ["eframe"] }
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80" }
 # `feel`: the recorded traces of how the controls feel (see "How the controls feel" in
 # docs/DEVELOPMENT.md). Same rev as above.
