@@ -861,6 +861,12 @@ fn every_menu_item() {
                 true => script.wait_for("Generated the 3D model (C2H6, 8 atoms)"),
                 false => script,
             };
+            // The window opens under the pointer, which is elsewhere in it on Windows (see
+            // `three_d_buttons`): on a text or beside it.
+            let script = match item.contains("Manage fragments") {
+                true => script.move_to(FREE),
+                false => script,
+            };
             suite.play(format!("{name} > {item}"), drawn(), settled(script));
         }
     }

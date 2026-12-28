@@ -2222,7 +2222,7 @@
 @5
 + Button "Tools" / Button "Manage fragments "
 + Button "Tools" / Button "Periodic table "
-@12
+@12 pointer to 700 300
 - Button "Tools" / Button "Manage fragments "
 - Button "Tools" / Button "Periodic table "
 + Window "Manage fragments"
@@ -2270,7 +2270,7 @@
 + Window "Manage fragments" / Splitter "Resize window top-right corner"
 + Window "Manage fragments" / TextInput = ""
 + Window "Manage fragments" / TextInput #2 = ""
-@end 14
+@end 16
 
 ## Help > click Button "Help" / Button "About "
 @0 as File > click Button "File" / Button "New Ctrl+N"
