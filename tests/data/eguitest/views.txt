@@ -11,7 +11,6 @@
 + Button "Edit"
 + Button "F" = off
 + Button "File"
-+ Button "Fill ring" = disabled
 + Button "Fit to window"
 + Button "Format"
 + Button "H" = off
@@ -19,14 +18,15 @@
 + Button "I" = off
 + Button "Line color" = disabled
 + Button "Line width" = disabled
++ Button "More formatting"
 + Button "N" = off
 + Button "O" = off
 + Button "P" = off
 + Button "Periodic table…"
 + Button "Reaction"
 + Button "S" = off
-+ Button "Shadow"
 + Button "Structure"
++ Button "Text alignment"
 + Button "Text color" = disabled
 + Button "Tools"
 + Button "View"
@@ -74,10 +74,14 @@
 + Unknown "Language — English"
 + Unknown "New (Ctrl+N)"
 + Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
 + Unknown "Reaction arrow"
 + Unknown "Save (Ctrl+S)"
 + Unknown "Select"
++ Unknown "Shapes"
 + Unknown "Single bond"
++ Unknown "Symbols"
 + Unknown "Text"
 + Unknown "Triple bond"
 + Unknown "Undo (Ctrl+Z)"
@@ -103,17 +107,17 @@
 - Button "C"
 - Button "Cl"
 - Button "F"
-- Button "Fill ring"
 - Button "H"
 - Button "I"
 - Button "Line color"
 - Button "Line width"
+- Button "More formatting"
 - Button "N"
 - Button "O"
 - Button "P"
 - Button "Periodic table…"
 - Button "S"
-- Button "Shadow"
+- Button "Text alignment"
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
@@ -144,9 +148,13 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Undo (Ctrl+Z)"
@@ -203,18 +211,18 @@
 + Button "C" = on
 + Button "Cl" = off
 + Button "F" = off
-+ Button "Fill ring" = disabled
 ~ Button "Fit to window"
 + Button "H" = off
 + Button "I" = off
 + Button "Line color" = disabled
 + Button "Line width" = disabled
++ Button "More formatting"
 + Button "N" = off
 + Button "O" = off
 + Button "P" = off
 + Button "Periodic table…"
 + Button "S" = off
-+ Button "Shadow"
++ Button "Text alignment"
 + Button "Text color" = disabled
 + CheckBox "Bold" = off
 + CheckBox "Italic" = off
@@ -246,9 +254,13 @@
 + Unknown "Fish-hook arrow"
 + Unknown "Hashed wedge"
 + Unknown "Insert reaction table"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
 + Unknown "Reaction arrow"
 + Unknown "Select"
++ Unknown "Shapes"
 + Unknown "Single bond"
++ Unknown "Symbols"
 + Unknown "Text"
 + Unknown "Triple bond"
 + Unknown "Undo (Ctrl+Z)"
@@ -269,7 +281,6 @@
 + Button "Edit"
 + Button "F" = off
 + Button "File"
-+ Button "Fill ring" = disabled
 + Button "Fit to window"
 + Button "Format"
 + Button "H" = off
@@ -277,14 +288,15 @@
 + Button "I" = off
 + Button "Line color" = disabled
 + Button "Line width" = disabled
++ Button "More formatting"
 + Button "N" = off
 + Button "O" = off
 + Button "P" = off
 + Button "Periodic table…"
 + Button "Reaction"
 + Button "S" = off
-+ Button "Shadow"
 + Button "Structure"
++ Button "Text alignment"
 + Button "Text color" = disabled
 + Button "Tools"
 + Button "View"
@@ -330,10 +342,14 @@
 + Unknown "Language — English"
 + Unknown "New (Ctrl+N)"
 + Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
 + Unknown "Reaction arrow"
 + Unknown "Save (Ctrl+S)"
 + Unknown "Select"
++ Unknown "Shapes"
 + Unknown "Single bond"
++ Unknown "Symbols"
 + Unknown "Text"
 + Unknown "Triple bond"
 + Unknown "Wavy bond"
@@ -357,17 +373,17 @@
 - Button "C"
 - Button "Cl"
 - Button "F"
-- Button "Fill ring"
 - Button "H"
 - Button "I"
 - Button "Line color"
 - Button "Line width"
+- Button "More formatting"
 - Button "N"
 - Button "O"
 - Button "P"
 - Button "Periodic table…"
 - Button "S"
-- Button "Shadow"
+- Button "Text alignment"
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
@@ -398,9 +414,13 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Wavy bond"
@@ -423,7 +443,7 @@
 + Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D” in the right panel,\nto generate a 3D model from the 2D structure"
 + Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
 + Label "Solvent"
-~ Splitter "Resize panel" = 0.2702
+~ Splitter "Resize panel" = 0.2803
 + Tab "Conformers" = off disabled
 + Tab "Display" = off
 + Tab "Edit" = off disabled
@@ -460,18 +480,18 @@
 + Button "C" = on
 + Button "Cl" = off
 + Button "F" = off
-+ Button "Fill ring" = disabled
 ~ Button "Fit to window"
 + Button "H" = off
 + Button "I" = off
 + Button "Line color" = disabled
 + Button "Line width" = disabled
++ Button "More formatting"
 + Button "N" = off
 + Button "O" = off
 + Button "P" = off
 + Button "Periodic table…"
 + Button "S" = off
-+ Button "Shadow"
++ Button "Text alignment"
 + Button "Text color" = disabled
 + CheckBox "Bold" = off
 + CheckBox "Italic" = off
@@ -484,7 +504,7 @@
 + Label "Draw"
 + Label "Elements"
 + Label "Select a structure to analyse it"
-~ Splitter "Resize panel" = 0.2869
+~ Splitter "Resize panel" = 0.2976
 + Tab "Analysis" = on
 + Tab "Design" = off
 + Tab "Layout" = off
@@ -503,9 +523,13 @@
 + Unknown "Fish-hook arrow"
 + Unknown "Hashed wedge"
 + Unknown "Insert reaction table"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
 + Unknown "Reaction arrow"
 + Unknown "Select"
++ Unknown "Shapes"
 + Unknown "Single bond"
++ Unknown "Symbols"
 + Unknown "Text"
 + Unknown "Triple bond"
 + Unknown "Wavy bond"

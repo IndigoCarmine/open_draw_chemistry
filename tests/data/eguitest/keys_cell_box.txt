@@ -124,8 +124,6 @@
 ~ Reactants Sample Mass = 3.00g
 ~ box = none
 ~ history = 7 undo 0 redo
-@19 release Primary
-~ objects = 2 and 1 selected
 @end 21
 
 ## no value, and Enter

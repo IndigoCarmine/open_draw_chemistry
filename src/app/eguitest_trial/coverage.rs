@@ -54,6 +54,9 @@ macro_rules! commands {
 }
 
 commands! {
+    ArrangeScheme => Todo(2),
+    ShapeTool => Todo(2),
+    Objects => Todo(2),
     New => By(&[("documents", "a second one")]),
     Open => Excluded(DIALOG),
     OpenPath => Todo(4),
@@ -144,7 +147,7 @@ commands! {
 
 /// The rows of the documentation: how the heading over the table begins, and the row, as its
 /// first cell or that and how the next ones begin; without backticks.
-const KEYS: [(&str, &str, Entry); 238] = [
+const KEYS: [(&str, &str, Entry); 246] = [
     ("Mouse", "Wheel", By(&[("mouse", "Wheel one notch up")])),
     (
         "Mouse",
@@ -867,7 +870,19 @@ const KEYS: [(&str, &str, Entry); 238] = [
     ("2.4", "Drag a structure or text | Into, within", Todo(2)),
     ("2.4", "Drag a structure or text | Into a grid", Todo(2)),
     ("2.4", "Shift+arrow or", Todo(2)),
-    ("2.5", "Eraser", By(&[("drawing", "an atom erased")])),
+    (
+        "2.5",
+        "Eraser | Click",
+        By(&[("drawing", "an atom erased")]),
+    ),
+    ("2.5", "Eraser | Drag", Todo(2)),
+    ("2.5", "Shape | Drag", Todo(2)),
+    ("2.5", "Shape | Shift+drag", Todo(2)),
+    ("2.5", "Shape | Click | Empty space", Todo(2)),
+    ("2.5", "Shape | Click | On an atom", Todo(2)),
+    ("2.5", "Shape | Click | On a shape", Todo(2)),
+    ("2.5", "Any tool | Drag a handle", Todo(2)),
+    ("2.5", "Any tool | Double-click | On a curve", Todo(2)),
     (
         "2.5",
         "Arrow | Drag",

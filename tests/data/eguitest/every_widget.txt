@@ -11,7 +11,6 @@
 + Button "Edit"
 + Button "F" = off
 + Button "File"
-+ Button "Fill ring" = disabled
 + Button "Fit to window"
 + Button "Format"
 + Button "H" = off
@@ -19,14 +18,15 @@
 + Button "I" = off
 + Button "Line color" = disabled
 + Button "Line width" = disabled
++ Button "More formatting"
 + Button "N" = off
 + Button "O" = off
 + Button "P" = off
 + Button "Periodic table…"
 + Button "Reaction"
 + Button "S" = off
-+ Button "Shadow"
 + Button "Structure"
++ Button "Text alignment"
 + Button "Text color" = disabled
 + Button "Tools"
 + Button "View"
@@ -72,10 +72,14 @@
 + Unknown "Language — English"
 + Unknown "New (Ctrl+N)"
 + Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
 + Unknown "Reaction arrow"
 + Unknown "Save (Ctrl+S)"
 + Unknown "Select"
++ Unknown "Shapes"
 + Unknown "Single bond"
++ Unknown "Symbols"
 + Unknown "Text"
 + Unknown "Triple bond"
 + Unknown "Wavy bond"
@@ -134,6 +138,7 @@
 @0 as click Button "File"
 @5
 + Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
@@ -147,12 +152,19 @@
 ## click Button "Format"
 @0 as click Button "File"
 @5
++ Button "Format" / Button "Bring shapes in front of structures" = disabled
 + Button "Format" / Button "Clear ring fill" = disabled
++ Button "Format" / Button "Curly arrow settings" = disabled
 + Button "Format" / Button "Design"
++ Button "Format" / Button "Fill of shapes" = disabled
 + Button "Format" / Button "Fill ring" = disabled
++ Button "Format" / Button "Kind of arrow" = disabled
 + Button "Format" / Button "Line color"
++ Button "Format" / Button "Line of arrows and shapes" = disabled
 + Button "Format" / Button "Line width"
++ Button "Format" / Button "Send shapes behind structures" = disabled
 + Button "Format" / Button "Shadow"
++ Button "Format" / Button "Text alignment" = disabled
 + Button "Format" / Button "Text color"
 + Button "Format" / Label "Select the atoms or bonds of a ring to fill or clear it"
 @end 7
@@ -165,9 +177,12 @@
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Reaction conditions text "
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @end 7
@@ -208,17 +223,17 @@
 - Button "C"
 - Button "Cl"
 - Button "F"
-- Button "Fill ring"
 - Button "H"
 - Button "I"
 - Button "Line color"
 - Button "Line width"
+- Button "More formatting"
 - Button "N"
 - Button "O"
 - Button "P"
 - Button "Periodic table…"
 - Button "S"
-- Button "Shadow"
+- Button "Text alignment"
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
@@ -249,9 +264,13 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Wavy bond"
@@ -290,17 +309,17 @@
 - Button "C"
 - Button "Cl"
 - Button "F"
-- Button "Fill ring"
 - Button "H"
 - Button "I"
 - Button "Line color"
 - Button "Line width"
+- Button "More formatting"
 - Button "N"
 - Button "O"
 - Button "P"
 - Button "Periodic table…"
 - Button "S"
-- Button "Shadow"
+- Button "Text alignment"
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
@@ -331,9 +350,13 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Wavy bond"
@@ -356,14 +379,14 @@
 + Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D” in the right panel,\nto generate a 3D model from the 2D structure"
 + Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
 + Label "Solvent"
-~ Splitter "Resize panel" = 0.2702
+~ Splitter "Resize panel" = 0.2803
 + Tab "Conformers" = off disabled
 + Tab "Display" = off
 + Tab "Edit" = off disabled
 + Tab "Model" = on
 + Tab "Push" = off disabled
 + Tab "Scan" = off disabled
-@end 8
+@end 7
 
 ## click Button "2D"
 @0 as click Button "File"
@@ -405,220 +428,6 @@
 
 ## click ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
 @0 as click Button "File"
-@5
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Agency FB" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Algerian" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Arial Rounded MT Bold" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Arial" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "BIZ UDGothic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "BIZ UDMincho" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "BIZ UDPGothic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "BIZ UDPMincho" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Bahnschrift" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Baskerville Old Face" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Bauhaus 93" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Bell MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Berlin Sans FB Demi" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Berlin Sans FB" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Bernard MT Condensed" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Blackadder ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Bodoni MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Book Antiqua" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Bookman Old Style" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Bookshelf Symbol 7" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Bradley Hand ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Britannic Bold" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Broadway" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Brush Script MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Calibri" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Californian FB" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Calisto MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Cambria Math" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Cambria" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Candara" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Cascadia Code" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Cascadia Mono" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Castellar" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Centaur" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Century Gothic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Century Schoolbook" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Century" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Chiller" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Colonna MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Comic Sans MS" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Consolas" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Constantia" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Cooper Black" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Copperplate Gothic Bold" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Copperplate Gothic Light" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Corbel" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Courier New" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Curlz MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Default font" = on
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Dubai" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Ebrima" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Edwardian Script ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Elephant" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Engravers MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Eras Bold ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Eras Demi ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Eras Light ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Eras Medium ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Felix Titling" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Footlight MT Light" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Forte" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Franklin Gothic Book" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Franklin Gothic Demi Cond" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Franklin Gothic Demi" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Franklin Gothic Heavy" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Franklin Gothic Medium Cond" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Franklin Gothic Medium" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Freestyle Script" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "French Script MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Gabriola" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Gadugi" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Garamond" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Georgia" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Gigi" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Gill Sans MT Condensed" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Gill Sans MT Ext Condensed Bold" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Gill Sans MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Gill Sans Ultra Bold Condensed" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Gill Sans Ultra Bold" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Gloucester MT Extra Condensed" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Goudy Old Style" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Goudy Stout" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Haettenschweiler" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Harlow Solid Italic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "HarmonyOS Sans SC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Harrington" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "High Tower Text" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Impact" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Imprint MT Shadow" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Informal Roman" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Ink Free" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Javanese Text" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Jokerman" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Juice ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Kristen ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Kunstler Script" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Leelawadee UI" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Leelawadee" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Lucida Bright" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Lucida Calligraphy" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Lucida Console" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Lucida Fax" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Lucida Handwriting" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Lucida Sans Typewriter" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Lucida Sans Unicode" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Lucida Sans" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MS Gothic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MS Mincho" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MS Outlook" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MS PGothic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MS PMincho" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MS Reference Sans Serif" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MS Reference Specialty" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MS UI Gothic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MT Extra" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MV Boli" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Magneto" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Maiandra GD" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Malgun Gothic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Marlett" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Matura MT Script Capitals" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Meiryo UI" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Meiryo" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Microsoft Himalaya" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Microsoft JhengHei UI" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Microsoft JhengHei" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Microsoft New Tai Lue" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Microsoft PhagsPa" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Microsoft Sans Serif" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Microsoft Tai Le" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Microsoft Uighur" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Microsoft YaHei UI" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Microsoft YaHei" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Microsoft Yi Baiti" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MingLiU-ExtB" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MingLiU_HKSCS-ExtB" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "MingLiU_MSCS-ExtB" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Mistral" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Modern No. 20" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Mongolian Baiti" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Monotype Corsiva" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Myanmar Text" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "NSimSun" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "NanumGothic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Niagara Engraved" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Niagara Solid" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Nirmala Text" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Nirmala UI" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Noto Sans JP" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Noto Serif JP" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "OCR A Extended" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Old English Text MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Onyx" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "PMingLiU-ExtB" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Palace Script MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Palatino Linotype" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Papyrus" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Parchment" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Perpetua Titling MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Perpetua" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Playbill" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Poor Richard" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Pristina" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Rage Italic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Ravie" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Rockwell Condensed" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Rockwell Extra Bold" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Rockwell" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Sans Serif Collection" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Script MT Bold" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Segoe Fluent Icons" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Segoe MDL2 Assets" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Segoe Print" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Segoe Script" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Segoe UI Emoji" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Segoe UI Historic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Segoe UI Symbol" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Segoe UI Variable" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Segoe UI" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Showcard Gothic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "SimSun" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "SimSun-ExtB" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "SimSun-ExtG" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Sitka" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Snap ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Source Han Sans JP" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Stencil" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Sylfaen" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Symbol (Greek letters)" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Tahoma" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Tempus Sans ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Times New Roman" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Trebuchet MS" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Tw Cen MT Condensed Extra Bold" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Tw Cen MT Condensed" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Tw Cen MT" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "UD Digi Kyokasho N" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "UD Digi Kyokasho NK" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "UD Digi Kyokasho NP" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Verdana" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Viner Hand ITC" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Vivaldi" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Vladimir Script" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Webdings" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Wide Latin" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Wingdings 2" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Wingdings 3" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Wingdings" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Yu Gothic UI" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Yu Gothic" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / Button "Yu Mincho" = off
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / ScrollBar
-+ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" / TextInput = "" focused
 @end 7
 
 ## click ComboBox "Text size (default 10 pt)\nApplies to: New text"
@@ -663,31 +472,19 @@
 @0 as click Button "File"
 @end 7
 
-## click Button "Shadow"
+## click Button "Text alignment"
 @0 as click Button "File"
 @5
-+ Button "Shadow" / Button "#000000"
-+ Button "Shadow" / Button "#16A34A"
-+ Button "Shadow" / Button "#2563EB"
-+ Button "Shadow" / Button "#808080"
-+ Button "Shadow" / Button "#9333EA"
-+ Button "Shadow" / Button "#DC2626"
-+ Button "Shadow" / Button "#EA580C"
-+ Button "Shadow" / Button "#FFFFFF"
-+ Button "Shadow" / Button "Eyedropper"
-+ Button "Shadow" / CheckBox "Cast a shadow" = off
-+ Button "Shadow" / Label "Blur"
-+ Button "Shadow" / Label "For every structure (nothing is selected)"
-+ Button "Shadow" / Label "Offset X"
-+ Button "Shadow" / Label "Offset Y"
-+ Button "Shadow" / Label "Opacity"
-+ Button "Shadow" / Slider "Blur" = 0.1000
-+ Button "Shadow" / Slider "Hue"
-+ Button "Shadow" / Slider "Offset X" = 0.1200
-+ Button "Shadow" / Slider "Offset Y" = 0.1200
-+ Button "Shadow" / Slider "Opacity" = 35.2941
-+ Button "Shadow" / Slider "Saturation and brightness"
-+ Button "Shadow" / TextInput "Color code (#RRGGBB)" = "#000000"
++ Button "Text alignment" / Button "Align left" = on
++ Button "Text alignment" / Button "Align right" = off
++ Button "Text alignment" / Button "Center" = off
+@end 7
+
+## click Button "More formatting"
+@0 as click Button "File"
+@5
++ Button "More formatting" / Button "Fill ring" = disabled
++ Button "More formatting" / Button "Shadow"
 @end 7
 
 ## click Unknown "Select"
@@ -835,15 +632,83 @@
 + Label "Tool: Fish-hook arrow"
 @end 7
 
+## click Unknown "Other arrows"
+@0 as click Button "File"
+@5
++ Unknown "Other arrows" / Button "Arc arrow" = off
++ Unknown "Other arrows" / Button "Crossed out (no reaction)" = off
++ Unknown "Other arrows" / Button "Hollow block arrow" = off
++ Unknown "Other arrows" / Button "Resonance (double-headed)" = off
++ Unknown "Other arrows" / Button "Retrosynthesis (open)" = off
++ Unknown "Other arrows" / Button "Struck through (no reaction)" = off
+@end 7
+
+## click Unknown "Symbols"
+@0 as click Button "File"
+@5
++ Unknown "Symbols" / Button "Absolute stereo (Abs)" = off
++ Unknown "Symbols" / Button "Circled minus" = off
++ Unknown "Symbols" / Button "Circled plus" = off
++ Unknown "Symbols" / Button "Dagger †" = off
++ Unknown "Symbols" / Button "Double dagger ‡ (transition state)" = off
++ Unknown "Symbols" / Button "Lone pair (bar)" = off
++ Unknown "Symbols" / Button "Lone pair (dots)" = off
++ Unknown "Symbols" / Button "Minus −" = off
++ Unknown "Symbols" / Button "Plus +" = off
++ Unknown "Symbols" / Button "Racemic (Rac)" = off
++ Unknown "Symbols" / Button "Radical (one electron)" = off
++ Unknown "Symbols" / Button "Radical anion" = off
++ Unknown "Symbols" / Button "Radical cation" = off
++ Unknown "Symbols" / Button "Relative stereo (Rel)" = off
+@end 7
+
+## click Unknown "Shapes"
+@0 as click Button "File"
+@5
++ Unknown "Shapes" / Button "Arc" = off
++ Unknown "Shapes" / Button "Circle" = off
++ Unknown "Shapes" / Button "Curve" = off
++ Unknown "Shapes" / Button "Ellipse" = off
++ Unknown "Shapes" / Button "Free braces { }" = off
++ Unknown "Shapes" / Button "Free parentheses ( )" = off
++ Unknown "Shapes" / Button "Free square brackets [ ]" = off
++ Unknown "Shapes" / Button "Line" = off
++ Unknown "Shapes" / Button "Rectangle" = off
++ Unknown "Shapes" / Button "Rounded rectangle" = off
++ Unknown "Shapes" / Button "TLC plate" = off
+@end 7
+
+## click Unknown "Orbitals"
+@0 as click Button "File"
+@5
++ Unknown "Orbitals" / Button "Hybrid orbital, large lobe filled" = off
++ Unknown "Orbitals" / Button "Hybrid orbital, small lobe filled" = off
++ Unknown "Orbitals" / Button "Single lobe" = off
++ Unknown "Orbitals" / Button "dxy orbital" = off
++ Unknown "Orbitals" / Button "dz² orbital, lobes filled" = off
++ Unknown "Orbitals" / Button "dz² orbital, ring filled" = off
++ Unknown "Orbitals" / Button "p orbital" = off
++ Unknown "Orbitals" / Button "s orbital" = off
++ Unknown "Orbitals" / Button "σ orbital (oval)" = off
+@end 7
+
 ## click Unknown "Bracket"
 @0 as click Button "File"
 @5
 + Unknown "Bracket" / Button "Alternating copolymer (alt)"
 + Unknown "Bracket" / Button "Block copolymer (blk)"
 + Unknown "Bracket" / Button "Braces { }"
++ Unknown "Bracket" / Button "Component of a mixture (c)"
 + Unknown "Bracket" / Button "Copolymer (co)"
++ Unknown "Bracket" / Button "Crosslink (xl)"
++ Unknown "Bracket" / Button "Graft (grf)"
++ Unknown "Bracket" / Button "Mer: does not self-polymerize (mer)"
 + Unknown "Bracket" / Button "Mixture (mix)"
++ Unknown "Bracket" / Button "Modification (mod)"
++ Unknown "Bracket" / Button "Monomer (mon)"
 + Unknown "Bracket" / Button "Multiple group (×n)"
++ Unknown "Bracket" / Button "No meaning given"
++ Unknown "Bracket" / Button "Ordered mixture (f)"
 + Unknown "Bracket" / Button "Parentheses ( )"
 + Unknown "Bracket" / Button "Polymer (generic, gen)"
 + Unknown "Bracket" / Button "Random copolymer (ran)"
@@ -1110,13 +975,13 @@
 
 ## click Tab "Analysis"
 @0 as click Button "File"
-@1 pointer to 1039.0156 126
+@1 pointer to 1040.7188 126
 + cursor = PointingHand
 @end 7
 
 ## click Tab "Design"
 @0 as click Button "File"
-@1 pointer to 1099.9063 126
+@1 pointer to 1104.6563 126
 + cursor = PointingHand
 @4 release Primary
 - Label "Select a structure to analyse it"
@@ -1128,7 +993,7 @@
 
 ## click Tab "Layout"
 @0 as click Button "File"
-@1 pointer to 1157.4375 126
+@1 pointer to 1164.5313 126
 + cursor = PointingHand
 @4 release Primary
 - Label "Select a structure to analyse it"
@@ -1215,19 +1080,24 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Save (Ctrl+S)"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Wavy bond"
 - Unknown "Wedge bond"
 - asked 1
 ~ Button "Fit to window" = disabled
+~ Button "More formatting" = disabled
 + Button "New document"
 + Button "Open file…"
-~ Button "Shadow" = disabled
+~ Button "Text alignment" = disabled
 ~ CheckBox "Bold" = off disabled
 ~ CheckBox "Italic" = off disabled
 ~ CheckBox "Subscript" = off disabled

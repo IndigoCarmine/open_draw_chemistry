@@ -253,55 +253,54 @@ const TOOLS: [&str; 7] = [
 ];
 
 /// The keys of docs/KEYS.md "Atom keys": the molecule that each makes of the second carbon of
-/// ethane, and how many hydrogens it draws, which tells OH from O. `None` stands for what the
-/// writer of the assertion's text cannot tell; see there.
-const ATOM_KEYS: [(char, Option<&str>, usize); 46] = [
-    ('0', Some("CCC"), 0),
-    ('1', Some("CCC"), 0),
-    ('z', Some("CCCC"), 0),
-    ('Z', Some("CCCCCC"), 0),
-    ('v', Some("CC1CC1"), 0),
-    ('4', Some("CC1CCC1"), 0),
-    ('u', Some("CC1CCC1"), 0),
-    ('5', Some("CC1CCCC1"), 0),
-    ('6', Some("CC1CCCCC1"), 0),
-    ('7', Some("CC1CCCCCC1"), 0),
-    ('8', Some("CC1CCCCCCC1"), 0),
-    ('a', Some("CC1=CC=CC=C1"), 0),
-    ('3', Some("CC1=CC=CC=C1"), 0),
-    ('P', Some("CC1=CC=CC=C1"), 0),
-    ('2', Some("CC=O"), 0),
-    ('e', Some("CCC"), 0),
-    ('A', Some("CC(=O)C"), 0),
-    ('E', Some("CC(=O)OC"), 0),
-    ('F', Some("CC(F)(F)F"), 0),
-    ('Q', Some("CC(=O)OC(C)(C)C"), 0),
-    ('y', Some("CC(=O)OC(C)(C)C"), 0),
-    ('H', Some("CC(=O)OCC1=CC=CC=C1"), 0),
-    ('o', Some("CO"), 1),
-    ('O', Some("CO"), 0),
-    ('q', Some("COC"), 0),
-    ('n', Some("CN"), 1),
-    ('w', Some("CN"), 1),
-    ('N', Some("CN"), 0),
-    ('9', None, 0),
-    ('s', Some("CS"), 1),
-    ('S', Some("C[SiH3]"), 3),
-    ('p', Some("CP"), 2),
-    ('f', Some("CF"), 0),
-    ('C', Some("CCl"), 0),
-    ('l', Some("CCl"), 0),
-    ('b', Some("CBr"), 0),
-    ('i', Some("CI"), 0),
-    ('I', Some("CI"), 0),
-    ('h', Some("C"), 1),
-    ('d', None, 0),
-    ('B', Some("CB"), 2),
-    ('L', Some("C[Li]"), 0),
-    ('M', Some("C[Mg]Br"), 0),
-    ('+', Some("C[CH2+]"), 0),
-    ('=', Some("C[CH2+]"), 0),
-    ('-', Some("C[CH2-]"), 0),
+/// ethane, and how many hydrogens it draws, which tells OH from O.
+const ATOM_KEYS: [(char, &str, usize); 46] = [
+    ('0', "CCC", 0),
+    ('1', "CCC", 0),
+    ('z', "CCCC", 0),
+    ('Z', "CCCCCC", 0),
+    ('v', "CC1CC1", 0),
+    ('4', "CC1CCC1", 0),
+    ('u', "CC1CCC1", 0),
+    ('5', "CC1CCCC1", 0),
+    ('6', "CC1CCCCC1", 0),
+    ('7', "CC1CCCCCC1", 0),
+    ('8', "CC1CCCCCCC1", 0),
+    ('a', "CC1=CC=CC=C1", 0),
+    ('3', "CC1=CC=CC=C1", 0),
+    ('P', "CC1=CC=CC=C1", 0),
+    ('2', "CC=O", 0),
+    ('e', "CCC", 0),
+    ('A', "CC(=O)C", 0),
+    ('E', "CC(=O)OC", 0),
+    ('F', "CC(F)(F)F", 0),
+    ('Q', "CC(=O)OC(C)(C)C", 0),
+    ('y', "CC(=O)OC(C)(C)C", 0),
+    ('H', "CC(=O)OCC1=CC=CC=C1", 0),
+    ('o', "CO", 1),
+    ('O', "CO", 0),
+    ('q', "COC", 0),
+    ('n', "CN", 1),
+    ('w', "CN", 1),
+    ('N', "CN", 0),
+    ('9', "CN=[N+]=[N-]", 0),
+    ('s', "CS", 1),
+    ('S', "C[SiH3]", 3),
+    ('p', "CP", 2),
+    ('f', "CF", 0),
+    ('C', "CCl", 0),
+    ('l', "CCl", 0),
+    ('b', "CBr", 0),
+    ('i', "CI", 0),
+    ('I', "CI", 0),
+    ('h', "C", 1),
+    ('d', "C[2H]", 0),
+    ('B', "CB", 2),
+    ('L', "C[Li]", 0),
+    ('M', "C[Mg]Br", 0),
+    ('+', "C[CH2+]", 0),
+    ('=', "C[CH2+]", 0),
+    ('-', "C[CH2-]", 0),
 ];
 
 /// The keys marked ● there, and the element of the atom each puts where the pointer is.
@@ -340,17 +339,12 @@ fn atom_keys() {
         let steps = history(&app);
         let app = suite.play(format!("{key} on an atom"), app, keys(&key.to_string()));
         let molecule = &editor(&app).molecule;
-        match (key, meant) {
-            (_, Some(meant)) => assert_drawn(molecule, &[meant]),
-            // An azide by its atoms and bonds alone: its charges are not an azide's.
-            ('9', _) => {
-                assert_eq!(elements(&app), "C N N N");
-                let orders: Vec<_> = molecule.bonds.iter().map(|b| b.order.clone()).collect();
-                use BondOrder::{Double, Single};
-                assert_eq!(orders, [Single, Double, Double]);
-            }
-            // The app writes no SMILES of a drawing with a D.
-            _ => assert_eq!(elements(&app), "C D"),
+        if key == 'd' {
+            // What reads the texts of `assert_drawn` knows no isotopes.
+            let drawn = crate::smiles::compute(molecule, &Config::default());
+            assert_eq!(drawn.as_deref(), Ok(meant));
+        } else {
+            assert_drawn(molecule, &[meant]);
         }
         let drawn = molecule.atoms.iter().filter(|a| a.element == "H").count();
         assert_eq!(drawn, hydrogens, "{key}: hydrogens");
@@ -401,33 +395,32 @@ enum BondKey {
     Ring(&'static str),
 }
 
-/// The keys of docs/KEYS.md "Bond keys": what each does to a bond, and what it puts there
-/// instead when it is the mouse that points at the bond.
-fn bond_key_table() -> [(char, BondKey, Option<&'static str>); 22] {
+/// The keys of docs/KEYS.md "Bond keys": what each does to a bond.
+fn bond_key_table() -> [(char, BondKey); 22] {
     use BondKey::{Kind, Order, Ring};
     [
-        ('1', Order(BondOrder::Single), None),
-        ('2', Order(BondOrder::Double), None),
-        ('3', Order(BondOrder::Triple), None),
-        ('w', Kind(BondStereo::WedgeUp), Some("N")),
-        ('W', Kind(BondStereo::WedgeDown), None),
-        ('h', Kind(BondStereo::WedgeDown), Some("H")),
-        ('H', Kind(BondStereo::Bold), None),
-        ('b', Kind(BondStereo::Bold), Some("Br")),
-        ('B', Kind(BondStereo::Bold), Some("B")),
-        ('d', Kind(BondStereo::Dashed), Some("D")),
-        ('D', Kind(BondStereo::Dashed), None),
-        ('y', Kind(BondStereo::Wavy), None),
-        ('a', Ring("C1=CC=CC=C1"), None),
-        ('A', Ring("C1=CC=CC=C1"), None),
-        ('v', Ring("C1CC1"), None),
-        ('4', Ring("C1CCC1"), None),
-        ('5', Ring("C1CCCC1"), None),
-        ('6', Ring("C1CCCCC1"), None),
-        ('7', Ring("C1CCCCCC1"), None),
-        ('8', Ring("C1CCCCCCC1"), None),
-        ('9', Ring("C1CCCCCCCC1"), Some("N")),
-        ('0', Ring("C1CCCCCCCCC1"), None),
+        ('1', Order(BondOrder::Single)),
+        ('2', Order(BondOrder::Double)),
+        ('3', Order(BondOrder::Triple)),
+        ('w', Kind(BondStereo::WedgeUp)),
+        ('W', Kind(BondStereo::WedgeDown)),
+        ('h', Kind(BondStereo::WedgeDown)),
+        ('H', Kind(BondStereo::Bold)),
+        ('b', Kind(BondStereo::Bold)),
+        ('B', Kind(BondStereo::Bold)),
+        ('d', Kind(BondStereo::Dashed)),
+        ('D', Kind(BondStereo::Dashed)),
+        ('y', Kind(BondStereo::Wavy)),
+        ('a', Ring("C1=CC=CC=C1")),
+        ('A', Ring("C1=CC=CC=C1")),
+        ('v', Ring("C1CC1")),
+        ('4', Ring("C1CCC1")),
+        ('5', Ring("C1CCCC1")),
+        ('6', Ring("C1CCCCC1")),
+        ('7', Ring("C1CCCCCC1")),
+        ('8', Ring("C1CCCCCCC1")),
+        ('9', Ring("C1CCCCCCCC1")),
+        ('0', Ring("C1CCCCCCCCC1")),
     ]
 }
 
@@ -436,7 +429,7 @@ fn bond_key_table() -> [(char, BondKey, Option<&'static str>); 22] {
 #[test]
 fn bond_keys() {
     let mut suite = keys_suite("keys_bonds");
-    for (key, meant, _) in bond_key_table() {
+    for (key, meant) in bond_key_table() {
         let app = aimed();
         let app = suite.play(format!("{key} on the bond target"), app, press(key, &meant));
         assert_bond(&app, key, &meant);
@@ -446,16 +439,11 @@ fn bond_keys() {
             assert_bond(&app, key, &BondKey::Kind(BondStereo::None));
         }
     }
-    for (key, meant, instead) in bond_key_table() {
+    for (key, meant) in bond_key_table() {
         let app = after("c1");
         let script = over(bond_at(&app, 0)).then(press(key, &meant));
         let app = suite.play(format!("{key} with the pointer on a bond"), app, script);
-        let Some(element) = instead else {
-            assert_bond(&app, key, &meant);
-            continue;
-        };
-        assert_eq!(elements(&app), format!("C C {element}"), "{key}");
-        assert_bond(&app, key, &BondKey::Kind(BondStereo::None));
+        assert_bond(&app, key, &meant);
     }
     suite.check();
 

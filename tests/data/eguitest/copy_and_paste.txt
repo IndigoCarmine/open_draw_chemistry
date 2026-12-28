@@ -48,6 +48,7 @@
 ~ bonds = Single Double Single Double Single Double Single Double Single Double Single Double
 ~ history = 3 undo 0 redo
 ~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 1.5000 1.5000 2.2500 2.7990 3.7500 2.7991 4.4999 1.5000 3.7499 0.2010 2.2500 0.2010
+~ status = Pasted
 @end 21
 
 ## pasted, then undone
@@ -59,7 +60,7 @@
 + pan = 0.0000 0.0000
 + places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 1.5000 1.5000 2.2500 2.7990 3.7500 2.7991 4.4999 1.5000 3.7499 0.2010 2.2500 0.2010
 + selected = 6 atoms 0 bonds
-+ status
++ status = Pasted
 + tool = Bond C
 + unsaved = true
 + view = TwoD

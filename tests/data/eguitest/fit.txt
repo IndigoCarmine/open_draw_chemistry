@@ -11,7 +11,6 @@
 + Button "Edit"
 + Button "F" = off
 + Button "File"
-+ Button "Fill ring" = disabled
 + Button "Fit to window"
 + Button "Format"
 + Button "H" = off
@@ -19,14 +18,15 @@
 + Button "I" = off
 + Button "Line color" = disabled
 + Button "Line width" = disabled
++ Button "More formatting"
 + Button "N" = off
 + Button "O" = off
 + Button "P" = off
 + Button "Periodic table…"
 + Button "Reaction"
 + Button "S" = off
-+ Button "Shadow"
 + Button "Structure"
++ Button "Text alignment"
 + Button "Text color" = disabled
 + Button "Tools"
 + Button "View"
@@ -74,10 +74,14 @@
 + Unknown "Language — English"
 + Unknown "New (Ctrl+N)"
 + Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
 + Unknown "Reaction arrow"
 + Unknown "Save (Ctrl+S)"
 + Unknown "Select"
++ Unknown "Shapes"
 + Unknown "Single bond"
++ Unknown "Symbols"
 + Unknown "Text"
 + Unknown "Triple bond"
 + Unknown "Undo (Ctrl+Z)"
@@ -292,6 +296,7 @@
 - Unknown
 @5 clean up:
 + Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
@@ -304,6 +309,7 @@
 ~ history = 3 undo 0 redo
 @11 clean up:
 - Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Add a symbol or shape"
 - Button "Structure" / Button "Arrange in a frame"
 - Button "Structure" / Button "Bracket type and shape"
 - Button "Structure" / Button "Clean up "

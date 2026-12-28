@@ -17,6 +17,9 @@ mace = ["molecule_optimizer_rs/mace"]
 # The same, with libtorch (CPU) downloaded into target/ by the build.
 mace-download = ["mace", "molecule_optimizer_rs/mace-download"]
 
+# The scripts that take pictures of the window, to look at (see `src/app/eguitest_trial/ux.rs`).
+ui-pictures = ["eguitest/replay"]
+
 [dependencies]
 # `wgpu` because the 3D viewer (moleucle_3dview_rs) renders through it; main.rs selects it.
 eframe = { version = "0.37.0", features = ["persistence", "wgpu"] }
@@ -162,7 +165,8 @@ winresource = "0.1.34"
 
 # The manifest feature: the tests prove the sample manifest finds ChemDraw's objects.
 [dev-dependencies]
-# A trial: records how the whole window behaves (see `src/app/eguitest_trial.rs`).
+# Plays scripts of input on the whole window and compares what it does with a record (see
+# "Scripts of input" in docs/DEVELOPMENT.md).
 eguitest = { git = "https://github.com/IndigoCarmine/eguitest", rev = "7de0d248", features = ["eframe"] }
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80" }
 # `feel`: the recorded traces of how the controls feel (see "How the controls feel" in

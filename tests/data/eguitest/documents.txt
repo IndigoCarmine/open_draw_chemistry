@@ -11,7 +11,6 @@
 + Button "Edit"
 + Button "F" = off
 + Button "File"
-+ Button "Fill ring" = disabled
 + Button "Fit to window"
 + Button "Format"
 + Button "H" = off
@@ -19,14 +18,15 @@
 + Button "I" = off
 + Button "Line color" = disabled
 + Button "Line width" = disabled
++ Button "More formatting"
 + Button "N" = off
 + Button "O" = off
 + Button "P" = off
 + Button "Periodic table…"
 + Button "Reaction"
 + Button "S" = off
-+ Button "Shadow"
 + Button "Structure"
++ Button "Text alignment"
 + Button "Text color" = disabled
 + Button "Tools"
 + Button "View"
@@ -74,10 +74,14 @@
 + Unknown "Language — English"
 + Unknown "New (Ctrl+N)"
 + Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
 + Unknown "Reaction arrow"
 + Unknown "Save (Ctrl+S)"
 + Unknown "Select"
++ Unknown "Shapes"
 + Unknown "Single bond"
++ Unknown "Symbols"
 + Unknown "Text"
 + Unknown "Triple bond"
 + Unknown "Undo (Ctrl+Z)"
@@ -234,10 +238,14 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Save (Ctrl+S)"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Undo (Ctrl+Z)"
@@ -245,9 +253,10 @@
 - Unknown "Wedge bond"
 - asked 1
 ~ Button "Fit to window" = disabled
+~ Button "More formatting" = disabled
 + Button "New document"
 + Button "Open file…"
-~ Button "Shadow" = disabled
+~ Button "Text alignment" = disabled
 ~ CheckBox "Bold" = off disabled
 ~ CheckBox "Italic" = off disabled
 ~ CheckBox "Subscript" = off disabled
@@ -347,10 +356,14 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Save (Ctrl+S)"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Undo (Ctrl+Z)"
@@ -358,9 +371,10 @@
 - Unknown "Wedge bond"
 - asked 1
 ~ Button "Fit to window" = disabled
+~ Button "More formatting" = disabled
 + Button "New document"
 + Button "Open file…"
-~ Button "Shadow" = disabled
+~ Button "Text alignment" = disabled
 ~ CheckBox "Bold" = off disabled
 ~ CheckBox "Italic" = off disabled
 ~ CheckBox "Subscript" = off disabled
@@ -442,10 +456,14 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Save (Ctrl+S)"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Undo (Ctrl+Z)"
@@ -453,9 +471,10 @@
 - Unknown "Wedge bond"
 - asked 1
 ~ Button "Fit to window" = disabled
+~ Button "More formatting" = disabled
 + Button "New document"
 + Button "Open file…"
-~ Button "Shadow" = disabled
+~ Button "Text alignment" = disabled
 ~ CheckBox "Bold" = off disabled
 ~ CheckBox "Italic" = off disabled
 ~ CheckBox "Subscript" = off disabled
@@ -480,7 +499,6 @@
 + Button "Edit"
 + Button "F" = off
 + Button "File"
-+ Button "Fill ring" = disabled
 + Button "Fit to window"
 + Button "Format"
 + Button "H" = off
@@ -488,14 +506,15 @@
 + Button "I" = off
 + Button "Line color" = disabled
 + Button "Line width" = disabled
++ Button "More formatting"
 + Button "N" = off
 + Button "O" = off
 + Button "P" = off
 + Button "Periodic table…"
 + Button "Reaction"
 + Button "S" = off
-+ Button "Shadow"
 + Button "Structure"
++ Button "Text alignment"
 + Button "Text color" = disabled
 + Button "Tools"
 + Button "View"
@@ -541,10 +560,14 @@
 + Unknown "Language — English"
 + Unknown "New (Ctrl+N)"
 + Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
 + Unknown "Reaction arrow"
 + Unknown "Save (Ctrl+S)"
 + Unknown "Select"
++ Unknown "Shapes"
 + Unknown "Single bond"
++ Unknown "Symbols"
 + Unknown "Text"
 + Unknown "Triple bond"
 + Unknown "Wavy bond"
@@ -616,19 +639,24 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Save (Ctrl+S)"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Wavy bond"
 - Unknown "Wedge bond"
 - asked 1
 ~ Button "Fit to window" = disabled
+~ Button "More formatting" = disabled
 + Button "New document"
 + Button "Open file…"
-~ Button "Shadow" = disabled
+~ Button "Text alignment" = disabled
 ~ CheckBox "Bold" = off disabled
 ~ CheckBox "Italic" = off disabled
 ~ CheckBox "Subscript" = off disabled

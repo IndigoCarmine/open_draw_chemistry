@@ -11,7 +11,6 @@
 + Button "Edit"
 + Button "F" = off
 + Button "File"
-+ Button "Fill ring" = disabled
 + Button "Fit to window"
 + Button "Format"
 + Button "H" = off
@@ -19,14 +18,15 @@
 + Button "I" = off
 + Button "Line color" = disabled
 + Button "Line width" = disabled
++ Button "More formatting"
 + Button "N" = off
 + Button "O" = off
 + Button "P" = off
 + Button "Periodic table…"
 + Button "Reaction"
 + Button "S" = off
-+ Button "Shadow"
 + Button "Structure"
++ Button "Text alignment"
 + Button "Text color" = disabled
 + Button "Tools"
 + Button "View"
@@ -72,10 +72,14 @@
 + Unknown "Language — English"
 + Unknown "New (Ctrl+N)"
 + Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
 + Unknown "Reaction arrow"
 + Unknown "Save (Ctrl+S)"
 + Unknown "Select"
++ Unknown "Shapes"
 + Unknown "Single bond"
++ Unknown "Symbols"
 + Unknown "Text"
 + Unknown "Triple bond"
 + Unknown "Wavy bond"
@@ -209,7 +213,6 @@
 + Button "Edit"
 + Button "F" = off
 + Button "File"
-+ Button "Fill ring" = disabled
 + Button "Fit to window"
 + Button "Format"
 + Button "H" = off
@@ -217,14 +220,15 @@
 + Button "I" = off
 + Button "Line color" = disabled
 + Button "Line width" = disabled
++ Button "More formatting"
 + Button "N" = off
 + Button "O" = off
 + Button "P" = off
 + Button "Periodic table…"
 + Button "Reaction"
 + Button "S" = off
-+ Button "Shadow"
 + Button "Structure"
++ Button "Text alignment"
 + Button "Text color" = disabled
 + Button "Tools"
 + Button "View"
@@ -272,10 +276,14 @@
 + Unknown "Language — English"
 + Unknown "New (Ctrl+N)"
 + Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
 + Unknown "Reaction arrow"
 + Unknown "Save (Ctrl+S)"
 + Unknown "Select"
++ Unknown "Shapes"
 + Unknown "Single bond"
++ Unknown "Symbols"
 + Unknown "Text"
 + Unknown "Triple bond"
 + Unknown "Undo (Ctrl+Z)"

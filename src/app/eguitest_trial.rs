@@ -26,6 +26,8 @@ pub(super) mod coverage;
 #[cfg(not(windows))]
 mod gallate;
 mod keys_2d;
+#[cfg(feature = "ui-pictures")]
+mod ux;
 
 type App = Harness<'static, OpenDrawApp>;
 
@@ -811,7 +813,11 @@ fn views() {
 /// Each widget there is at the start, clicked.
 #[test]
 fn every_widget() {
-    let mut suite = suite("every_widget");
+    // The list of fonts is what the computer has.
+    let mut suite = suite("every_widget").leave_out(|widget| {
+        let path = widget.path();
+        path.starts_with("ComboBox \"Font (") && path.contains(" / ")
+    });
     let played = scripts::every_click_but(&start(), is_unsafe);
     let names: Vec<_> = played.iter().map(|(n, _)| n.clone()).collect();
     suite.play_all(

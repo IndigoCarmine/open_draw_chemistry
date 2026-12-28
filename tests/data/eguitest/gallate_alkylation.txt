@@ -111,6 +111,7 @@
 ~ bonds = Single Double Single Double Single Double Single Single Single Single Single Single Double Single Double Single Double Single Double Single Single Single Single Single Single Double
 ~ history = 14 undo 0 redo
 ~ places = -11.7466 -3.8200 -10.9966 -2.5210 -9.4966 -2.5209 -8.7466 -3.8200 -9.4966 -5.1190 -10.9966 -5.1190 -8.7466 -6.4180 -7.2466 -3.8200 -8.7466 -1.2219 -13.2466 -3.8200 -13.9966 -5.1190 -13.2466 -6.4181 -13.9965 -2.5209 -10.2466 -2.3200 -9.4966 -1.0210 -7.9966 -1.0209 -7.2466 -2.3200 -7.9966 -3.6190 -9.4966 -3.6190 -7.2466 -4.9180 -5.7466 -2.3200 -7.2466 0.2781 -11.7466 -2.3200 -12.4966 -3.6190 -11.7466 -4.9181 -12.4965 -1.0209
+~ status = Pasted
 @25 release Primary
 ~ tool = Select C
 @29 pointer toward 967.54565 300, 8 to go
@@ -142,7 +143,7 @@
 + pan = 73.3955 -86.1770
 + places = -11.7466 -3.8200 -10.9966 -2.5210 -9.4966 -2.5209 -8.7466 -3.8200 -9.4966 -5.1190 -10.9966 -5.1190 -8.7466 -6.4180 -7.2466 -3.8200 -8.7466 -1.2219 -13.2466 -3.8200 -13.9966 -5.1190 -13.2466 -6.4181 -13.9965 -2.5209 8.5034 -3.8200 9.2534 -2.5210 10.7534 -2.5209 11.5034 -3.8200 10.7534 -5.1190 9.2534 -5.1190 11.5034 -6.4180 13.0034 -3.8200 11.5034 -1.2219 7.0034 -3.8200 6.2534 -5.1190 7.0034 -6.4181 6.2534 -2.5209
 + selected = 13 atoms 0 bonds
-+ status
++ status = Pasted
 + tool = Select C
 + unsaved = true
 + view = TwoD
@@ -153,18 +154,21 @@
 - asked 1
 @15 key Enter down, key Enter up
 ~ atoms = C C C C C C C C C C C C C C C C O O O O O O O O O OC_{12}H_{25}
+~ history = 16 undo 0 redo
 @24
 + asked 1 = select "O"
 @25
 - asked 1
 @33 key Enter down, key Enter up
 ~ atoms = C C C C C C C C C C C C C C C C O O O O O O O O OC_{12}H_{25} OC_{12}H_{25}
+~ history = 17 undo 0 redo
 @42
 + asked 1 = select "O"
 @43
 - asked 1
 @51 key Enter down, key Enter up
 ~ atoms = C C C C C C C C C C C C C C C C O O O O O O O OC_{12}H_{25} OC_{12}H_{25} OC_{12}H_{25}
+~ history = 18 undo 0 redo
 @end 74
 
 ## the bromide
@@ -172,11 +176,11 @@
 + atoms = C C C C C C C C C C C C C C C C O O O O O O O OC_{12}H_{25} OC_{12}H_{25} OC_{12}H_{25}
 + bonds = Single Double Single Double Single Double Single Single Single Single Single Single Double Single Double Single Double Single Double Single Single Single Single Single Single Double
 + documents = 1
-+ history = 15 undo 0 redo
++ history = 18 undo 0 redo
 + pan = 73.3955 -86.1770
 + places = -11.7466 -3.8200 -10.9966 -2.5210 -9.4966 -2.5209 -8.7466 -3.8200 -9.4966 -5.1190 -10.9966 -5.1190 -8.7466 -6.4180 -7.2466 -3.8200 -8.7466 -1.2219 -13.2466 -3.8200 -13.9966 -5.1190 -13.2466 -6.4181 -13.9965 -2.5209 8.5034 -3.8200 9.2534 -2.5210 10.7534 -2.5209 11.5034 -3.8200 10.7534 -5.1190 9.2534 -5.1190 11.5034 -6.4180 13.0034 -3.8200 11.5034 -1.2219 7.0034 -3.8200 6.2534 -5.1190 7.0034 -6.4181 6.2534 -2.5209
 + selected = 13 atoms 0 bonds
-+ status
++ status = Pasted
 + tool = Select C
 + unsaved = true
 + view = TwoD
@@ -185,12 +189,12 @@
 ~ tool = Bond C
 @12 release Primary
 ~ atoms = C C C C C C C C C C C C C C C C C O O O O O O O OC_{12}H_{25} OC_{12}H_{25} OC_{12}H_{25}
-~ history = 16 undo 0 redo
+~ history = 19 undo 0 redo
 ~ places = -11.7466 -3.8200 -10.9966 -2.5210 -9.4966 -2.5209 -8.7466 -3.8200 -9.4966 -5.1190 -10.9966 -5.1190 -8.7466 -6.4180 -7.2466 -3.8200 -8.7466 -1.2219 -13.2466 -3.8200 -13.9966 -5.1190 -13.2466 -6.4181 -13.9965 -2.5209 8.5034 -3.8200 9.2534 -2.5210 10.7534 -2.5209 11.5034 -3.8200 10.7534 -5.1190 9.2534 -5.1190 11.5034 -6.4180 13.0034 -3.8200 11.5034 -1.2219 7.0034 -3.8200 6.2534 -5.1190 7.0034 -6.4181 6.2534 -2.5209 -4.2466 -3.8200
 @42 release Primary
 ~ atoms = C C C C C C C C C C C C C C C C C C O O O O O O O OC_{12}H_{25} OC_{12}H_{25} OC_{12}H_{25}
 ~ bonds = Single Double Single Double Single Double Single Single Single Single Single Single Double Single Double Single Double Single Double Single Single Single Single Single Single Double Single
-~ history = 17 undo 0 redo
+~ history = 20 undo 0 redo
 ~ places = -11.7466 -3.8200 -10.9966 -2.5210 -9.4966 -2.5209 -8.7466 -3.8200 -9.4966 -5.1190 -10.9966 -5.1190 -8.7466 -6.4180 -7.2466 -3.8200 -8.7466 -1.2219 -13.2466 -3.8200 -13.9966 -5.1190 -13.2466 -6.4181 -13.9965 -2.5209 8.5034 -3.8200 9.2534 -2.5210 10.7534 -2.5209 11.5034 -3.8200 10.7534 -5.1190 9.2534 -5.1190 11.5034 -6.4180 13.0034 -3.8200 11.5034 -1.2219 7.0034 -3.8200 6.2534 -5.1190 7.0034 -6.4181 6.2534 -2.5209 -4.2466 -3.8200 -2.7466 -3.8200
 @68
 + asked 1 = select "C"
@@ -198,12 +202,14 @@
 - asked 1
 @72 key Enter down, key Enter up
 ~ atoms = Br C C C C C C C C C C C C C C C C C O O O O O O O OC_{12}H_{25} OC_{12}H_{25} OC_{12}H_{25}
+~ history = 21 undo 0 redo
 @81
 + asked 1 = select "C"
 @82
 - asked 1
 @89 key Enter down, key Enter up
 ~ atoms = Br C C C C C C C C C C C C C C C C C_{12}H_{25} O O O O O O O OC_{12}H_{25} OC_{12}H_{25} OC_{12}H_{25}
+~ history = 22 undo 0 redo
 @end 112
 
 ## the arrow, and all in sight
@@ -211,11 +217,11 @@
 + atoms = Br C C C C C C C C C C C C C C C C C_{12}H_{25} O O O O O O O OC_{12}H_{25} OC_{12}H_{25} OC_{12}H_{25}
 + bonds = Single Double Single Double Single Double Single Single Single Single Single Single Double Single Double Single Double Single Double Single Single Single Single Single Single Double Single
 + documents = 1
-+ history = 17 undo 0 redo
++ history = 22 undo 0 redo
 + pan = 73.3955 -86.1770
 + places = -11.7466 -3.8200 -10.9966 -2.5210 -9.4966 -2.5209 -8.7466 -3.8200 -9.4966 -5.1190 -10.9966 -5.1190 -8.7466 -6.4180 -7.2466 -3.8200 -8.7466 -1.2219 -13.2466 -3.8200 -13.9966 -5.1190 -13.2466 -6.4181 -13.9965 -2.5209 8.5034 -3.8200 9.2534 -2.5210 10.7534 -2.5209 11.5034 -3.8200 10.7534 -5.1190 9.2534 -5.1190 11.5034 -6.4180 13.0034 -3.8200 11.5034 -1.2219 7.0034 -3.8200 6.2534 -5.1190 7.0034 -6.4181 6.2534 -2.5209 -4.2466 -3.8200 -2.7466 -3.8200
 + selected = 13 atoms 0 bonds
-+ status
++ status = Pasted
 + tool = Bond C
 + unsaved = true
 + view = TwoD
@@ -223,7 +229,7 @@
 @4 release Primary
 ~ tool = Arrow(Reaction) C
 @14 release Primary
-~ history = 18 undo 0 redo
+~ history = 23 undo 0 redo
 @40
 ~ pan = 72.9710 -85.3926
 @41

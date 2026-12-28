@@ -481,10 +481,8 @@
 @1 pointer to 681.8281 523.47595
 - ran
 @5 key W down, key W up
-~ atoms = C C N
 ~ history = 3 undo 0 redo
-~ hotspot = #2
-~ places = 0.0000 0.0000 0.7500 1.2990 0.3750 0.6495
+~ kinds = WedgeUp
 @end 8
 
 ## W with the pointer on a bond
@@ -501,10 +499,8 @@
 @1 pointer to 681.8281 523.47595
 - ran
 @5 key H down, key H up
-~ atoms = C C H
 ~ history = 3 undo 0 redo
-~ hotspot = #2
-~ places = 0.0000 0.0000 0.7500 1.2990 0.3750 0.6495
+~ kinds = WedgeDown
 @end 8
 
 ## H with the pointer on a bond
@@ -521,10 +517,8 @@
 @1 pointer to 681.8281 523.47595
 - ran
 @5 key B down, key B up
-~ atoms = Br C C
 ~ history = 3 undo 0 redo
-~ hotspot = #2
-~ places = 0.0000 0.0000 0.7500 1.2990 0.3750 0.6495
+~ kinds = Bold
 @end 8
 
 ## B with the pointer on a bond
@@ -532,10 +526,8 @@
 @1 pointer to 681.8281 523.47595
 - ran
 @5 key B down, key B up
-~ atoms = B C C
 ~ history = 3 undo 0 redo
-~ hotspot = #2
-~ places = 0.0000 0.0000 0.7500 1.2990 0.3750 0.6495
+~ kinds = Bold
 @end 8
 
 ## d with the pointer on a bond
@@ -543,10 +535,8 @@
 @1 pointer to 681.8281 523.47595
 - ran
 @5 key D down, key D up
-~ atoms = C C D
 ~ history = 3 undo 0 redo
-~ hotspot = #2
-~ places = 0.0000 0.0000 0.7500 1.2990 0.3750 0.6495
+~ kinds = Dashed
 @end 8
 
 ## D with the pointer on a bond
@@ -668,10 +658,11 @@
 @1 pointer to 681.8281 523.47595
 - ran
 @5 key Num9 down, key Num9 up
-~ atoms = C C N
+~ atoms = C C C C C C C C C
+~ bonds = Single Single Single Single Single Single Single Single Single
 ~ history = 3 undo 0 redo
-~ hotspot = #2
-~ places = 0.0000 0.0000 0.7500 1.2990 0.3750 0.6495
+~ kinds = None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 0.4895 2.7762 -0.6595 3.7404 -2.1595 3.7404 -3.3086 2.7762 -3.5691 1.2990 -2.8191 0.0000 -1.4095 -0.5130
 @end 8
 
 ## 0 with the pointer on a bond

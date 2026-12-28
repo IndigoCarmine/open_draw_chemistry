@@ -11,7 +11,6 @@
 + Button "Edit"
 + Button "F" = off
 + Button "File"
-+ Button "Fill ring" = disabled
 + Button "Fit to window"
 + Button "Format"
 + Button "H" = off
@@ -19,14 +18,15 @@
 + Button "I" = off
 + Button "Line color" = disabled
 + Button "Line width" = disabled
++ Button "More formatting"
 + Button "N" = off
 + Button "O" = off
 + Button "P" = off
 + Button "Periodic table…"
 + Button "Reaction"
 + Button "S" = off
-+ Button "Shadow"
 + Button "Structure"
++ Button "Text alignment"
 + Button "Text color" = disabled
 + Button "Tools"
 + Button "View"
@@ -74,10 +74,14 @@
 + Unknown "Language — English"
 + Unknown "New (Ctrl+N)"
 + Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
 + Unknown "Reaction arrow"
 + Unknown "Save (Ctrl+S)"
 + Unknown "Select"
++ Unknown "Shapes"
 + Unknown "Single bond"
++ Unknown "Symbols"
 + Unknown "Text"
 + Unknown "Triple bond"
 + Unknown "Undo (Ctrl+Z)"
@@ -353,17 +357,17 @@
 - Button "C"
 - Button "Cl"
 - Button "F"
-- Button "Fill ring"
 - Button "H"
 - Button "I"
 - Button "Line color"
 - Button "Line width"
+- Button "More formatting"
 - Button "N"
 - Button "O"
 - Button "P"
 - Button "Periodic table…"
 - Button "S"
-- Button "Shadow"
+- Button "Text alignment"
 - Button "Text color"
 - Button "View" / Button "Fit to window Ctrl+0"
 - Button "View" / Button "Language"
@@ -406,9 +410,13 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Undo (Ctrl+Z)"
@@ -432,14 +440,14 @@
 + Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D” in the right panel,\nto generate a 3D model from the 2D structure"
 + Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
 + Label "Solvent"
-~ Splitter "Resize panel" = 0.2702
+~ Splitter "Resize panel" = 0.2803
 + Tab "Conformers" = off disabled
 + Tab "Display" = off
 + Tab "Edit" = off disabled
 + Tab "Model" = on
 + Tab "Push" = off disabled
 + Tab "Scan" = off disabled
-@end 15
+@end 14
 
 ## View > click Button "View" / RadioButton "Assembly"
 @0 as File > click Button "File" / Button "New Ctrl+N"
@@ -465,17 +473,17 @@
 - Button "C"
 - Button "Cl"
 - Button "F"
-- Button "Fill ring"
 - Button "H"
 - Button "I"
 - Button "Line color"
 - Button "Line width"
+- Button "More formatting"
 - Button "N"
 - Button "O"
 - Button "P"
 - Button "Periodic table…"
 - Button "S"
-- Button "Shadow"
+- Button "Text alignment"
 - Button "Text color"
 - Button "View" / Button "Fit to window Ctrl+0"
 - Button "View" / Button "Language"
@@ -518,9 +526,13 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Undo (Ctrl+Z)"
@@ -614,10 +626,8 @@
 + Button "View" / RadioButton "3D" = off
 + Button "View" / RadioButton "Assembly" = off
 @12
-- Button "Fill ring"
 - Button "Line color"
 - Button "Line width"
-- Button "Shadow"
 - Button "Text color"
 - Button "View" / Button "Fit to window Ctrl+0"
 - Button "View" / Button "Language"
@@ -631,7 +641,6 @@
 - Button "View" / RadioButton "2D"
 - Button "View" / RadioButton "3D"
 - Button "View" / RadioButton "Assembly"
-+ Button "More formatting"
 ~ Splitter "Resize panel" = 0.2571
 @end 14
 
@@ -653,6 +662,7 @@
 + Button "View" / RadioButton "3D" = off
 + Button "View" / RadioButton "Assembly" = off
 @12
+- Button "More formatting"
 - Button "View" / Button "Fit to window Ctrl+0"
 - Button "View" / Button "Language"
 - Button "View" / Button "Larger UI Ctrl++"
@@ -665,6 +675,8 @@
 - Button "View" / RadioButton "2D"
 - Button "View" / RadioButton "3D"
 - Button "View" / RadioButton "Assembly"
++ Button "Fill ring" = disabled
++ Button "Shadow"
 ~ Splitter "Resize panel" = 0.2078
 @end 14
 
@@ -809,6 +821,7 @@
 - Unknown
 @5
 + Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
@@ -821,6 +834,7 @@
 ~ history = 3 undo 0 redo
 @12
 - Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Add a symbol or shape"
 - Button "Structure" / Button "Arrange in a frame"
 - Button "Structure" / Button "Bracket type and shape"
 - Button "Structure" / Button "Clean up "
@@ -837,6 +851,7 @@
 - Unknown
 @5
 + Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
@@ -849,6 +864,7 @@
 ~ tool = Rotate3D C
 @12
 - Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Add a symbol or shape"
 - Button "Structure" / Button "Arrange in a frame"
 - Button "Structure" / Button "Bracket type and shape"
 - Button "Structure" / Button "Clean up "
@@ -868,6 +884,7 @@
 - Unknown
 @5
 + Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
@@ -880,6 +897,7 @@
 ~ status = Select the atoms to enclose in brackets (drag a box with the select tool)
 @12
 - Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Add a symbol or shape"
 - Button "Structure" / Button "Arrange in a frame"
 - Button "Structure" / Button "Bracket type and shape"
 - Button "Structure" / Button "Clean up "
@@ -898,6 +916,7 @@
 - Unknown
 @5
 + Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
@@ -910,9 +929,17 @@
 + Button "Structure" / Button "Bracket type and shape" / Button "Alternating copolymer (alt)"
 + Button "Structure" / Button "Bracket type and shape" / Button "Block copolymer (blk)"
 + Button "Structure" / Button "Bracket type and shape" / Button "Braces { }"
++ Button "Structure" / Button "Bracket type and shape" / Button "Component of a mixture (c)"
 + Button "Structure" / Button "Bracket type and shape" / Button "Copolymer (co)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Crosslink (xl)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Graft (grf)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Mer: does not self-polymerize (mer)"
 + Button "Structure" / Button "Bracket type and shape" / Button "Mixture (mix)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Modification (mod)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Monomer (mon)"
 + Button "Structure" / Button "Bracket type and shape" / Button "Multiple group (×n)"
++ Button "Structure" / Button "Bracket type and shape" / Button "No meaning given"
++ Button "Structure" / Button "Bracket type and shape" / Button "Ordered mixture (f)"
 + Button "Structure" / Button "Bracket type and shape" / Button "Parentheses ( )"
 + Button "Structure" / Button "Bracket type and shape" / Button "Polymer (generic, gen)"
 + Button "Structure" / Button "Bracket type and shape" / Button "Random copolymer (ran)"
@@ -922,12 +949,34 @@
 + Button "Structure" / Button "Bracket type and shape" / Label "Shape of selected brackets"
 @end 14
 
+## Structure > click Button "Structure" / Button "Add a symbol or shape"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Rotate… Ctrl+R" = disabled
+@9
++ Button "Structure" / Button "Add a symbol or shape" / Button "Orbitals"
++ Button "Structure" / Button "Add a symbol or shape" / Button "Shapes"
++ Button "Structure" / Button "Add a symbol or shape" / Button "Symbols"
+@end 14
+
 ## Structure > click Button "Structure" / Button "Arrange in a frame"
 @0 as File > click Button "File" / Button "New Ctrl+N"
 @4 release Primary
 - Unknown
 @5
 + Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
@@ -947,12 +996,19 @@
 @4 release Primary
 - Unknown
 @5
++ Button "Format" / Button "Bring shapes in front of structures" = disabled
 + Button "Format" / Button "Clear ring fill" = disabled
++ Button "Format" / Button "Curly arrow settings" = disabled
 + Button "Format" / Button "Design"
++ Button "Format" / Button "Fill of shapes" = disabled
 + Button "Format" / Button "Fill ring" = disabled
++ Button "Format" / Button "Kind of arrow" = disabled
 + Button "Format" / Button "Line color"
++ Button "Format" / Button "Line of arrows and shapes" = disabled
 + Button "Format" / Button "Line width"
++ Button "Format" / Button "Send shapes behind structures" = disabled
 + Button "Format" / Button "Shadow"
++ Button "Format" / Button "Text alignment" = disabled
 + Button "Format" / Button "Text color"
 + Button "Format" / Label "Select the atoms or bonds of a ring to fill or clear it"
 @9
@@ -966,7 +1022,7 @@
 + Button "Format" / Button "Line color" / Button "#FFFFFF"
 + Button "Format" / Button "Line color" / Button "Default color"
 + Button "Format" / Button "Line color" / Button "Eyedropper"
-+ Button "Format" / Button "Line color" / Label "For the selected bonds"
++ Button "Format" / Button "Line color" / Label "For the selected bonds and shapes"
 + Button "Format" / Button "Line color" / Slider "Hue"
 + Button "Format" / Button "Line color" / Slider "Saturation and brightness"
 + Button "Format" / Button "Line color" / TextInput "Color code (#RRGGBB)" = "#DC2626"
@@ -977,12 +1033,19 @@
 @4 release Primary
 - Unknown
 @5
++ Button "Format" / Button "Bring shapes in front of structures" = disabled
 + Button "Format" / Button "Clear ring fill" = disabled
++ Button "Format" / Button "Curly arrow settings" = disabled
 + Button "Format" / Button "Design"
++ Button "Format" / Button "Fill of shapes" = disabled
 + Button "Format" / Button "Fill ring" = disabled
++ Button "Format" / Button "Kind of arrow" = disabled
 + Button "Format" / Button "Line color"
++ Button "Format" / Button "Line of arrows and shapes" = disabled
 + Button "Format" / Button "Line width"
++ Button "Format" / Button "Send shapes behind structures" = disabled
 + Button "Format" / Button "Shadow"
++ Button "Format" / Button "Text alignment" = disabled
 + Button "Format" / Button "Text color"
 + Button "Format" / Label "Select the atoms or bonds of a ring to fill or clear it"
 @9
@@ -1000,12 +1063,19 @@
 @4 release Primary
 - Unknown
 @5
++ Button "Format" / Button "Bring shapes in front of structures" = disabled
 + Button "Format" / Button "Clear ring fill" = disabled
++ Button "Format" / Button "Curly arrow settings" = disabled
 + Button "Format" / Button "Design"
++ Button "Format" / Button "Fill of shapes" = disabled
 + Button "Format" / Button "Fill ring" = disabled
++ Button "Format" / Button "Kind of arrow" = disabled
 + Button "Format" / Button "Line color"
++ Button "Format" / Button "Line of arrows and shapes" = disabled
 + Button "Format" / Button "Line width"
++ Button "Format" / Button "Send shapes behind structures" = disabled
 + Button "Format" / Button "Shadow"
++ Button "Format" / Button "Text alignment" = disabled
 + Button "Format" / Button "Text color"
 + Button "Format" / Label "Select the atoms or bonds of a ring to fill or clear it"
 @9
@@ -1030,12 +1100,19 @@
 @4 release Primary
 - Unknown
 @5
++ Button "Format" / Button "Bring shapes in front of structures" = disabled
 + Button "Format" / Button "Clear ring fill" = disabled
++ Button "Format" / Button "Curly arrow settings" = disabled
 + Button "Format" / Button "Design"
++ Button "Format" / Button "Fill of shapes" = disabled
 + Button "Format" / Button "Fill ring" = disabled
++ Button "Format" / Button "Kind of arrow" = disabled
 + Button "Format" / Button "Line color"
++ Button "Format" / Button "Line of arrows and shapes" = disabled
 + Button "Format" / Button "Line width"
++ Button "Format" / Button "Send shapes behind structures" = disabled
 + Button "Format" / Button "Shadow"
++ Button "Format" / Button "Text alignment" = disabled
 + Button "Format" / Button "Text color"
 + Button "Format" / Label "Select the atoms or bonds of a ring to fill or clear it"
 @9
@@ -1068,12 +1145,19 @@
 @4 release Primary
 - Unknown
 @5
++ Button "Format" / Button "Bring shapes in front of structures" = disabled
 + Button "Format" / Button "Clear ring fill" = disabled
++ Button "Format" / Button "Curly arrow settings" = disabled
 + Button "Format" / Button "Design"
++ Button "Format" / Button "Fill of shapes" = disabled
 + Button "Format" / Button "Fill ring" = disabled
++ Button "Format" / Button "Kind of arrow" = disabled
 + Button "Format" / Button "Line color"
++ Button "Format" / Button "Line of arrows and shapes" = disabled
 + Button "Format" / Button "Line width"
++ Button "Format" / Button "Send shapes behind structures" = disabled
 + Button "Format" / Button "Shadow"
++ Button "Format" / Button "Text alignment" = disabled
 + Button "Format" / Button "Text color"
 + Button "Format" / Label "Select the atoms or bonds of a ring to fill or clear it"
 @9
@@ -1119,9 +1203,12 @@
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Reaction conditions text "
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1132,9 +1219,12 @@
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Reaction conditions text "
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
@@ -1151,9 +1241,12 @@
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Reaction conditions text "
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1164,9 +1257,12 @@
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Reaction conditions text "
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
@@ -1183,9 +1279,12 @@
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Reaction conditions text "
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1196,13 +1295,43 @@
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Reaction conditions text "
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Text"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Other arrows"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@9
++ Button "Reaction" / Button "Other arrows" / Button "Arc arrow" = off
++ Button "Reaction" / Button "Other arrows" / Button "Crossed out (no reaction)" = off
++ Button "Reaction" / Button "Other arrows" / Button "Hollow block arrow" = off
++ Button "Reaction" / Button "Other arrows" / Button "Resonance (double-headed)" = off
++ Button "Reaction" / Button "Other arrows" / Button "Retrosynthesis (open)" = off
++ Button "Reaction" / Button "Other arrows" / Button "Struck through (no reaction)" = off
 @end 14
 
 ## Reaction > click Button "Reaction" / Button "Add curly arrow (electron pair) "
@@ -1215,9 +1344,12 @@
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Reaction conditions text "
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1228,9 +1360,12 @@
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Reaction conditions text "
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
@@ -1247,9 +1382,12 @@
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Reaction conditions text "
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1260,9 +1398,12 @@
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Reaction conditions text "
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
@@ -1279,9 +1420,12 @@
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Reaction conditions text "
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1292,9 +1436,12 @@
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Reaction conditions text "
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
@@ -1311,9 +1458,12 @@
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Reaction conditions text "
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1324,9 +1474,12 @@
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Reaction conditions text "
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
@@ -1343,9 +1496,12 @@
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Reaction conditions text "
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1356,9 +1512,12 @@
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Reaction conditions text "
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
@@ -1375,9 +1534,12 @@
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Reaction conditions text "
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1388,11 +1550,52 @@
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Reaction conditions text "
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Arrange as reaction scheme"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ status = Draw at least two structures to arrange, or select two or more
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+- Label "Ready"
++ Label "Draw at least two structures to arrange, or select two or more"
 @end 14
 
 ## Reaction > click Button "Reaction" / Button "Insert reaction table "
@@ -1405,9 +1608,12 @@
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Reaction conditions text "
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1420,9 +1626,12 @@
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Reaction conditions text "
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
@@ -1459,17 +1668,17 @@
 - Button "C"
 - Button "Cl"
 - Button "F"
-- Button "Fill ring"
 - Button "H"
 - Button "I"
 - Button "Line color"
 - Button "Line width"
+- Button "More formatting"
 - Button "N"
 - Button "O"
 - Button "P"
 - Button "Periodic table…"
 - Button "S"
-- Button "Shadow"
+- Button "Text alignment"
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
@@ -1501,9 +1710,13 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Undo (Ctrl+Z)"
@@ -1531,7 +1744,7 @@
 + Label "No atom clashes"
 + Label "The 3D view needs the wgpu renderer (not available here)"
 + Label "π-stacking: 0"
-~ Splitter "Resize panel" = 0.2702
+~ Splitter "Resize panel" = 0.2803
 + Tab "Conformers" = off
 + Tab "Display" = off
 + Tab "Edit" = on
@@ -1569,17 +1782,17 @@
 - Button "C"
 - Button "Cl"
 - Button "F"
-- Button "Fill ring"
 - Button "H"
 - Button "I"
 - Button "Line color"
 - Button "Line width"
+- Button "More formatting"
 - Button "N"
 - Button "O"
 - Button "P"
 - Button "Periodic table…"
 - Button "S"
-- Button "Shadow"
+- Button "Text alignment"
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
@@ -1610,9 +1823,13 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Undo (Ctrl+Z)"
@@ -1636,14 +1853,14 @@
 + Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D” in the right panel,\nto generate a 3D model from the 2D structure"
 + Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
 + Label "Solvent"
-~ Splitter "Resize panel" = 0.2702
+~ Splitter "Resize panel" = 0.2803
 + Tab "Conformers" = off disabled
 + Tab "Display" = off
 + Tab "Edit" = off disabled
 + Tab "Model" = on
 + Tab "Push" = off disabled
 + Tab "Scan" = off disabled
-@end 15
+@end 14
 
 ## 3D > click Button "3D" / Button "Conformer search… "
 @0 as File > click Button "File" / Button "New Ctrl+N"
@@ -1673,17 +1890,17 @@
 - Button "C"
 - Button "Cl"
 - Button "F"
-- Button "Fill ring"
 - Button "H"
 - Button "I"
 - Button "Line color"
 - Button "Line width"
+- Button "More formatting"
 - Button "N"
 - Button "O"
 - Button "P"
 - Button "Periodic table…"
 - Button "S"
-- Button "Shadow"
+- Button "Text alignment"
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
@@ -1714,9 +1931,13 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Undo (Ctrl+Z)"
@@ -1740,14 +1961,14 @@
 + Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D” in the right panel,\nto generate a 3D model from the 2D structure"
 + Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
 + Label "Solvent"
-~ Splitter "Resize panel" = 0.2702
+~ Splitter "Resize panel" = 0.2803
 + Tab "Conformers" = off disabled
 + Tab "Display" = off
 + Tab "Edit" = off disabled
 + Tab "Model" = on
 + Tab "Push" = off disabled
 + Tab "Scan" = off disabled
-@end 15
+@end 14
 
 ## 3D > click Button "3D" / Button "Create molecular assembly"
 @0 as File > click Button "File" / Button "New Ctrl+N"
@@ -1778,17 +1999,17 @@
 - Button "C"
 - Button "Cl"
 - Button "F"
-- Button "Fill ring"
 - Button "H"
 - Button "I"
 - Button "Line color"
 - Button "Line width"
+- Button "More formatting"
 - Button "N"
 - Button "O"
 - Button "P"
 - Button "Periodic table…"
 - Button "S"
-- Button "Shadow"
+- Button "Text alignment"
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
@@ -1820,9 +2041,13 @@
 - Unknown "Fish-hook arrow"
 - Unknown "Hashed wedge"
 - Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
 - Unknown "Reaction arrow"
 - Unknown "Select"
+- Unknown "Shapes"
 - Unknown "Single bond"
+- Unknown "Symbols"
 - Unknown "Text"
 - Unknown "Triple bond"
 - Unknown "Undo (Ctrl+Z)"
@@ -2045,8 +2270,6 @@
 + Window "Manage fragments" / Splitter "Resize window top-right corner"
 + Window "Manage fragments" / TextInput = ""
 + Window "Manage fragments" / TextInput #2 = ""
-@13 waited for "Stop cleanup" to be gone
-+ cursor = Text
 @end 14
 
 ## Help > click Button "Help" / Button "About "

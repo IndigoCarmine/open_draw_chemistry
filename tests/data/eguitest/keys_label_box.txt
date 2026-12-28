@@ -55,6 +55,7 @@
 @3 key Enter down, key Enter up
 ~ atoms = C Ph
 ~ box = none
+~ history = 3 undo 0 redo
 @end 5
 
 ## x writes it out
@@ -64,7 +65,7 @@
 + bonds = Single
 + box = none
 + documents = 1
-+ history = 2 undo 0 redo
++ history = 3 undo 0 redo
 + hotspot = #1
 + kinds = None
 + objects = 0 and 0 selected
@@ -80,7 +81,7 @@
 @2 key X down, key X up
 ~ atoms = C C C C C C C
 ~ bonds = Single Single Double Single Double Single Double
-~ history = 3 undo 0 redo
+~ history = 4 undo 0 redo
 ~ kinds = None None None None None None None
 ~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 2.5980 2.2500 3.8970 0.7500 3.8970 0.0000 2.5980
 @end 5
@@ -108,6 +109,7 @@
 @12 key Enter down, key Enter up
 ~ atoms = C MeOPh
 ~ box = none
+~ history = 3 undo 0 redo
 @end 14
 
 ## X writes out a chain of names
@@ -117,7 +119,7 @@
 + bonds = Single
 + box = none
 + documents = 1
-+ history = 2 undo 0 redo
++ history = 3 undo 0 redo
 + hotspot = #1
 + kinds = None
 + objects = 0 and 0 selected
@@ -133,7 +135,7 @@
 @2 key X down, key X up
 ~ atoms = C C C C C C C C O
 ~ bonds = Single Single Double Single Double Single Double Single Single
-~ history = 3 undo 0 redo
+~ history = 4 undo 0 redo
 ~ kinds = None None None None None None None None None
 ~ places = 0.0000 0.0000 0.7500 1.2990 0.7500 -1.2990 0.0000 -2.5981 0.7500 -3.8971 0.0000 -5.1961 -1.4999 -5.1961 -2.2499 -3.8971 -1.5000 -2.5981
 @end 5
@@ -156,6 +158,7 @@
 @7 key Enter down, key Enter up
 ~ atoms = C Qqq
 ~ box = none
+~ history = 3 undo 0 redo
 @11 key X down, key X up
 ~ status = No structure for the label “Qqq”: it was not expanded
 @end 14
@@ -178,6 +181,7 @@
 @8 key Enter down, key Enter up
 ~ atoms = C CH_2
 ~ box = none
+~ history = 3 undo 0 redo
 @end 10
 
 ## a superscript
@@ -198,6 +202,7 @@
 @7 key Enter down, key Enter up
 ~ atoms = C R^+
 ~ box = none
+~ history = 3 undo 0 redo
 @end 9
 
 ## bold
@@ -222,6 +227,7 @@
 @9 key Enter down, key Enter up
 ~ atoms = **R** C
 ~ box = none
+~ history = 3 undo 0 redo
 @end 11
 
 ## italic
@@ -250,6 +256,7 @@
 @11 key Enter down, key Enter up
 ~ atoms = //t//Bu C
 ~ box = none
+~ history = 3 undo 0 redo
 @end 13
 
 ## digits, which are subscripts
@@ -272,6 +279,7 @@
 @9 key Enter down, key Enter up
 ~ atoms = C CH_2OH
 ~ box = none
+~ history = 3 undo 0 redo
 @end 11
 
 ## an ion
@@ -294,6 +302,7 @@
 @8 key Enter down, key Enter up
 ~ atoms = C Fe
 ~ box = none
+~ history = 3 undo 0 redo
 @end 10
 
 ## Escape leaves it as it was
@@ -351,6 +360,7 @@
 @9 release Primary
 ~ atoms = C Ph
 ~ box = none
+~ history = 3 undo 0 redo
 @end 11
 
 ## the keys are the box's

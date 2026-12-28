@@ -70,9 +70,6 @@
 ~ unsaved = true
 @16 release Primary
 - asked 1
-~ box = "text \"\""
-@18
-+ cursor = Text
 @end 18
 
 ## typed, and Escape

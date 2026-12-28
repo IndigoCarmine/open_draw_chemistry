@@ -850,7 +850,7 @@ fn finish(desk: &mut Desk) {
         .then(keys("_"))
         .click("Fit to window")
         .wait(20)
-        .move_to(At::from("Ready"))
+        .move_to(At::from("2D structure"))
         .wait(20)
         .expect(FORMULA);
     desk.play("chlorophyll a, all in sight", script);
