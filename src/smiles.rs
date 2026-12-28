@@ -113,6 +113,15 @@ mod tests {
     }
 
     #[test]
+    fn deuterium_is_an_isotope_of_hydrogen() {
+        let mut mol = Molecule::default();
+        let c = mol.add_atom("C".into(), [0.0, 0.0], 0);
+        let d = mol.add_atom("D".into(), [1.5, 0.0], 0);
+        mol.add_bond(c, d, BondOrder::Single);
+        assert_eq!(compute(&mol, &config()).as_deref(), Ok("C[2H]"));
+    }
+
+    #[test]
     fn ethanol_is_cco() {
         let mut m = Molecule::default();
         ethanol(&mut m, 0.0);
