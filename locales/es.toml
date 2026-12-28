@@ -54,6 +54,13 @@ cut = "Se cortó la selección"
 nothing_to_cut = "Selecciona lo que quieras cortar"
 copy_failed = "No se pudo copiar: {error}"
 pasted = "Pegado"
+pasted_smiles = "Estructura pegada desde SMILES"
+pasted_smiles_left_out = "Estructura pegada desde SMILES. No se dibuja: {items}"
+not_drawn_stereo = "estereoquímica"
+not_drawn_double_bonds = "geometría de los dobles enlaces"
+not_drawn_isotopes = "isótopos"
+not_drawn_atom_maps = "números de mapeo de átomos"
+not_drawn_hydrogens = "número de hidrógenos (radicales)"
 no_structure_on_clipboard = "No hay ninguna estructura en el portapapeles"
 label_not_expanded = "No hay estructura para la etiqueta «{label}»: no se ha expandido"
 label_is_formula = "«{label}» es una fórmula ({formula}, {weight} g/mol): se mantiene como etiqueta y no se dibuja como estructura"
@@ -242,6 +249,8 @@ reset_curly_arrow = "Volver a la forma automática"
 apply_mechanism = "Aplicar las flechas curvas sugeridas"
 suggest_mechanism = "Sugerir flechas curvas automáticamente"
 conditions_text = "Texto de condiciones de reacción"
+arrange_scheme = "Organizar como esquema de reacción"
+arrange_scheme_tip = "Pone las estructuras seleccionadas (o todas) en una fila con + y una flecha, y una tabla de reacción debajo. La última en orden de lectura (abajo a la derecha) es el producto"
 insert_table = "Insertar tabla de reacción"
 
 [mechanism]
@@ -668,6 +677,12 @@ bond = "Enlace"
 [palette.heading]
 draw = "Dibujar"
 elements = "Elementos"
+
+[scheme]
+arranged = "Organizado como esquema de reacción: reactivos: {n}; la última estructura en orden de lectura es el producto"
+too_few = "Dibuje al menos dos estructuras o seleccione dos o más"
+has_arrow = "Ya hay una flecha aquí. Para hacer otro esquema, seleccione solo sus estructuras"
+in_layout = "Estas estructuras están en un marco de disposición. Libere primero el marco"
 
 [palette.reaction_table]
 inserted = "Tabla de reacción insertada. Haz doble clic en una celda para introducir equivalentes, masas, etc. (Intro confirma el campo)"

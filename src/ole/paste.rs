@@ -18,7 +18,8 @@
 //! server published) nor any plain text, so reading `CONTENTS` is what makes such a paste work.
 //!
 //! The order tried: our own "ChemBuilder Molecule" (full fidelity, left to the widget), the
-//! "ChemDraw Interchange Format" CDX, then "Embed Source" / "Embedded Object".
+//! "ChemDraw Interchange Format" CDX, then "Embed Source" / "Embedded Object", and last the plain
+//! text, which may be a SMILES.
 
 use windows::Win32::Foundation::{GlobalFree, HGLOBAL};
 use windows::Win32::System::Com::StructuredStorage::{
@@ -80,6 +81,20 @@ impl Clipboard {
         self.global(CDX_FORMAT)
     }
 
+    /// The plain text.
+    pub fn text(&self) -> Option<String> {
+        let format = FORMATETC {
+            cfFormat: CF_UNICODETEXT,
+            ..self.format(APP_FORMAT, TYMED_HGLOBAL.0 as u32)
+        };
+        let bytes = self.global_of(&format)?;
+        let units = bytes
+            .chunks_exact(2)
+            .map(|b| u16::from_le_bytes([b[0], b[1]]));
+        let units: Vec<u16> = units.take_while(|&u| u != 0).collect();
+        String::from_utf16(&units).ok()
+    }
+
     /// The CDX in an embedded object ("Embed Source" / "Embedded Object"); `None` when no
     /// object is offered, an error when one is but it is not a readable ChemDraw object.
     pub fn embedded_cdx(&self) -> Option<Result<Vec<u8>, PasteError>> {
@@ -88,7 +103,12 @@ impl Clipboard {
 
     /// The bytes of `name` as an HGLOBAL, if offered.
     fn global(&self, name: &str) -> Option<Vec<u8>> {
-        let mut medium = self.get(name, TYMED_HGLOBAL.0 as u32)?;
+        self.global_of(&self.format(name, TYMED_HGLOBAL.0 as u32))
+    }
+
+    /// The bytes of `format`, an HGLOBAL, if offered.
+    fn global_of(&self, format: &FORMATETC) -> Option<Vec<u8>> {
+        let mut medium = unsafe { self.0.GetData(format) }.ok()?;
         let bytes = (medium.tymed == TYMED_HGLOBAL.0 as u32)
             .then(|| unsafe { global_bytes(medium.u.hGlobal) })
             .flatten();
@@ -131,6 +151,8 @@ impl Clipboard {
 
 /// Our own format ("ChemBuilder Molecule"): the widget's clipboard JSON.
 const APP_FORMAT: &str = "ChemBuilder Molecule";
+/// Windows' own plain text, UTF-16.
+const CF_UNICODETEXT: u16 = 13;
 /// ChemDraw's CDX format.
 const CDX_FORMAT: &str = crate::ole_server::CDX_FORMAT_NAME;
 /// An OLE object to embed: "Embed Source" from OLE 2 programs (Office, ChemDraw, this app),
