@@ -424,11 +424,13 @@ impl Field for Guarded {
 
 #[cfg(test)]
 mod tests {
-    use std::time::{Duration, Instant};
+    use std::ops::ControlFlow;
+    use std::time::Duration;
 
     use super::super::{Method, Run};
     use super::*;
     use crate::three_d::{Constraint, Model3d, PeriodicTorsion, Solvation};
+    use molecule_optimizer_rs::optim::{IterationInfo, minimize_with};
 
     fn model(smiles: &str, force_field: ForceField) -> Model3d {
         three_d::generate(
@@ -468,9 +470,45 @@ mod tests {
         three_d::energy(&placed, settings.force_field, settings.solvation).expect("energy")
     }
 
-    /// 26 benzenes: minimising one hop takes a processor seconds.
+    /// Once stopped, a minimisation ends where it is, at the first look: what makes Cancel quick
+    /// however large the model. (Not timed: the tests share the engine's threads, so a search
+    /// waits for those of the others.)
     #[test]
-    fn cancelling_a_large_model_answers_soon_and_keeps_only_minima() {
+    fn a_stopped_force_field_ends_a_minimisation_where_it_is() {
+        let ff = ForceField::Mmff94;
+        let mol = three_d::read_molfile(&model("CCCCCCCCO", ff).molfile).unwrap();
+        let stop = Arc::new(AtomicBool::new(false));
+        let guarded = GuardedBuilder {
+            inner: three_d::restrained_builder(ff, Solvation::default(), &[], &[], mol.num_atoms()),
+            force_field: ff,
+            fixed: Vec::new(),
+            stop: stop.clone(),
+        }
+        .build_dyn(&mol, &[])
+        .unwrap();
+        let options = settings(ff).options().minimize;
+        // Stretched: far from a minimum.
+        let start: Vec<f64> = mol.coords.iter().flatten().map(|x| 1.1 * x).collect();
+        let minimised = |stopped: bool| {
+            stop.store(stopped, Ordering::Relaxed);
+            let mut at = start.clone();
+            minimize_with(
+                &*guarded,
+                &mut at,
+                &options,
+                false,
+                &mut |_: &IterationInfo<'_>| ControlFlow::Continue(()),
+            );
+            at
+        };
+        assert_ne!(minimised(false), start);
+        assert_eq!(minimised(true), start);
+    }
+
+    /// 26 benzenes, where minimising one hop takes a processor seconds: the hops cut short by
+    /// Cancel are not among the conformers.
+    #[test]
+    fn cancelling_a_large_model_keeps_only_minima() {
         let ff = ForceField::Mmff94;
         let one = model("C1=CC=CC=C1", ff);
         let single = three_d::read_molfile(&one.molfile).unwrap();
@@ -492,13 +530,9 @@ mod tests {
             run.poll();
             std::thread::sleep(Duration::from_millis(5));
         }
-        let begun = Instant::now();
         run.cancel();
         run.wait();
-        let took = begun.elapsed();
-        println!("{took:?}, {} found", run.conformers.len());
         assert!(run.was_cancelled() && !run.conformers.is_empty());
-        assert!(took < Duration::from_secs(2), "{took:?}");
         let field =
             three_d::restrained_builder(ff, Solvation::default(), &[], &[], mol.num_atoms())
                 .build_dyn(&mol, &[])
@@ -736,7 +770,7 @@ mod tests {
         }
     }
 
-    /// Cancel ends a long search soon and keeps what was found.
+    /// Cancel ends a long search long before its last hop and keeps what was found.
     #[test]
     fn cancel_keeps_what_was_found() {
         let model = model("CCCCCCCCO", ForceField::Mmff94);
@@ -751,17 +785,15 @@ mod tests {
         }
         assert!(run.best().is_some());
         assert!(run.progress().left.is_some());
-        let asked = Instant::now();
         run.cancel();
         run.wait();
-        assert!(asked.elapsed() < Duration::from_secs(5));
         assert!(run.was_cancelled() && run.error().is_none());
         assert!(!run.conformers.is_empty());
         assert!(run.progress().done < 600_000);
     }
 
     /// Under AM1 the hops are MMFF94's and the minima AM1's own: both chairs of
-    /// methylcyclohexane, the equatorial one below, none another molecule. Cancel is quick at
+    /// methylcyclohexane, the equatorial one below, none another molecule. Cancel ends it at
     /// either stage.
     #[test]
     fn am1_minimises_what_mmff_found() {
@@ -806,10 +838,8 @@ mod tests {
             while run.is_running() && run.counts_hops() != hopping {
                 run.poll();
             }
-            let asked = Instant::now();
             run.cancel();
             run.wait();
-            assert!(asked.elapsed() < Duration::from_secs(5));
             assert!(run.was_cancelled() && run.error().is_none(), "{hopping}");
         }
     }
