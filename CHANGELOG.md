@@ -31,6 +31,9 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - Undo takes back a label typed on an atom; it used to pass over it.
 - A label typed over an OH or NH₂ takes the hidden hydrogen with it, which used to stay in the
   structure.
+- Structures with deuterium (key `d`) or tritium get a SMILES, property estimates and a 3D model,
+  which used to fail with "Fragments nest in one another too deeply". The 3D model shows them as
+  plain hydrogens.
 
 ## 0.20.0
 
