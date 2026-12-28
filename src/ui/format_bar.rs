@@ -1,5 +1,5 @@
 //! The toolbar's format section (書式), right of クリーンアップ: font, size, bold/italic,
-//! sub/superscript and Symbol for texts, then text and line colours, line width, ring fill and
+//! sub/superscript and Symbol for texts, their alignment, then text and line colours, line width, ring fill and
 //! shadow.
 //!
 //! It shows only with the drawing, always, its items greyed out (with the reason on hover)
@@ -20,6 +20,7 @@ use egui::{Color32, PopupCloseBehavior, Rect, Ui, vec2};
 use super::Command;
 use super::appearance::{self, Appearance, Colors, Selection};
 use super::icons::{self, Frame, Icon, State};
+use super::page_objects;
 use super::text_format::{self, TextFormatBar, TextSummary};
 
 /// One value over the selection: the same throughout it, or differing.
@@ -76,14 +77,16 @@ enum Group {
     Font,
     Size,
     Style,
+    Align,
     Colors,
     Structure,
 }
 
-const GROUPS: [Group; 5] = [
+const GROUPS: [Group; 6] = [
     Group::Font,
     Group::Size,
     Group::Style,
+    Group::Align,
     Group::Colors,
     Group::Structure,
 ];
@@ -95,6 +98,7 @@ impl Group {
             Group::Font => 190.0,
             Group::Size => 96.0,
             Group::Style => 150.0,
+            Group::Align => 34.0,
             Group::Colors => 126.0,
             Group::Structure => 84.0,
         }
@@ -156,7 +160,7 @@ pub fn show(
             // The rows of buttons as high as the toolbar's own, or they would hang below it.
             let line = ui.spacing().interact_size.y;
             for (k, &group) in GROUPS[..shown].iter().enumerate() {
-                let buttons = matches!(group, Group::Colors | Group::Structure);
+                let buttons = matches!(group, Group::Align | Group::Colors | Group::Structure);
                 ui.spacing_mut().interact_size.y = if buttons { BUTTON.y } else { line };
                 let response = ui
                     .horizontal(|ui| {
@@ -224,6 +228,19 @@ fn group_ui(
         Group::Style => {
             ui.spacing_mut().item_spacing.x = 2.0;
             text_format::style_toggles(ui, &state.text, changes);
+        }
+        Group::Align => {
+            let align = state.selection.objects.align;
+            let labels_only = state.text.only_labels();
+            dropdown(
+                ui,
+                (in_menu, picking),
+                t!("objects.align"),
+                None,
+                labels_only.then(|| t!("objects.align_not_for_labels")),
+                page_objects::align_icon(align),
+                |ui| page_objects::align_items(ui, align, out),
+            );
         }
         Group::Colors => {
             separate(ui);

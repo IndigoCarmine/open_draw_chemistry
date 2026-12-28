@@ -1,4 +1,5 @@
-//! The SMILES of the selected structures (or of the whole drawing), for the 解析 panel.
+//! The SMILES of the selected structures (or of the whole drawing), for the 解析 panel. Reading one
+//! that is pasted is [`read`]'s.
 //!
 //! Written by chembuider-rs's own [`to_smiles`], the same writer as the SMILES file export, so
 //! no OpenBabel is involved. The string is **canonical** (it depends only on the chemical
@@ -13,6 +14,8 @@
 //! Brackets with a number (`[CH2–CH2–O]3`, a multiple group) are written out first, so the
 //! SMILES is that of the molecule they stand for, as are the panel's formula and masses. A
 //! repeat unit labelled `n` stays as drawn: the SMILES of `n = 1`, end groups included.
+
+pub mod read;
 
 use std::collections::HashSet;
 
@@ -110,6 +113,15 @@ mod tests {
         m.add_bond(c2, c3, BondOrder::Double);
         m.add_bond(c3, c4, BondOrder::Single);
         m
+    }
+
+    #[test]
+    fn deuterium_is_an_isotope_of_hydrogen() {
+        let mut mol = Molecule::default();
+        let c = mol.add_atom("C".into(), [0.0, 0.0], 0);
+        let d = mol.add_atom("D".into(), [1.5, 0.0], 0);
+        mol.add_bond(c, d, BondOrder::Single);
+        assert_eq!(compute(&mol, &config()).as_deref(), Ok("C[2H]"));
     }
 
     #[test]

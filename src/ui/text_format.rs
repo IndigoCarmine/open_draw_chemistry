@@ -375,7 +375,7 @@ fn toggle(
         Value::Same(_) => name.to_owned(),
     };
     if let Some(keys) = shortcut {
-        hover = format!("{hover} ({keys})");
+        hover = format!("{hover} ({})", crate::i18n::keys::shortcut(keys));
     }
     let response = response.on_hover_text(hover);
     match unavailable {
@@ -463,7 +463,7 @@ pub fn font_menu(
         return;
     }
     let combo = egui::ComboBox::from_id_salt("odc_text_font")
-        .width(150.0)
+        .width(136.0)
         .height(360.0)
         // Open while its search box is clicked into or its list scrolled; a font picked
         // closes it.

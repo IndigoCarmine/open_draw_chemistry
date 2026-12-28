@@ -7,7 +7,7 @@ use egui::vec2;
 
 use super::canvas_tools::{CanvasTool, CanvasTools, RingKind};
 use super::icons::{self, Frame, Icon};
-use super::{Command, periodic_table};
+use super::{Command, page_objects, periodic_table};
 
 /// Shared scale for the drawing palette; popup contents retain their normal size.
 pub const PALETTE_SCALE: f32 = 2.0 / 3.0;
@@ -48,6 +48,9 @@ enum Action {
     /// Opens the choice of a row, a column or a grid for the selected structures
     /// ([`super::layout_panel::menu`]).
     LayoutMenu,
+    /// Opens the choice of the arrows, symbols, shapes or orbitals of this group, which the Shape
+    /// tool then draws ([`page_objects::tool_menu`]).
+    ShapeMenu(page_objects::Group),
     /// A ring or chain tool, which the app works around the editor widget
     /// ([`super::canvas_tools`]).
     Canvas(CanvasTool),
@@ -118,7 +121,7 @@ impl BondKind {
     }
 }
 
-const BUTTONS: [(Icon, Action); 22] = [
+const BUTTONS: [(Icon, Action); 26] = [
     (Icon::Select, Action::Tool(PaletteTool::Select)),
     (Icon::Eraser, Action::Tool(PaletteTool::Eraser)),
     (Icon::Single, Action::Bond(BondKind::Single)),
@@ -158,6 +161,19 @@ const BUTTONS: [(Icon, Action); 22] = [
         Icon::FishHook,
         Action::Tool(PaletteTool::Curly(CurlyKind::Single)),
     ),
+    (
+        Icon::MoreArrows,
+        Action::ShapeMenu(page_objects::Group::Arrows),
+    ),
+    (
+        Icon::Symbols,
+        Action::ShapeMenu(page_objects::Group::Symbols),
+    ),
+    (Icon::Shapes, Action::ShapeMenu(page_objects::Group::Shapes)),
+    (
+        Icon::Orbitals,
+        Action::ShapeMenu(page_objects::Group::Orbitals),
+    ),
     (Icon::Bracket, Action::BracketMenu),
     (
         Icon::Table,
@@ -192,8 +208,20 @@ fn button_name(icon: Icon) -> &'static str {
         Icon::Table => t!("palette.tool.insert_reaction_table"),
         Icon::Rotate3D => t!("palette.tool.rotate_3d"),
         Icon::LayoutGrid => t!("palette.tool.layout"),
+        Icon::MoreArrows => page_objects::Group::Arrows.name(),
+        Icon::Symbols => page_objects::Group::Symbols.name(),
+        Icon::Shapes => page_objects::Group::Shapes.name(),
+        Icon::Orbitals => page_objects::Group::Orbitals.name(),
         _ => "",
     }
+}
+
+/// Whether the button of `action` opens a menu rather than doing something at once.
+fn opens_menu(action: Action) -> bool {
+    matches!(
+        action,
+        Action::BracketMenu | Action::LayoutMenu | Action::ShapeMenu(_)
+    )
 }
 
 /// Whether `action` is the editor's current state, `canvas` the ring or chain tool that is on.
@@ -209,6 +237,7 @@ fn is_selected(editor: &ChemStructEditor, canvas: Option<CanvasTool>, action: Ac
                 && editor.current_bond_order == order
                 && editor.current_bond_stereo == stereo
         }
+        Action::ShapeMenu(group) => group.is_on(&editor.tool),
         Action::Command(_) | Action::BracketMenu | Action::LayoutMenu => false,
     }
 }
@@ -222,7 +251,11 @@ fn apply(editor: &mut ChemStructEditor, action: Action) {
             editor.current_bond_stereo = stereo;
             editor.set_tool(Tool::Bond);
         }
-        Action::Command(_) | Action::BracketMenu | Action::LayoutMenu | Action::Canvas(_) => {}
+        Action::Command(_)
+        | Action::BracketMenu
+        | Action::LayoutMenu
+        | Action::ShapeMenu(_)
+        | Action::Canvas(_) => {}
     }
 }
 
@@ -234,7 +267,9 @@ fn press(editor: &mut ChemStructEditor, canvas: &mut CanvasTools, action: Action
             canvas.select(editor, None);
             apply(editor, action);
         }
-        Action::Command(_) | Action::BracketMenu | Action::LayoutMenu => apply(editor, action),
+        Action::Command(_) | Action::BracketMenu | Action::LayoutMenu | Action::ShapeMenu(_) => {
+            apply(editor, action)
+        }
     }
 }
 
@@ -242,6 +277,9 @@ fn press(editor: &mut ChemStructEditor, canvas: &mut CanvasTools, action: Action
 /// is selected, or the bare tool when the bond style is one the palette does not offer.
 /// `canvas` is the ring or chain tool that is on.
 pub fn tool_name(editor: &ChemStructEditor, canvas: Option<CanvasTool>) -> &'static str {
+    if let (Tool::Shape(kind), None) = (&editor.tool, canvas) {
+        return page_objects::kind_name(*kind);
+    }
     if let Some((icon, _)) = BUTTONS
         .iter()
         .find(|(_, a)| is_selected(editor, canvas, *a))
@@ -257,6 +295,7 @@ pub fn tool_name(editor: &ChemStructEditor, canvas: Option<CanvasTool>) -> &'sta
         Tool::Arrow(ArrowKind::Equilibrium) => t!("palette.tool.equilibrium_arrow"),
         Tool::CurlyArrow(CurlyKind::Pair) => t!("palette.tool.curly_arrow"),
         Tool::CurlyArrow(CurlyKind::Single) => t!("palette.tool.fishhook_arrow"),
+        Tool::Shape(kind) => page_objects::kind_name(kind),
         Tool::Rotate3D => t!("palette.tool.rotate_3d"),
     }
 }
@@ -296,17 +335,8 @@ pub fn insert_reaction_table(editor: &mut ChemStructEditor) -> &'static str {
     }
 }
 
-/// The bracket usages the chooser offers (labels from [`usage_name`]).
-pub const BRACKET_USAGES: [BracketUsage; 8] = [
-    BracketUsage::Sru,
-    BracketUsage::MultipleGroup,
-    BracketUsage::Copolymer,
-    BracketUsage::CopolymerAlternating,
-    BracketUsage::CopolymerRandom,
-    BracketUsage::CopolymerBlock,
-    BracketUsage::Generic,
-    BracketUsage::MixtureUnordered,
-];
+/// The bracket usages the chooser offers: all there are (labels from [`usage_name`]).
+pub const BRACKET_USAGES: [BracketUsage; 16] = BracketUsage::ALL;
 
 /// The bracket shapes the chooser offers (labels from [`shape_name`]).
 pub const BRACKET_SHAPES: [BracketShape; 3] = [
@@ -348,7 +378,14 @@ fn usage_name(usage: BracketUsage) -> &'static str {
         BracketUsage::CopolymerBlock => t!("palette.bracket.usage.block"),
         BracketUsage::Generic => t!("palette.bracket.usage.generic"),
         BracketUsage::MixtureUnordered => t!("palette.bracket.usage.mixture"),
-        _ => t!("palette.bracket.usage.unknown"),
+        BracketUsage::Monomer => t!("palette.bracket.usage.monomer"),
+        BracketUsage::Mer => t!("palette.bracket.usage.mer"),
+        BracketUsage::Crosslink => t!("palette.bracket.usage.crosslink"),
+        BracketUsage::Graft => t!("palette.bracket.usage.graft"),
+        BracketUsage::Modification => t!("palette.bracket.usage.modification"),
+        BracketUsage::Component => t!("palette.bracket.usage.component"),
+        BracketUsage::MixtureOrdered => t!("palette.bracket.usage.mixture_ordered"),
+        BracketUsage::Unspecified => t!("palette.bracket.usage.unspecified"),
     }
 }
 
@@ -461,7 +498,7 @@ pub fn palette(
                             true,
                             button_name(icon),
                         );
-                        if matches!(action, Action::BracketMenu | Action::LayoutMenu) {
+                        if opens_menu(action) {
                             egui::Popup::menu(&response)
                                 .align(egui::RectAlign::RIGHT_START)
                                 .gap(6.0)
@@ -469,6 +506,12 @@ pub fn palette(
                                     ui.set_style(popup_style.clone());
                                     let chosen = match action {
                                         Action::LayoutMenu => super::layout_panel::menu(ui, out),
+                                        Action::ShapeMenu(group) => page_objects::tool_menu(
+                                            ui,
+                                            group,
+                                            Some(&editor.tool),
+                                            out,
+                                        ),
                                         _ => bracket_menu(ui, out),
                                     };
                                     if chosen {
@@ -925,7 +968,7 @@ mod tests {
     #[test]
     fn exactly_one_button_is_selected_for_each_available_action() {
         for (icon, action) in BUTTONS {
-            if matches!(action, Action::BracketMenu | Action::LayoutMenu) {
+            if opens_menu(action) {
                 continue;
             }
             let mut editor = ChemStructEditor::default();

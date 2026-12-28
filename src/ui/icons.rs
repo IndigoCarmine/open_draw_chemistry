@@ -47,6 +47,18 @@ pub enum Icon {
     /// Two by two boxes: structures in a grid.
     LayoutGrid,
     Bracket,
+    /// A double-headed arrow over a hollow one: the arrows that are no reaction's.
+    MoreArrows,
+    /// A lone pair and a circled plus: chemical symbols.
+    Symbols,
+    /// A rectangle and a circle: shapes.
+    Shapes,
+    /// A p orbital.
+    Orbitals,
+    /// Lines of text flush on the left, centred, flush on the right.
+    AlignLeft,
+    AlignCenter,
+    AlignRight,
     /// A small grid: the reaction (stoichiometry) table.
     Table,
     /// An orbit arrow round an upright ellipse: turning a structure in 3D.

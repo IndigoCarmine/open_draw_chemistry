@@ -236,6 +236,8 @@ fn dominant_axis(m: &[[f64; 3]; 3], start: [f64; 3], exclude: Option<[f64; 3]>) 
     v
 }
 
+pub(crate) use engine::layout;
+
 mod engine {
     use chembuider_rs::molecule::normal_valence;
     use chembuider_rs::{BondOrder, Molecule};
@@ -391,7 +393,7 @@ mod engine {
 
     /// The depictor's 2D layout of `heavy` (see [`heavy_atoms`]), keeping the stereo its 3D
     /// geometry shows. `None` when it cannot lay it out.
-    fn layout(mut heavy: Structure) -> Option<Vec<[f64; 2]>> {
+    pub(crate) fn layout(mut heavy: Structure) -> Option<Vec<[f64; 2]>> {
         let options = SanitizeOptions {
             aromaticity: false,
             stereo_from_3d: true,
