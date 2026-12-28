@@ -47,6 +47,13 @@ cut = "選択を切り取りました"
 nothing_to_cut = "切り取るものを選択してください"
 copy_failed = "コピーできませんでした: {error}"
 pasted = "貼り付けました"
+pasted_smiles = "SMILES から構造を貼り付けました"
+pasted_smiles_left_out = "SMILES から構造を貼り付けました。描かれていないもの: {items}"
+not_drawn_stereo = "立体化学"
+not_drawn_double_bonds = "二重結合の幾何配置"
+not_drawn_isotopes = "同位体"
+not_drawn_atom_maps = "原子マップ番号"
+not_drawn_hydrogens = "水素の数（ラジカル）"
 no_structure_on_clipboard = "クリップボードに構造がありません"
 label_not_expanded = "ラベル「{label}」は展開できません（対応する構造がありません）"
 label_is_formula = "「{label}」は組成式です（{formula}、{weight} g/mol）。構造には展開せず、ラベルのまま扱います"
@@ -222,6 +229,8 @@ reset_curly_arrow = "自動の形に戻す"
 apply_mechanism = "巻き矢印の提案を適用"
 suggest_mechanism = "巻き矢印を自動で提案"
 conditions_text = "反応条件のテキスト"
+arrange_scheme = "反応式に組み立てる"
+arrange_scheme_tip = "選択した構造（選択がなければすべて）を + と矢印で一列に並べ、下に反応表を入れます。読む順で最後（右下）の構造が生成物になります"
 insert_table = "反応表を挿入"
 
 [mechanism]
@@ -658,6 +667,12 @@ bond = "結合"
 [palette.heading]
 draw = "描画"
 elements = "元素"
+
+[scheme]
+arranged = "反応式に組み立てました: 反応物 {n} 個、読む順で最後の構造が生成物です"
+too_few = "構造を2つ以上描くか、2つ以上選択してください"
+has_arrow = "すでに矢印があります。別の反応式を作るには、その構造だけを選択してください"
+in_layout = "構造が配置の枠に入っています。先に枠を解除してください"
 
 [palette.reaction_table]
 inserted = "反応表を挿入しました。セルをダブルクリックすると当量・質量などを入力できます（入力欄は Enter で確定）"

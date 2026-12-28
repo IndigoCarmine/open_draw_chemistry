@@ -55,7 +55,8 @@ pub fn set(mol: &Molecule, style: &StyleConfig, app_text: &str) -> Result<(), St
 }
 
 /// The text on the general pasteboard, if there is any: what Edit > Paste reads here. Cmd+V
-/// does not need it, as egui hands the widget the text of that key itself.
+/// does not need it, as egui hands over the text of that key itself. Never in the tests.
+#[cfg(not(test))]
 pub fn text() -> Option<String> {
     let board = NSPasteboard::generalPasteboard();
     // SAFETY: AppKit's constant pasteboard type name, valid for the life of the process.
