@@ -2459,6 +2459,7 @@ impl eframe::App for OpenDrawApp {
         self.ui_zoom = ctx.zoom_factor();
         let mut commands = Vec::new();
 
+        crate::i18n::keys::set_os(ctx.os());
         let lang = crate::i18n::language();
         if self.fonts_for != Some(lang) {
             crate::i18n::fonts::install(&ctx, lang);
@@ -7161,11 +7162,17 @@ mod tests {
 
     impl Window {
         fn new(app: OpenDrawApp) -> Self {
+            Self::on(egui::os::OperatingSystem::Nix, app)
+        }
+
+        /// The window as `os` has it.
+        fn on(os: egui::os::OperatingSystem, app: OpenDrawApp) -> Self {
             let mut window = Self {
                 h: ui::appearance::tests::Harness::new(),
                 app,
                 frame: eframe::Frame::_new_kittest(),
             };
+            window.h.ctx.set_os(os);
             window.app.prepare_context(&window.h.ctx);
             window.frame(Vec::new());
             window.frame(Vec::new());
@@ -7762,6 +7769,197 @@ mod tests {
         assert_eq!((w.h.ctx.zoom_factor(), w.app.ui_zoom), (1.0, 1.0));
         w.click(t!("menu.view.title"));
         assert!(!w.h.enabled(&reset), "already at 100%");
+    }
+
+    /// macOS's Cmd as egui reports it there.
+    const CMD: egui::Modifiers = egui::Modifiers {
+        mac_cmd: true,
+        command: true,
+        ..egui::Modifiers::NONE
+    };
+
+    /// All that the window names with a shortcut: the menus' items, the toolbar's buttons, and
+    /// the tips of those that show theirs only when hovered.
+    fn names_with_shortcuts(os: egui::os::OperatingSystem) -> Vec<String> {
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        // Something to undo and something to redo.
+        let editor = &mut app.docs[0].editor;
+        for x in [20.0, 30.0] {
+            editor.push_undo();
+            editor.molecule.add_atom("C".to_owned(), [x, 0.0], 0);
+        }
+        assert!(editor.undo());
+        let mut w = Window::on(os, app);
+        let mut seen = w.h.labels();
+        for menu in [
+            t!("menu.file.title"),
+            t!("menu.edit.title"),
+            t!("menu.view.title"),
+            t!("menu.structure.title"),
+            t!("menu.reaction.title"),
+        ] {
+            w.click(menu);
+            seen.extend(w.h.labels());
+            w.click(menu);
+        }
+        for button in [
+            t!("text_format.bold"),
+            t!("text_format.italic"),
+            t!("toolbar.fit"),
+        ] {
+            let at = w.h.pos(button);
+            w.frame(vec![egui::Event::PointerMoved(at)]);
+            for _ in 0..60 {
+                w.frame(Vec::new());
+            }
+            seen.extend(w.h.labels());
+        }
+        seen.retain(|n| n.contains("Ctrl") || n.contains('⌘'));
+        seen.sort();
+        seen.dedup();
+        seen
+    }
+
+    /// On macOS every shortcut in the menus and tips is written as it writes them; elsewhere
+    /// as it always was.
+    #[test]
+    fn shortcuts_are_named_as_the_system_does() {
+        use egui::os::OperatingSystem::{Mac, Nix, Windows};
+        // What it names, the shortcut, and that on macOS.
+        let item = |label: &str, keys: &str| format!("{label} {keys}");
+        let tip = |label: &str, keys: &str| format!("{label} ({keys})");
+        let expected = |mac: bool| {
+            let of = |keys, on_mac| if mac { on_mac } else { keys };
+            let (undo, redo) = (of("Ctrl+Z", "⌘Z"), of("Ctrl+Y", "⇧⌘Z"));
+            let mut names = vec![
+                item(t!("menu.file.new"), of("Ctrl+N", "⌘N")),
+                item(t!("menu.file.open"), of("Ctrl+O", "⌘O")),
+                item(t!("menu.file.save"), of("Ctrl+S", "⌘S")),
+                item(t!("menu.file.save_as"), of("Ctrl+Shift+S", "⇧⌘S")),
+                item(t!("menu.file.close"), of("Ctrl+W", "⌘W")),
+                item(t!("menu.edit.undo"), undo),
+                item(t!("menu.edit.redo"), redo),
+                item(t!("menu.edit.cut"), of("Ctrl+X", "⌘X")),
+                item(t!("menu.edit.copy"), of("Ctrl+C", "⌘C")),
+                item(t!("menu.edit.paste"), of("Ctrl+V", "⌘V")),
+                item(t!("menu.view.fit"), of("Ctrl+0", "⌘0")),
+                item(t!("menu.view.ui_larger"), of("Ctrl++", "⌘+")),
+                item(t!("menu.view.ui_smaller"), of("Ctrl+-", "⌘-")),
+                item(t!("menu.structure.rotate"), of("Ctrl+R", "⌘R")),
+                item(t!("menu.structure.flip"), of("Ctrl+Shift+F", "⇧⌘F")),
+                item(t!("menu.structure.rotate_3d"), of("Ctrl+4", "⌘4")),
+                item(
+                    t!("menu.reaction.apply_mechanism"),
+                    of("Ctrl+Enter", "⌘Enter"),
+                ),
+                tip(t!("toolbar.new"), of("Ctrl+N", "⌘N")),
+                tip(t!("toolbar.open"), of("Ctrl+O", "⌘O")),
+                tip(t!("toolbar.save"), of("Ctrl+S", "⌘S")),
+                tip(t!("toolbar.undo"), undo),
+                tip(t!("toolbar.redo"), redo),
+                tip(t!("toolbar.fit_drawing_tip"), of("Ctrl+0", "⌘0")),
+                tip(t!("text_format.bold"), of("Ctrl+B", "⌘B")),
+                tip(t!("text_format.italic"), of("Ctrl+I", "⌘I")),
+                t!("text_format.symbol_tip").to_owned(),
+            ];
+            names.sort();
+            names
+        };
+        for (os, mac) in [(Nix, false), (Windows, false), (Mac, true)] {
+            let names = names_with_shortcuts(os);
+            assert_eq!(names, expected(mac), "{os:?}");
+            assert_eq!(names.iter().any(|n| n.contains("Ctrl")), !mac);
+        }
+    }
+
+    /// The shortcuts named on macOS work with its Cmd key.
+    #[test]
+    fn cmd_gives_the_shortcuts_named_on_macos() {
+        use egui::{Key, Modifiers};
+        let shift_cmd = CMD | Modifiers::SHIFT;
+        let mut app = app_with_one_untitled();
+        let atoms = draw_two_molecules(&mut app);
+        let dir = std::env::temp_dir().join(format!("odc-cmd-s-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("cmd.cdxml");
+        app.docs[0].path = Some(path.clone());
+        app.docs[0].format = Format::Cdxml;
+        let mut w = Window::on(egui::os::OperatingSystem::Mac, app);
+        let count = |w: &Window| w.app.docs[0].editor.molecule.atoms.len();
+
+        w.key(Key::S, CMD);
+        assert!(path.exists(), "⌘S");
+        std::fs::remove_dir_all(&dir).ok();
+
+        let editor = &mut w.app.docs[0].editor;
+        editor.push_undo();
+        editor.molecule.add_atom("C".to_owned(), [20.0, 0.0], 0);
+        w.key(Key::Z, CMD);
+        assert_eq!(count(&w), 5, "⌘Z");
+        w.key(Key::Z, shift_cmd);
+        assert_eq!(count(&w), 6, "⇧⌘Z");
+
+        w.key(Key::Num4, CMD);
+        assert_eq!(
+            w.app.docs[0].editor.tool,
+            chembuider_rs::Tool::Rotate3D,
+            "⌘4"
+        );
+        w.key(Key::Num1, CMD);
+
+        // The first molecule less its oxygen: one bond leaves it.
+        w.app.docs[0].editor.selected_atoms = atoms[..2].iter().copied().collect();
+        let at = |w: &Window| {
+            let mol = &w.app.docs[0].editor.molecule;
+            atoms.map(|id| mol.atom_by_id(id).unwrap().pos)
+        };
+        let before = at(&w);
+        w.key(Key::F, shift_cmd);
+        assert_ne!(at(&w), before, "⇧⌘F");
+
+        let scale = w.h.ctx.zoom_factor();
+        w.key(Key::Plus, CMD);
+        assert!(w.h.ctx.zoom_factor() > scale, "⌘+");
+        w.key(Key::Minus, CMD);
+        assert_eq!(w.h.ctx.zoom_factor(), scale, "⌘-");
+
+        w.app.docs[0].editor.zoom = 40.0;
+        w.key(Key::Num0, CMD);
+        for _ in 0..3 {
+            w.frame(Vec::new());
+        }
+        assert!(w.app.docs[0].editor.zoom < 40.0, "⌘0");
+
+        w.key(Key::N, CMD);
+        assert_eq!(w.app.docs.len(), 2, "⌘N");
+        w.key(Key::W, CMD);
+        assert_eq!(w.app.docs.len(), 1, "⌘W");
+    }
+
+    /// In the 3D view, ⌘Z and ⇧⌘Z take back and redo the model's hand edits.
+    #[test]
+    fn cmd_undoes_and_redoes_in_the_viewers() {
+        let ctx = egui::Context::default();
+        let pressed = |modifiers| {
+            let mut keys = crate::input::ViewerKeys::default();
+            let events = vec![egui::Event::Key {
+                key: egui::Key::Z,
+                physical_key: None,
+                pressed: true,
+                repeat: false,
+                modifiers,
+            }];
+            let raw = egui::RawInput {
+                events,
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| keys = crate::input::ViewerKeys::take(ui.ctx()));
+            output.textures_delta.clear();
+            (keys.undo, keys.redo)
+        };
+        assert_eq!(pressed(CMD), (true, false));
+        assert_eq!(pressed(CMD | egui::Modifiers::SHIFT), (false, true));
     }
 
     /// The UI scale steps by tenths, as egui's own keyboard zoom did, within its range.

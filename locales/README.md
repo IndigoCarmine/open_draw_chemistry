@@ -36,7 +36,9 @@ One TOML file per language, embedded into the app at build time:
 
   Give the categories your language uses (table above); `other` is always required.
 - Do not translate chemistry notation (element symbols, formulas, SMILES, units), file format
-  names, keyboard shortcuts (`Ctrl+S`), or product names.
+  names, keyboard shortcuts (`Ctrl+S`), or product names. Write shortcuts as on Windows, joined by
+  `+`: on macOS the app shows `Ctrl+Shift+S` as `⇧⌘S` (`src/i18n/keys.rs`, which lists the names it
+  knows for Ctrl, Shift and Alt, such as the German `Strg`).
 - Keep `language.menu` recognisable to people who cannot read your language, e.g.
   `"Sprache (Language)"`.
 

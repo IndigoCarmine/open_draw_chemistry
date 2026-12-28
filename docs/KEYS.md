@@ -534,7 +534,7 @@ Undo and Redo in the Edit menu and on the toolbar act on the view shown, as the 
 
 ## 7. Differences on macOS
 
-In the code, which key stands for `Ctrl` depends on the operation.
+In the code, which key stands for `Ctrl` depends on the operation. The app's menus, tips and hints name the keys as macOS writes them: `⌘Z`, `⇧⌘S`, `⌘`-drag, and `⇧⌘Z` for Redo (`⌘Y` works too).
 
 | Operation | Key on macOS |
 | --- | --- |
