@@ -12,7 +12,8 @@
 //!
 //! Paste goes the other way through [`paste`]: besides what the widget reads (our own JSON, the
 //! CDX), it takes an embedded ChemDraw object copied in Word or PowerPoint, which reaches the
-//! clipboard only as "Embed Source" (see `paste`), and keeps a CDX's arrows and text.
+//! clipboard only as "Embed Source" (see `paste`), and keeps a CDX's arrows and text. Text that
+//! is none of that but a SMILES is drawn (see [`crate::smiles::read`]).
 
 #[cfg(windows)]
 pub(crate) mod clipboard;
@@ -24,6 +25,8 @@ mod mac;
 pub mod paste;
 
 use chembuider_rs::ChemStructEditor;
+
+use crate::smiles::read::NotDrawn;
 
 /// The status line after a successful [`copy`].
 pub fn copied_message() -> &'static str {
@@ -74,6 +77,8 @@ fn document_to_copy<'a>(editor: &ChemStructEditor, original: Option<&'a [u8]>) -
 /// The ChemDraw document on the clipboard, read as an opened file is; `None` when there is none
 /// that can be read, or it draws nothing.
 pub fn clipboard_document() -> Option<crate::io::Loaded> {
+    #[cfg(test)]
+    injected::text().map_or(Some(()), |_| None)?;
     #[cfg(windows)]
     {
         let clipboard = paste::Clipboard::open().ok()?;
@@ -166,30 +171,61 @@ pub fn take_clipboard_shortcut(ctx: &egui::Context) -> Option<Clip> {
     })
 }
 
+/// What [`paste`] put into the drawing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Pasted {
+    /// A drawing, as it was copied.
+    Drawing,
+    /// A structure laid out from its SMILES, and what of the SMILES the drawing does not show.
+    Smiles(Vec<NotDrawn>),
+}
+
+impl Pasted {
+    /// The status line.
+    pub fn message(&self) -> String {
+        match self {
+            Pasted::Drawing => t!("app.status.pasted").to_owned(),
+            Pasted::Smiles(left_out) if left_out.is_empty() => {
+                t!("app.status.pasted_smiles").to_owned()
+            }
+            Pasted::Smiles(left_out) => {
+                let items: Vec<&str> = left_out.iter().map(|part| part.label()).collect();
+                let items = items.join(t!("smiles.error.label_separator"));
+                t!("app.status.pasted_smiles_left_out", items = items)
+            }
+        }
+    }
+}
+
 /// Paste from the system clipboard into `editor` (Edit > Paste, the toolbar and Ctrl+V on the
-/// canvas). Returns whether anything was pasted, or the status line when the clipboard holds
-/// an embedded object that cannot be pasted.
+/// canvas), or `text` when the key brought it ([`PasteShortcut::take`]). Returns what was
+/// pasted, if anything, or the status line when the clipboard holds an embedded object that
+/// cannot be pasted.
 ///
 /// On Windows, in order: our own "ChemBuilder Molecule" (through the widget), the "ChemDraw
 /// Interchange Format" CDX, an embedded object's `CONTENTS` ("Embed Source", which is all a
-/// copy of a ChemDraw object in Word or PowerPoint carries), and last whatever else the
-/// widget's paste reads (text in our format). A CDX keeps its arrows, text and tables. On
-/// macOS, the pasteboard's text in our format.
+/// copy of a ChemDraw object in Word or PowerPoint carries), whatever else the widget's paste
+/// reads (text in our format), and last a SMILES. A CDX keeps its arrows, text and tables.
+/// Elsewhere there is only text: our format, or a SMILES ([`paste_text`]). On Linux it comes
+/// with the key only; Edit > Paste asks for that ([`text_comes_by_key`]).
 ///
 /// What is on the clipboard comes from any program, so every reading of it is
 /// [`crate::io::guarded`]: a parser's panic is a paste that failed, not the app ending.
-pub fn paste(editor: &mut ChemStructEditor) -> Result<bool, String> {
-    // The widget's own pastes read and insert in one call; a panic there may leave part of
-    // the paste in the drawing (undoable), which is still far better than losing every tab.
-    let guarded = |paste: &mut dyn FnMut() -> bool| {
-        crate::io::guarded(|| Ok(paste())).map_err(|e| e.to_string())
-    };
+pub fn paste(
+    editor: &mut ChemStructEditor,
+    text: Option<String>,
+) -> Result<Option<Pasted>, String> {
+    #[cfg(test)]
+    let text = text.or_else(injected::text);
+    if let Some(text) = text {
+        return paste_text(editor, &text);
+    }
     #[cfg(windows)]
     if let Ok(clipboard) = paste::Clipboard::open() {
         if let Some(text) = clipboard.app_text()
             && guarded(&mut || editor.paste_from_string(&text))?
         {
-            return Ok(true);
+            return Ok(Some(Pasted::Drawing));
         }
         let mut error = None;
         // Paste a CDX, or say why it cannot be read.
@@ -201,7 +237,7 @@ pub fn paste(editor: &mut ChemStructEditor) -> Result<bool, String> {
         };
         // The embedded object is read only when the CDX did not paste.
         match clipboard.cdx().map(|cdx| paste_cdx(Ok(cdx))) {
-            Some(Ok(true)) => return Ok(true),
+            Some(Ok(true)) => return Ok(Some(Pasted::Drawing)),
             Some(Err(message)) => error = Some(message),
             _ => {}
         }
@@ -209,23 +245,75 @@ pub fn paste(editor: &mut ChemStructEditor) -> Result<bool, String> {
             .embedded_cdx()
             .map(|cdx| paste_cdx(cdx.map_err(|e| e.to_string())))
         {
-            Some(Ok(true)) => return Ok(true),
+            Some(Ok(true)) => return Ok(Some(Pasted::Drawing)),
             Some(Err(message)) => error = error.or(Some(message)),
             _ => {}
         }
-        return match (guarded(&mut || editor.paste_clipboard())?, error) {
-            (true, _) => Ok(true),
-            (false, Some(message)) => Err(message),
-            (false, None) => Ok(false),
+        if guarded(&mut || editor.paste_clipboard())? {
+            return Ok(Some(Pasted::Drawing));
+        }
+        // A cell copied in Excel is an object of a class not pasted, and its text too.
+        let smiles = clipboard
+            .text()
+            .and_then(|text| paste_smiles(editor, &text));
+        return match (smiles, error) {
+            (None, Some(message)) => Err(message),
+            (smiles, _) => Ok(smiles),
         };
     }
-    // The widget reads the clipboard itself on Windows only; on macOS its text (our format) is
-    // read here, as egui gives it only to Cmd+V.
-    #[cfg(target_os = "macos")]
+    // The widget reads the clipboard itself on Windows only; on macOS its text is read here, as
+    // egui gives it only to Cmd+V. The tests leave the real one alone.
+    #[cfg(all(target_os = "macos", not(test)))]
     if let Some(text) = mac::text() {
-        return guarded(&mut || editor.paste_from_string(&text));
+        return paste_text(editor, &text);
     }
-    guarded(&mut || editor.paste_clipboard())
+    Ok(guarded(&mut || editor.paste_clipboard())?.then_some(Pasted::Drawing))
+}
+
+/// The widget's own pastes read and insert in one call; a panic there may leave part of the
+/// paste in the drawing (undoable), which is still far better than losing every tab.
+fn guarded(paste: &mut dyn FnMut() -> bool) -> Result<bool, String> {
+    crate::io::guarded(|| Ok(paste())).map_err(|e| e.to_string())
+}
+
+/// Paste `text`: a drawing in our own format, or else a SMILES.
+fn paste_text(editor: &mut ChemStructEditor, text: &str) -> Result<Option<Pasted>, String> {
+    if guarded(&mut || editor.paste_from_string(text))? {
+        return Ok(Some(Pasted::Drawing));
+    }
+    Ok(paste_smiles(editor, text))
+}
+
+/// Draw the structure `text` is the SMILES of, at the cursor and selected, as one undo step.
+/// `None`, and nothing changed, when it is not one ([`crate::smiles::read::read`]).
+fn paste_smiles(editor: &mut ChemStructEditor, text: &str) -> Option<Pasted> {
+    let bond_length = editor.molecule.bond_length();
+    let drawn = crate::smiles::read::read(text, bond_length)?;
+    editor
+        .paste_drawing(&drawn.mol)
+        .then_some(Pasted::Smiles(drawn.not_drawn))
+}
+
+/// Whether the clipboard's text is only had by asking egui for it, which brings it as Ctrl+V
+/// does (Linux: [`paste`] cannot read it there).
+pub fn text_comes_by_key() -> bool {
+    !cfg!(any(windows, target_os = "macos"))
+}
+
+/// The clipboard's text in the tests, which must not touch the system's.
+#[cfg(test)]
+pub(crate) mod injected {
+    use std::cell::RefCell;
+
+    thread_local!(static TEXT: RefCell<Option<String>> = const { RefCell::new(None) });
+
+    pub fn set(text: &str) {
+        TEXT.set(Some(text.to_owned()));
+    }
+
+    pub fn text() -> Option<String> {
+        TEXT.with_borrow(Clone::clone)
+    }
 }
 
 /// Ctrl+V on the canvas, taken from the editor widget so that [`paste`] handles it.
@@ -241,6 +329,9 @@ pub fn paste(editor: &mut ChemStructEditor) -> Result<bool, String> {
 /// none), sends nothing. So frames keep coming while Ctrl is held, and a press is also taken
 /// from egui's Paste or PasteImage event and, failing both, from the key's release (with Ctrl
 /// held then or the frame before: Ctrl is often let go first). One paste per press.
+///
+/// Elsewhere egui's Paste event is the shortcut and brings the text, which is all there is to
+/// paste: it is taken from the widget, which would read our own format only.
 #[derive(Debug, Default)]
 pub struct PasteShortcut {
     /// The V key was down last frame (the press is taken once, on its way down).
@@ -255,15 +346,17 @@ pub struct PasteShortcut {
     taken: bool,
     /// The focus was hidden this frame and must be restored.
     hidden: bool,
+    /// The text the key brought, where egui gives it (not on Windows).
+    text: Option<String>,
 }
 
 impl PasteShortcut {
     /// Call before the editor is shown; returns whether Ctrl+V was pressed on the canvas this
-    /// frame. Text fields keep their own paste. On platforms other than Windows nothing is
-    /// taken (the widget pastes egui's text event itself).
-    pub fn take(&mut self, ctx: &egui::Context) -> bool {
+    /// frame. Text fields keep their own paste, the canvas's (`typing`: one is open) too.
+    pub fn take(&mut self, ctx: &egui::Context, typing: bool) -> bool {
         #[cfg(windows)]
         {
+            let _ = typing;
             use windows::Win32::UI::Input::KeyboardAndMouse::{GetAsyncKeyState, VK_CONTROL};
             let down = |key: i32| (unsafe { GetAsyncKeyState(key) } as u16) & 0x8000 != 0;
             let v = down(i32::from(b'V'));
@@ -279,8 +372,33 @@ impl PasteShortcut {
         }
         #[cfg(not(windows))]
         {
-            self.take_press(ctx, false)
+            self.take_text(ctx, typing)
         }
+    }
+
+    /// Take the text of egui's Paste event, for [`text`](Self::text).
+    #[cfg(not(windows))]
+    fn take_text(&mut self, ctx: &egui::Context, typing: bool) -> bool {
+        if typing || ctx.text_edit_focused() {
+            return false;
+        }
+        let mut text = None;
+        ctx.input_mut(|i| {
+            i.events.retain_mut(|e| match e {
+                egui::Event::Paste(pasted) => {
+                    text.get_or_insert_with(|| std::mem::take(pasted));
+                    false
+                }
+                _ => true,
+            });
+        });
+        self.text = text;
+        self.text.is_some()
+    }
+
+    /// The text the last press brought, once.
+    pub fn text(&mut self) -> Option<String> {
+        self.text.take()
     }
 
     /// Whether this frame shows a new press of Ctrl+V: `os_press`, the keyboard's own, or egui's
@@ -314,6 +432,7 @@ impl PasteShortcut {
     }
 
     /// The part of [`take`](Self::take) after the keyboard is read (testable without one).
+    #[cfg(any(windows, test))]
     fn take_press(&mut self, ctx: &egui::Context, pressed: bool) -> bool {
         if !pressed || ctx.text_edit_focused() || !ctx.input(|i| i.focused) {
             return false;
@@ -334,6 +453,78 @@ impl PasteShortcut {
 #[cfg(test)]
 mod shortcut_tests {
     use super::*;
+
+    /// Text in our own format is the drawing it was copied from, whatever else it could be; any
+    /// other text is a SMILES or nothing.
+    #[test]
+    fn text_is_our_own_format_first_and_then_a_smiles() {
+        let mut from = ChemStructEditor::default();
+        let a = from.molecule.add_atom("OMe".into(), [0.0, 0.0], 0);
+        let b = from.molecule.add_atom("C".into(), [0.0, 4.0], 0);
+        from.molecule
+            .add_bond(a, b, chembuider_rs::BondOrder::Double);
+        let own = from.copy_to_string().unwrap();
+        let mut into = ChemStructEditor::default();
+        assert_eq!(paste_text(&mut into, &own), Ok(Some(Pasted::Drawing)));
+        let mol = &into.molecule;
+        assert_eq!(mol.atoms.len(), 2);
+        assert!(mol.atoms.iter().any(|a| a.element == "OMe"));
+        assert_eq!(mol.atoms[1].pos[1] - mol.atoms[0].pos[1], 4.0, "as drawn");
+
+        let read = paste_text(&mut into, " OCC\r\n");
+        assert_eq!(read, Ok(Some(Pasted::Smiles(Vec::new()))));
+        assert_eq!(into.molecule.atoms.len(), 5);
+        assert_eq!(into.selected_atoms.len(), 3, "what was pasted is selected");
+
+        let before = (into.molecule.clone(), into.undo_stack.len());
+        for text in ["", "hello", "chembuilder-mol:{", "CCO ethanol"] {
+            assert_eq!(paste_text(&mut into, text), Ok(None), "{text:?}");
+        }
+        assert_eq!((into.molecule.clone(), into.undo_stack.len()), before);
+        assert!(into.undo());
+        assert_eq!(into.molecule.atoms.len(), 2, "one step");
+    }
+
+    /// In a document with bonds of another length (its journal's), a SMILES has them too.
+    #[test]
+    fn a_smiles_is_drawn_to_the_documents_bond_length() {
+        let cdxml = r#"<?xml version="1.0"?><CDXML CreationProgram="ChemDraw 22" BondLength="28.8"><page>
+            <fragment><n id="1" p="100 100"/><n id="2" p="128.8 100"/><b B="1" E="2"/></fragment>
+            </page></CDXML>"#;
+        let read = crate::io::decode(crate::io::Format::Cdxml, cdxml.as_bytes()).unwrap();
+        let mut editor = ChemStructEditor::default();
+        editor.molecule = read.molecule;
+        assert!((editor.molecule.bond_length() - 3.0).abs() < 1e-3);
+        assert!(paste_smiles(&mut editor, "CC").is_some());
+        let [.., a, b] = &editor.molecule.atoms[..] else {
+            panic!("two atoms pasted");
+        };
+        assert!(((a.pos[0] - b.pos[0]).hypot(a.pos[1] - b.pos[1]) - 3.0).abs() < 1e-3);
+    }
+
+    /// Off Windows the key's text is taken from the widget for [`paste`], once; not from a box
+    /// that is open.
+    #[test]
+    #[cfg(not(windows))]
+    fn the_text_of_a_paste_is_taken_unless_something_is_typed_in() {
+        let ctx = egui::Context::default();
+        let mut shortcut = PasteShortcut::default();
+        let mut frame = |typing: bool| {
+            let input = egui::RawInput {
+                events: vec![egui::Event::Paste("CCO".into())],
+                ..Default::default()
+            };
+            let mut seen = None;
+            let mut output = ctx.run_ui(input, |ui| {
+                let taken = shortcut.take(ui.ctx(), typing);
+                seen = Some((taken, ui.input(|i| i.events.len())));
+            });
+            output.textures_delta.clear();
+            (seen.unwrap(), shortcut.text(), shortcut.text())
+        };
+        assert_eq!(frame(true), ((false, 1), None, None));
+        assert_eq!(frame(false), ((true, 0), Some("CCO".into()), None));
+    }
 
     /// The document goes along with a copy of the whole drawing only.
     #[test]
@@ -499,9 +690,9 @@ mod tests {
     #[ignore = "reads the system clipboard"]
     fn paste_live_clipboard_into_editor() {
         let mut editor = ChemStructEditor::default();
-        match paste(&mut editor) {
+        match paste(&mut editor, None) {
             Ok(pasted) => println!(
-                "pasted={pasted} atoms={} bonds={} objects={} undo={}",
+                "pasted={pasted:?} atoms={} bonds={} objects={} undo={}",
                 editor.molecule.atoms.len(),
                 editor.molecule.bonds.len(),
                 editor.molecule.objects.len(),

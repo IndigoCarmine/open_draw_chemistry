@@ -375,7 +375,7 @@ fn toggle(
         Value::Same(_) => name.to_owned(),
     };
     if let Some(keys) = shortcut {
-        hover = format!("{hover} ({keys})");
+        hover = format!("{hover} ({})", crate::i18n::keys::shortcut(keys));
     }
     let response = response.on_hover_text(hover);
     match unavailable {

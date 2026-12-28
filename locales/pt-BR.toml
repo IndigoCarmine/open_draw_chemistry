@@ -55,6 +55,13 @@ cut = "Seleção recortada"
 nothing_to_cut = "Selecione o que recortar"
 copy_failed = "Não foi possível copiar: {error}"
 pasted = "Colado"
+pasted_smiles = "Estrutura colada a partir de SMILES"
+pasted_smiles_left_out = "Estrutura colada a partir de SMILES. Não desenhado: {items}"
+not_drawn_stereo = "estereoquímica"
+not_drawn_double_bonds = "geometria das ligações duplas"
+not_drawn_isotopes = "isótopos"
+not_drawn_atom_maps = "números de mapeamento de átomos"
+not_drawn_hydrogens = "número de hidrogênios (radicais)"
 no_structure_on_clipboard = "Não há estrutura na área de transferência"
 label_not_expanded = "Não há estrutura para o rótulo “{label}”: ele não foi expandido"
 label_is_formula = "“{label}” é uma fórmula ({formula}, {weight} g/mol): é mantida como rótulo e não é desenhada como estrutura"
@@ -244,6 +251,8 @@ reset_curly_arrow = "Voltar à forma automática"
 apply_mechanism = "Aplicar as setas curvas sugeridas"
 suggest_mechanism = "Sugerir setas curvas automaticamente"
 conditions_text = "Texto de condições de reação"
+arrange_scheme = "Organizar como esquema de reação"
+arrange_scheme_tip = "Coloca as estruturas selecionadas (ou todas) em uma linha com + e uma seta, e uma tabela de reação abaixo. A última na ordem de leitura (embaixo à direita) é o produto"
 insert_table = "Inserir tabela de reação"
 
 [mechanism]
@@ -675,6 +684,12 @@ orbitals = "Orbitais"
 [palette.heading]
 draw = "Desenhar"
 elements = "Elementos"
+
+[scheme]
+arranged = "Organizado como esquema de reação: reagentes: {n}; a última estrutura na ordem de leitura é o produto"
+too_few = "Desenhe pelo menos duas estruturas ou selecione duas ou mais"
+has_arrow = "Já há uma seta aqui. Para fazer outro esquema, selecione apenas as estruturas dele"
+in_layout = "Estas estruturas estão em uma moldura. Remova a moldura primeiro"
 
 [palette.reaction_table]
 inserted = "Tabela de reação inserida. Clique duas vezes em uma célula para inserir equivalentes, massas etc. (Enter confirma o campo)"

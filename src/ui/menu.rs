@@ -10,7 +10,7 @@ use super::icons::{self, Frame, Icon};
 use super::text_format::TextFormatBar;
 use super::viewport3d::{Style3d, ViewLook};
 use super::{Command, UiZoom, ViewMode};
-use crate::i18n::Lang;
+use crate::i18n::{Lang, keys};
 use crate::io::Export;
 use crate::theme;
 use crate::three_d::to_2d::Refusal;
@@ -523,6 +523,16 @@ pub fn menu_bar(
                 ui.close();
             }
             ui.separator();
+            let arrange = Command::ArrangeScheme;
+            let button = egui::Button::new(t!("menu.reaction.arrange_scheme"));
+            if ui
+                .add_enabled(state.has_document && state.view.applies(&arrange), button)
+                .on_hover_text(t!("menu.reaction.arrange_scheme_tip"))
+                .clicked()
+            {
+                out.push(arrange);
+                ui.close();
+            }
             item(
                 ui,
                 state.view,
@@ -823,37 +833,32 @@ fn left_tools(
     let drawing = state.view.is_drawing();
     for &item in toolbar_items(state.view) {
         let command = match item {
-            ToolItem::New => tool(
-                ui,
-                Icon::New,
-                true,
-                &format!("{} (Ctrl+N)", t!("toolbar.new")),
-            )
-            .then_some(Command::New),
+            ToolItem::New => tool(ui, Icon::New, true, &with_keys(t!("toolbar.new"), "Ctrl+N"))
+                .then_some(Command::New),
             ToolItem::Open => tool(
                 ui,
                 Icon::Open,
                 true,
-                &format!("{} (Ctrl+O)", t!("toolbar.open")),
+                &with_keys(t!("toolbar.open"), "Ctrl+O"),
             )
             .then_some(Command::Open),
             ToolItem::Save => {
                 let label = t!("toolbar.save");
-                tool(ui, Icon::Save, state.can_save, &format!("{label} (Ctrl+S)"))
+                tool(ui, Icon::Save, state.can_save, &with_keys(label, "Ctrl+S"))
                     .then_some(Command::Save)
             }
             ToolItem::Undo => {
                 let tip = state
                     .undo_tip
                     .clone()
-                    .unwrap_or_else(|| format!("{} (Ctrl+Z)", t!("toolbar.undo")));
+                    .unwrap_or_else(|| with_keys(t!("toolbar.undo"), "Ctrl+Z"));
                 tool(ui, Icon::Undo, state.can_undo, &tip).then_some(Command::Undo)
             }
             ToolItem::Redo => {
                 let tip = state
                     .redo_tip
                     .clone()
-                    .unwrap_or_else(|| format!("{} (Ctrl+Y)", t!("toolbar.redo")));
+                    .unwrap_or_else(|| with_keys(t!("toolbar.redo"), "Ctrl+Y"));
                 tool(ui, Icon::Redo, state.can_redo, &tip).then_some(Command::Redo)
             }
             ToolItem::Fit => {
@@ -863,7 +868,7 @@ fn left_tools(
                 } else {
                     t!("toolbar.fit_model_tip")
                 };
-                let tip = format!("{what} (Ctrl+0)");
+                let tip = with_keys(what, "Ctrl+0");
                 action(ui, item)
                     .0
                     .on_hover_text(tip)
@@ -1015,6 +1020,11 @@ fn view_switch(ui: &mut egui::Ui, current: ViewMode, out: &mut Vec<Command>) {
         });
 }
 
+/// A button's tip with the shortcut that does the same.
+fn with_keys(tip: &str, shortcut: &str) -> String {
+    format!("{tip} ({})", keys::shortcut(shortcut))
+}
+
 /// A menu item giving `command`, greyed out unless `enabled` and the command applies in `view`
 /// ([`ViewMode::applies`]: the drawing's own items are greyed out in the other views).
 fn item(
@@ -1026,7 +1036,7 @@ fn item(
     command: Command,
     out: &mut Vec<Command>,
 ) {
-    let button = egui::Button::new(label).shortcut_text(shortcut);
+    let button = egui::Button::new(label).shortcut_text(keys::shortcut(shortcut));
     if ui
         .add_enabled(enabled && view.applies(&command), button)
         .clicked()
@@ -1132,6 +1142,7 @@ pub(crate) mod tests {
             Command::ResetCurlyArrows,
             Command::ApplyMechanism,
             Command::ToggleMechanism,
+            Command::ArrangeScheme,
             Command::InsertReactionTable,
             Command::FillRing([1, 2, 3, 255]),
             Command::ClearRingFill,

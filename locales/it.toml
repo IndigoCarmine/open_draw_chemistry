@@ -54,6 +54,13 @@ cut = "Selezione tagliata"
 nothing_to_cut = "Seleziona ciò che vuoi tagliare"
 copy_failed = "Impossibile copiare: {error}"
 pasted = "Incollato"
+pasted_smiles = "Struttura incollata da SMILES"
+pasted_smiles_left_out = "Struttura incollata da SMILES. Non disegnato: {items}"
+not_drawn_stereo = "stereochimica"
+not_drawn_double_bonds = "geometria dei doppi legami"
+not_drawn_isotopes = "isotopi"
+not_drawn_atom_maps = "numeri di mappatura degli atomi"
+not_drawn_hydrogens = "numero di idrogeni (radicali)"
 no_structure_on_clipboard = "Negli appunti non c’è alcuna struttura"
 label_not_expanded = "Nessuna struttura per l’etichetta «{label}»: non è stata espansa"
 label_is_formula = "«{label}» è una formula ({formula}, {weight} g/mol): resta un’etichetta e non viene disegnata come struttura"
@@ -243,6 +250,8 @@ reset_curly_arrow = "Torna alla forma automatica"
 apply_mechanism = "Applica le frecce curve suggerite"
 suggest_mechanism = "Suggerisci automaticamente le frecce curve"
 conditions_text = "Testo delle condizioni di reazione"
+arrange_scheme = "Disponi come schema di reazione"
+arrange_scheme_tip = "Mette le strutture selezionate (o tutte) in fila con + e una freccia, e sotto una tabella di reazione. L’ultima in ordine di lettura (in basso a destra) è il prodotto"
 insert_table = "Inserisci tabella di reazione"
 
 [mechanism]
@@ -674,6 +683,12 @@ orbitals = "Orbitali"
 [palette.heading]
 draw = "Disegna"
 elements = "Elementi"
+
+[scheme]
+arranged = "Disposto come schema di reazione: reagenti: {n}, l’ultima struttura in ordine di lettura è il prodotto"
+too_few = "Disegna almeno due strutture o selezionane due o più"
+has_arrow = "C’è già una freccia qui. Per un altro schema, seleziona solo le sue strutture"
+in_layout = "Queste strutture sono in un riquadro di layout. Rimuovi prima il riquadro"
 
 [palette.reaction_table]
 inserted = "Tabella di reazione inserita. Fai doppio clic su una cella per inserire equivalenti, masse e così via (Invio conferma il campo)"

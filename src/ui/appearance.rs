@@ -850,6 +850,8 @@ pub(crate) mod tests {
         pub fn new() -> Self {
             let ctx = egui::Context::default();
             ctx.enable_accesskit();
+            // Shortcuts are named as on Windows and Linux, whatever the tests run on.
+            ctx.set_os(egui::os::OperatingSystem::Nix);
             Self {
                 ctx,
                 last: None,

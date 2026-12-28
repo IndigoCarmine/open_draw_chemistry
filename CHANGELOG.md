@@ -7,6 +7,14 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Added
 
+- **Arrange as reaction scheme** (Reaction menu): puts the selected structures, or all on the page,
+  in a row with "+" and an arrow, and the reaction table below. The last structure in reading order
+  is the product. Structures are only moved, and one Undo takes it all back.
+- **Several atoms at once**: with two or more atoms selected, a key or a label used on one of them
+  goes to all of them, as one undo step. A molecule selected whole is left as it is but for the one
+  atom.
+- **A SMILES on the clipboard can be pasted as a structure**, double bonds drawn cis or trans as it
+  says. Stereocenters are not drawn, and the status bar says so.
 - **More arrows**: resonance (double-headed), retrosynthesis, hollow, crossed out, struck through
   and arc arrows, from the palette's Other arrows button or the Reaction menu. A selected arrow is
   made another kind from Format > Kind of arrow, reaction and equilibrium arrows included. Only a
@@ -29,8 +37,28 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **Curly arrows can be switched** between two electrons and one after they are drawn, and the dots
   of the lone pair they start from hidden (Format > Curly arrow settings).
 
-Files with these open in earlier versions, which show the shapes but cannot edit them; one with an
+Files with these shapes open in earlier versions, which show the shapes but cannot edit them; one with an
 arc arrow opens there as a file changed outside the app does.
+
+### Changed
+
+- **Shortcuts are written the Mac way on macOS** (⌘Z, ⇧⌘S) in menus, tooltips and hints.
+- `w`, `h`, `b`, `B`, `d` and `9` over a bond act on the bond, as the other bond keys do, instead
+  of placing an atom on it. A wedge's narrow end is the atom nearer the pointer.
+- **Dragging the Eraser erases everything it passes over**, as one undo step. It used to move the
+  atom it began on, or lasso.
+- **The app's own texts are in Noto Sans**, built in, in every language and on every OS. A
+  drawing's fonts are as before.
+
+### Fixed
+
+- A click that closes a menu, a list or a text's box no longer draws an atom on the page too.
+- The label box grows with its text, which used to be cut off after a few letters.
+- Undo takes back a label typed on an atom; it used to pass over it.
+- A label typed over an OH or NH₂ takes the hidden hydrogen with it, which used to stay in the
+  structure.
+- Japanese, Chinese and Korean texts stand on one line with the letters, digits and icons beside
+  them, in buttons, menus, tabs and tables. They used to sit too high on some systems.
 
 ## 0.20.0
 
