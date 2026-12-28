@@ -1717,6 +1717,33 @@ line_style_applied = "線のスタイルを適用しました"
 color_style_applied = "配色を適用しました"
 style_unchanged = "すでにこのスタイルです"
 
+[compute]
+on_cpu = "使用中: CPU"
+on_both = "使用中: CPU と GPU（{gpu}、計算の {percent}%）"
+ran_on_cpu = "計算に使用: CPU"
+ran_on_both = "計算に使用: CPU と GPU（{gpu}、計算の {percent}%）"
+
+[compute.devices]
+label = "計算装置"
+tip = "自動：時間のかかる探索を、CPU と GPU の実際の速さに応じて分担します。GPU を使っても速くならないときは CPU だけで計算します。次に始める探索から有効です"
+automatic = "自動"
+cpu_only = "CPU のみ"
+
+[compute.off]
+separator = " ― "
+unsupported = "この力場、または拘束・固定原子・二面角の相互作用は GPU で計算できません"
+slower = "この計算では GPU のほうが遅いため使いません"
+too_large = "この探索では GPU の 1 回の計算が長くなり、画面の表示が止まるおそれがあるため、GPU は使いません"
+missing = "使える GPU がありません"
+battery = "バッテリー駆動中は GPU を使いません"
+failed = "GPU の計算に失敗したため、CPU で続けました"
+crashed = "前回 GPU の使用中にアプリが異常終了したため、使いません。もう一度「自動」を選ぶと再び試します"
+unnoted = "アプリの設定フォルダーにロックファイルを作れないため、GPU は使いません"
+
+[compute.dropped]
+slower = "GPU も計算の {percent}% を担当しましたが、遅いため途中から CPU だけにしました"
+failed = "GPU も計算の {percent}% を担当しましたが、途中で失敗したため、残りは CPU で計算しました"
+
 [conformer.method]
 etkdg = "ETKDG 埋め込み"
 etkdg_tip = "ETKDG で構造を何度も埋め込み直します。環の配座も探索し、モデルの立体化学は保たれます"
@@ -1741,7 +1768,7 @@ energy_window_tip = "最低エネルギーからこの範囲内の配座だけ�
 force_field = "力場"
 solvent = "溶媒"
 seed = "乱数シード"
-seed_tip = "同じシードなら同じ探索結果になります"
+seed_tip = "CPU で計算するかぎり、同じシードなら同じ探索結果になります。GPU も使うと、分担が速さで変わり、極小への経路も異なるため、結果が少し変わることがあります。正確に再現するには「CPU のみ」を選んでください"
 no_model = "先に 3D モデルを生成してください"
 summary = "{atoms} 原子（水素を含む）"
 start = "探索開始"

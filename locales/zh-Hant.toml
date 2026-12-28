@@ -1753,6 +1753,33 @@ line_style_applied = "已套用線條樣式"
 color_style_applied = "已套用配色"
 style_unchanged = "這些結構已是此樣式"
 
+[compute]
+on_cpu = "使用中：CPU"
+on_both = "使用中：CPU 和 GPU（{gpu}，佔計算的 {percent}%）"
+ran_on_cpu = "計算使用：CPU"
+ran_on_both = "計算使用：CPU 和 GPU（{gpu}，佔計算的 {percent}%）"
+
+[compute.devices]
+label = "計算裝置"
+tip = "自動：較長的搜尋依處理器和顯示卡的實際速度分擔；顯示卡沒有幫助時只用處理器計算。對之後開始的搜尋生效"
+automatic = "自動"
+cpu_only = "僅 CPU"
+
+[compute.off]
+separator = " – "
+unsupported = "GPU 無法計算此力場，或約束、固定原子和二面角交互作用"
+slower = "GPU 對此計算太慢，未使用"
+too_large = "此搜尋的一步計算會長時間佔用 GPU，使畫面停頓，因此不使用 GPU"
+missing = "沒有可用的 GPU"
+battery = "使用電池時不使用 GPU"
+failed = "GPU 計算失敗，已由 CPU 繼續"
+crashed = "上次使用 GPU 時應用程式意外結束，因此未使用。再次選擇「自動」可重試"
+unnoted = "應用程式無法在其設定資料夾中建立鎖定檔，因此不使用 GPU"
+
+[compute.dropped]
+slower = "GPU 承擔了計算的 {percent}%，但因太慢，之後只用 CPU"
+failed = "GPU 承擔了計算的 {percent}%，隨後失敗，其餘由 CPU 完成"
+
 [conformer.method]
 etkdg = "ETKDG 嵌入"
 etkdg_tip = "以 ETKDG 多次重新嵌入結構：環的構形也會取樣，模型的立體化學保持不變"
@@ -1777,7 +1804,7 @@ energy_window_tip = "只保留比最低能量高不超過此值的構形（0：�
 force_field = "力場"
 solvent = "溶劑"
 seed = "隨機種子"
-seed_tip = "相同的種子會得到相同的搜尋結果"
+seed_tip = "在 CPU 上，相同的種子會得到相同的搜尋結果。GPU 參與時，其分擔取決於速度，到達某些極小點的路徑也不同，結果可能略有差異。要精確重現，請選擇「僅 CPU」"
 no_model = "請先產生 3D 模型"
 summary = "{atoms} 個原子（含氫）"
 start = "開始搜尋"

@@ -32,7 +32,7 @@ use molecule_optimizer_rs::calc::conformer::ConformerGenerator;
 use molecule_optimizer_rs::calc::{BasinHoppingOptions, BasinMinimum, HoppingStart, basin_hopping};
 use molecule_optimizer_rs::core::geometry::{kabsch_rmsd, rotate_about_axis};
 use molecule_optimizer_rs::ff::{self, ContribForceField, ForceField as Field, ForceFieldBuilder};
-use molecule_optimizer_rs::optim::Observer;
+use molecule_optimizer_rs::optim::{Algorithm, Observer};
 use molecule_optimizer_rs::{Error as MoError, Molecule};
 use rayon::prelude::*;
 
@@ -121,6 +121,16 @@ pub(super) fn options(settings: &Settings, mol: &Molecule) -> BasinHoppingOption
         },
         ..BasinHoppingOptions::default()
     }
+}
+
+/// `options` for hops minimised by the library's own minimiser. From 300 atoms on its BFGS takes
+/// several times as long as L-BFGS, and most hops ended unfinished at its 1000 steps.
+pub(super) fn patient(mut options: BasinHoppingOptions, atoms: usize) -> BasinHoppingOptions {
+    if atoms >= 300 {
+        options.minimize.algorithm = Algorithm::Lbfgs(10);
+        options.hop_max_iters = 5000;
+    }
+    options
 }
 
 /// How far (Å) a molecule's centre may get from the whole model's: the library's own limit,
@@ -296,6 +306,50 @@ pub(super) fn on_fixed(mol: &Molecule, fixed: &[usize], coords: &[Vec3]) -> Vec<
     coords
 }
 
+/// Ready what `force_field` needs for `mol`. GAFF's charges can take a minute: here they can be
+/// cancelled.
+pub(super) fn prepare(
+    mol: &Molecule,
+    force_field: ForceField,
+    stop: &AtomicBool,
+) -> Result<(), MoError> {
+    match three_d::prepare(mol, force_field, Some(stop)) {
+        Ok(true) => Ok(()),
+        Ok(false) => Err(MoError::Cancelled),
+        Err(e) => Err(MoError::ForceField(e.to_string())),
+    }
+}
+
+/// `inner`, whose setting up `stop` stops (see [`prepare`]).
+pub(super) struct Stoppable {
+    pub inner: Arc<dyn ForceFieldBuilder>,
+    pub force_field: ForceField,
+    pub stop: Arc<AtomicBool>,
+}
+
+impl ForceFieldBuilder for Stoppable {
+    fn name(&self) -> &str {
+        self.inner.name()
+    }
+
+    fn build(
+        &self,
+        mol: &Molecule,
+        constraints: &[ff::Constraint],
+    ) -> molecule_optimizer_rs::Result<ContribForceField> {
+        self.inner.build(mol, constraints)
+    }
+
+    fn build_dyn(
+        &self,
+        mol: &Molecule,
+        constraints: &[ff::Constraint],
+    ) -> molecule_optimizer_rs::Result<Box<dyn Field>> {
+        prepare(mol, self.force_field, &self.stop)?;
+        self.inner.build_dyn(mol, constraints)
+    }
+}
+
 /// `inner`'s force fields as [`Guarded`] ones.
 pub(super) struct GuardedBuilder {
     pub inner: Arc<dyn ForceFieldBuilder>,
@@ -323,12 +377,7 @@ impl ForceFieldBuilder for GuardedBuilder {
         mol: &Molecule,
         constraints: &[ff::Constraint],
     ) -> molecule_optimizer_rs::Result<Box<dyn Field>> {
-        // GAFF's charges can take a minute: here they can be cancelled.
-        match three_d::prepare(mol, self.force_field, Some(&self.stop)) {
-            Ok(true) => {}
-            Ok(false) => return Err(MoError::Cancelled),
-            Err(e) => return Err(MoError::ForceField(e.to_string())),
-        }
+        prepare(mol, self.force_field, &self.stop)?;
         Ok(Box::new(Guarded {
             inner: self.inner.build_dyn(mol, constraints)?,
             fixed: FixedGroup::new(mol, &self.fixed),
@@ -505,6 +554,23 @@ mod tests {
         assert_eq!(minimised(true), start);
     }
 
+    /// GAFF's charges take a while: Cancel ends them, for every method.
+    #[test]
+    fn a_stopped_force_field_is_not_set_up() {
+        let ff = ForceField::Gaff2;
+        let mol = three_d::read_molfile(&model("CCSCCCN", ForceField::Mmff94).molfile).unwrap();
+        let build = |stopped| {
+            let builder = Stoppable {
+                inner: three_d::restrained_builder(ff, Solvation::default(), &[], &[], 1),
+                force_field: ff,
+                stop: Arc::new(AtomicBool::new(stopped)),
+            };
+            builder.build_dyn(&mol, &[]).map(|_| ())
+        };
+        assert!(matches!(build(true), Err(MoError::Cancelled)));
+        assert!(build(false).is_ok());
+    }
+
     /// 26 benzenes, where minimising one hop takes a processor seconds: the hops cut short by
     /// Cancel are not among the conformers.
     #[test]
@@ -532,7 +598,8 @@ mod tests {
         }
         run.cancel();
         run.wait();
-        assert!(run.was_cancelled() && !run.conformers.is_empty());
+        assert!(run.was_cancelled(), "{:?}", run.progress());
+        assert!(!run.conformers.is_empty());
         let field =
             three_d::restrained_builder(ff, Solvation::default(), &[], &[], mol.num_atoms())
                 .build_dyn(&mol, &[])

@@ -38,6 +38,21 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   of the lone pair they start from hidden (Format > Curly arrow settings).
 - **`Shift` with a two-finger swipe turns the 3D and assembly views**, on a Mac and on Linux with
   Wayland.
+- **Long conformer searches can use the graphics card too** (UFF, MMFF94, MMFF94s, GAFF and GAFF2).
+  A search begins on the CPU; if it will take a while, the GPU is tried beside it and given as much
+  as its measured speed is worth, or let go where it is slower. A Monte Carlo search of a model of
+  300 atoms or more gains most, even with graphics built into the processor; smaller molecules need
+  a fast graphics card and 128 starts or chains. Larger molecules than the GPU can take in short
+  steps, which keep the display responsive, stay on the CPU, as do searches with restraints, fixed
+  atoms or dihedral interactions and minimizations under AM1; the MMFF94 hops of a Monte Carlo
+  search under AM1 can be shared. The GPU is not used on battery power. The progress says what is
+  in use; Compute on > CPU only turns the GPU off. With the GPU, the same seed can give a slightly
+  different list.
+- **The balance between CPU and GPU fits your computer**: how fast each was is remembered, by kind
+  and size of search, force field and number of atoms, so a GPU that helped before starts at once
+  with its share, and one that was too slow is left out for a week before it is tried again. The
+  speeds stay on your computer and are forgotten with a new GPU, driver, processor or version of the
+  app.
 
 Files with these shapes open in earlier versions, which show the shapes but cannot edit them; one with an
 arc arrow opens there as a file changed outside the app does.
@@ -53,6 +68,15 @@ arc arrow opens there as a file changed outside the app does.
   drawing's fonts are as before.
 - **On Linux with Wayland, a two-finger swipe on a trackpad moves the view**, as on a Mac; it used
   to zoom. A mouse wheel still zooms.
+- **Monte Carlo searches of several molecules, or of 300 atoms or more, are about 3 to 15 times as
+  fast on the CPU alone**, and hops no longer fail for running out of steps (most did with 50
+  molecules of benzene). The minimizer goes another way down, so their lists differ from 0.20.0's
+  for the same seed.
+- Large searches with restraints or fixed atoms (300 atoms or more) are faster too, and their lists
+  can differ in the same way.
+- A Monte Carlo search of 128 chains or more draws its random moves in another way, so its list can
+  differ from 0.20.0's for the same seed.
+- On Windows the window stays smooth while a calculation keeps every processor thread busy.
 
 ### Fixed
 
