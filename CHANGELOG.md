@@ -21,9 +21,13 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **Shortcuts are written the Mac way on macOS** (⌘Z, ⇧⌘S) in menus, tooltips and hints.
 - `w`, `h`, `b`, `B`, `d` and `9` over a bond act on the bond, as the other bond keys do, instead
   of placing an atom on it. A wedge's narrow end is the atom nearer the pointer.
+- **Dragging the Eraser erases everything it passes over**, as one undo step. It used to move the
+  atom it began on, or lasso.
 
 ### Fixed
 
+- A click that closes a menu, a list or a text's box no longer draws an atom on the page too.
+- The label box grows with its text, which used to be cut off after a few letters.
 - Undo takes back a label typed on an atom; it used to pass over it.
 - A label typed over an OH or NH₂ takes the hidden hydrogen with it, which used to stay in the
   structure.
