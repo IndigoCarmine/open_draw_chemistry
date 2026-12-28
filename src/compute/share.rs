@@ -396,12 +396,14 @@ impl Lane<'_> {
     pub fn take(&mut self, work: &dyn Work, last: Option<Pace>) -> Option<Range<usize>> {
         let limits = self.limits?;
         let mut state = self.shared.lock();
+        // Its work was cut short then, and tells nothing.
+        let cut = self.shared.stopped();
         if last.is_some()
             && let Some((parts, _)) = state.gpu.take()
         {
             self.shared.mark(&mut state, parts, true);
         }
-        if self.shared.stopped() {
+        if cut {
             return None;
         }
         (state.kept, state.computing) = (0, None);
@@ -433,6 +435,10 @@ impl Lane<'_> {
             if judged {
                 state.gpu_pace = Some(self.best);
             }
+        }
+        // Also where those were the last: how fast it was is known now.
+        if self.shared.stopped() {
+            return None;
         }
         match next {
             Next::Take(n) => {
@@ -1072,16 +1078,16 @@ mod tests {
                 Some(1000.0)
             }
         }
-        let after = |paces: &[(usize, u64)], left: usize| {
-            let shared = Shared {
-                state: Mutex::new(State::new(1000)),
-                changed: Condvar::new(),
-                stop: AtomicBool::new(false),
-                started: Instant::now().checked_sub(Duration::from_secs(10)).unwrap(),
-                known: None,
-            };
-            let mut lane = Lane {
-                shared: &shared,
+        let shared = |state| Shared {
+            state: Mutex::new(state),
+            changed: Condvar::new(),
+            stop: AtomicBool::new(false),
+            started: Instant::now().checked_sub(Duration::from_secs(10)).unwrap(),
+            known: None,
+        };
+        fn lane(shared: &Shared) -> Lane<'_> {
+            Lane {
+                shared,
                 limits: Some(Limits {
                     first: 10,
                     least: 1,
@@ -1089,7 +1095,11 @@ mod tests {
                 }),
                 best: 0.0,
                 largest: 0,
-            };
+            }
+        }
+        let after = |paces: &[(usize, u64)], left: usize| {
+            let shared = shared(State::new(1000));
+            let mut lane = lane(&shared);
             for (k, &(parts, millis)) in paces.iter().enumerate() {
                 if k + 1 == paces.len() {
                     let mut state = shared.lock();
@@ -1111,6 +1121,22 @@ mod tests {
         let slow = (400, 40_000);
         assert_eq!(after(&[slow], 100), (Some(10.0), Some(Off::Slower)));
         assert_eq!(after(&[slow], 0), (Some(10.0), None));
+        // Its first parts are the last of all; and the same, cut short.
+        for (cut, known) in [(false, Some(400.0)), (true, None)] {
+            let shared = shared(State {
+                gpu: Some((0..400, 0)),
+                back: 0,
+                ..State::new(400)
+            });
+            shared.stop.store(cut, Ordering::Relaxed);
+            let pace = Pace {
+                parts: 400,
+                took: Duration::from_secs(1),
+            };
+            assert_eq!(lane(&shared).take(&Idle, Some(pace)), None);
+            let state = shared.lock();
+            assert_eq!((state.left, state.gpu_pace), (0, known));
+        }
     }
 
     /// A few long parts, all given out at once, by a processor remembered as much faster: the card
