@@ -7985,7 +7985,7 @@ mod tests {
     }
 
     /// Ctrl+V (Cmd+V) with `text` on the clipboard, as egui tells of it. On Windows the paste
-    /// reads the clipboard itself, and the key's release ends the press.
+    /// reads the clipboard itself, and the key's release, with Ctrl still held, ends the press.
     fn press_paste(w: &mut Window, text: &str) {
         crate::ole::injected::set(text);
         w.app.status.clear();
@@ -7995,7 +7995,7 @@ mod tests {
             physical_key: None,
             pressed: false,
             repeat: false,
-            modifiers: egui::Modifiers::NONE,
+            modifiers: egui::Modifiers::COMMAND,
         }]);
         w.frame(Vec::new());
     }
