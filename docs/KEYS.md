@@ -56,7 +56,7 @@ Only the most used operations. The conditions are in the sections below.
 | Operation | Effect |
 | --- | --- |
 | `Ctrl`+`1` / `2` / `3` / `4` | Select tool / Bond tool / Eraser / 3D rotate tool |
-| `Ctrl`+`V` | Paste |
+| `Ctrl`+`V` | Paste. A SMILES copied as text is drawn as its structure |
 | `Ctrl`+`K` | Start or stop Clean Up |
 | A letter key over an atom | `o` OH, `n` NH₂, `a` or `3` benzene ring, `6` six-membered ring, `1` one more carbon, and so on ([table](#atom-keys)) |
 | `1` / `2` / `3` over a bond | Single / double / triple bond |

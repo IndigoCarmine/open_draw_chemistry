@@ -1222,9 +1222,12 @@ impl OpenDrawApp {
                 let original = matches!(command, Command::Copy)
                     .then(|| doc.original().map(<[u8]>::to_vec))
                     .flatten();
+                let pasted_text = matches!(command, Command::Paste)
+                    .then(|| doc.take_pasted_text())
+                    .flatten();
                 let editor = &mut doc.editor;
-                // A message of the paste's own (an embedded object it cannot read).
-                let mut failure = None;
+                // A message of the paste's own: what it read, or why it could not.
+                let mut of_paste = None;
                 let message = match command {
                     Command::Undo => (!editor.undo()).then_some(t!("app.status.nothing_to_undo")),
                     Command::Redo => (!editor.redo()).then_some(t!("app.status.nothing_to_redo")),
@@ -1243,14 +1246,18 @@ impl OpenDrawApp {
                     } else {
                         t!("app.status.nothing_to_copy")
                     }),
-                    Command::Paste => match crate::ole::paste(editor) {
-                        Ok(true) => Some(t!("app.status.pasted")),
-                        Ok(false) => Some(t!("app.status.no_structure_on_clipboard")),
-                        Err(message) => {
-                            failure = Some(message);
-                            None
+                    Command::Paste => {
+                        if pasted_text.is_none() && crate::ole::text_comes_by_key() {
+                            // The text comes next frame, if there is any, and says otherwise.
+                            ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
                         }
-                    },
+                        match crate::ole::paste(editor, pasted_text) {
+                            Ok(Some(pasted)) => of_paste = Some(pasted.message()),
+                            Ok(None) => {}
+                            Err(message) => of_paste = Some(message),
+                        }
+                        Some(t!("app.status.no_structure_on_clipboard"))
+                    }
                     Command::FitView => {
                         editor.request_fit();
                         doc.fit_asked = true;
@@ -1262,7 +1269,7 @@ impl OpenDrawApp {
                     }
                     _ => unreachable!("handled above"),
                 };
-                if let Some(message) = message.map(str::to_owned).or(failure) {
+                if let Some(message) = of_paste.or(message.map(str::to_owned)) {
                     self.status = message;
                 }
             }
@@ -7960,6 +7967,177 @@ mod tests {
         };
         assert_eq!(pressed(CMD), (true, false));
         assert_eq!(pressed(CMD | egui::Modifiers::SHIFT), (false, true));
+    }
+
+    /// Ctrl+V (Cmd+V) with `text` on the clipboard, as egui tells of it. On Windows the paste
+    /// reads the clipboard itself, and the key's release ends the press.
+    fn press_paste(w: &mut Window, text: &str) {
+        crate::ole::injected::set(text);
+        w.app.status.clear();
+        w.frame(vec![egui::Event::Paste(text.to_owned())]);
+        w.frame(vec![egui::Event::Key {
+            key: egui::Key::V,
+            physical_key: None,
+            pressed: false,
+            repeat: false,
+            modifiers: egui::Modifiers::NONE,
+        }]);
+        w.frame(Vec::new());
+    }
+
+    /// Edit > Paste with `text` on the clipboard.
+    fn choose_paste(w: &mut Window, text: &str) {
+        crate::ole::injected::set(text);
+        w.app.status.clear();
+        w.click(t!("menu.edit.title"));
+        w.click(&format!("{} Ctrl+V", t!("menu.edit.paste")));
+        w.frame(Vec::new());
+    }
+
+    /// A SMILES pasted by the key or from the menu is drawn, in view, as one undo step, and the
+    /// status bar says so, and what of it is not drawn.
+    #[test]
+    fn a_pasted_smiles_is_drawn() {
+        for paste in [press_paste, choose_paste] {
+            let mut w = Window::new(app_with_one_untitled());
+            paste(&mut w, "O=C1NC(=O)c2ccccc2N1\n");
+            let editor = &w.app.docs[0].editor;
+            assert_eq!(editor.molecule.atoms.len(), 12);
+            assert_eq!(editor.selected_atoms.len(), 12);
+            assert_eq!(w.app.status, t!("app.status.pasted_smiles"));
+
+            paste(&mut w, "C[C@H](N)C(=O)O");
+            assert_eq!(w.app.docs[0].editor.molecule.atoms.len(), 18);
+            let stereo = t!("app.status.not_drawn_stereo");
+            assert!(w.app.status.contains(stereo), "{}", w.app.status);
+
+            // What is no SMILES changes nothing, and is said as it always was.
+            for text in ["hello", "CCO ethanol", "CCO\nCCC", "CC>>CO"] {
+                paste(&mut w, text);
+                assert_eq!(w.app.docs[0].editor.molecule.atoms.len(), 18, "{text:?}");
+                assert_eq!(w.app.status, t!("app.status.no_structure_on_clipboard"));
+            }
+
+            let editor = &mut w.app.docs[0].editor;
+            assert!(editor.undo());
+            assert_eq!(editor.molecule.atoms.len(), 12, "one step each");
+            assert!(editor.undo());
+            assert!(editor.molecule.atoms.is_empty());
+            assert!(!editor.undo());
+        }
+    }
+
+    /// What was copied here is pasted as it was drawn, by the key and from the menu.
+    #[test]
+    fn a_pasted_drawing_is_as_it_was_copied() {
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let copied = app.docs[0].editor.copy_to_string().unwrap();
+        for paste in [press_paste, choose_paste] {
+            let mut w = Window::new(app_with_one_untitled());
+            paste(&mut w, &copied);
+            let drawn = &app.docs[0].editor.molecule;
+            let pasted = &w.app.docs[0].editor.molecule;
+            assert!(chembuider_rs::molecule::canonical::is_isomorphic(
+                drawn, pasted
+            ));
+            let from =
+                |mol: &chembuider_rs::Molecule, k: usize| mol.atoms[k].pos[0] - mol.atoms[0].pos[0];
+            for k in 0..5 {
+                assert!((from(drawn, k) - from(pasted, k)).abs() < 1e-4);
+            }
+            assert_eq!(w.app.status, t!("app.status.pasted"));
+        }
+    }
+
+    /// Text pasted while something is typed goes there: a text, an atom's label, the angle, a
+    /// table's cell, or a field of the window's own.
+    #[test]
+    fn a_smiles_pasted_into_a_field_stays_text() {
+        use chembuider_rs::molecule::ArrowKind;
+        use chembuider_rs::reaction::edit::CellRef;
+        use chembuider_rs::reaction::table::BlockKind;
+        use chembuider_rs::widget::TableCellEdit;
+
+        /// Paste into what is open in `w`, which draws nothing.
+        fn paste(w: &mut Window) {
+            w.frame(Vec::new());
+            w.frame(Vec::new());
+            let atoms = w.app.docs[0].editor.molecule.atoms.len();
+            press_paste(w, "CCO");
+            assert_eq!(w.app.docs[0].editor.molecule.atoms.len(), atoms);
+            assert_eq!(w.app.status, "");
+        }
+
+        let (app, text) = typing("Typed ");
+        let mut w = Window::new(app);
+        paste(&mut w);
+        assert!(open_box(&w.app).unwrap().contains("CCO"));
+        w.app.docs[0].editor.commit_text_edit();
+        assert!(page_text(&w.app, text).contains("CCO"));
+
+        // The window's own: the size of the text's letters.
+        w.app.docs[0].editor.selected_objects = [text].into();
+        w.frame(Vec::new());
+        w.frame(Vec::new());
+        let size = w.h.value_pos(t!("text_format.size_default"));
+        let click = |w: &mut Window, pos| {
+            let button = |pressed| egui::Event::PointerButton {
+                pos,
+                button: egui::PointerButton::Primary,
+                pressed,
+                modifiers: egui::Modifiers::NONE,
+            };
+            w.frame(vec![egui::Event::PointerMoved(pos)]);
+            w.frame(vec![button(true)]);
+            w.frame(vec![button(false)]);
+            w.frame(Vec::new());
+        };
+        click(&mut w, size);
+        let input = w.h.hint_pos(t!("format_bar.size_input"));
+        click(&mut w, input);
+        assert!(w.h.ctx.text_edit_focused());
+        paste(&mut w);
+
+        let mut app = app_with_one_untitled();
+        let [c, ..] = draw_two_molecules(&mut app);
+        app.docs[0].editor.label_edit = Some((c, "N".to_owned()));
+        let mut w = Window::new(app);
+        paste(&mut w);
+        let label = w.app.docs[0].editor.label_edit.clone();
+        assert!(label.unwrap().1.contains("CCO"));
+
+        let mut app = app_with_one_untitled();
+        let atoms = draw_two_molecules(&mut app);
+        app.docs[0].editor.selected_atoms = atoms[..3].iter().copied().collect();
+        assert!(app.docs[0].editor.open_rotate_input());
+        let mut w = Window::new(app);
+        paste(&mut w);
+        assert!(w.app.docs[0].editor.is_rotate_input_open());
+
+        let mut app = app_with_one_untitled();
+        draw_two_molecules(&mut app);
+        let mol = &mut app.docs[0].editor.molecule;
+        mol.add_arrow([4.0, 0.0], [8.0, 0.0], ArrowKind::Reaction);
+        let mut w = Window::new(app);
+        w.app
+            .run(&egui::Context::default(), Command::InsertReactionTable);
+        w.frame(Vec::new());
+        w.frame(Vec::new());
+        let editor = &mut w.app.docs[0].editor;
+        let mut tables = editor.molecule.objects.iter().filter_map(|o| o.as_table());
+        let id = tables.next().expect("a table").id;
+        let cells = (0..20).map(|row| CellRef::new(BlockKind::Reactants, 0, row));
+        let cell = cells.into_iter().find(|c| c.field().is_some()).unwrap();
+        editor.table_edit = Some(TableCellEdit {
+            id,
+            cell,
+            text: String::new(),
+            error: None,
+        });
+        paste(&mut w);
+        let typed = w.app.docs[0].editor.table_edit.as_ref().unwrap();
+        assert!(typed.text.contains("CCO"));
     }
 
     /// The UI scale steps by tenths, as egui's own keyboard zoom did, within its range.

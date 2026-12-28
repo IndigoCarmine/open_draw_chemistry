@@ -79,6 +79,14 @@ nothing_to_cut = "Select what to cut"
 # {error}: why the 3D view could not be copied
 copy_failed = "Could not copy: {error}"
 pasted = "Pasted"
+pasted_smiles = "Pasted a structure from SMILES"
+# {items}: those of the four below that the SMILES said and the drawing does not show
+pasted_smiles_left_out = "Pasted a structure from SMILES. Not drawn: {items}"
+not_drawn_stereo = "stereochemistry"
+not_drawn_isotopes = "isotopes"
+not_drawn_atom_maps = "atom maps"
+# A radical or a carbene: the drawing gives every atom all its hydrogens
+not_drawn_hydrogens = "hydrogen counts (radicals)"
 no_structure_on_clipboard = "There is no structure on the clipboard"
 label_not_expanded = "No structure for the label “{label}”: it was not expanded"
 # Expand on a label that is a written formula (a salt, a complex): {formula} is its
