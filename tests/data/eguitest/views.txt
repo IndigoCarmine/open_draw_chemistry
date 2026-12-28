@@ -1,0 +1,666 @@
+## 2D, assembly and back
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fill ring" = disabled
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Shadow"
++ Button "Structure"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "100%"
++ Label "2D structure"
++ Label "Atoms 2 · Bonds 1"
++ Label "C2H6"
++ Label "Draw"
++ Label "Element: C"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Select a structure to analyse it"
++ Label "Tool: Single bond"
++ Splitter "Resize panel" = 0.2323
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown = focused
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Collapse panel"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Single bond"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C
++ bonds = Single
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 0.1800 -1.2466 0.1800
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+- Unknown
+~ view = Assembly
+@5
+- Button "Br"
+- Button "C"
+- Button "Cl"
+- Button "F"
+- Button "Fill ring"
+- Button "H"
+- Button "I"
+- Button "Line color"
+- Button "Line width"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Button "Shadow"
+- Button "Text color"
+- CheckBox "Bold"
+- CheckBox "Italic"
+- CheckBox "Subscript"
+- CheckBox "Superscript"
+- CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+- Label "2D structure"
+- Label "Draw"
+- Label "Elements"
+- Label "Select a structure to analyse it"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Reaction arrow"
+- Unknown "Select"
+- Unknown "Single bond"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Undo (Ctrl+Z)"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
++ Button "Add current 3D model" = disabled
++ Button "Add from file…"
+~ Button "Fit to window" = disabled
++ Button "Save image" = disabled
++ CheckBox "Outline" = off
++ ComboBox "Display style" = "Ball-and-stick"
++ ComboBox "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch" = "Standard"
++ Label "0"
++ Label "0" #2
++ Label "0" #3
++ Label "Add a monomer to place molecules here one at a time"
++ Label "Assembly"
++ Label "Monomers"
++ Label "No monomers. Add a 3D model or load one from a file"
++ Label "No monomers.\nIn the 3D view, make a 3D model and choose \"Create molecular assembly\" from the \"3D\" menu,\nor add monomers with \"Add current 3D model\" or \"Add from file\" in the right panel"
++ Label "Placement"
++ Label "atoms"
++ Label "bonds"
++ Label "molecules"
+~ Splitter "Resize panel" = 0.2188
++ Tab "Build" = on
++ Tab "Display" = off
++ Tab "Scan" = off
+@28 release Primary
+~ view = TwoD
+@29
+- Button "Add current 3D model"
+- Button "Add from file…"
+- Button "Save image"
+- CheckBox "Outline"
+- ComboBox "Display style"
+- ComboBox "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch"
+- Label "0"
+- Label "0" #2
+- Label "0" #3
+- Label "Add a monomer to place molecules here one at a time"
+- Label "Assembly"
+- Label "Monomers"
+- Label "No monomers. Add a 3D model or load one from a file"
+- Label "No monomers.\nIn the 3D view, make a 3D model and choose \"Create molecular assembly\" from the \"3D\" menu,\nor add monomers with \"Add current 3D model\" or \"Add from file\" in the right panel"
+- Label "Placement"
+- Label "atoms"
+- Label "bonds"
+- Label "molecules"
+- Tab "Build"
+- Tab "Display"
+- Tab "Scan"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "F" = off
++ Button "Fill ring" = disabled
+~ Button "Fit to window"
++ Button "H" = off
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "S" = off
++ Button "Shadow"
++ Button "Text color" = disabled
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2D structure"
++ Label "Draw"
++ Label "Elements"
++ Label "Select a structure to analyse it"
+~ Splitter "Resize panel" = 0.2323
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Reaction arrow"
++ Unknown "Select"
++ Unknown "Single bond"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
+@end 31
+
+## empty: 3D and back
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fill ring" = disabled
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Shadow"
++ Button "Structure"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "100%"
++ Label "2D structure"
++ Label "Atoms 0 · Bonds 0"
++ Label "Draw"
++ Label "Element: C"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Select a structure to analyse it"
++ Label "Tool: Single bond"
++ Splitter "Resize panel" = 0.2323
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close"
++ Unknown "Collapse panel"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Single bond"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+~ view = ThreeD
+@5
+- Button "Br"
+- Button "C"
+- Button "Cl"
+- Button "F"
+- Button "Fill ring"
+- Button "H"
+- Button "I"
+- Button "Line color"
+- Button "Line width"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Button "Shadow"
+- Button "Text color"
+- CheckBox "Bold"
+- CheckBox "Italic"
+- CheckBox "Subscript"
+- CheckBox "Superscript"
+- CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+- Label "2D structure"
+- Label "Draw"
+- Label "Elements"
+- Label "Select a structure to analyse it"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Reaction arrow"
+- Unknown "Select"
+- Unknown "Single bond"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
++ Button "Conformer search…" = disabled
+~ Button "Fit to window" = disabled
++ Button "Optimize structure" = disabled
++ Button "Regenerate from 2D"
++ Button "Save image" = disabled
++ Button "Soft-core optimize" = disabled
++ Button "To 2D (keep conformation)" = disabled
++ CheckBox "Distance-dependent (ε·r)" = off
++ CheckBox "Outline" = off
++ ComboBox = "MMFF94"
++ ComboBox "Display style" = "Ball-and-stick"
++ ComboBox "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch" = "Standard"
++ ComboBox "Screen the charges by the solvent's dielectric constant ε (MMFF and GAFF only): a continuum's screening, without cavity or solvation energy terms" = "Vacuum (ε 1)"
++ Label "3D editing"
++ Label "Force field"
++ Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D” in the right panel,\nto generate a 3D model from the 2D structure"
++ Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
++ Label "Solvent"
+~ Splitter "Resize panel" = 0.2702
++ Tab "Conformers" = off disabled
++ Tab "Display" = off
++ Tab "Edit" = off disabled
++ Tab "Model" = on
++ Tab "Push" = off disabled
++ Tab "Scan" = off disabled
+@28 release Primary
+~ view = TwoD
+@29
+- Button "Conformer search…"
+- Button "Optimize structure"
+- Button "Regenerate from 2D"
+- Button "Save image"
+- Button "Soft-core optimize"
+- Button "To 2D (keep conformation)"
+- CheckBox "Distance-dependent (ε·r)"
+- CheckBox "Outline"
+- ComboBox
+- ComboBox "Display style"
+- ComboBox "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch"
+- ComboBox "Screen the charges by the solvent's dielectric constant ε (MMFF and GAFF only): a continuum's screening, without cavity or solvation energy terms"
+- Label "3D editing"
+- Label "Force field"
+- Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D” in the right panel,\nto generate a 3D model from the 2D structure"
+- Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
+- Label "Solvent"
+- Tab "Conformers"
+- Tab "Display"
+- Tab "Edit"
+- Tab "Model"
+- Tab "Push"
+- Tab "Scan"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "F" = off
++ Button "Fill ring" = disabled
+~ Button "Fit to window"
++ Button "H" = off
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "S" = off
++ Button "Shadow"
++ Button "Text color" = disabled
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2D structure"
++ Label "Draw"
++ Label "Elements"
++ Label "Select a structure to analyse it"
+~ Splitter "Resize panel" = 0.2869
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Reaction arrow"
++ Unknown "Select"
++ Unknown "Single bond"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
+@end 31
+
+## the right panel
+@0 as 2D, assembly and back
+@4 release Primary [repaint: egui-0.37.0/src/containers/tooltip.rs:436]
+- Unknown
+@5 wait for "Collapse panel" to be gone
+- Label "2D structure"
+- Label "Select a structure to analyse it"
+- Splitter "Resize panel"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "Collapse panel"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Unknown "Open the 2D structure panel"
+@30 wait for "Collapse panel" to be there
+- Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
+- Unknown "Open the 2D structure panel"
++ Label "2D structure"
++ Label "Select a structure to analyse it"
++ Splitter "Resize panel" = 0.2323
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown "Collapse panel"
+@end 31
+
+## the panel's tabs
+@0 as 2D, assembly and back
+@1 pointer to "Design"
++ cursor = PointingHand
+@4 release Primary [repaint: egui-0.37.0/src/grid.rs:294, egui-0.37.0/src/theme/mod.rs:37, egui-0.37.0/src/containers/scroll_area.rs:1662]
+- Label "Select a structure to analyse it"
+- Unknown
++ Button "#000000"
++ Button "#16A34A"
++ Button "#2563EB"
++ Button "#808080"
++ Button "#9333EA"
++ Button "#DC2626"
++ Button "#EA580C"
++ Button "#FFFFFF"
++ Button "01 Classic editorial"
++ Button "02 Monoline"
++ Button "03 Bold geometry"
++ Button "04 Element accent"
++ Button "05 Duotone"
++ Button "06 Pastel accents"
++ Button "07 Rounded bonds"
++ Button "08 Double stroke"
++ Button "09 Serif chemistry"
++ Button "10 Gradient ink"
++ Button "11 Graphite pencil"
++ Button "12 Colored pencil"
++ Button "13 Technical pen"
++ Button "14 Fountain pen"
++ Button "15 Brush pen"
++ Button "16 Ballpoint"
++ Button "17 Alcohol marker"
++ Button "18 Chalk"
++ Button "19 Watercolor ink"
++ Button "20 Engraved ink"
++ Button "21 Ink brush"
++ Button "22 Crayon"
++ Button "23 Watercolor"
++ Button "24 Oil paint"
++ Button "25 Highlighter"
++ Button "26 Ink pen"
++ Button "Eyedropper"
++ ComboBox "Line style" = "Plain"
++ DisclosureTriangle "Colors" = expanded
++ DisclosureTriangle "Gradient" = collapsed
++ DisclosureTriangle "Labels" = collapsed
++ DisclosureTriangle "Line color" = expanded
++ DisclosureTriangle "Lines" = expanded
++ DisclosureTriangle "Marker band" = collapsed
++ DisclosureTriangle "Presets" = expanded
++ DisclosureTriangle "Shadow and glow" = collapsed
++ Label "For every structure (nothing is selected)"
++ Label "Line style"
++ Label "Start from a preset, then adjust it below"
++ ScrollBar
++ Slider "Hue"
++ Slider "Saturation and brightness"
++ Slider "Width" = 0.6000
+~ Tab "Analysis" = off
+~ Tab "Design" = on
++ TextInput "Color code (#RRGGBB)" = "#000000"
+@28 release Primary
+- Button "#000000"
+- Button "#16A34A"
+- Button "#2563EB"
+- Button "#808080"
+- Button "#9333EA"
+- Button "#DC2626"
+- Button "#EA580C"
+- Button "#FFFFFF"
+- Button "01 Classic editorial"
+- Button "02 Monoline"
+- Button "03 Bold geometry"
+- Button "04 Element accent"
+- Button "05 Duotone"
+- Button "06 Pastel accents"
+- Button "07 Rounded bonds"
+- Button "08 Double stroke"
+- Button "09 Serif chemistry"
+- Button "10 Gradient ink"
+- Button "11 Graphite pencil"
+- Button "12 Colored pencil"
+- Button "13 Technical pen"
+- Button "14 Fountain pen"
+- Button "15 Brush pen"
+- Button "16 Ballpoint"
+- Button "17 Alcohol marker"
+- Button "18 Chalk"
+- Button "19 Watercolor ink"
+- Button "20 Engraved ink"
+- Button "21 Ink brush"
+- Button "22 Crayon"
+- Button "23 Watercolor"
+- Button "24 Oil paint"
+- Button "25 Highlighter"
+- Button "26 Ink pen"
+- Button "Eyedropper"
+- ComboBox "Line style"
+- DisclosureTriangle "Colors"
+- DisclosureTriangle "Gradient"
+- DisclosureTriangle "Labels"
+- DisclosureTriangle "Line color"
+- DisclosureTriangle "Lines"
+- DisclosureTriangle "Marker band"
+- DisclosureTriangle "Presets"
+- DisclosureTriangle "Shadow and glow"
+- Label "For every structure (nothing is selected)"
+- Label "Line style"
+- Label "Start from a preset, then adjust it below"
+- ScrollBar
+- Slider "Hue"
+- Slider "Saturation and brightness"
+- Slider "Width"
+- TextInput "Color code (#RRGGBB)"
++ Label "Select structures to put them in a row, a column or a grid"
+@29
+~ Tab "Design" = off
+~ Tab "Layout" = on
+@52 release Primary
+- Label "Select structures to put them in a row, a column or a grid"
++ Label "Select a structure to analyse it"
+@53
+~ Tab "Analysis" = on
+~ Tab "Layout" = off
+@end 54
+

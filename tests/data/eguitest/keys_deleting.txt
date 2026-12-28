@@ -1,0 +1,242 @@
+## Delete: the selection
+@0
++ atoms = C C N O
++ bond target = none
++ bonds = Single Single Single
++ box = none
++ documents = 1
++ history = 5 undo 0 redo
++ hotspot = #3
++ kinds = None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to "Select"
+- ran
+@4 release Primary
+~ tool = Select C
+@8 release Primary
+~ selected = 1 atoms 0 bonds
+@32 release Primary
+~ selected = 1 atoms 1 bonds
+@56 key Delete down, key Delete up
+~ atoms = C C N
+~ bonds = Single
+~ history = 6 undo 0 redo
+~ hotspot = #2
+~ kinds = None
+~ places = 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000
+~ selected = 0 atoms 0 bonds
+@end 58
+
+## Delete: the text over a bond
+@0
++ atoms = C C N O
++ bond target = #2
++ bonds = Single Single Single
++ box = none
++ documents = 1
++ history = 6 undo 0 redo
++ hotspot = #3
++ kinds = None None None
++ objects = 1 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts = "\"text\""
++ tool = Text C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to 681.8281 523.47595
+- ran
+@4 key Delete down, key Delete up
+~ history = 7 undo 0 redo
+~ objects = 0 and 0 selected
+~ texts
+@end 6
+
+## Delete: the bond
+@0
++ atoms = C C N O
++ bond target = #2
++ bonds = Single Single Single
++ box = none
++ documents = 1
++ history = 7 undo 0 redo
++ hotspot = #3
++ kinds = None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Text C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Delete down, key Delete up
+~ bond target = #1
+~ bonds = Single Single
+~ history = 8 undo 0 redo
+~ kinds = None None
+@end 3
+
+## Delete: the atom
+@0
++ atoms = C C N O
++ bond target = #1
++ bonds = Single Single
++ box = none
++ documents = 1
++ history = 8 undo 0 redo
++ hotspot = #3
++ kinds = None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Text C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 key Delete down, key Delete up
+~ atoms = C C N
+~ history = 9 undo 0 redo
+~ hotspot = #2
+~ places = 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000
+@end 6
+
+## Delete: the bond target
+@0
++ atoms = C C N
++ bond target = #1
++ bonds = Single Single
++ box = none
++ documents = 1
++ history = 9 undo 0 redo
++ hotspot = #2
++ kinds = None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Text C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 key Delete down, key Delete up
+~ bond target = none
+~ bonds = Single
+~ history = 10 undo 0 redo
+~ kinds = None
+@end 6
+
+## Delete: the hotspot
+@0
++ atoms = C C N
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 10 undo 0 redo
++ hotspot = #2
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Text C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Delete down, key Delete up
+~ atoms = C N
+~ history = 11 undo 0 redo
+~ hotspot = none
+~ places = 0.7500 1.2990 2.2500 1.2990
+@end 3
+
+## Backspace: the selection
+@0 as Delete: the selection
+@1 pointer to "Select"
+- ran
+@4 release Primary
+~ tool = Select C
+@8 release Primary
+~ selected = 1 atoms 0 bonds
+@32 release Primary
+~ selected = 1 atoms 1 bonds
+@56 key Backspace down, key Backspace up
+~ atoms = C C N
+~ bonds = Single
+~ history = 6 undo 0 redo
+~ hotspot = #2
+~ kinds = None
+~ places = 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000
+~ selected = 0 atoms 0 bonds
+@end 58
+
+## Backspace: the text over a bond
+@0 as Delete: the text over a bond
+@1 pointer to 681.8281 523.47595
+- ran
+@4 key Backspace down, key Backspace up
+~ history = 7 undo 0 redo
+~ objects = 0 and 0 selected
+~ texts
+@end 6
+
+## Backspace: the bond
+@0 as Delete: the bond
+@1 key Backspace down, key Backspace up
+~ bond target = #1
+~ bonds = Single Single
+~ history = 8 undo 0 redo
+~ kinds = None None
+@end 3
+
+## Backspace: the atom
+@0 as Delete: the atom
+@4 key Backspace down, key Backspace up
+~ atoms = C C N
+~ history = 9 undo 0 redo
+~ hotspot = #2
+~ places = 0.7500 1.2990 2.2500 1.2990 3.0000 0.0000
+@end 6
+
+## Backspace: the bond target
+@0 as Delete: the bond target
+@4 key Backspace down, key Backspace up
+~ bond target = none
+~ bonds = Single
+~ history = 10 undo 0 redo
+~ kinds = None
+@end 6
+
+## Backspace: the hotspot
+@0 as Delete: the hotspot
+@1 key Backspace down, key Backspace up
+~ atoms = C N
+~ history = 11 undo 0 redo
+~ hotspot = none
+~ places = 0.7500 1.2990 2.2500 1.2990
+@end 3
+

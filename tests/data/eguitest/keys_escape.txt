@@ -1,0 +1,231 @@
+## the selection
+@0
++ atoms = C N
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 4 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 1 and 1 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties
++ selected = 2 atoms 1 bonds
++ status
++ texts = "\"text\""
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Escape down, key Escape up
+- ran
+~ objects = 1 and 0 selected
+~ selected = 0 atoms 0 bonds
+@end 3
+
+## moving an atom: under way
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #0
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties
++ selected = 2 atoms 0 bonds
++ status
++ texts
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to 663.0781 491
+- ran
+@5 pointer by 12 9
+~ places = 0.2400 0.1800 0.9900 1.4790
+@6 pointer by 12 9
+~ places = 0.4800 0.3600 1.2300 1.6590
+@7 pointer by 12 9
+~ places = 0.7200 0.5400 1.4700 1.8390
+@8 pointer by 12 9
+~ places = 0.9600 0.7200 1.7100 2.0190
+@end 8
+
+## moving an atom: given up
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #0
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.9600 0.7200 1.7100 2.0190
++ selected = 2 atoms 0 bonds
++ status
++ texts
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Escape down, key Escape up
+~ places = 0.0000 0.0000 0.7500 1.2990
+@end 8
+
+## a lasso: under way
+@0 as moving an atom: under way
+@1 pointer to 663.0781 491 offset -40 -30
+- ran
+@end 8
+
+## a lasso: given up
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #0
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ selected = 2 atoms 0 bonds
++ status
++ texts
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 8
+
+## a rectangle: under way
+@0 as moving an atom: under way
+@1 pointer to 663.0781 491 offset -40 -30
+- ran
+@end 8
+
+## a rectangle: given up
+@0 as a lasso: given up
+@end 8
+
+## moving the selection: under way
+@0 as moving an atom: under way
+@1 pointer to 663.0781 491 offset -40 -30
+- ran
+@5 pointer by 12 9
+~ places = 0.2400 0.1800 0.9900 1.4790
+@6 pointer by 12 9
+~ places = 0.4800 0.3600 1.2300 1.6590
+@7 pointer by 12 9
+~ places = 0.7200 0.5400 1.4700 1.8390
+@8 pointer by 12 9
+~ places = 0.9600 0.7200 1.7100 2.0190
+@end 8
+
+## moving the selection: given up
+@0 as moving an atom: given up
+@1 key Escape down, key Escape up
+~ places = 0.0000 0.0000 0.7500 1.2990
+@end 8
+
+## turning the selection: under way
+@0 as moving an atom: under way
+@1 pointer to 663.0781 491 offset -40 -30
+- ran
+@6 pointer by 12 9
++ cursor = Grabbing
+~ places = 0.0364 -0.0197 0.7136 1.3187
+@7 pointer by 12 9
+~ places = 0.1000 -0.0482 0.6500 1.3473
+@8 pointer by 12 9
+~ places = 0.2327 -0.0869 0.5173 1.3859
+@end 8
+
+## turning the selection: given up
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ cursor = Grabbing
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #0
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.2327 -0.0869 0.5173 1.3859
++ selected = 2 atoms 0 bonds
++ status
++ texts
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Escape down, key Escape up
+~ places = 0.0000 0.0000 0.7500 1.2990
+@2
+- cursor
+@end 8
+
+## a menu, not the selection
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties
++ selected = 1 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Escape down, key Escape up
+- ran
+@end 5
+
+## the selection, once the menu is closed
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ selected = 1 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 key Escape down, key Escape up
+~ selected = 0 atoms 0 bonds
+@end 3
+

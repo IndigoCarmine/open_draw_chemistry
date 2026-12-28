@@ -1,0 +1,2085 @@
+## File > click Button "File" / Button "New Ctrl+N"
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fill ring" = disabled
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Shadow"
++ Button "Structure"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "100%"
++ Label "2D structure"
++ Label "Atoms 2 · Bonds 1"
++ Label "C2H6"
++ Label "Draw"
++ Label "Element: C"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Select a structure to analyse it"
++ Label "Tool: Single bond"
++ Splitter "Resize panel" = 0.2323
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown = focused
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Collapse panel"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Single bond"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C
++ bonds = Single
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 0.1800 -1.2466 0.1800
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+- Unknown
+@5
++ Button "File" / Button "Close Ctrl+W"
++ Button "File" / Button "Export"
++ Button "File" / Button "New Ctrl+N"
++ Button "File" / Button "Open recent" = disabled
++ Button "File" / Button "Open… Ctrl+O"
++ Button "File" / Button "Quit "
++ Button "File" / Button "Save Ctrl+S"
++ Button "File" / Button "Save as… Ctrl+Shift+S"
+@11 release Primary
++ asked 1 = window Title("Untitled 2 — Open DrawChemistry")
+~ atoms
+~ bonds
+~ documents = 2
+~ history = 0 undo 0 redo
+~ places
+~ unsaved = false
+@12
+- Button "File" / Button "Close Ctrl+W"
+- Button "File" / Button "Export"
+- Button "File" / Button "New Ctrl+N"
+- Button "File" / Button "Open recent"
+- Button "File" / Button "Open… Ctrl+O"
+- Button "File" / Button "Quit "
+- Button "File" / Button "Save Ctrl+S"
+- Button "File" / Button "Save as… Ctrl+Shift+S"
+- Label "Atoms 2 · Bonds 1"
+- Label "C2H6"
+- Unknown "Undo (Ctrl+Z)"
+- asked 1
++ Label "Atoms 0 · Bonds 0"
++ Unknown "Close"
+@end 14
+
+## File > click Button "File" / Button "Close Ctrl+W"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "File" / Button "Close Ctrl+W"
++ Button "File" / Button "Export"
++ Button "File" / Button "New Ctrl+N"
++ Button "File" / Button "Open recent" = disabled
++ Button "File" / Button "Open… Ctrl+O"
++ Button "File" / Button "Quit "
++ Button "File" / Button "Save Ctrl+S"
++ Button "File" / Button "Save as… Ctrl+Shift+S"
+@12
+- Button "File" / Button "Close Ctrl+W"
+- Button "File" / Button "Export"
+- Button "File" / Button "New Ctrl+N"
+- Button "File" / Button "Open recent"
+- Button "File" / Button "Open… Ctrl+O"
+- Button "File" / Button "Quit "
+- Button "File" / Button "Save Ctrl+S"
+- Button "File" / Button "Save as… Ctrl+Shift+S"
++ Button "Cancel"
++ Button "Don't save"
++ Button "Save"
++ Label "Save changes?"
++ Label "“Untitled 1” has unsaved changes."
+@end 14
+
+## File > click Button "File" / Button "Quit "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "File" / Button "Close Ctrl+W"
++ Button "File" / Button "Export"
++ Button "File" / Button "New Ctrl+N"
++ Button "File" / Button "Open recent" = disabled
++ Button "File" / Button "Open… Ctrl+O"
++ Button "File" / Button "Quit "
++ Button "File" / Button "Save Ctrl+S"
++ Button "File" / Button "Save as… Ctrl+Shift+S"
+@12
+- Button "File" / Button "Close Ctrl+W"
+- Button "File" / Button "Export"
+- Button "File" / Button "New Ctrl+N"
+- Button "File" / Button "Open recent"
+- Button "File" / Button "Open… Ctrl+O"
+- Button "File" / Button "Quit "
+- Button "File" / Button "Save Ctrl+S"
+- Button "File" / Button "Save as… Ctrl+Shift+S"
++ Button "Cancel"
++ Button "Don't save"
++ Button "Save"
++ Label "1 document has unsaved changes."
++ Label "Save before quitting?"
+@end 14
+
+## Edit > click Button "Edit" / Button "Undo Ctrl+Z"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Edit" / Button "Copy Ctrl+C"
++ Button "Edit" / Button "Cut Ctrl+X" = disabled
++ Button "Edit" / Button "Paste Ctrl+V"
++ Button "Edit" / Button "Redo Ctrl+Y" = disabled
++ Button "Edit" / Button "Undo Ctrl+Z"
+@11 release Primary
+~ atoms = C
+~ bonds
+~ history = 1 undo 1 redo
+~ places = -2.7466 0.1800
+@12
+- Button "Edit" / Button "Copy Ctrl+C"
+- Button "Edit" / Button "Cut Ctrl+X"
+- Button "Edit" / Button "Paste Ctrl+V"
+- Button "Edit" / Button "Redo Ctrl+Y"
+- Button "Edit" / Button "Undo Ctrl+Z"
+- Label "Atoms 2 · Bonds 1"
+- Label "C2H6"
++ Label "Atoms 1 · Bonds 0"
++ Label "C"
++ Unknown "Redo (Ctrl+Y)"
+@end 14
+
+## View > click Button "View" / Button "Fit to window Ctrl+0"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@12
+- Button "View" / Button "Fit to window Ctrl+0"
+- Button "View" / Button "Language"
+- Button "View" / Button "Larger UI Ctrl++"
+- Button "View" / Button "Smaller UI Ctrl+-"
+- Button "View" / Button "UI at 100% "
+- Button "View" / Button "☀\u{fe0f}"
+- Button "View" / Button "🌙"
+- Button "View" / Button "💻"
+- Button "View" / CheckBox "Right panel"
+- Button "View" / RadioButton "2D"
+- Button "View" / RadioButton "3D"
+- Button "View" / RadioButton "Assembly"
+@13 waited for "Stop cleanup" to be gone
+~ pan = 0.4126 -0.0372
+@14 waited for "Computing…" to be gone
+~ pan = 1.6506 -0.1488
+@15
+~ pan = 3.7138 -0.3348
+@16
+~ pan = 6.6024 -0.5952
+@17
+~ pan = 10.3162 -0.9301
+@18
+~ pan = 14.8554 -1.3393
+@19
+~ pan = 20.2198 -1.8229
+@20
+~ pan = 26.1455 -2.3571
+@21
+~ pan = 32.0876 -2.8929
+@22
+~ pan = 38.0298 -3.4286
+@23
+~ pan = 43.9719 -3.9643
+@24
+~ pan = 49.9141 -4.5000
+@25
+~ pan = 55.8562 -5.0357
+@26
+~ pan = 61.7984 -5.5714
+@27
+~ pan = 67.7405 -6.1071
+@28
+~ pan = 73.6827 -6.6429
+@29
+~ pan = 79.6083 -7.1771
+@30
+~ pan = 84.9728 -7.6607
+@31
+~ pan = 89.5119 -8.0699
+@32
+~ pan = 93.2257 -8.4048
+@33
+~ pan = 96.1143 -8.6652
+@34
+~ pan = 98.1775 -8.8512
+@35
+~ pan = 99.4155 -8.9628
+@36
+~ pan = 99.8281 -9.0000
+@end 37
+
+## View > click Button "View" / RadioButton "2D"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@12
+- Button "View" / Button "Fit to window Ctrl+0"
+- Button "View" / Button "Language"
+- Button "View" / Button "Larger UI Ctrl++"
+- Button "View" / Button "Smaller UI Ctrl+-"
+- Button "View" / Button "UI at 100% "
+- Button "View" / Button "☀\u{fe0f}"
+- Button "View" / Button "🌙"
+- Button "View" / Button "💻"
+- Button "View" / CheckBox "Right panel"
+- Button "View" / RadioButton "2D"
+- Button "View" / RadioButton "3D"
+- Button "View" / RadioButton "Assembly"
+@end 14
+
+## View > click Button "View" / RadioButton "3D"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@11 release Primary
+~ view = ThreeD
+@12
+- Button "Br"
+- Button "C"
+- Button "Cl"
+- Button "F"
+- Button "Fill ring"
+- Button "H"
+- Button "I"
+- Button "Line color"
+- Button "Line width"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Button "Shadow"
+- Button "Text color"
+- Button "View" / Button "Fit to window Ctrl+0"
+- Button "View" / Button "Language"
+- Button "View" / Button "Larger UI Ctrl++"
+- Button "View" / Button "Smaller UI Ctrl+-"
+- Button "View" / Button "UI at 100% "
+- Button "View" / Button "☀\u{fe0f}"
+- Button "View" / Button "🌙"
+- Button "View" / Button "💻"
+- Button "View" / CheckBox "Right panel"
+- Button "View" / RadioButton "2D"
+- Button "View" / RadioButton "3D"
+- Button "View" / RadioButton "Assembly"
+- CheckBox "Bold"
+- CheckBox "Italic"
+- CheckBox "Subscript"
+- CheckBox "Superscript"
+- CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+- Label "2D structure"
+- Label "Draw"
+- Label "Elements"
+- Label "Select a structure to analyse it"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Reaction arrow"
+- Unknown "Select"
+- Unknown "Single bond"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Undo (Ctrl+Z)"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
++ Button "Conformer search…" = disabled
+~ Button "Fit to window" = disabled
++ Button "Optimize structure" = disabled
++ Button "Regenerate from 2D"
++ Button "Save image" = disabled
++ Button "Soft-core optimize" = disabled
++ Button "To 2D (keep conformation)" = disabled
++ CheckBox "Distance-dependent (ε·r)" = off
++ CheckBox "Outline" = off
++ ComboBox = "MMFF94"
++ ComboBox "Display style" = "Ball-and-stick"
++ ComboBox "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch" = "Standard"
++ ComboBox "Screen the charges by the solvent's dielectric constant ε (MMFF and GAFF only): a continuum's screening, without cavity or solvation energy terms" = "Vacuum (ε 1)"
++ Label "3D editing"
++ Label "Force field"
++ Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D” in the right panel,\nto generate a 3D model from the 2D structure"
++ Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
++ Label "Solvent"
+~ Splitter "Resize panel" = 0.2702
++ Tab "Conformers" = off disabled
++ Tab "Display" = off
++ Tab "Edit" = off disabled
++ Tab "Model" = on
++ Tab "Push" = off disabled
++ Tab "Scan" = off disabled
+@end 15
+
+## View > click Button "View" / RadioButton "Assembly"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@11 release Primary
+~ view = Assembly
+@12
+- Button "Br"
+- Button "C"
+- Button "Cl"
+- Button "F"
+- Button "Fill ring"
+- Button "H"
+- Button "I"
+- Button "Line color"
+- Button "Line width"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Button "Shadow"
+- Button "Text color"
+- Button "View" / Button "Fit to window Ctrl+0"
+- Button "View" / Button "Language"
+- Button "View" / Button "Larger UI Ctrl++"
+- Button "View" / Button "Smaller UI Ctrl+-"
+- Button "View" / Button "UI at 100% "
+- Button "View" / Button "☀\u{fe0f}"
+- Button "View" / Button "🌙"
+- Button "View" / Button "💻"
+- Button "View" / CheckBox "Right panel"
+- Button "View" / RadioButton "2D"
+- Button "View" / RadioButton "3D"
+- Button "View" / RadioButton "Assembly"
+- CheckBox "Bold"
+- CheckBox "Italic"
+- CheckBox "Subscript"
+- CheckBox "Superscript"
+- CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+- Label "2D structure"
+- Label "Draw"
+- Label "Elements"
+- Label "Select a structure to analyse it"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Reaction arrow"
+- Unknown "Select"
+- Unknown "Single bond"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Undo (Ctrl+Z)"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
++ Button "Add current 3D model" = disabled
++ Button "Add from file…"
+~ Button "Fit to window" = disabled
++ Button "Save image" = disabled
++ CheckBox "Outline" = off
++ ComboBox "Display style" = "Ball-and-stick"
++ ComboBox "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch" = "Standard"
++ Label "0"
++ Label "0" #2
++ Label "0" #3
++ Label "Add a monomer to place molecules here one at a time"
++ Label "Assembly"
++ Label "Monomers"
++ Label "No monomers. Add a 3D model or load one from a file"
++ Label "No monomers.\nIn the 3D view, make a 3D model and choose \"Create molecular assembly\" from the \"3D\" menu,\nor add monomers with \"Add current 3D model\" or \"Add from file\" in the right panel"
++ Label "Placement"
++ Label "atoms"
++ Label "bonds"
++ Label "molecules"
+~ Splitter "Resize panel" = 0.2188
++ Tab "Build" = on
++ Tab "Display" = off
++ Tab "Scan" = off
+@13 waited for "Stop cleanup" to be gone
++ cursor = Text
+@end 14
+
+## View > click Button "View" / CheckBox "Right panel"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@11 release Primary
+~ Button "View" / CheckBox "Right panel" = off
+@12
+- Button "View" / Button "Fit to window Ctrl+0"
+- Button "View" / Button "Language"
+- Button "View" / Button "Larger UI Ctrl++"
+- Button "View" / Button "Smaller UI Ctrl+-"
+- Button "View" / Button "UI at 100% "
+- Button "View" / Button "☀\u{fe0f}"
+- Button "View" / Button "🌙"
+- Button "View" / Button "💻"
+- Button "View" / CheckBox "Right panel"
+- Button "View" / RadioButton "2D"
+- Button "View" / RadioButton "3D"
+- Button "View" / RadioButton "Assembly"
+- Label "2D structure"
+- Label "Select a structure to analyse it"
+- Splitter "Resize panel"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "Collapse panel"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Unknown "Open the 2D structure panel"
+@end 14
+
+## View > click Button "View" / Button "Larger UI Ctrl++"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@12
+- Button "Fill ring"
+- Button "Line color"
+- Button "Line width"
+- Button "Shadow"
+- Button "Text color"
+- Button "View" / Button "Fit to window Ctrl+0"
+- Button "View" / Button "Language"
+- Button "View" / Button "Larger UI Ctrl++"
+- Button "View" / Button "Smaller UI Ctrl+-"
+- Button "View" / Button "UI at 100% "
+- Button "View" / Button "☀\u{fe0f}"
+- Button "View" / Button "🌙"
+- Button "View" / Button "💻"
+- Button "View" / CheckBox "Right panel"
+- Button "View" / RadioButton "2D"
+- Button "View" / RadioButton "3D"
+- Button "View" / RadioButton "Assembly"
++ Button "More formatting"
+~ Splitter "Resize panel" = 0.2571
+@end 14
+
+## View > click Button "View" / Button "Smaller UI Ctrl+-"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@12
+- Button "View" / Button "Fit to window Ctrl+0"
+- Button "View" / Button "Language"
+- Button "View" / Button "Larger UI Ctrl++"
+- Button "View" / Button "Smaller UI Ctrl+-"
+- Button "View" / Button "UI at 100% "
+- Button "View" / Button "☀\u{fe0f}"
+- Button "View" / Button "🌙"
+- Button "View" / Button "💻"
+- Button "View" / CheckBox "Right panel"
+- Button "View" / RadioButton "2D"
+- Button "View" / RadioButton "3D"
+- Button "View" / RadioButton "Assembly"
+~ Splitter "Resize panel" = 0.2078
+@end 14
+
+## View > click Button "View" / Button "💻"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@11 release Primary
+~ Button "View" / Button "☀\u{fe0f}" = off
++ asked 1 = window SetTheme(SystemDefault)
+@12
+- Button "View" / Button "Fit to window Ctrl+0"
+- Button "View" / Button "Language"
+- Button "View" / Button "Larger UI Ctrl++"
+- Button "View" / Button "Smaller UI Ctrl+-"
+- Button "View" / Button "UI at 100% "
+- Button "View" / Button "☀\u{fe0f}"
+- Button "View" / Button "🌙"
+- Button "View" / Button "💻"
+- Button "View" / CheckBox "Right panel"
+- Button "View" / RadioButton "2D"
+- Button "View" / RadioButton "3D"
+- Button "View" / RadioButton "Assembly"
+- asked 1
+@end 14
+
+## View > click Button "View" / Button "🌙"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@11 release Primary
+~ Button "View" / Button "☀\u{fe0f}" = off
++ asked 1 = window SetTheme(Dark)
+@12
+- Button "View" / Button "Fit to window Ctrl+0"
+- Button "View" / Button "Language"
+- Button "View" / Button "Larger UI Ctrl++"
+- Button "View" / Button "Smaller UI Ctrl+-"
+- Button "View" / Button "UI at 100% "
+- Button "View" / Button "☀\u{fe0f}"
+- Button "View" / Button "🌙"
+- Button "View" / Button "💻"
+- Button "View" / CheckBox "Right panel"
+- Button "View" / RadioButton "2D"
+- Button "View" / RadioButton "3D"
+- Button "View" / RadioButton "Assembly"
+- asked 1
+@end 14
+
+## View > click Button "View" / Button "☀\u{fe0f}"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@12
+- Button "View" / Button "Fit to window Ctrl+0"
+- Button "View" / Button "Language"
+- Button "View" / Button "Larger UI Ctrl++"
+- Button "View" / Button "Smaller UI Ctrl+-"
+- Button "View" / Button "UI at 100% "
+- Button "View" / Button "☀\u{fe0f}"
+- Button "View" / Button "🌙"
+- Button "View" / Button "💻"
+- Button "View" / CheckBox "Right panel"
+- Button "View" / RadioButton "2D"
+- Button "View" / RadioButton "3D"
+- Button "View" / RadioButton "Assembly"
+@end 14
+
+## View > click Button "View" / Button "Language"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "View" / Button "Fit to window Ctrl+0"
++ Button "View" / Button "Language"
++ Button "View" / Button "Larger UI Ctrl++"
++ Button "View" / Button "Smaller UI Ctrl+-"
++ Button "View" / Button "UI at 100% " = disabled
++ Button "View" / Button "☀\u{fe0f}" = on
++ Button "View" / Button "🌙" = off
++ Button "View" / Button "💻" = off
++ Button "View" / CheckBox "Right panel" = on
++ Button "View" / RadioButton "2D" = on
++ Button "View" / RadioButton "3D" = off
++ Button "View" / RadioButton "Assembly" = off
+@9
++ Button "View" / Button "Language" / RadioButton "Deutsch" = off
++ Button "View" / Button "Language" / RadioButton "English" = on
++ Button "View" / Button "Language" / RadioButton "Español" = off
++ Button "View" / Button "Language" / RadioButton "Français" = off
++ Button "View" / Button "Language" / RadioButton "Italiano" = off
++ Button "View" / Button "Language" / RadioButton "Português (Brasil)" = off
++ Button "View" / Button "Language" / RadioButton "Русский" = off
++ Button "View" / Button "Language" / RadioButton "日本語" = off
++ Button "View" / Button "Language" / RadioButton "简体中文" = off
++ Button "View" / Button "Language" / RadioButton "繁體中文" = off
++ Button "View" / Button "Language" / RadioButton "한국어" = off
+@end 14
+
+## Structure > click Button "Structure" / Button "Clean up "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Rotate… Ctrl+R" = disabled
+@11 release Primary
+~ history = 3 undo 0 redo
+@12
+- Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Arrange in a frame"
+- Button "Structure" / Button "Bracket type and shape"
+- Button "Structure" / Button "Clean up "
+- Button "Structure" / Button "Copy IUPAC name "
+- Button "Structure" / Button "Enclose in brackets (repeating unit) "
+- Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
+- Button "Structure" / Button "Insert IUPAC name as text "
+- Button "Structure" / Button "Rotate… Ctrl+R"
+@end 14
+
+## Structure > click Button "Structure" / Button "3D rotate Ctrl+4"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Rotate… Ctrl+R" = disabled
+@11 release Primary
+~ tool = Rotate3D C
+@12
+- Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Arrange in a frame"
+- Button "Structure" / Button "Bracket type and shape"
+- Button "Structure" / Button "Clean up "
+- Button "Structure" / Button "Copy IUPAC name "
+- Button "Structure" / Button "Enclose in brackets (repeating unit) "
+- Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
+- Button "Structure" / Button "Insert IUPAC name as text "
+- Button "Structure" / Button "Rotate… Ctrl+R"
+- Label "Tool: Single bond"
++ Label "Tool: 3D rotate"
++ cursor = AllScroll
+@end 14
+
+## Structure > click Button "Structure" / Button "Enclose in brackets (repeating unit) "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Rotate… Ctrl+R" = disabled
+@11 release Primary
+~ status = Select the atoms to enclose in brackets (drag a box with the select tool)
+@12
+- Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Arrange in a frame"
+- Button "Structure" / Button "Bracket type and shape"
+- Button "Structure" / Button "Clean up "
+- Button "Structure" / Button "Copy IUPAC name "
+- Button "Structure" / Button "Enclose in brackets (repeating unit) "
+- Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
+- Button "Structure" / Button "Insert IUPAC name as text "
+- Button "Structure" / Button "Rotate… Ctrl+R"
+- Label "Ready"
++ Label "Select the atoms to enclose in brackets (drag a box with the select tool)"
+@end 14
+
+## Structure > click Button "Structure" / Button "Bracket type and shape"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Rotate… Ctrl+R" = disabled
+@9
++ Button "Structure" / Button "Bracket type and shape" / Button "Alternating copolymer (alt)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Block copolymer (blk)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Braces { }"
++ Button "Structure" / Button "Bracket type and shape" / Button "Copolymer (co)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Mixture (mix)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Multiple group (×n)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Parentheses ( )"
++ Button "Structure" / Button "Bracket type and shape" / Button "Polymer (generic, gen)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Random copolymer (ran)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Repeat unit (n)"
++ Button "Structure" / Button "Bracket type and shape" / Button "Square brackets [ ]"
++ Button "Structure" / Button "Bracket type and shape" / Label "Enclose selected atoms in brackets"
++ Button "Structure" / Button "Bracket type and shape" / Label "Shape of selected brackets"
+@end 14
+
+## Structure > click Button "Structure" / Button "Arrange in a frame"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Rotate… Ctrl+R" = disabled
+@9
++ Button "Structure" / Button "Arrange in a frame" / Button "Column"
++ Button "Structure" / Button "Arrange in a frame" / Button "Grid"
++ Button "Structure" / Button "Arrange in a frame" / Button "Row"
+@end 14
+
+## Format > click Button "Format" / Button "Line color"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Format" / Button "Clear ring fill" = disabled
++ Button "Format" / Button "Design"
++ Button "Format" / Button "Fill ring" = disabled
++ Button "Format" / Button "Line color"
++ Button "Format" / Button "Line width"
++ Button "Format" / Button "Shadow"
++ Button "Format" / Button "Text color"
++ Button "Format" / Label "Select the atoms or bonds of a ring to fill or clear it"
+@9
++ Button "Format" / Button "Line color" / Button "#000000"
++ Button "Format" / Button "Line color" / Button "#16A34A"
++ Button "Format" / Button "Line color" / Button "#2563EB"
++ Button "Format" / Button "Line color" / Button "#808080"
++ Button "Format" / Button "Line color" / Button "#9333EA"
++ Button "Format" / Button "Line color" / Button "#DC2626"
++ Button "Format" / Button "Line color" / Button "#EA580C"
++ Button "Format" / Button "Line color" / Button "#FFFFFF"
++ Button "Format" / Button "Line color" / Button "Default color"
++ Button "Format" / Button "Line color" / Button "Eyedropper"
++ Button "Format" / Button "Line color" / Label "For the selected bonds"
++ Button "Format" / Button "Line color" / Slider "Hue"
++ Button "Format" / Button "Line color" / Slider "Saturation and brightness"
++ Button "Format" / Button "Line color" / TextInput "Color code (#RRGGBB)" = "#DC2626"
+@end 14
+
+## Format > click Button "Format" / Button "Line width"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Format" / Button "Clear ring fill" = disabled
++ Button "Format" / Button "Design"
++ Button "Format" / Button "Fill ring" = disabled
++ Button "Format" / Button "Line color"
++ Button "Format" / Button "Line width"
++ Button "Format" / Button "Shadow"
++ Button "Format" / Button "Text color"
++ Button "Format" / Label "Select the atoms or bonds of a ring to fill or clear it"
+@9
++ Button "Format" / Button "Line width" / Button "0.6 pt" = off
++ Button "Format" / Button "Line width" / Button "1 pt" = on
++ Button "Format" / Button "Line width" / Button "1.5 pt" = off
++ Button "Format" / Button "Line width" / Button "2 pt" = off
++ Button "Format" / Button "Line width" / Button "Default width"
++ Button "Format" / Button "Line width" / Label "For the selected bonds, in points (the default is 0.6 pt)"
++ Button "Format" / Button "Line width" / Slider "Width" = 1.0000
+@end 14
+
+## Format > click Button "Format" / Button "Text color"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Format" / Button "Clear ring fill" = disabled
++ Button "Format" / Button "Design"
++ Button "Format" / Button "Fill ring" = disabled
++ Button "Format" / Button "Line color"
++ Button "Format" / Button "Line width"
++ Button "Format" / Button "Shadow"
++ Button "Format" / Button "Text color"
++ Button "Format" / Label "Select the atoms or bonds of a ring to fill or clear it"
+@9
++ Button "Format" / Button "Text color" / Button "#000000"
++ Button "Format" / Button "Text color" / Button "#16A34A"
++ Button "Format" / Button "Text color" / Button "#2563EB"
++ Button "Format" / Button "Text color" / Button "#808080"
++ Button "Format" / Button "Text color" / Button "#9333EA"
++ Button "Format" / Button "Text color" / Button "#DC2626"
++ Button "Format" / Button "Text color" / Button "#EA580C"
++ Button "Format" / Button "Text color" / Button "#FFFFFF"
++ Button "Format" / Button "Text color" / Button "Default color"
++ Button "Format" / Button "Text color" / Button "Eyedropper"
++ Button "Format" / Button "Text color" / Label "For the selected atom labels and texts"
++ Button "Format" / Button "Text color" / Slider "Hue"
++ Button "Format" / Button "Text color" / Slider "Saturation and brightness"
++ Button "Format" / Button "Text color" / TextInput "Color code (#RRGGBB)" = "#2563EB"
+@end 14
+
+## Format > click Button "Format" / Button "Shadow"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Format" / Button "Clear ring fill" = disabled
++ Button "Format" / Button "Design"
++ Button "Format" / Button "Fill ring" = disabled
++ Button "Format" / Button "Line color"
++ Button "Format" / Button "Line width"
++ Button "Format" / Button "Shadow"
++ Button "Format" / Button "Text color"
++ Button "Format" / Label "Select the atoms or bonds of a ring to fill or clear it"
+@9
++ Button "Format" / Button "Shadow" / Button "#000000"
++ Button "Format" / Button "Shadow" / Button "#16A34A"
++ Button "Format" / Button "Shadow" / Button "#2563EB"
++ Button "Format" / Button "Shadow" / Button "#808080"
++ Button "Format" / Button "Shadow" / Button "#9333EA"
++ Button "Format" / Button "Shadow" / Button "#DC2626"
++ Button "Format" / Button "Shadow" / Button "#EA580C"
++ Button "Format" / Button "Shadow" / Button "#FFFFFF"
++ Button "Format" / Button "Shadow" / Button "Eyedropper"
++ Button "Format" / Button "Shadow" / CheckBox "Cast a shadow" = off
++ Button "Format" / Button "Shadow" / Label "Blur"
++ Button "Format" / Button "Shadow" / Label "For every structure (nothing is selected)"
++ Button "Format" / Button "Shadow" / Label "Offset X"
++ Button "Format" / Button "Shadow" / Label "Offset Y"
++ Button "Format" / Button "Shadow" / Label "Opacity"
++ Button "Format" / Button "Shadow" / Slider "Blur" = 0.1000
++ Button "Format" / Button "Shadow" / Slider "Hue"
++ Button "Format" / Button "Shadow" / Slider "Offset X" = 0.1200
++ Button "Format" / Button "Shadow" / Slider "Offset Y" = 0.1200
++ Button "Format" / Button "Shadow" / Slider "Opacity" = 35.2941
++ Button "Format" / Button "Shadow" / Slider "Saturation and brightness"
++ Button "Format" / Button "Shadow" / TextInput "Color code (#RRGGBB)" = "#000000"
+@end 14
+
+## Format > click Button "Format" / Button "Design"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Format" / Button "Clear ring fill" = disabled
++ Button "Format" / Button "Design"
++ Button "Format" / Button "Fill ring" = disabled
++ Button "Format" / Button "Line color"
++ Button "Format" / Button "Line width"
++ Button "Format" / Button "Shadow"
++ Button "Format" / Button "Text color"
++ Button "Format" / Label "Select the atoms or bonds of a ring to fill or clear it"
+@9
++ Button "Format" / Button "Design" / Button "01 Classic editorial"
++ Button "Format" / Button "Design" / Button "02 Monoline"
++ Button "Format" / Button "Design" / Button "03 Bold geometry"
++ Button "Format" / Button "Design" / Button "04 Element accent"
++ Button "Format" / Button "Design" / Button "05 Duotone"
++ Button "Format" / Button "Design" / Button "06 Pastel accents"
++ Button "Format" / Button "Design" / Button "07 Rounded bonds"
++ Button "Format" / Button "Design" / Button "08 Double stroke"
++ Button "Format" / Button "Design" / Button "09 Serif chemistry"
++ Button "Format" / Button "Design" / Button "10 Gradient ink"
++ Button "Format" / Button "Design" / Button "11 Graphite pencil"
++ Button "Format" / Button "Design" / Button "12 Colored pencil"
++ Button "Format" / Button "Design" / Button "13 Technical pen"
++ Button "Format" / Button "Design" / Button "14 Fountain pen"
++ Button "Format" / Button "Design" / Button "15 Brush pen"
++ Button "Format" / Button "Design" / Button "16 Ballpoint"
++ Button "Format" / Button "Design" / Button "17 Alcohol marker"
++ Button "Format" / Button "Design" / Button "18 Chalk"
++ Button "Format" / Button "Design" / Button "19 Watercolor ink"
++ Button "Format" / Button "Design" / Button "20 Engraved ink"
++ Button "Format" / Button "Design" / Button "21 Ink brush"
++ Button "Format" / Button "Design" / Button "22 Crayon"
++ Button "Format" / Button "Design" / Button "23 Watercolor"
++ Button "Format" / Button "Design" / Button "24 Oil paint"
++ Button "Format" / Button "Design" / Button "25 Highlighter"
++ Button "Format" / Button "Design" / Button "26 Ink pen"
++ Button "Format" / Button "Design" / Button "Colors"
++ Button "Format" / Button "Design" / Button "Line style"
++ Button "Format" / Button "Design" / Label "For every structure (nothing is selected)"
++ Button "Format" / Button "Design" / Label "Sets the lines, colours and label font at once; atoms drawn later keep the default look"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Add reaction arrow "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ tool = Arrow(Reaction) C
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+- Label "Tool: Single bond"
++ Label "Tool: Reaction arrow"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Add equilibrium arrow "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ tool = Arrow(Equilibrium) C
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+- Label "Tool: Single bond"
++ Label "Tool: Equilibrium arrow"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Reaction conditions text "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ tool = Text C
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+- Label "Tool: Single bond"
++ Label "Tool: Text"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Add curly arrow (electron pair) "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ tool = CurlyArrow(Pair) C
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+- Label "Tool: Single bond"
++ Label "Tool: Curly arrow"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ tool = CurlyArrow(Single) C
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+- Label "Tool: Single bond"
++ Label "Tool: Fish-hook arrow"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Flip curly arrow "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ status = Select a curly arrow to flip
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+- Label "Ready"
++ Label "Select a curly arrow to flip"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Back to automatic shape "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ status = Select a curly arrow shaped by hand
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+- Label "Ready"
++ Label "Select a curly arrow shaped by hand"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ status = Select the reaction arrow between reactants and products
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+- Label "Ready"
++ Label "Select the reaction arrow between reactants and products"
+@end 14
+
+## Reaction > click Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = off
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Insert reaction table "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ history = 3 undo 0 redo
+~ status = Inserted a reaction table. Double-click a cell to enter equivalents, masses and so on (Enter confirms the field)
+~ tool = Select C
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+- Label "Ready"
+- Label "Tool: Single bond"
++ Label "Inserted a reaction table. Double-click a cell to enter equivalents, masses and so on (Enter confirms the field)"
++ Label "Tool: Select"
+@end 14
+
+## 3D > click Button "3D" / Button "Generate 3D from 2D "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "3D" / Button "Conformer search… "
++ Button "3D" / Button "Create molecular assembly"
++ Button "3D" / Button "Export 3D" = disabled
++ Button "3D" / Button "Generate 3D from 2D "
++ Button "3D" / Button "Optimize structure " = disabled
++ Button "3D" / Button "Parameter scan… "
++ Button "3D" / Button "Soft-core optimization " = disabled
++ Button "3D" / Button "To 2D (keep conformation) " = disabled
+@11 release Primary
+~ view = ThreeD
+@12 waited for "Generated the 3D model (C2H6, 8 atoms)" to be there
+- Button "3D" / Button "Conformer search… "
+- Button "3D" / Button "Create molecular assembly"
+- Button "3D" / Button "Export 3D"
+- Button "3D" / Button "Generate 3D from 2D "
+- Button "3D" / Button "Optimize structure "
+- Button "3D" / Button "Parameter scan… "
+- Button "3D" / Button "Soft-core optimization "
+- Button "3D" / Button "To 2D (keep conformation) "
+- Button "Br"
+- Button "C"
+- Button "Cl"
+- Button "F"
+- Button "Fill ring"
+- Button "H"
+- Button "I"
+- Button "Line color"
+- Button "Line width"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Button "Shadow"
+- Button "Text color"
+- CheckBox "Bold"
+- CheckBox "Italic"
+- CheckBox "Subscript"
+- CheckBox "Superscript"
+- CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+- Label "2D structure"
+- Label "Draw"
+- Label "Elements"
+- Label "Ready"
+- Label "Select a structure to analyse it"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Reaction arrow"
+- Unknown "Select"
+- Unknown "Single bond"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Undo (Ctrl+Z)"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
++ Button "Conformer search…"
++ Button "Optimize structure"
++ Button "Save image"
++ Button "To 2D (keep conformation)"
++ CheckBox "Outline" = off
++ ComboBox "Display style" = "Ball-and-stick"
++ ComboBox "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch" = "Standard"
++ Label "-4.7 kcal/mol"
++ Label "3D editing"
++ Label "8 (6 H)"
++ Label "Atoms"
++ Label "C2H6" #2
++ Label "Click atoms to select them (up to 4) · click a bond to select both ends · right-click an atom to fix it · Ctrl+click or Ctrl+drag to select atoms to delete"
++ Label "Energy"
++ Label "Force field"
++ Label "Formula"
++ Label "Generated the 3D model (C2H6, 8 atoms)"
++ Label "Hydrogen bonds: 0"
++ Label "MMFF94"
++ Label "No atom clashes"
++ Label "The 3D view needs the wgpu renderer (not available here)"
++ Label "π-stacking: 0"
+~ Splitter "Resize panel" = 0.2702
++ Tab "Conformers" = off
++ Tab "Display" = off
++ Tab "Edit" = on
++ Tab "Model" = off
++ Tab "Push" = off
++ Tab "Scan" = off
+~ status = Generated the 3D model (C2H6, 8 atoms)
+@end 15
+
+## 3D > click Button "3D" / Button "Parameter scan… "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "3D" / Button "Conformer search… "
++ Button "3D" / Button "Create molecular assembly"
++ Button "3D" / Button "Export 3D" = disabled
++ Button "3D" / Button "Generate 3D from 2D "
++ Button "3D" / Button "Optimize structure " = disabled
++ Button "3D" / Button "Parameter scan… "
++ Button "3D" / Button "Soft-core optimization " = disabled
++ Button "3D" / Button "To 2D (keep conformation) " = disabled
+@11 release Primary
+~ view = ThreeD
+@12
+- Button "3D" / Button "Conformer search… "
+- Button "3D" / Button "Create molecular assembly"
+- Button "3D" / Button "Export 3D"
+- Button "3D" / Button "Generate 3D from 2D "
+- Button "3D" / Button "Optimize structure "
+- Button "3D" / Button "Parameter scan… "
+- Button "3D" / Button "Soft-core optimization "
+- Button "3D" / Button "To 2D (keep conformation) "
+- Button "Br"
+- Button "C"
+- Button "Cl"
+- Button "F"
+- Button "Fill ring"
+- Button "H"
+- Button "I"
+- Button "Line color"
+- Button "Line width"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Button "Shadow"
+- Button "Text color"
+- CheckBox "Bold"
+- CheckBox "Italic"
+- CheckBox "Subscript"
+- CheckBox "Superscript"
+- CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+- Label "2D structure"
+- Label "Draw"
+- Label "Elements"
+- Label "Select a structure to analyse it"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Reaction arrow"
+- Unknown "Select"
+- Unknown "Single bond"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Undo (Ctrl+Z)"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
++ Button "Conformer search…" = disabled
+~ Button "Fit to window" = disabled
++ Button "Optimize structure" = disabled
++ Button "Regenerate from 2D"
++ Button "Save image" = disabled
++ Button "Soft-core optimize" = disabled
++ Button "To 2D (keep conformation)" = disabled
++ CheckBox "Distance-dependent (ε·r)" = off
++ CheckBox "Outline" = off
++ ComboBox = "MMFF94"
++ ComboBox "Display style" = "Ball-and-stick"
++ ComboBox "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch" = "Standard"
++ ComboBox "Screen the charges by the solvent's dielectric constant ε (MMFF and GAFF only): a continuum's screening, without cavity or solvation energy terms" = "Vacuum (ε 1)"
++ Label "3D editing"
++ Label "Force field"
++ Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D” in the right panel,\nto generate a 3D model from the 2D structure"
++ Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
++ Label "Solvent"
+~ Splitter "Resize panel" = 0.2702
++ Tab "Conformers" = off disabled
++ Tab "Display" = off
++ Tab "Edit" = off disabled
++ Tab "Model" = on
++ Tab "Push" = off disabled
++ Tab "Scan" = off disabled
+@end 15
+
+## 3D > click Button "3D" / Button "Conformer search… "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "3D" / Button "Conformer search… "
++ Button "3D" / Button "Create molecular assembly"
++ Button "3D" / Button "Export 3D" = disabled
++ Button "3D" / Button "Generate 3D from 2D "
++ Button "3D" / Button "Optimize structure " = disabled
++ Button "3D" / Button "Parameter scan… "
++ Button "3D" / Button "Soft-core optimization " = disabled
++ Button "3D" / Button "To 2D (keep conformation) " = disabled
+@11 release Primary
+~ view = ThreeD
+@12
+- Button "3D" / Button "Conformer search… "
+- Button "3D" / Button "Create molecular assembly"
+- Button "3D" / Button "Export 3D"
+- Button "3D" / Button "Generate 3D from 2D "
+- Button "3D" / Button "Optimize structure "
+- Button "3D" / Button "Parameter scan… "
+- Button "3D" / Button "Soft-core optimization "
+- Button "3D" / Button "To 2D (keep conformation) "
+- Button "Br"
+- Button "C"
+- Button "Cl"
+- Button "F"
+- Button "Fill ring"
+- Button "H"
+- Button "I"
+- Button "Line color"
+- Button "Line width"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Button "Shadow"
+- Button "Text color"
+- CheckBox "Bold"
+- CheckBox "Italic"
+- CheckBox "Subscript"
+- CheckBox "Superscript"
+- CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+- Label "2D structure"
+- Label "Draw"
+- Label "Elements"
+- Label "Select a structure to analyse it"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Reaction arrow"
+- Unknown "Select"
+- Unknown "Single bond"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Undo (Ctrl+Z)"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
++ Button "Conformer search…" = disabled
+~ Button "Fit to window" = disabled
++ Button "Optimize structure" = disabled
++ Button "Regenerate from 2D"
++ Button "Save image" = disabled
++ Button "Soft-core optimize" = disabled
++ Button "To 2D (keep conformation)" = disabled
++ CheckBox "Distance-dependent (ε·r)" = off
++ CheckBox "Outline" = off
++ ComboBox = "MMFF94"
++ ComboBox "Display style" = "Ball-and-stick"
++ ComboBox "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch" = "Standard"
++ ComboBox "Screen the charges by the solvent's dielectric constant ε (MMFF and GAFF only): a continuum's screening, without cavity or solvation energy terms" = "Vacuum (ε 1)"
++ Label "3D editing"
++ Label "Force field"
++ Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D” in the right panel,\nto generate a 3D model from the 2D structure"
++ Label "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
++ Label "Solvent"
+~ Splitter "Resize panel" = 0.2702
++ Tab "Conformers" = off disabled
++ Tab "Display" = off
++ Tab "Edit" = off disabled
++ Tab "Model" = on
++ Tab "Push" = off disabled
++ Tab "Scan" = off disabled
+@end 15
+
+## 3D > click Button "3D" / Button "Create molecular assembly"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "3D" / Button "Conformer search… "
++ Button "3D" / Button "Create molecular assembly"
++ Button "3D" / Button "Export 3D" = disabled
++ Button "3D" / Button "Generate 3D from 2D "
++ Button "3D" / Button "Optimize structure " = disabled
++ Button "3D" / Button "Parameter scan… "
++ Button "3D" / Button "Soft-core optimization " = disabled
++ Button "3D" / Button "To 2D (keep conformation) " = disabled
+@11 release Primary
+~ status = There is no 3D model to use as a monomer. First create one with “Generate 3D from 2D” in the 3D menu
+~ view = Assembly
+@12
+- Button "3D" / Button "Conformer search… "
+- Button "3D" / Button "Create molecular assembly"
+- Button "3D" / Button "Export 3D"
+- Button "3D" / Button "Generate 3D from 2D "
+- Button "3D" / Button "Optimize structure "
+- Button "3D" / Button "Parameter scan… "
+- Button "3D" / Button "Soft-core optimization "
+- Button "3D" / Button "To 2D (keep conformation) "
+- Button "Br"
+- Button "C"
+- Button "Cl"
+- Button "F"
+- Button "Fill ring"
+- Button "H"
+- Button "I"
+- Button "Line color"
+- Button "Line width"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Button "Shadow"
+- Button "Text color"
+- CheckBox "Bold"
+- CheckBox "Italic"
+- CheckBox "Subscript"
+- CheckBox "Superscript"
+- CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+- Label "2D structure"
+- Label "Draw"
+- Label "Elements"
+- Label "Ready"
+- Label "Select a structure to analyse it"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Reaction arrow"
+- Unknown "Select"
+- Unknown "Single bond"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Undo (Ctrl+Z)"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
++ Button "Add current 3D model" = disabled
++ Button "Add from file…"
+~ Button "Fit to window" = disabled
++ Button "Save image" = disabled
++ CheckBox "Outline" = off
++ ComboBox "Display style" = "Ball-and-stick"
++ ComboBox "How the model is rendered: the fast standard view, a presentation look, an abstract schematic or a hand-drawn sketch" = "Standard"
++ Label "0"
++ Label "0" #2
++ Label "0" #3
++ Label "Add a monomer to place molecules here one at a time"
++ Label "Assembly"
++ Label "Monomers"
++ Label "No monomers. Add a 3D model or load one from a file"
++ Label "No monomers.\nIn the 3D view, make a 3D model and choose \"Create molecular assembly\" from the \"3D\" menu,\nor add monomers with \"Add current 3D model\" or \"Add from file\" in the right panel"
++ Label "Placement"
++ Label "There is no 3D model to use as a monomer. First create one with “Generate 3D from 2D” in the 3D menu"
++ Label "atoms"
++ Label "bonds"
++ Label "molecules"
+~ Splitter "Resize panel" = 0.2188
++ Tab "Build" = on
++ Tab "Display" = off
++ Tab "Scan" = off
+@13 waited for "Stop cleanup" to be gone
++ cursor = Text
+@end 14
+
+## Tools > click Button "Tools" / Button "Periodic table "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Tools" / Button "Manage fragments "
++ Button "Tools" / Button "Periodic table "
+@12
+- Button "Tools" / Button "Manage fragments "
+- Button "Tools" / Button "Periodic table "
+@13 waited for "Stop cleanup" to be gone
++ Button "Periodic table…" / Button "Ac" = off
++ Button "Periodic table…" / Button "Ag" = off
++ Button "Periodic table…" / Button "Al" = off
++ Button "Periodic table…" / Button "Am" = off
++ Button "Periodic table…" / Button "Ar" = off
++ Button "Periodic table…" / Button "As" = off
++ Button "Periodic table…" / Button "At" = off
++ Button "Periodic table…" / Button "Au" = off
++ Button "Periodic table…" / Button "B" = off
++ Button "Periodic table…" / Button "Ba" = off
++ Button "Periodic table…" / Button "Be" = off
++ Button "Periodic table…" / Button "Bh" = off
++ Button "Periodic table…" / Button "Bi" = off
++ Button "Periodic table…" / Button "Bk" = off
++ Button "Periodic table…" / Button "Br" = off
++ Button "Periodic table…" / Button "C" = on
++ Button "Periodic table…" / Button "Ca" = off
++ Button "Periodic table…" / Button "Cd" = off
++ Button "Periodic table…" / Button "Ce" = off
++ Button "Periodic table…" / Button "Cf" = off
++ Button "Periodic table…" / Button "Cl" = off
++ Button "Periodic table…" / Button "Cm" = off
++ Button "Periodic table…" / Button "Cn" = off
++ Button "Periodic table…" / Button "Co" = off
++ Button "Periodic table…" / Button "Cr" = off
++ Button "Periodic table…" / Button "Cs" = off
++ Button "Periodic table…" / Button "Cu" = off
++ Button "Periodic table…" / Button "Db" = off
++ Button "Periodic table…" / Button "Ds" = off
++ Button "Periodic table…" / Button "Dy" = off
++ Button "Periodic table…" / Button "Er" = off
++ Button "Periodic table…" / Button "Es" = off
++ Button "Periodic table…" / Button "Eu" = off
++ Button "Periodic table…" / Button "F" = off
++ Button "Periodic table…" / Button "Fe" = off
++ Button "Periodic table…" / Button "Fl" = off
++ Button "Periodic table…" / Button "Fm" = off
++ Button "Periodic table…" / Button "Fr" = off
++ Button "Periodic table…" / Button "Ga" = off
++ Button "Periodic table…" / Button "Gd" = off
++ Button "Periodic table…" / Button "Ge" = off
++ Button "Periodic table…" / Button "H" = off
++ Button "Periodic table…" / Button "He" = off
++ Button "Periodic table…" / Button "Hf" = off
++ Button "Periodic table…" / Button "Hg" = off
++ Button "Periodic table…" / Button "Ho" = off
++ Button "Periodic table…" / Button "Hs" = off
++ Button "Periodic table…" / Button "I" = off
++ Button "Periodic table…" / Button "In" = off
++ Button "Periodic table…" / Button "Ir" = off
++ Button "Periodic table…" / Button "K" = off
++ Button "Periodic table…" / Button "Kr" = off
++ Button "Periodic table…" / Button "La" = off
++ Button "Periodic table…" / Button "Li" = off
++ Button "Periodic table…" / Button "Lr" = off
++ Button "Periodic table…" / Button "Lu" = off
++ Button "Periodic table…" / Button "Lv" = off
++ Button "Periodic table…" / Button "Mc" = off
++ Button "Periodic table…" / Button "Md" = off
++ Button "Periodic table…" / Button "Mg" = off
++ Button "Periodic table…" / Button "Mn" = off
++ Button "Periodic table…" / Button "Mo" = off
++ Button "Periodic table…" / Button "Mt" = off
++ Button "Periodic table…" / Button "N" = off
++ Button "Periodic table…" / Button "Na" = off
++ Button "Periodic table…" / Button "Nb" = off
++ Button "Periodic table…" / Button "Nd" = off
++ Button "Periodic table…" / Button "Ne" = off
++ Button "Periodic table…" / Button "Nh" = off
++ Button "Periodic table…" / Button "Ni" = off
++ Button "Periodic table…" / Button "No" = off
++ Button "Periodic table…" / Button "Np" = off
++ Button "Periodic table…" / Button "O" = off
++ Button "Periodic table…" / Button "Og" = off
++ Button "Periodic table…" / Button "Os" = off
++ Button "Periodic table…" / Button "P" = off
++ Button "Periodic table…" / Button "Pa" = off
++ Button "Periodic table…" / Button "Pb" = off
++ Button "Periodic table…" / Button "Pd" = off
++ Button "Periodic table…" / Button "Pm" = off
++ Button "Periodic table…" / Button "Po" = off
++ Button "Periodic table…" / Button "Pr" = off
++ Button "Periodic table…" / Button "Pt" = off
++ Button "Periodic table…" / Button "Pu" = off
++ Button "Periodic table…" / Button "Ra" = off
++ Button "Periodic table…" / Button "Rb" = off
++ Button "Periodic table…" / Button "Re" = off
++ Button "Periodic table…" / Button "Rf" = off
++ Button "Periodic table…" / Button "Rg" = off
++ Button "Periodic table…" / Button "Rh" = off
++ Button "Periodic table…" / Button "Rn" = off
++ Button "Periodic table…" / Button "Ru" = off
++ Button "Periodic table…" / Button "S" = off
++ Button "Periodic table…" / Button "Sb" = off
++ Button "Periodic table…" / Button "Sc" = off
++ Button "Periodic table…" / Button "Se" = off
++ Button "Periodic table…" / Button "Set" = disabled
++ Button "Periodic table…" / Button "Sg" = off
++ Button "Periodic table…" / Button "Si" = off
++ Button "Periodic table…" / Button "Sm" = off
++ Button "Periodic table…" / Button "Sn" = off
++ Button "Periodic table…" / Button "Sr" = off
++ Button "Periodic table…" / Button "Ta" = off
++ Button "Periodic table…" / Button "Tb" = off
++ Button "Periodic table…" / Button "Tc" = off
++ Button "Periodic table…" / Button "Te" = off
++ Button "Periodic table…" / Button "Th" = off
++ Button "Periodic table…" / Button "Ti" = off
++ Button "Periodic table…" / Button "Tl" = off
++ Button "Periodic table…" / Button "Tm" = off
++ Button "Periodic table…" / Button "Ts" = off
++ Button "Periodic table…" / Button "U" = off
++ Button "Periodic table…" / Button "V" = off
++ Button "Periodic table…" / Button "W" = off
++ Button "Periodic table…" / Button "Xe" = off
++ Button "Periodic table…" / Button "Y" = off
++ Button "Periodic table…" / Button "Yb" = off
++ Button "Periodic table…" / Button "Zn" = off
++ Button "Periodic table…" / Button "Zr" = off
++ Button "Periodic table…" / Label "Element symbol"
++ Button "Periodic table…" / TextInput = ""
+@end 14
+
+## Tools > click Button "Tools" / Button "Manage fragments "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Tools" / Button "Manage fragments "
++ Button "Tools" / Button "Periodic table "
+@12
+- Button "Tools" / Button "Manage fragments "
+- Button "Tools" / Button "Periodic table "
++ Window "Manage fragments"
++ Window "Manage fragments" / Button "Add" = disabled
++ Window "Manage fragments" / Button "Close window"
++ Window "Manage fragments" / Button "Hide"
++ Window "Manage fragments" / Button "Open folder"
++ Window "Manage fragments" / Label "1 atom"
++ Window "Manage fragments" / Label "1 atom" #2
++ Window "Manage fragments" / Label "2 atoms"
++ Window "Manage fragments" / Label "2 atoms" #2
++ Window "Manage fragments" / Label "2 atoms" #3
++ Window "Manage fragments" / Label "2 atoms" #4
++ Window "Manage fragments" / Label "Add from selection"
++ Window "Manage fragments" / Label "Built-in"
++ Window "Manage fragments" / Label "Built-in" #2
++ Window "Manage fragments" / Label "Built-in" #3
++ Window "Manage fragments" / Label "Built-in" #4
++ Window "Manage fragments" / Label "Built-in" #5
++ Window "Manage fragments" / Label "Built-in" #6
++ Window "Manage fragments" / Label "How to use: select an atom, type a fragment name as its label and press X to expand it. User fragments take precedence over built-in fragments of the same name."
++ Window "Manage fragments" / Label "N"
++ Window "Manage fragments" / Label "NH2"
++ Window "Manage fragments" / Label "Name"
++ Window "Manage fragments" / Label "O"
++ Window "Manage fragments" / Label "OH"
++ Window "Manage fragments" / Label "OMe"
++ Window "Manage fragments" / Label "Oxo"
++ Window "Manage fragments" / Label "Search"
++ Window "Manage fragments" / Label "Select the atoms for the fragment with the selection tool (it attaches at the hotspot atom, or else at the first atom drawn)"
++ Window "Manage fragments" / Label "·"
++ Window "Manage fragments" / Label "·" #2
++ Window "Manage fragments" / Label "·" #3
++ Window "Manage fragments" / Label "·" #4
++ Window "Manage fragments" / Label "·" #5
++ Window "Manage fragments" / Label "·" #6
++ Window "Manage fragments" / ScrollBar
++ Window "Manage fragments" / Splitter "Resize window bottom edge"
++ Window "Manage fragments" / Splitter "Resize window bottom-left corner"
++ Window "Manage fragments" / Splitter "Resize window bottom-right corner"
++ Window "Manage fragments" / Splitter "Resize window left edge"
++ Window "Manage fragments" / Splitter "Resize window right edge"
++ Window "Manage fragments" / Splitter "Resize window top edge"
++ Window "Manage fragments" / Splitter "Resize window top-left corner"
++ Window "Manage fragments" / Splitter "Resize window top-right corner"
++ Window "Manage fragments" / TextInput = ""
++ Window "Manage fragments" / TextInput #2 = ""
+@13 waited for "Stop cleanup" to be gone
++ cursor = Text
+@end 14
+
+## Help > click Button "Help" / Button "About "
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Help" / Button "About "
++ Button "Help" / CheckBox "Check for updates at startup" = on
+@12
+- Button "Help" / Button "About "
+- Button "Help" / CheckBox "Check for updates at startup"
++ Window "About"
++ Window "About" / Button "Close window"
++ Window "About" / Button "Third-party licenses"
++ Window "About" / Label "A chemical structure and reaction drawing application (ChemDraw-compatible CDX/CDXML)"
++ Window "About" / Label "License: AGPL-3.0-or-later"
++ Window "About" / Label "Open DrawChemistry"
++ Window "About" / Label "Version 0.20.0-dev"
++ Window "About" / Link "https://github.com/IndigoCarmine/open_draw_chemistry"
+@end 14
+
+## Help > click Button "Help" / CheckBox "Check for updates at startup"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Help" / Button "About "
++ Button "Help" / CheckBox "Check for updates at startup" = on
+@11 release Primary
+~ Button "Help" / CheckBox "Check for updates at startup" = off
+@12
+- Button "Help" / Button "About "
+- Button "Help" / CheckBox "Check for updates at startup"
+@end 14
+
