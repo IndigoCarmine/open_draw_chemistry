@@ -32,7 +32,7 @@ use molecule_optimizer_rs::calc::conformer::ConformerGenerator;
 use molecule_optimizer_rs::calc::{BasinHoppingOptions, BasinMinimum, HoppingStart, basin_hopping};
 use molecule_optimizer_rs::core::geometry::{kabsch_rmsd, rotate_about_axis};
 use molecule_optimizer_rs::ff::{self, ContribForceField, ForceField as Field, ForceFieldBuilder};
-use molecule_optimizer_rs::optim::Observer;
+use molecule_optimizer_rs::optim::{Algorithm, Observer};
 use molecule_optimizer_rs::{Error as MoError, Molecule};
 use rayon::prelude::*;
 
@@ -121,6 +121,16 @@ pub(super) fn options(settings: &Settings, mol: &Molecule) -> BasinHoppingOption
         },
         ..BasinHoppingOptions::default()
     }
+}
+
+/// `options` for hops minimised by the library's own minimiser. From 300 atoms on its BFGS takes
+/// several times as long as L-BFGS, and most hops ended unfinished at its 1000 steps.
+pub(super) fn patient(mut options: BasinHoppingOptions, atoms: usize) -> BasinHoppingOptions {
+    if atoms >= 300 {
+        options.minimize.algorithm = Algorithm::Lbfgs(10);
+        options.hop_max_iters = 5000;
+    }
+    options
 }
 
 /// How far (Å) a molecule's centre may get from the whole model's: the library's own limit,
@@ -588,7 +598,8 @@ mod tests {
         }
         run.cancel();
         run.wait();
-        assert!(run.was_cancelled() && !run.conformers.is_empty());
+        assert!(run.was_cancelled(), "{:?}", run.progress());
+        assert!(!run.conformers.is_empty());
         let field =
             three_d::restrained_builder(ff, Solvation::default(), &[], &[], mol.num_atoms())
                 .build_dyn(&mol, &[])

@@ -17,11 +17,22 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   search under AM1 can be shared. The GPU is not used on battery power. The progress says what is
   in use; Compute on > CPU only turns the GPU off. With the GPU, the same seed can give a slightly
   different list.
+- **The balance between CPU and GPU fits your computer**: how fast each was is remembered, by kind
+  of search, force field and number of atoms, so a GPU that helped before starts at once with its
+  share, and one that was too slow is left out for a week before it is tried again. The speeds stay
+  on your computer and are forgotten with a new GPU, driver, processor or version of the app.
 
 ### Changed
 
-- A Monte Carlo search of 128 chains or more (16 from 300 atoms) draws its random moves in another
-  way, so its list can differ from 0.20.0's for the same seed.
+- **Monte Carlo searches of several molecules, or of 300 atoms or more, are about 3 to 15 times as
+  fast on the CPU alone**, and hops no longer fail for running out of steps (most did with 50
+  molecules of benzene). The minimizer goes another way down, so their lists differ from 0.20.0's
+  for the same seed.
+- Large searches with restraints or fixed atoms (300 atoms or more) are faster too, and their lists
+  can differ in the same way.
+- A Monte Carlo search of 128 chains or more draws its random moves in another way, so its list can
+  differ from 0.20.0's for the same seed.
+- On Windows the window stays smooth while a calculation keeps every processor thread busy.
 
 ## 0.20.0
 

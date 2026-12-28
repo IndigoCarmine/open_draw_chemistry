@@ -293,8 +293,14 @@ impl OpenDrawApp {
         // it instead, leaving the UI tiny on a display scaled to 150% or 200%.)
         app.ui_zoom = sanitized_ui_zoom(app.ui_zoom);
         cc.egui_ctx.set_zoom_factor(app.ui_zoom);
+        crate::compute::stand_back();
         crate::compute::set_devices(app.devices);
         crate::compute::gpu::note_in(crate::user_dir());
+        let window = cc.wgpu_render_state.as_ref().map(|state| {
+            let info = state.adapter.get_info();
+            format!("{}, {} {}", info.name, info.driver, info.driver_info)
+        });
+        crate::compute::speeds::keep_in(crate::user_dir().as_deref(), window);
         app.prepare_context(&cc.egui_ctx);
         app.apply_language(app.language.unwrap_or_else(Lang::system));
         // The user's shortcuts and drawing style; fragments are the built-in ones plus the

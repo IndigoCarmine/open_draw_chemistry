@@ -9,18 +9,19 @@
 //! Every minimum it finds is then minimised further on the processor with the app's own settings:
 //! the geometries and energies listed are double precision's, whichever device was there first.
 //!
-//! The parts shared out ([`Work`]) are the starting geometries, or [`BLOCK`]s of chains; each
-//! has its own random numbers. The card takes another path downhill than the processor, so some
-//! starts end in another minimum on it (4 to 8 % for small molecules, more for long chains), and
-//! its chains of hops part from the processor's. A part both did (see [`share`]) counts once:
-//! what was there first. Of hops the minima of both are listed.
+//! The parts shared out ([`Work`]) are the starting geometries, or [`BLOCK`]s of chains, from
+//! [`LARGE`] atoms on single chains; each has its own random numbers. The card takes another path
+//! downhill than the processor, so some starts end in another minimum on it (4 to 8 % for small
+//! molecules, more for long chains), and its chains of hops part from the processor's. A part both
+//! did (see [`share`]) counts once: what was there first. Of hops the minima of both are listed.
 //!
 //! Starting geometries are minimised on threads of the search's own. Hops need the library's
 //! pool: while other long searches have all of its threads, a Monte Carlo search waits for them
 //! (Cancel still ends it, see [`share`]).
 //!
 //! Monte Carlo of many chains is done in parts also where no card may help, so that the same
-//! seed gives the same list whenever none does.
+//! seed gives the same list whenever none does. So is every one of several molecules or many atoms
+//! ([`quick`]): their hops are minimised by [`super::downhill`].
 
 use std::collections::BTreeMap;
 use std::ops::{ControlFlow, Range};
@@ -38,13 +39,15 @@ use molecule_optimizer_rs::fast::gpu::GpuMinimizeOptions;
 use molecule_optimizer_rs::fast::{FastBuilder, FastForceField, FastOptions};
 use molecule_optimizer_rs::ff::ForceField as Field;
 use molecule_optimizer_rs::optim::{self, IterationInfo, MinimizeStatus};
-use molecule_optimizer_rs::tasks::{Engine, EngineConfig, JobHandle};
+use molecule_optimizer_rs::tasks::{Engine, JobHandle};
 use molecule_optimizer_rs::{Error as MoError, Molecule};
 use rayon::prelude::*;
 
-use super::hopping::{GuardedBuilder, is_slow, prepare, relaxed};
+use super::downhill::{self, Downhill, Ready, to_the_end};
+use super::hopping::{GuardedBuilder, is_slow, patient, prepare, relaxed};
 use crate::compute::gpu::{self, Session, engine};
-use crate::compute::share::{self, Lane, Limits, Pace, Work};
+use crate::compute::share::{self, Ended, Lane, Limits, Pace, Work};
+use crate::compute::speeds::{self, Speed};
 use crate::compute::{self, Devices, Off, Status};
 use crate::three_d::ForceField;
 use crate::three_d::geom::{self, Vec3};
@@ -55,10 +58,10 @@ const FEWEST: usize = 128;
 /// Chains of one part. The library numbers a call's chains from 0, so each part has a seed of
 /// its own.
 const BLOCK: usize = 64;
-/// From this many atoms the library has the card do a few chains at a time, each spread over
-/// it: a part is then so many.
+/// From this many atoms the library has the card do so many chains at a time, each spread over
+/// it. A chain is then a part of its own.
 const LARGE: usize = 300;
-const LARGE_BLOCK: usize = 8;
+const SIDE_BY_SIDE: usize = 8;
 /// The most atoms of those a processor's own card is given: with 624 the window's frames took up
 /// to 52 ms on a small one (two compute units), and the library's submissions grow with them, by
 /// the square at worst. Others are at least a few times as fast.
@@ -96,35 +99,40 @@ fn kind(force_field: ForceField) -> Option<&'static str> {
 /// How a search is done in parts.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Split {
-    /// What [`compute::known_slower`] calls it.
+    /// What [`speeds`] calls it. It counts starting geometries, or hops.
     pub kind: &'static str,
     /// Whether the card may have some.
     pub card: bool,
+    /// How fast the devices were with the like.
+    pub known: Option<Speed>,
     /// Why not, if there is anything to say.
     pub off: Option<Off>,
 }
 
 /// Whether to do a search under `force_field` in parts, to be shared between the devices, or else
 /// what there is to say about the card. `plain`: without restraints, fixed atoms and dihedral
-/// interactions.
+/// interactions. `several`: of more than one molecule.
 pub(super) fn suits(
     devices: Devices,
     force_field: ForceField,
     plain: bool,
     parts: Parts,
     atoms: usize,
+    several: bool,
 ) -> Result<Split, Option<Off>> {
     let automatic = devices == Devices::Automatic;
     let enough = match parts {
         Parts::Starts(n) => n >= FEWEST,
-        Parts::Chains(n) => n >= 2 * block(atoms),
+        Parts::Chains(n) => atoms >= LARGE || n >= 2 * BLOCK,
     };
     let Some(kind) = kind(force_field).filter(|_| plain) else {
         // Of a search that is over in a moment there is nothing to say.
         let long = enough || is_slow(force_field);
         return Err((long && automatic).then_some(Off::Unsupported));
     };
-    if !enough {
+    // The hops of these are minimised in another way than the library's own search does.
+    let quick = matches!(parts, Parts::Chains(_)) && quick(atoms, several);
+    if !enough && !quick {
         return Err(None);
     }
     let kind = match parts {
@@ -135,19 +143,33 @@ pub(super) fn suits(
         Parts::Starts(_) => LARGE - 1,
         Parts::Chains(_) => MOST_ATOMS,
     };
-    let off = if !automatic {
+    let known = speeds::of(kind, atoms);
+    let off = if !automatic || !enough {
         None
     } else if atoms > most {
         Some(Off::TooLarge)
     } else {
-        compute::known_slower(kind, atoms).then_some(Off::Slower)
+        known.is_some_and(|k| k.slower()).then_some(Off::Slower)
     };
-    let card = automatic && off.is_none();
+    let card = automatic && enough && off.is_none();
     // The library's own search does the same with starts.
     if matches!(parts, Parts::Starts(_)) && !card {
         return Err(off);
     }
-    Ok(Split { kind, card, off })
+    Ok(Split {
+        kind,
+        card,
+        known,
+        off,
+    })
+}
+
+/// Whether hops are minimised by [`Downhill`]. With several molecules that finds minima as low in
+/// an eighth of the time (12 molecules of benzene), and what the library's minimiser leaves
+/// unfinished besides (from about 300 atoms on). A small single molecule keeps that: in as many
+/// hops it finds slightly more.
+fn quick(atoms: usize, several: bool) -> bool {
+    several || atoms >= LARGE
 }
 
 fn hop_kind(kind: &str) -> &'static str {
@@ -166,7 +188,7 @@ pub(super) enum Parts {
 }
 
 fn block(atoms: usize) -> usize {
-    if atoms >= LARGE { LARGE_BLOCK } else { BLOCK }
+    if atoms >= LARGE { 1 } else { BLOCK }
 }
 
 type AppFast = FastBuilder<SharedBuilder>;
@@ -246,11 +268,19 @@ impl Search {
         }
     }
 
-    fn ended(&self, status: &Status) {
-        if status.off == Some(Off::Slower) {
-            compute::note_slower(self.split.kind, self.mol.num_atoms());
+    /// Of `ended`, with so many `units` ([`Split::kind`]) in a part.
+    fn ended(&self, ended: &Ended, units: usize) {
+        // Cancelled, the hops under way end before their time.
+        if let Some(speed) = ended.speed.filter(|_| self.split.card && !ended.cancelled) {
+            let speed = speed.per(1.0 / units as f64);
+            speeds::note(self.split.kind, self.mol.num_atoms(), speed);
         }
-        *lock(&self.watched) = status.clone();
+        *lock(&self.watched) = ended.status.clone();
+    }
+
+    /// [`Split::known`] in parts of so many `units`.
+    fn known(&self, units: usize) -> Option<Speed> {
+        self.split.known.map(|speed| speed.per(units as f64))
     }
 
     /// Search from starting geometries: what [`Engine::conformer_search`] does.
@@ -281,6 +311,7 @@ impl Search {
                 &work,
                 Engine::global().num_threads(),
                 self.split.card,
+                self.known(1),
                 self.status(),
                 || {
                     if shown.elapsed() >= PUBLISH {
@@ -301,7 +332,7 @@ impl Search {
                     ctx.is_cancelled()
                 },
             );
-            self.ended(&ended.status);
+            self.ended(&ended, 1);
             if let Some(why) = ended.panicked {
                 return Err(MoError::Job(why));
             }
@@ -349,11 +380,14 @@ impl Search {
                 ctx.is_cancelled()
             };
             let (card, status) = (self.split.card, self.status());
-            // Parts the processor has under way at once: enough for all its threads, and one more
-            // for those the last chains of the others leave idle.
-            let lanes = Engine::global().num_threads().div_ceil(work.block) + 1;
-            let ended = share::run(&work, lanes, card, status, || show(&work));
-            self.ended(&ended.status);
+            // Parts the processor has under way at once: enough for all its threads, and of many
+            // chains one more, for those the last of the others leave idle.
+            let threads = Engine::global().num_threads();
+            let lanes = threads.div_ceil(work.block) + usize::from(work.block > 1);
+            let units = work.block * work.options.num_hops.max(1);
+            let known = self.known(units);
+            let ended = share::run(&work, lanes, card, known, status, || show(&work));
+            self.ended(&ended, units);
             let mut found = lock(&work.found);
             if let Some(why) = ended.panicked.or_else(|| found.error.take()) {
                 return Err(MoError::Job(why));
@@ -373,14 +407,36 @@ impl Search {
     fn hop_work(&self, options: BasinHoppingOptions) -> Result<Hops, MoError> {
         let field: Arc<dyn Field> = self.field()?.into();
         let halt = Arc::new(AtomicBool::new(false));
-        let guarded = GuardedBuilder {
-            inner: self.builder.clone(),
-            force_field: self.force_field,
-            fixed: Vec::new(),
-            stop: halt.clone(),
+        let several = self.mol.fragments().len() > 1;
+        let tables = quick(self.mol.num_atoms(), several)
+            .then(|| tables(&self.builder, &self.mol, &*field))
+            .flatten()
+            .map(|t| Arc::new(t.1));
+        let start = flat(&self.mol.coords);
+        let downhill = tables.clone().and_then(|tables| {
+            let flat = options.hop_grad_tol;
+            Downhill::new(tables, &start, flat, &self.stop, halt.clone())
+        });
+        let (guarded, tables): (SharedBuilder, _) = match downhill {
+            Some(downhill) => (Arc::new(Ready(Arc::new(downhill))), tables),
+            None => (
+                Arc::new(GuardedBuilder {
+                    inner: self.builder.clone(),
+                    force_field: self.force_field,
+                    fixed: Vec::new(),
+                    stop: halt.clone(),
+                }),
+                None,
+            ),
+        };
+        let options = if tables.is_none() {
+            patient(options, self.mol.num_atoms())
+        } else {
+            options
         };
         Ok(Hops {
-            guarded: Arc::new(guarded),
+            guarded,
+            tables,
             halt,
             block: block(self.mol.num_atoms()),
             mol: self.mol.clone(),
@@ -442,7 +498,7 @@ struct Starts {
 }
 
 /// Stops a minimisation once `stop` is raised.
-fn until(stop: &AtomicBool) -> impl FnMut(&IterationInfo<'_>) -> ControlFlow<()> {
+pub(super) fn until(stop: &AtomicBool) -> impl FnMut(&IterationInfo<'_>) -> ControlFlow<()> {
     move |_: &IterationInfo<'_>| {
         if stop.load(Ordering::Relaxed) {
             ControlFlow::Break(())
@@ -480,11 +536,7 @@ impl Starts {
 /// atoms), and there may be none free for as long as another search runs.
 fn on_one_thread<T: Send>(work: impl FnOnce() -> T + Send) -> T {
     thread_local! {
-        static OWN: Option<Engine> = Engine::new(EngineConfig {
-            num_threads: Some(1),
-            ..EngineConfig::default()
-        })
-        .ok();
+        static OWN: Option<Engine> = compute::one_behind();
     }
     OWN.with(|own| own.as_ref().unwrap_or(Engine::global()).install(work))
 }
@@ -555,6 +607,7 @@ impl Work for Starts {
                 .iter()
                 .filter_map(|(id, s)| Some((*id, s.as_ref().ok()?.as_slice())))
                 .collect();
+            lane.computing();
             let systems: Vec<(&FastForceField, &[f64])> =
                 good.iter().map(|&(_, at)| (&tables, at)).collect();
             let run = session.run(|card| {
@@ -622,6 +675,8 @@ struct HopsFound {
     /// Hops of `parts`, and of those the processor's.
     kept: usize,
     kept_cpu: usize,
+    /// All hops of parts the processor has done, also of those the card was done with first.
+    cpu_made: usize,
     /// The hops of the parts under way on the processor, and of those on the card together.
     cpu_now: BTreeMap<usize, usize>,
     gpu_now: Option<(Range<usize>, usize)>,
@@ -680,6 +735,8 @@ struct Hops {
     /// The force field of the processor's parts, flat once `halt` is raised, so that they end
     /// soon (see [`super::hopping`]).
     guarded: SharedBuilder,
+    /// For the quick minimiser, where it knows all terms (see [`super::downhill`]).
+    tables: Option<Arc<FastForceField>>,
     halt: Arc<AtomicBool>,
     /// Chains of a part.
     block: usize,
@@ -792,13 +849,14 @@ impl Hops {
         );
         let stop = Arc::new(AtomicBool::new(cancelled()));
         let job = {
-            let (field, options, stop) = (self.field.clone(), o.minimize.clone(), stop.clone());
+            let options = patient(o.clone(), self.mol.num_atoms()).minimize;
+            let (field, stop) = (self.field.clone(), stop.clone());
+            let tables = self.tables.clone();
             let rough = rough.clone();
             Engine::global().spawn((), 0, move |_| {
                 let minimise = |m: BasinMinimum| {
                     let mut at = flat(&m.coords);
-                    let done =
-                        optim::minimize_with(&*field, &mut at, &options, false, &mut until(&stop));
+                    let done = to_the_end(&*field, tables.as_deref(), &mut at, &options, &stop);
                     if done.status == MinimizeStatus::Cancelled {
                         return m;
                     }
@@ -856,7 +914,10 @@ impl Work for Hops {
 
     fn on_cpu(&self, part: usize, stop: &AtomicBool) -> bool {
         let parts = part..part + 1;
-        let options = self.options(&parts);
+        let mut options = self.options(&parts);
+        if self.tables.is_some() {
+            options.hop_grad_tol = downhill::TOLERANCE;
+        }
         let job = Engine::global().basin_hopping(self.mol.clone(), self.guarded.clone(), options);
         let result = Self::follow(job, stop, |now| {
             let mut found = lock(&self.found);
@@ -878,6 +939,7 @@ impl Work for Hops {
         found.cpu_now.remove(&part);
         match result {
             Ok((done, whole)) => {
+                found.cpu_made += done.iter().map(|(_, part)| part.hops).sum::<usize>();
                 found.keep(done, true, whole);
                 true
             }
@@ -887,6 +949,12 @@ impl Work for Hops {
                 false
             }
         }
+    }
+
+    fn cpu_made(&self) -> Option<f64> {
+        let found = lock(&self.found);
+        let hops = found.cpu_made + found.cpu_now.values().sum::<usize>();
+        Some(hops as f64 / (self.block * self.options.num_hops.max(1)) as f64)
     }
 
     fn cpu_done(&self) -> Option<f64> {
@@ -922,7 +990,7 @@ impl Work for Hops {
             return lane.too_large();
         }
         let limits = Limits {
-            first: 1,
+            first: if atoms < LARGE { 1 } else { SIDE_BY_SIDE },
             least: 1,
             most,
         };
@@ -943,8 +1011,9 @@ impl Work for Hops {
                 );
                 let mut first = None;
                 let result = Self::follow(job, stop, |now| {
-                    if now.hops > 0 {
-                        first.get_or_insert_with(Instant::now);
+                    if now.hops > 0 && first.is_none() {
+                        first = Some(Instant::now());
+                        lane.computing();
                     }
                     let mut found = lock(&self.found);
                     found.gpu_now = Some((parts.clone(), now.hops));
@@ -1118,6 +1187,7 @@ mod tests {
             split: Split {
                 kind: "test",
                 card: true,
+                known: None,
                 off: None,
             },
             watched: Watched::default(),
@@ -1130,48 +1200,60 @@ mod tests {
     fn only_what_the_card_computes_is_shared() {
         let (auto, ff) = (Devices::Automatic, ForceField::Mmff94);
         let (starts, chains) = (Parts::Starts(1000), Parts::Chains(1000));
-        let shared = |kind| {
+        let one = |devices, ff, plain, parts, atoms| suits(devices, ff, plain, parts, atoms, false);
+        let split = |kind, card, known, off| {
             Ok(Split {
                 kind,
-                card: true,
-                off: None,
-            })
-        };
-        assert_eq!(suits(auto, ff, true, starts, 201), shared("mmff"));
-        assert_eq!(
-            suits(auto, ForceField::Gaff2, true, chains, 201),
-            shared("gaff hops")
-        );
-        // The usual searches are over at once: nothing is said about them.
-        assert_eq!(suits(auto, ff, true, Parts::Starts(50), 201), Err(None));
-        assert_eq!(suits(auto, ff, false, Parts::Starts(50), 201), Err(None));
-        assert_eq!(suits(auto, ff, true, Parts::Chains(24), 100), Err(None));
-        // Restraints or dihedral interactions, and the force fields it has no code for.
-        let cannot = Err(Some(Off::Unsupported));
-        assert_eq!(suits(auto, ff, false, starts, 201), cannot);
-        for ff in [ForceField::Am1, ForceField::Mace] {
-            assert_eq!(suits(auto, ff, true, Parts::Starts(50), 201), cannot);
-            assert_eq!(suits(Devices::CpuOnly, ff, true, starts, 201), Err(None));
-        }
-        // Not wanted, or known not to help: chains are done in the same parts all the same.
-        let alone = |off| {
-            Ok(Split {
-                kind: "uff hops",
-                card: false,
+                card,
+                known,
                 off,
             })
         };
-        let uff = ForceField::Uff;
-        assert_eq!(suits(Devices::CpuOnly, uff, true, starts, 201), Err(None));
-        assert_eq!(suits(Devices::CpuOnly, uff, true, chains, 201), alone(None));
-        compute::note_slower("uff", 201);
-        assert_eq!(suits(auto, uff, true, starts, 201), Err(Some(Off::Slower)));
-        assert_eq!(suits(auto, uff, true, chains, 201), shared("uff hops"));
+        let shared = |kind| split(kind, true, None, None);
+        assert_eq!(one(auto, ff, true, starts, 201), shared("mmff"));
+        let gaff = ForceField::Gaff2;
+        assert_eq!(one(auto, gaff, true, chains, 201), shared("gaff hops"));
+        // The usual searches are over at once: nothing is said about them.
+        assert_eq!(one(auto, ff, true, Parts::Starts(50), 201), Err(None));
+        assert_eq!(one(auto, ff, false, Parts::Starts(50), 201), Err(None));
+        assert_eq!(one(auto, ff, true, Parts::Chains(24), 100), Err(None));
+        // Restraints or dihedral interactions, and the force fields it has no code for.
+        let cannot = Err(Some(Off::Unsupported));
+        assert_eq!(one(auto, ff, false, starts, 201), cannot);
+        for ff in [ForceField::Am1, ForceField::Mace] {
+            assert_eq!(one(auto, ff, true, Parts::Starts(50), 201), cannot);
+            assert_eq!(one(Devices::CpuOnly, ff, true, starts, 201), Err(None));
+        }
+        // Not wanted, or known not to help: chains are done in the same parts all the same.
+        let (uff, only) = (ForceField::Uff, Devices::CpuOnly);
+        let alone = |off| split("uff hops", false, None, off);
+        assert_eq!(one(only, uff, true, starts, 201), Err(None));
+        assert_eq!(one(only, uff, true, chains, 201), alone(None));
+        let speed = |gpu| Speed {
+            cpu: 100.0,
+            gpu: Some(gpu),
+        };
+        speeds::note("uff", 201, speed(1.0));
+        assert_eq!(one(auto, uff, true, starts, 201), Err(Some(Off::Slower)));
+        assert_eq!(one(auto, uff, true, chains, 201), shared("uff hops"));
+        speeds::note("uff hops", 900, speed(1.0));
+        let slower = split("uff hops", false, Some(speed(1.0)), Some(Off::Slower));
+        assert_eq!(one(auto, uff, true, chains, 900), slower);
+        speeds::note("uff hops", 900, speed(500.0));
+        let faster = split("uff hops", true, Some(speed(500.0)), None);
+        assert_eq!(one(auto, uff, true, chains, 900), faster);
         // One submission of the library's would be too long.
         let large = Some(Off::TooLarge);
-        assert!(suits(auto, uff, true, starts, LARGE - 1).is_ok());
-        assert_eq!(suits(auto, uff, true, starts, LARGE), Err(large));
-        assert_eq!(suits(auto, uff, true, chains, MOST_ATOMS + 1), alone(large));
+        assert!(one(auto, uff, true, starts, LARGE - 1).is_ok());
+        assert_eq!(one(auto, uff, true, starts, LARGE), Err(large));
+        assert_eq!(one(auto, uff, true, chains, MOST_ATOMS + 1), alone(large));
+        // A few chains of a large model can be shared as well; of a small one with several
+        // molecules only the processor's way is another.
+        let few = Parts::Chains(8);
+        assert_eq!(one(auto, ff, true, few, LARGE), shared("mmff hops"));
+        let own = split("mmff hops", false, None, None);
+        assert_eq!(suits(auto, ff, true, few, 100, true), own);
+        assert_eq!(suits(auto, ff, false, few, 100, true), Err(None));
     }
 
     /// A restraint is not dropped on the way: the search says so and holds it.
@@ -1564,7 +1646,54 @@ mod tests {
     }
 
     /// `count` benzenes on a grid, 6 Å apart.
-    fn benzenes(count: usize) -> Model3d {
+    /// Every chain of a large model is a part of its own: eight can be shared, or done again by
+    /// the faster device.
+    #[test]
+    fn a_few_chains_of_a_large_model_are_as_many_parts() {
+        let ff = ForceField::Mmff94;
+        let settings = Settings {
+            method: Method::MonteCarlo,
+            chains: 8,
+            hops: 1,
+            ..Settings::default()
+        };
+        let parts = |model: Model3d| {
+            let search = search(&model, ff, NEVER);
+            let options = super::super::hopping::options(&settings, &search.mol);
+            search.hop_work(options).unwrap().parts()
+        };
+        assert_eq!(parts(packed(26)), 8);
+        assert_eq!(parts(packed(2)), 1);
+    }
+
+    /// What is remembered about this computer changes where a search runs, not what the processor
+    /// finds.
+    #[test]
+    fn remembered_speeds_do_not_change_what_the_processor_finds() {
+        let model = packed(3);
+        let settings = Settings {
+            method: Method::MonteCarlo,
+            chains: 2 * BLOCK,
+            hops: 2,
+            ..Settings::default()
+        };
+        let found = |known, card| {
+            let mut search = search(&model, ForceField::Mmff94, NEVER);
+            (search.split.known, search.split.card) = (known, card);
+            let options = super::super::hopping::options(&settings, &search.mol);
+            search.hops(options).wait_blocking().unwrap().minima
+        };
+        let first = found(None, false);
+        assert!(!first.is_empty());
+        for gpu in [None, Some(1.0e-3), Some(1.0e9)] {
+            let known = Some(Speed { cpu: 1.0e3, gpu });
+            assert_eq!(found(known, true), first);
+            assert_eq!(found(known, false), first);
+        }
+    }
+
+    /// Molecules of benzene, side by side.
+    fn packed(count: usize) -> Model3d {
         let one = model("C1=CC=CC=C1", ForceField::Mmff94);
         let single = three_d::read_molfile(&one.molfile).unwrap();
         let mut mol = single.clone();
@@ -1579,8 +1708,13 @@ mod tests {
             }
         }
         let (ff, solvation) = (ForceField::Mmff94, Solvation::default());
-        let grid = three_d::assemble(&mol, &mol.coords, ff, solvation, 0.0);
-        three_d::optimize_with(&grid, ff, solvation, &[], &[]).unwrap()
+        three_d::assemble(&mol, &mol.coords, ff, solvation, 0.0)
+    }
+
+    /// The same, relaxed.
+    fn benzenes(count: usize) -> Model3d {
+        let (ff, solvation) = (ForceField::Mmff94, Solvation::default());
+        three_d::optimize_with(&packed(count), ff, solvation, &[], &[]).unwrap()
     }
 
     /// From 300 atoms on the library has the card work in another way.
@@ -1700,7 +1834,7 @@ mod tests {
         // At any price (four times the budget), then as the app has it.
         for (name, model, worth) in [
             ("ibuprofen, forced", &model, Duration::ZERO),
-            ("200 atoms", &long, compute::share::WORTH),
+            ("200 atoms", &long, share::WORTH),
         ] {
             let search = search(model, ff, worth);
             let watched = search.watched.clone();

@@ -53,6 +53,7 @@ use crate::compute::{self, Devices, Status};
 use crate::three_d::geom::Vec3;
 use crate::three_d::{self, Constraint, ForceField, Model3d, PeriodicTorsion, Solvation};
 
+mod downhill;
 pub mod hopping;
 pub mod saved;
 mod shared;
@@ -332,7 +333,8 @@ impl Run {
         // The search as one to share between the devices, where it suits that.
         let share = |force_field: ForceField, parts: shared::Parts, builder: &SharedBuilder| {
             let atoms = mol.num_atoms();
-            match shared::suits(devices, force_field, plain, parts, atoms) {
+            let several = mol.fragments().len() > 1;
+            match shared::suits(devices, force_field, plain, parts, atoms, several) {
                 Ok(split) => Some(shared::Search {
                     mol: Arc::new(mol.clone()),
                     builder: builder.clone(),
@@ -467,6 +469,7 @@ impl Run {
             fixed,
             stop: stop.clone(),
         };
+        let options = hopping::patient(options, mol.num_atoms());
         let job = Engine::global().basin_hopping(Arc::new(mol.clone()), Arc::new(guarded), options);
         Ok(Handle::Hops {
             job,

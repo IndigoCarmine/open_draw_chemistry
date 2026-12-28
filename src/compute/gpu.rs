@@ -254,6 +254,8 @@ fn open_card() -> Option<Card> {
         return None;
     }
     let info = context.adapter_info();
+    let (driver, version) = (&info.driver, &info.driver_info);
+    super::speeds::card_is(&format!("{}, {driver} {version}", info.name));
     Some(Card {
         name: info.name.clone(),
         integrated: info.device_type != wgpu::DeviceType::DiscreteGpu,
@@ -376,27 +378,25 @@ fn shaken(coords: &[f64], k: usize) -> Vec<f64> {
 /// from the work.
 pub fn engine() -> &'static Engine {
     static ENGINE: OnceLock<Engine> = OnceLock::new();
-    ENGINE.get_or_init(|| prompt_engine((Engine::global().num_threads() / 2).max(4)))
+    ENGINE.get_or_init(|| prompt_engine(prompt_threads(Engine::global().num_threads())))
+}
+
+/// How many threads wait for the card, of a processor with `threads`: few enough that the window
+/// is not kept waiting, and one more than a card that hangs can hold up.
+fn prompt_threads(threads: usize) -> usize {
+    (threads / 2).max(2)
 }
 
 /// An engine whose threads run as soon as they have something to do. They mostly wait for the
-/// card; with the processor busy on every thread, Windows lets one of the usual priority that
-/// the card has answered wait for tens of milliseconds, and the card with it.
+/// card; with the processor busy on every thread, Windows would let one that the card has answered
+/// wait for tens of milliseconds, and the card with it. So the others stand back.
 fn prompt_engine(threads: usize) -> Engine {
-    let engine = Engine::new(EngineConfig {
+    super::stand_back();
+    Engine::new(EngineConfig {
         num_threads: Some(threads),
         ..EngineConfig::default()
     })
-    .expect("thread pool");
-    #[cfg(windows)]
-    engine.pool().broadcast(|_| {
-        use windows::Win32::System::Threading::{
-            GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_ABOVE_NORMAL,
-        };
-        // SAFETY: the handle is this thread's own. If it fails the thread is only slower.
-        let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL) };
-    });
-    engine
+    .expect("thread pool")
 }
 
 /// [`Engine::spawn`] on a thread of its own, for a calculation that mostly waits for the devices

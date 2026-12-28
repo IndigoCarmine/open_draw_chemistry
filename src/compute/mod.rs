@@ -1,15 +1,18 @@
 //! Long calculations shared between the processor and the graphics card, by how fast each turns
-//! out to be ([`share`]), with the card reached through molecule_optimizer_rs ([`gpu`]).
+//! out to be ([`share`]) and was before on this computer ([`speeds`]), with the card reached
+//! through molecule_optimizer_rs ([`gpu`]).
 //!
-//! The processor always starts, alone: most calculations are over before a card would be ready.
-//! The card joins one that will take a while yet, and stays only if it helps. What it cannot do,
-//! or fails at, the processor does, so a calculation never depends on it.
+//! The processor always starts: most calculations are over before a card would be ready. The card
+//! joins one that will take a while yet, at once if it is known to help, and stays only if it
+//! does. What it cannot do, or fails at, the processor does, so a calculation never depends on it.
 
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicU8, Ordering};
+
+use molecule_optimizer_rs::tasks::{Engine, EngineConfig};
 
 pub mod gpu;
 pub mod share;
+pub mod speeds;
 
 /// What long calculations may use (a setting of the app). One a later version added reads as
 /// the default (see [`crate::serde_compat`]).
@@ -39,7 +42,7 @@ impl Devices {
 pub enum Off {
     /// The calculation has terms the card's code lacks.
     Unsupported,
-    /// It was tried, and is too slow beside this processor.
+    /// It was tried, now or in a search like this one, and is too slow beside this processor.
     Slower,
     /// The least it can be given of so many atoms would keep it from drawing the screen.
     TooLarge,
@@ -162,6 +165,39 @@ fn pmset_says_battery(answer: &str) -> bool {
     first.contains("'Battery Power'")
 }
 
+/// Have the library's threads calculate behind the window's own. Where every thread of the
+/// processor calculates, Windows lets the window wait for about 30 ms before each frame otherwise,
+/// however many there are.
+pub fn stand_back() {
+    static ONCE: std::sync::Once = std::sync::Once::new();
+    // Not waited for: they may be busy.
+    ONCE.call_once(|| Engine::global().pool().spawn_broadcast(|_| behind()));
+}
+
+/// Have the calling thread run only when no other wants to. (Only on Windows: Linux and macOS give
+/// a thread that wakes up its turn soon.)
+pub fn behind() {
+    #[cfg(windows)]
+    {
+        use windows::Win32::System::Threading::{
+            GetCurrentThread, SetThreadPriority, THREAD_PRIORITY_BELOW_NORMAL,
+        };
+        // SAFETY: the handle is this thread's own. If it fails the window is only slower.
+        let _ = unsafe { SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_BELOW_NORMAL) };
+    }
+}
+
+/// A pool of one thread that runs [`behind`] the others. `None` if there can be none.
+pub fn one_behind() -> Option<Engine> {
+    let one = Engine::new(EngineConfig {
+        num_threads: Some(1),
+        ..EngineConfig::default()
+    });
+    let one = one.ok()?;
+    one.pool().spawn(behind);
+    Some(one)
+}
+
 /// [`Devices`] as the user has set it, for the calculations to read.
 static DEVICES: AtomicU8 = AtomicU8::new(0);
 
@@ -175,22 +211,6 @@ pub fn devices() -> Devices {
 
 pub fn set_devices(devices: Devices) {
     DEVICES.store(u8::from(devices == Devices::CpuOnly), Ordering::Relaxed);
-}
-
-/// Calculations the card proved too slow for in this run of the app: their kind and number of
-/// atoms. Not to be tried again.
-static SLOWER: Mutex<Vec<(&'static str, usize)>> = Mutex::new(Vec::new());
-
-/// Whether the card was too slow for a calculation of this `kind` with about as many atoms.
-pub fn known_slower(kind: &str, atoms: usize) -> bool {
-    let near = |known: usize| known.abs_diff(atoms) * 4 <= known;
-    let slower = SLOWER.lock().unwrap_or_else(|e| e.into_inner());
-    slower.iter().any(|&(k, n)| k == kind && near(n))
-}
-
-pub fn note_slower(kind: &'static str, atoms: usize) {
-    let mut slower = SLOWER.lock().unwrap_or_else(|e| e.into_inner());
-    slower.push((kind, atoms));
 }
 
 #[cfg(test)]
@@ -257,12 +277,5 @@ mod tests {
         assert!(pmset_says_battery(&on("Battery Power")));
         assert!(!pmset_says_battery(&on("AC Power")));
         assert!(!pmset_says_battery(""));
-    }
-
-    #[test]
-    fn a_card_too_slow_is_not_tried_again_for_the_like() {
-        note_slower("test", 100);
-        assert!(known_slower("test", 100) && known_slower("test", 120));
-        assert!(!known_slower("test", 200) && !known_slower("other", 100));
     }
 }
