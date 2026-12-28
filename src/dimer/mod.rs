@@ -1128,19 +1128,18 @@ pub(crate) mod tests {
         assert!(kind_of(&three).is_err());
     }
 
+    /// Counted, not timed: the search shares its threads with those of the other tests, and can
+    /// wait long for one.
     #[test]
     fn cancel_ends_a_search() {
         let mut run = Run::running_for_test();
         std::thread::sleep(Duration::from_millis(50));
-        let asked = Instant::now();
         run.cancel();
         run.wait();
         assert!(!run.is_running());
-        assert!(
-            asked.elapsed() < Duration::from_secs(5),
-            "{:?}",
-            asked.elapsed()
-        );
+        assert!(run.was_cancelled());
+        let done = run.progress().done;
+        assert!(done < RUNNING_TRIALS, "{done}");
     }
 
     #[test]

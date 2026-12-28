@@ -1165,22 +1165,19 @@ pub(crate) mod tests {
         assert_eq!(sdf.matches("> <Energy>").count(), run.conformers.len());
     }
 
-    /// Cancel ends a long search soon, keeping what it found.
+    /// Cancel ends a long search with most of its starts not run. Counted, not timed: the
+    /// search shares its threads with those of the other tests, and can wait long for one.
     #[test]
     fn cancel_ends_a_search() {
         let mut run = Run::running_for_test();
         assert!(run.is_running());
         std::thread::sleep(Duration::from_millis(50));
-        let asked = Instant::now();
         run.cancel();
         run.wait();
         assert!(!run.is_running());
-        assert!(
-            asked.elapsed() < Duration::from_secs(5),
-            "{:?}",
-            asked.elapsed()
-        );
-        assert!(run.was_cancelled() || run.progress().done == RUNNING_STARTS);
+        assert!(run.was_cancelled());
+        let done = run.progress().done;
+        assert!(done < RUNNING_STARTS, "{done}");
     }
 
     /// The 3D view's constraints hold in every conformer, whichever method: a fixed atom stays

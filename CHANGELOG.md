@@ -36,6 +36,8 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   modification, component, ordered mixture and none given were missing.
 - **Curly arrows can be switched** between two electrons and one after they are drawn, and the dots
   of the lone pair they start from hidden (Format > Curly arrow settings).
+- **`Shift` with a two-finger swipe turns the 3D and assembly views**, on a Mac and on Linux with
+  Wayland.
 
 Files with these shapes open in earlier versions, which show the shapes but cannot edit them; one with an
 arc arrow opens there as a file changed outside the app does.
@@ -49,6 +51,8 @@ arc arrow opens there as a file changed outside the app does.
   atom it began on, or lasso.
 - **The app's own texts are in Noto Sans**, built in, in every language and on every OS. A
   drawing's fonts are as before.
+- **On Linux with Wayland, a two-finger swipe on a trackpad moves the view**, as on a Mac; it used
+  to zoom. A mouse wheel still zooms.
 
 ### Fixed
 
@@ -57,6 +61,9 @@ arc arrow opens there as a file changed outside the app does.
 - Undo takes back a label typed on an atom; it used to pass over it.
 - A label typed over an OH or NH₂ takes the hidden hydrogen with it, which used to stay in the
   structure.
+- Structures with deuterium (key `d`) or tritium get a SMILES, property estimates and a 3D model,
+  which used to fail with "Fragments nest in one another too deeply". The 3D model shows them as
+  plain hydrogens.
 - Japanese, Chinese and Korean texts stand on one line with the letters, digits and icons beside
   them, in buttons, menus, tabs and tables. They used to sit too high on some systems.
 

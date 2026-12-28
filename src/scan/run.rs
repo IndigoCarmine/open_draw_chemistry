@@ -1021,6 +1021,7 @@ mod energy_tests {
     use crate::three_d::edit;
     use crate::three_d::{Model3d, OPTIMIZE_STEPS};
     use chembuider_rs::BondOrder;
+    use std::sync::atomic::AtomicUsize;
 
     fn generate(drawing: &chembuider_rs::Molecule, force_field: ForceField) -> Model3d {
         crate::three_d::generate(
@@ -1836,12 +1837,13 @@ mod energy_tests {
         assert_eq!(relaxed, Relaxation::Cancelled);
     }
 
-    /// A flag raised from another thread while a point minimises stops it at the next
-    /// segment, long before the point would have finished.
+    /// A flag raised while a point minimises stops it at that very iteration, long before the
+    /// point would have finished. Counted in iterations, not timed: how long they take depends
+    /// on what else the machine does.
     #[test]
     fn a_relaxed_point_can_be_cancelled_part_way() {
-        // ~100 atoms: a point takes a second or more (see `relaxed_point_timing`), one
-        // segment tens of milliseconds.
+        use crate::three_d::iterations::watched;
+
         let model = alkane(33, ForceField::Uff);
         let param = Param::Dihedral([0, 1, 2, 3]);
         let source = Source::model(&model, None, vec![param.clone()]);
@@ -1852,34 +1854,28 @@ mod energy_tests {
             panic!("syn")
         };
         let held = [param.restraint(0.0).unwrap()];
-        let never = AtomicBool::new(false);
-        let started = Instant::now();
-        let whole = evaluator.relax(&syn, &held, OPTIMIZE_STEPS, &never);
-        let whole_took = started.elapsed();
-        assert!(matches!(whole, Relaxation::Done { .. }), "{whole:?}");
-
-        let cancel = Arc::new(AtomicBool::new(false));
-        let raise = {
-            let cancel = cancel.clone();
-            let after = whole_took / 10;
-            std::thread::spawn(move || {
-                std::thread::sleep(after);
-                cancel.store(true, Ordering::Relaxed);
-            })
+        // The point relaxed with the flag raised at iteration `at`, and the iterations it took.
+        let mut relax = |at: usize| {
+            let cancel = Arc::new(AtomicBool::new(false));
+            let count = Arc::new(AtomicUsize::new(0));
+            let hook = {
+                let (cancel, count) = (cancel.clone(), count.clone());
+                move || {
+                    if count.fetch_add(1, Ordering::Relaxed) + 1 == at {
+                        cancel.store(true, Ordering::Relaxed);
+                    }
+                }
+            };
+            let relaxed = watched(hook, || {
+                evaluator.relax(&syn, &held, OPTIMIZE_STEPS, &cancel)
+            });
+            (relaxed, count.load(Ordering::Relaxed))
         };
-        let started = Instant::now();
-        let relaxed = evaluator.relax(&syn, &held, OPTIMIZE_STEPS, &cancel);
-        let took = started.elapsed();
-        raise.join().unwrap();
-        assert_eq!(
-            relaxed,
-            Relaxation::Cancelled,
-            "after {took:?} of {whole_took:?}"
-        );
-        assert!(
-            took < whole_took / 2,
-            "cancelled after {took:?}, the whole point takes {whole_took:?}"
-        );
+        let (whole, iterations) = relax(usize::MAX);
+        assert!(matches!(whole, Relaxation::Done { .. }), "{whole:?}");
+        assert!(iterations > 20, "{iterations}");
+        let part_way = iterations / 10;
+        assert_eq!(relax(part_way), (Relaxation::Cancelled, part_way));
     }
 
     fn stack_rise() -> Param {
