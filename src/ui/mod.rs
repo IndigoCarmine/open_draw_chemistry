@@ -33,6 +33,7 @@ pub mod live;
 pub mod look_picker;
 pub mod mechanism_preview;
 pub mod menu;
+pub mod page_objects;
 pub mod palette;
 pub mod panel;
 pub mod periodic_table;
@@ -141,6 +142,8 @@ impl ViewMode {
             | Command::Bracket(_)
             | Command::BracketShape(_)
             | Command::ArrowTool(_)
+            | Command::ShapeTool(_)
+            | Command::Objects(_)
             | Command::TextTool
             | Command::PeriodicTable
             | Command::CurlyTool(_)
@@ -148,6 +151,7 @@ impl ViewMode {
             | Command::ResetCurlyArrows
             | Command::ApplyMechanism
             | Command::ToggleMechanism
+            | Command::ArrangeScheme
             | Command::InsertReactionTable
             | Command::FillRing(_)
             | Command::ClearRingFill
@@ -287,6 +291,11 @@ pub enum Command {
     Rotate3dTool,
     /// Switch the active document's editor to the arrow tool of this kind.
     ArrowTool(chembuider_rs::molecule::ArrowKind),
+    /// Switch the active document's editor to the tool that draws this arrow, symbol, shape or
+    /// orbital ([`page_objects`]).
+    ShapeTool(chembuider_rs::molecule::ShapeKind),
+    /// Change the arrows, curly arrows, shapes or texts selected on the page.
+    Objects(page_objects::Change),
     /// Switch the active document's editor to the text tool (reaction conditions).
     TextTool,
     /// 周期表: open the palette's periodic table, from which the element picked becomes the one
@@ -316,6 +325,9 @@ pub enum Command {
     /// Save the active assembly as `.odasm`, or open one into it.
     AssemblySave,
     AssemblyOpen,
+    /// 反応式に組み立てる: put the selected structures (or all) in a row with "+" and an arrow, and
+    /// a reaction table under them ([`crate::scheme`]).
+    ArrangeScheme,
     /// Put a reaction (stoichiometry) table under the active document's reaction.
     InsertReactionTable,
     /// 枠に並べる: put the selected structures in a row, a column or a grid.

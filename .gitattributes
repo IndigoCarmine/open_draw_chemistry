@@ -5,6 +5,8 @@
 *.png binary
 *.ico binary
 *.cdx binary
+*.ttf binary
+*.otf binary
 
 # The files earlier versions wrote (tests/compat_v1.rs): kept byte for byte, never normalised,
 # as the app wrote them.

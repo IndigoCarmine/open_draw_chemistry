@@ -40,6 +40,7 @@ fn page_objects(mol: &chembuider_rs::Molecule) -> Vec<(String, [i32; 2])> {
             PageObject::Table(t) => ("Table".to_owned(), r(t.pos)),
             PageObject::Bracket(b) => (format!("Bracket {}", b.label), [0, 0]),
             PageObject::Curly(c) => (format!("Curly {:?}", c.kind), [0, 0]),
+            PageObject::Shape(s) => ("Shape".to_owned(), r(s.bounds().unwrap_or_default()[0])),
         })
         .collect()
 }

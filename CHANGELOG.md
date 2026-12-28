@@ -7,13 +7,62 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Added
 
+- **Arrange as reaction scheme** (Reaction menu): puts the selected structures, or all on the page,
+  in a row with "+" and an arrow, and the reaction table below. The last structure in reading order
+  is the product. Structures are only moved, and one Undo takes it all back.
+- **Several atoms at once**: with two or more atoms selected, a key or a label used on one of them
+  goes to all of them, as one undo step. A molecule selected whole is left as it is but for the one
+  atom.
+- **A SMILES on the clipboard can be pasted as a structure**, double bonds drawn cis or trans as it
+  says. Stereocenters are not drawn, and the status bar says so.
+- **More arrows**: resonance (double-headed), retrosynthesis, hollow, crossed out, struck through
+  and arc arrows, from the palette's Other arrows button or the Reaction menu. A selected arrow is
+  made another kind from Format > Kind of arrow, reaction and equilibrium arrows included. Only a
+  reaction or equilibrium arrow makes a reaction for the reaction table.
+- **Dashed and bold lines** for arrows of every kind, curly arrows and shapes (Format > Line of
+  arrows and shapes).
+- **Chemical symbols**: lone pairs (dots or a bar), radicals, radical cations and anions, plain and
+  circled plus and minus, † and ‡, Rac, Abs and Rel. A click on an atom puts a lone pair, radical or
+  charge beside it, clear of its bonds. They are drawn, not computed with: a formula or a 3D model
+  does not see them, and one does not follow its atom unless both are selected.
+- **Shapes**: lines, arcs, curves, rectangles, ellipses, circles, brackets that enclose nothing, TLC
+  plates (drag the spots; double-click for another) and orbitals (s, σ, p, hybrid, dz², dxy), with
+  handles to reshape them, a fill, a colour, and a place in front of the structures or behind them.
+- **Shapes, symbols and arrows of a ChemDraw file can be edited**: moved, reshaped, copied and
+  deleted. What is not touched is saved as it was.
+- **Centred and right-aligned texts**, from the toolbar's alignment button or Format > Text
+  alignment. A text stays where it is when its alignment changes.
+- **Every meaning ChemDraw gives brackets** is in the bracket menu: monomer, mer, crosslink, graft,
+  modification, component, ordered mixture and none given were missing.
+- **Curly arrows can be switched** between two electrons and one after they are drawn, and the dots
+  of the lone pair they start from hidden (Format > Curly arrow settings).
 - **`Shift` with a two-finger swipe turns the 3D and assembly views**, on a Mac and on Linux with
   Wayland.
 
+Files with these shapes open in earlier versions, which show the shapes but cannot edit them; one with an
+arc arrow opens there as a file changed outside the app does.
+
 ### Changed
 
+- **Shortcuts are written the Mac way on macOS** (⌘Z, ⇧⌘S) in menus, tooltips and hints.
+- `w`, `h`, `b`, `B`, `d` and `9` over a bond act on the bond, as the other bond keys do, instead
+  of placing an atom on it. A wedge's narrow end is the atom nearer the pointer.
+- **Dragging the Eraser erases everything it passes over**, as one undo step. It used to move the
+  atom it began on, or lasso.
+- **The app's own texts are in Noto Sans**, built in, in every language and on every OS. A
+  drawing's fonts are as before.
 - **On Linux with Wayland, a two-finger swipe on a trackpad moves the view**, as on a Mac; it used
   to zoom. A mouse wheel still zooms.
+
+### Fixed
+
+- A click that closes a menu, a list or a text's box no longer draws an atom on the page too.
+- The label box grows with its text, which used to be cut off after a few letters.
+- Undo takes back a label typed on an atom; it used to pass over it.
+- A label typed over an OH or NH₂ takes the hidden hydrogen with it, which used to stay in the
+  structure.
+- Japanese, Chinese and Korean texts stand on one line with the letters, digits and icons beside
+  them, in buttons, menus, tabs and tables. They used to sit too high on some systems.
 
 ## 0.20.0
 

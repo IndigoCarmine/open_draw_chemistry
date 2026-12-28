@@ -57,7 +57,7 @@ Only the most used operations. The conditions are in the sections below.
 | Operation | Effect |
 | --- | --- |
 | `Ctrl`+`1` / `2` / `3` / `4` | Select tool / Bond tool / Eraser / 3D rotate tool |
-| `Ctrl`+`V` | Paste |
+| `Ctrl`+`V` | Paste. A SMILES copied as text is drawn as its structure |
 | `Ctrl`+`K` | Start or stop Clean Up |
 | A letter key over an atom | `o` OH, `n` NH₂, `a` or `3` benzene ring, `6` six-membered ring, `1` one more carbon, and so on ([table](#atom-keys)) |
 | `1` / `2` / `3` over a bond | Single / double / triple bond |
@@ -88,13 +88,13 @@ Only the most used operations. The conditions are in the sections below.
 
 ## 2. 2D editor
 
-The drawing canvas. Some mouse operations mean different things depending on the tool chosen in the palette on the left; the keys are the same in every tool. There are seven tools: the Bond tool (the single, double, triple, wedge, hashed wedge, wavy and dative buttons are all the Bond tool, differing only in the bond they draw), the Select tool, the Eraser, the Arrow tool (reaction arrow, equilibrium arrow), the Curly arrow tool (curly arrow, fish-hook arrow), the Text tool and the 3D rotate tool. The Select tool's behaviour is the default: the other tools differ from it only where [2.3](#23-bond-tool) and [2.5](#25-eraser-arrow-tool-curly-arrow-tool-text-tool-3d-rotate-tool) say.
+The drawing canvas. Some mouse operations mean different things depending on the tool chosen in the palette on the left; the keys are the same in every tool. There are eight tools: the Bond tool (the single, double, triple, wedge, hashed wedge, wavy and dative buttons are all the Bond tool, differing only in the bond they draw), the Select tool, the Eraser, the Arrow tool (reaction arrow, equilibrium arrow), the Curly arrow tool (curly arrow, fish-hook arrow), the Shape tool (the Other arrows, Symbols, Shapes and Orbitals buttons), the Text tool and the 3D rotate tool. The Select tool's behaviour is the default: the other tools differ from it only where [2.3](#23-bond-tool) and [2.5](#25-eraser-arrow-tool-curly-arrow-tool-shape-tool-text-tool-3d-rotate-tool) say.
 
 ### 2.1 Terms
 
 | Term | Meaning |
 | --- | --- |
-| Hover | The atom, bond or object (arrow, text, bracket, table) under the mouse pointer. An atom wins over an object, an object over a bond. |
+| Hover | The atom, bond or object (arrow, text, bracket, table, shape) under the mouse pointer. An atom wins over an object, an object over a bond. |
 | Hotspot | The atom the keyboard acts on. Placing or extending atoms by click or by key moves it to the new atom. |
 | Bond target | The bond the keyboard acts on. Set with `Shift`+arrow while no atom is selected. |
 | Selection | The atoms, bonds and objects chosen by clicking with the Select tool, by a lasso or by a `Ctrl`+drag rectangle. |
@@ -112,17 +112,17 @@ The drawing canvas. Some mouse operations mean different things depending on the
 | Right drag, middle drag | No input box open, Clean Up not running | Move the view. A right drag starts only once the pointer has moved past the click distance, so a right click that shakes a little is still a click (the menu below); a right drag opens no menu |
 | Right-click | On a bond | Menu: bond type, double-bond position, delete; Make 3D; format (colours, shadow) |
 | Right-click | Elsewhere | Menu: Make 3D and format. It acts on the selected molecules if any, else the molecule clicked, else the whole drawing |
-| Double-click | Empty space, in the Select, Eraser, Curly arrow and 3D rotate tools | Fit the whole drawing (as `Ctrl`+`0`). In the Bond, Arrow and Text tools it is two clicks, since a click there draws |
+| Double-click | Empty space, in the Select, Eraser, Curly arrow and 3D rotate tools | Fit the whole drawing (as `Ctrl`+`0`). In the Bond, Arrow, Shape and Text tools it is two clicks, since a click there draws |
 | `Ctrl`+drag | Start anywhere (on an atom, a bond or empty space) | Draw a rectangle and add what it encloses to the selection |
 | `Ctrl`+`A` | Any tool, no text box open | Select everything on the page |
-| `Shift`+drag | Atoms or objects selected; any tool but the Arrow and Curly arrow tools (start anywhere) | Move the whole selection. One undo step. With nothing selected it is a plain drag |
+| `Shift`+drag | Atoms or objects selected; any tool but the Arrow, Curly arrow and Shape tools (start anywhere) | Move the whole selection. One undo step. With nothing selected it is a plain drag |
 | `Alt`+drag | One or more atoms selected (start anywhere) | Rotate the selection freely about its centre |
 | Drag the rotation handle | Two or more atoms selected (a round handle appears above the selection) | Rotate the selection in 15° steps |
 | `Shift`+drag the rotation handle | Same | Rotate freely |
 | Double-click the rotation handle | Same | Open the angle box |
 | Click the flip button | The button is shown left of the handle (one bond joins the selection to the rest) | Flip the selection (same as `Ctrl`+`Shift`+`F`) |
 
-A drag's modifiers are read when it starts, in this order: the rotation handle or `Alt` (with atoms selected) rotates, `Ctrl` draws the rectangle, `Shift` moves the selection, and only then is the drag the tool's. Where `Shift` has a meaning of its own, it keeps it and does not move the selection: on the rotation handle (any angle), on the end of the selected arrow (any direction), on a curly arrow's handle (the head between two atoms), and in the Arrow and Curly arrow tools.
+A drag's modifiers are read when it starts, in this order: the rotation handle or `Alt` (with atoms selected) rotates, `Ctrl` draws the rectangle, `Shift` moves the selection, and only then is the drag the tool's. Where `Shift` has a meaning of its own, it keeps it and does not move the selection: on the rotation handle (any angle), on the end of the selected arrow (any direction), on a curly arrow's handle (the head between two atoms), and in the Arrow, Curly arrow and Shape tools.
 
 #### Keys with `Ctrl`
 
@@ -144,7 +144,7 @@ The "While typing" column says what happens while the cursor is in the label, te
 | `Ctrl`+`Shift`+`F` | Flip the selection. Only with two or more atoms selected and exactly one bond joining the selection to the rest. Solid and hashed wedges are swapped so the configuration is kept | Off |
 | `Ctrl`+`B` / `Ctrl`+`I` | Bold / italic, as the toolbar's B and I buttons: for the selected characters of the open text box (or its whole text), else for the selected texts and the whole labels of the selected atoms (OH, NH₂, Ph with their hydrogens and charge), and for new texts unless only atom labels are selected. Off when all of it already is, else on for all of it; off keeps an abbreviation's own partial style (the italic t of tBu). One undo step | In the text box: on. In the label box and other fields: off |
 
-There is no key for the Arrow, Curly arrow and Text tools (use the palette or the Reaction menu).
+There is no key for the Arrow, Curly arrow, Shape and Text tools (use the palette, or the Reaction and Structure menus).
 
 #### Canvas keys
 
@@ -164,7 +164,7 @@ These are the same in every tool. They are off while typing. Letter keys do noth
 | `Shift`+arrow | No atom selected, a hotspot exists | Make the bond to the neighbour in that direction the bond target |
 | `Ctrl`+arrow, `Shift`+arrow | Atoms selected | Move the selected atoms by one bond length |
 | `Alt`+`→` / `Alt`+`←` | Atoms selected | Rotate the selected atoms 15° clockwise / anticlockwise |
-| `` ` `` (backtick) | Hovering an atom, or a hotspot exists | Open the label box ([2.6](#26-input-boxes)) |
+| `` ` `` (backtick) | Hovering an atom, a hotspot exists, or two or more atoms selected | Open the label box ([2.6](#26-input-boxes)) |
 | `x`, `X` | Hovering an atom, or a hotspot exists | If the label is a fragment name (`Boc`, `Ph`, …; chained names such as `MeOPh` too), expand it into the structure |
 | Letter and digit keys | See "What a key acts on" below | [Atom keys](#atom-keys) or [bond keys](#bond-keys) |
 
@@ -173,11 +173,13 @@ These are the same in every tool. They are off while typing. Letter keys do noth
 When a letter or digit key is pressed, what it acts on is decided in this order.
 
 1. An atom is hovered → the [atom key](#atom-keys) is applied to it.
-2. No atom is hovered and the key is an "element key" (marked ● in the atom key table) → one atom of that element is placed at the pointer. This step is skipped when the pointer is off the canvas and a hotspot exists.
+2. No atom is hovered and the key is an "element key" (marked ● in the atom key table) → one atom of that element is placed at the pointer. This step is skipped when the pointer is off the canvas and a hotspot exists. It is also skipped when a bond is hovered and the key is also a bond key.
 3. A bond is hovered, or a bond target exists → the [bond key](#bond-keys) is applied to it.
 4. A hotspot exists → the atom key is applied to it.
 
-Step 2 comes before step 3. So while the mouse hovers a bond, the keys `w`, `h`, `b`, `B`, `d` and `9`, which are also element keys, do not act as bond keys: an atom is placed at the pointer instead. On a bond target set with `Shift`+arrow they do act as bond keys (with the pointer off the canvas).
+So over a bond, `w`, `h`, `b`, `B`, `d` and `9`, which are also element keys, act as bond keys. Over empty space they place an atom.
+
+**Several atoms at once.** With two or more atoms selected, an atom key, `x` or a label used on one of them (hovered, or the hotspot) goes to all of them, as one undo step, and they stay selected. It acts on the one atom only when its whole molecule is selected (after a paste, a double-click or `Ctrl`+`A`), or when the new parts would run into something.
 
 #### Atom keys
 
@@ -230,21 +232,21 @@ Capitals are typed with `Shift`. ● marks the keys that are also element keys (
 | Key | On a bond | Works while the mouse hovers the bond? |
 | --- | --- | --- |
 | `1` / `2` / `3` | Single / double / triple (a wedge or other kind is removed) | Yes |
-| `w` | Wedge (toward the viewer) | No (an N is placed) |
+| `w` | Wedge (toward the viewer) | Yes |
 | `W` | Hashed wedge (away) | Yes |
-| `h` | Hashed wedge (away) | No (an H is placed) |
+| `h` | Hashed wedge (away) | Yes |
 | `H` | Bold | Yes |
-| `b`, `B` | Bold | No (a Br, a B is placed) |
-| `d` | Dashed | No (a D is placed) |
+| `b`, `B` | Bold | Yes |
+| `d` | Dashed | Yes |
 | `D` | Dashed | Yes |
 | `y` | Wavy | Yes |
 | `a`, `A` | Fuse a benzene ring (the bond is one of its sides) | Yes |
 | `v` | Fuse a three-membered ring | Yes |
 | `4`–`8` | Fuse a four- to eight-membered ring | Yes |
-| `9` | Fuse a nine-membered ring | No (an N is placed) |
+| `9` | Fuse a nine-membered ring | Yes |
 | `0` | Fuse a ten-membered ring | Yes |
 
-Pressing a kind key (wedge, bold, dashed, wavy) again puts the plain bond back.
+Pressing a kind key (wedge, bold, dashed, wavy) again puts the plain bond back. Over a hovered bond, a wedge's narrow end is the atom nearer the pointer.
 
 The key assignments can be changed with a `chembuilder_config.json` in the app's settings folder: `%APPDATA%\OpenDrawChemistry` on Windows, `~/Library/Application Support/OpenDrawChemistry` on macOS and `~/.config/open-draw-chemistry` on Linux. While that folder has none, one in the folder the app is started from is read, as before 1.0. The tables above are the defaults.
 
@@ -294,13 +296,14 @@ A layout frame (Structure > Arrange in a frame) works alike in every tool:
 | Drag a structure or text | Into a grid | Within a row, only that row moves on, and a column is added if it is full. Between two rows, above the first or below the last: a new row. On a blank slot (outlined): fills it. With "Down first", the same by columns |
 | `Shift`+arrow or `Ctrl`+arrow | Structures in the frame selected | A structure moved goes back to its place, its caption with it: only a drag takes it out. With every structure of the frame selected, the frame moves |
 
-### 2.5 Eraser, Arrow tool, Curly arrow tool, Text tool, 3D rotate tool
+### 2.5 Eraser, Arrow tool, Curly arrow tool, Shape tool, Text tool, 3D rotate tool
 
 What is not listed here is as in the Select tool; the keys are those of [2.2](#22-operations-that-work-in-every-tool) in every tool.
 
 | Tool | Operation | Condition | Effect |
 | --- | --- | --- | --- |
 | Eraser | Click | On an atom, object or bond | Delete it. Quick clicks delete one thing each |
+| Eraser | Drag | | Delete everything the pointer passes over, as one undo step; `Esc` during the drag brings it back. A carbon left without a bond goes too |
 | Arrow | Drag | | Draw an arrow. Its direction snaps to 15° |
 | Arrow | `Shift`+drag | | Draw an arrow in any direction |
 | Arrow | Click | | Place an arrow of the default length pointing right. Quick clicks place one arrow each |
@@ -312,8 +315,15 @@ What is not listed here is as in the Select tool; the keys are those of [2.2](#2
 | Any tool | Double-click the curve of a curly arrow | | Add a knot there (a square handle), splitting the curve into two pieces with handles of their own. Drag the knot to route the arrow |
 | Any tool | Double-click a knot / a control point | One curly arrow selected | Take the knot out / back to the automatic shape |
 | Any tool | Drag the diamond handle at either end | One curly arrow selected | Re-point that end, which changes what the arrow means: the source onto an atom (its lone pair) or a bond (onto the atom of it nearer the pointer), the target onto an atom, a bond or empty space (a free end). `Shift` at the release on an atom: the target is the gap between that atom and the source's. An automatic arrow is drawn anew |
+| Shape | Drag | | Draw the arrow, symbol, shape or orbital chosen: a line from end to end in 15° steps, a box from corner to corner, an orbital from its centre to its tip. It is left selected, with its handles |
+| Shape | `Shift`+drag | | A line in any direction; a square box |
+| Shape | Click | Empty space | Put one of the usual size there |
+| Shape | Click | On an atom, with a symbol for atoms (a lone pair, a radical, a charge) | Put it beside the atom, in the widest gap between its bonds, its hydrogens and the symbols it has |
+| Shape | Click | On a shape | Select it alone, showing its handles |
+| Any tool | Drag a handle | One shape selected | Reshape it: move an end, a corner, a knot or control point of a curve, a spot of a TLC plate; the middle handle of an arrow or a line bends it into an arc. `Shift`: any direction; a square |
+| Any tool | Double-click | On a curve / a TLC plate | Add a knot there / a spot in the nearest lane. On one that is there (the shape selected): take it away |
 | Text | Click | On a text | Open that text's box |
-| Text | Click | Elsewhere | Open a new text box there |
+| Text | Click | Elsewhere | Open a new text box there, its text aligned as the toolbar's alignment button says (left, centred or right of the place clicked) |
 | 3D rotate | Drag | | Turn a structure in space like a trackball, about the centre of its atoms: the selection; with nothing selected, the structure the drag starts on; from empty space, the whole drawing. Sideways turns it about the screen's vertical axis, up and down about the horizontal one. Each atom keeps its depth. `Esc` during the drag puts it back; each drag is one undo step |
 
 ### 2.6 Input boxes
@@ -322,7 +332,7 @@ While a box is open, the canvas tools' keys and mouse operations are off. The `E
 
 | Box | Opened by | Commit | Cancel | Also |
 | --- | --- | --- | --- | --- |
-| Atom label | `` ` `` over an atom or on the hotspot | `Enter`, or a click outside the box | `Esc` | The click outside only commits; it does not also place an atom |
+| Atom label | `` ` `` over an atom or on the hotspot | `Enter`, or a click outside the box | `Esc` | The click outside only commits; it does not also place an atom. Opened on one of several selected atoms it is for all of them, and says how many. One undo step |
 | Text | A click with the Text tool, a double-click on a text (not with the Eraser or the Arrow tool) | `Enter`, or a click outside the box | `Esc` | `Shift`+`Enter` starts a new line. `Ctrl`+`G` turns the Symbol font (Greek letters) on or off. A click on the toolbar's format section is part of the typing |
 | Reaction table cell | A double-click on the cell (not with the Eraser, the Arrow or the Text tool) | `Enter`, or a click outside the box | `Esc` | A value that cannot be read is not committed by `Enter`; the box stays |
 | Rotation angle | `Ctrl`+`R`, a double-click on the rotation handle, Structure → Rotate in the menu | `Enter` (rotates by the angle; positive is clockwise) | `Esc`, or a click outside the box | Something that is not a number keeps the box open on `Enter`. Decimals, negative values and full-width digits are accepted |
@@ -537,7 +547,7 @@ Undo and Redo in the Edit menu and on the toolbar act on the view shown, as the 
 
 ## 7. Differences on macOS
 
-In the code, which key stands for `Ctrl` depends on the operation.
+In the code, which key stands for `Ctrl` depends on the operation. The app's menus, tips and hints name the keys as macOS writes them: `⌘Z`, `⇧⌘S`, `⌘`-drag, and `⇧⌘Z` for Redo (`⌘Y` works too).
 
 | Operation | Key on macOS |
 | --- | --- |
@@ -574,7 +584,7 @@ Facts only. Operations that are now the same in the 2D, 3D and assembly views (t
 | `Delete` | 2D: the selection; with nothing selected, what is hovered or targeted by the keyboard. 3D: the delete selection; with none, the picked atoms. Assembly: the selected molecules (one made by the steps is taken out of its step); nothing while measuring or orienting |
 | `Esc` | 2D: give up a drag in progress first; in an input box, close the box and keep the selection; otherwise clear the selection. 3D: clear the pick and the delete selection. Assembly: stop orienting, else measuring, else clear the selection |
 | `Shift`+arrow | 2D with atoms selected: move the selection. 2D without: set the bond target |
-| `w`, `h`, `b`, `B`, `d`, `9` | On an atom: NH₂, H, Br, BH₂, D, N₃. On a bond target (keyboard): wedge, hashed wedge, bold, bold, dashed, nine-membered ring. With the mouse over a bond or over empty space: place one atom |
+| `w`, `h`, `b`, `B`, `d`, `9` | On an atom: NH₂, H, Br, BH₂, D, N₃. On a bond target (keyboard): wedge, hashed wedge, bold, bold, dashed, nine-membered ring. With the mouse over a bond: the same as on a bond target. Over empty space: place one atom |
 | `a`, `1`–`8`, `0`, `v`, `y`, `H`, … | One action on an atom, another on a bond ([atom keys](#atom-keys), [bond keys](#bond-keys)) |
 | `M` | 2D (on an atom): MgBr. Assembly: measuring mode |
 | `Enter` | 2D canvas: make the hovered atom the hotspot. Input boxes: commit |
@@ -601,7 +611,7 @@ The keys, `Ctrl`+drag, `Alt`+drag, the rotation handle and the flip button work 
 
 | Operation | Tools it works in |
 | --- | --- |
-| Lasso (drag from empty space) | Select, Bond, Eraser and Text tools (in the Arrow, Curly arrow and 3D rotate tools a drag draws or turns instead) |
+| Lasso (drag from empty space) | Select, Bond and Text tools (in the Eraser, Arrow, Curly arrow and 3D rotate tools a drag erases, draws or turns instead) |
 | Clearing the selection by a click on empty space | Select, Curly arrow and 3D rotate tools |
 | Fitting the drawing by a double-click on empty space | Select, Eraser, Curly arrow and 3D rotate tools |
 | Moving the selection by `Shift`+drag | Every tool but the Arrow and Curly arrow tools |
@@ -646,7 +656,6 @@ The keys, `Ctrl`+drag, `Alt`+drag, the rotation handle and the flip button work 
 - Nothing here was checked in the running app; it is all read from the code.
 - The behaviour the 2D, 3D and assembly views now share (the right-drag and middle-drag pan, `Ctrl`+`0` and the double-click fit, `Esc`, `Delete`, Undo and Redo, Copy, `Shift`+drag and `Alt`+drag, `Ctrl`+drag and `Ctrl`+click, and the right panels' layout) was checked by automated tests, not by hand in the running app.
 - The macOS section is read from how the UI library (egui) treats modifier keys.
-- That `w`, `h`, `b`, `B`, `d` and `9` place an atom instead of acting as bond keys while the mouse hovers a bond is read from the order of the checks in the code.
 - That each key and each drag that changes the drawing is taken back by one Undo is read from the code (one undo step per key, click and drag); it was not tried for every key.
 - `Esc` during a drag was tested for drags from empty space and from an atom. That it also puts back a rotation or a 3D turn in progress is read from the code.
 - Whether `Tab` on the 2D canvas also moves the keyboard focus to a field, besides clearing the hotspot.
