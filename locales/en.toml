@@ -1070,7 +1070,7 @@ optimize = "Optimize structure"
 optimize_tip = "Optimize the structure with the force field"
 # Opens the conformer search window.
 conformer_search = "Conformer search…"
-conformer_search_tip = "Search the model's low-energy conformers (ETKDG or random torsions, minimised with the force field)"
+conformer_search_tip = "Search the model's low-energy conformers (ETKDG, random torsions or Monte Carlo, minimised with the force field)"
 optimize_constrained_tip = { one = "Optimize keeping {n} constraint", other = "Optimize keeping {n} constraints" }
 # "Make 3D" is the 2D view's context menu item that builds a 3D model.
 no_model_hint = "Right-click a molecule in the 2D view and choose “Make 3D”, or use “Regenerate from 2D”, to make a 3D model"
@@ -2174,6 +2174,8 @@ etkdg = "ETKDG embedding"
 etkdg_tip = "Embeds the structure afresh many times with ETKDG: rings are sampled too, and the model's stereochemistry is kept"
 random_torsion = "Random torsions"
 random_torsion_tip = "Turns every rotatable bond of the current model to random angles: rings stay as they are; the first start is the model itself"
+monte_carlo = "Monte Carlo (Metropolis)"
+monte_carlo_tip = "Several chains start at the model and hop from minimum to minimum: each hop turns bonds, distorts a ring or moves a molecule at random, is minimised, and is kept or not by the Metropolis criterion. Stereochemistry is kept. Suits long, flexible molecules and models of several molecules"
 # The dimer search, a method of the conformer search
 dimer = "Dimer (two molecules' pose)"
 dimer_tip = "Search how two molecules sit against each other by basin hopping: the model's molecule against a copy of itself, or its two molecules; the dimers listed by binding and interaction energy"
@@ -2215,6 +2217,32 @@ energy = "E ({unit})"
 converged = "Converged"
 apply_tip = "Put this conformer into the 3D model (undoable)"
 not_converged_tip = "The minimisation stopped before converging; Optimize the model to finish it"
+intro_hops = "Chains of random hops from the model, each minimised and kept or not by the Metropolis criterion; duplicates are dropped and the rest listed lowest energy first."
+molecules_move = "The model has {count} molecules: this method also moves them against each other. To keep their arrangement, choose another method."
+chains = "Chains"
+chains_tip = "How many independent chains start at the model. They run side by side on the processor's cores"
+hops = "Hops per chain"
+hops_tip = "How many hops (a move, then a minimisation, kept or not by the Metropolis criterion) each chain makes"
+temperature = "Temperature"
+# {kt}: the temperature as an energy; {unit}: its unit, as in the dimer search's kT.
+temperature_tip = "How readily a hop uphill is kept (Metropolis criterion): higher explores more. Now kT = {kt} {unit}. It only steers the search: the conformers are not a distribution at this temperature"
+# {force_field}: AM1 or MACE.
+slow_hops = "Under {force_field} the hops are made with MMFF94 (UFF where it has no parameters); the lowest minima found are then minimised under {force_field}."
+finalists = "Minimised under {force_field}"
+finalists_tip = "How many of the lowest minima the hops find are minimised under {force_field}, which takes most of the time"
+# A Monte Carlo search running.
+progress_hops = "{done} / {total} hops, {elapsed}"
+# Appended to the line above. {energy}: the lowest energy reached so far.
+progress_best = ", lowest so far {energy} {unit}"
+cancelled_hops = "Cancelled: {found} conformers from {done} of {total} hops ({elapsed})"
+done_hops = "{found} conformers from {total} hops ({elapsed})"
+# Under a finished Monte Carlo search.
+refused_hops = "{failed} hops were refused: the minimisation failed, or stereochemistry or a held atom would have changed"
+nothing_to_move = "This molecule has nothing to move: no bond to turn, no flexible ring and no second molecule"
+# Every possible hop would move the fixed atoms against each other.
+all_held = "The fixed atoms leave nothing to move. Fix fewer atoms, or choose ETKDG"
+no_minimum = "No hop reached a minimum. Optimize the model first, or choose another method"
+most_listed = "Only the {count} lowest are listed"
 
 [conformer.apply]
 # {rank}: the conformer's number in the list; {energy}: its energy above the lowest.

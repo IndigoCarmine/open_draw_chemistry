@@ -513,7 +513,7 @@ fn optimize_unless(
 /// `scan::energy`).
 pub(crate) use engine::{
     ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, caveats, check, descend, field, field_for_job,
-    formula, fragment_count, minimizer, model as checked_model, molblock, push_live,
+    formula, fragment_count, minimizer, model as checked_model, molblock, prepare, push_live,
     read as read_molfile, relax, restrained_builder, restraint_energy, sdf_record, soft_core,
     start_for,
 };

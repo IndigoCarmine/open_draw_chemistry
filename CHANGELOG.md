@@ -3,7 +3,7 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
-## Unreleased
+## 0.20.0
 
 ### Added
 
@@ -12,12 +12,11 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   captions following their structures, and spaces them evenly: by the gaps between them, their
   centroids, their centroids as seen (darker and heavier parts count more) or the centers of their
   boxes, chosen for a grid's two axes each. A grid is spaced evenly across, down, or straight both
-  ways. The frame stays: structures
-  in it are arranged again when they change, and are dragged in, out and to another place in it.
-  In a grid only the row dropped into moves (or the column, in a grid spaced down), its columns are
-  added as needed, a drop between two rows makes a new one, and slots can stay blank.
-  Its settings are the Layout tab of the right panel. Pictures and ChemDraw show no frame; versions
-  before this one open the drawing without it, the structures in place.
+  ways. The frame stays: structures in it are arranged again when they change, and are dragged in,
+  out and to another place in it. In a grid only the row dropped into moves (or the column, in a
+  grid spaced down), its columns are added as needed, a drop between two rows makes a new one, and
+  slots can stay blank. Its settings are the Layout tab of the right panel. Pictures and ChemDraw
+  show no frame; versions before this one open the drawing without it, the structures in place.
 - **AM1 structure optimization**, chosen where the force fields are: the 3D panel, the parameter
   scan, and the conformer and dimer searches. AM1 is a semi-empirical quantum method, so it is far
   slower than a force field, and more so the larger the structure (about a second for 30 atoms,
@@ -26,6 +25,12 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   MMFF94. Its energy is the heat of formation, and the 3D panel says so. It has no dispersion and
   describes hydrogen bonds and stacking poorly, which matters for dimers. As with GAFF, a
   soft-core optimization brings the molecules together under MMFF94 first.
+- **Monte Carlo (Metropolis) conformer search**, a third method beside ETKDG and random torsions.
+  Chains start at the model and hop from minimum to minimum, each hop kept or not by the
+  Metropolis criterion; you choose the chains, the hops and the temperature. It finds lower
+  conformers of long, flexible molecules than ETKDG's 50 starts, and moves the molecules of a
+  model of several against each other. For small molecules ETKDG is as good and faster. Under AM1
+  the hops are made with MMFF94 and the lowest minima found minimized with AM1.
 - **Generating and optimizing the 3D model can be cancelled**, under every force field: while one
   runs, the button that started it (or its item in the 3D menu) is Cancel. The model stays as it
   was, with nothing to undo.
@@ -40,6 +45,10 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   frame and column lines, values at the right of their column, row labels and units in grey, what
   you entered in bold, set in Segoe UI (or a font like it). It is as wide as before, and is saved
   to CDX and CDXML as before. A document made in ChemDraw keeps ChemDraw's table.
+- **Fit to window glides there** instead of jumping, in the drawing, the 3D and assembly views and
+  the comparison: speeding up, holding and slowing down over 0.4 s. In 3D it also turns the view
+  back to its first direction, which it left as it was before. A press or a scroll on the way takes
+  hold of the view where it is.
 - **New icons, in two colours**: the lines in the text colour, the part that matters in orange.
   The palette, the toolbars, the panels and the format section (bold, italic, sub- and
   superscript, Symbol, colours, line width, ring fill and shadow, until now letters and shapes

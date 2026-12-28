@@ -12,6 +12,7 @@ use crate::ole_server::model3d::{Look3d, Object3d};
 use crate::three_d::read::{Format3d, Opened3d};
 use crate::three_d::{Atom3d, Bond3d, Job, Saved3d, Task};
 use crate::ui::ViewMode;
+use crate::ui::glide::Glide;
 use crate::ui::viewport3d::{CameraState, Picture};
 
 pub struct Document {
@@ -37,6 +38,11 @@ pub struct Document {
     /// Keep a newly opened drawing fitted to its canvas until the user takes over the view
     /// (see [`Document::show`]).
     auto_fit: Option<AutoFit>,
+    /// The user asked for the whole drawing to be shown (the button, or in the last frame a
+    /// double-click on empty canvas): a fit in the next frame glides there.
+    pub(crate) fit_asked: bool,
+    /// The 2D view on its way to such a fit.
+    glide: Glide<(f32, egui::Vec2)>,
     /// Shown as "Untitled N" until the document has a path.
     untitled_number: usize,
     /// The structure's 3D model, generated on demand.
@@ -206,6 +212,8 @@ impl Document {
             other_objects: 0,
             saved: Molecule::default(),
             auto_fit: None,
+            fit_asked: false,
+            glide: Glide::default(),
             untitled_number,
             three_d: Job::default(),
             saved_3d: None,
@@ -249,6 +257,8 @@ impl Document {
             other_objects: loaded.other_objects,
             saved: loaded.molecule,
             auto_fit: Some(AutoFit::default()),
+            fit_asked: false,
+            glide: Glide::default(),
             untitled_number: 0,
             three_d: Job::default(),
             saved_3d: None,
@@ -466,6 +476,8 @@ impl Document {
             other_objects: 0,
             saved: opened.drawing,
             auto_fit: Some(AutoFit::default()),
+            fit_asked: false,
+            glide: Glide::default(),
             untitled_number: 0,
             three_d,
             saved_3d,
@@ -649,10 +661,29 @@ impl Document {
         if crate::ui::mechanism_preview::take_apply_shortcut(&self.editor, ui.ctx()) {
             self.mechanism_requested = true;
         }
+        if let Some((zoom, pan)) = self.glide.step(ui.ctx()) {
+            (self.editor.zoom, self.editor.pan) = (zoom, pan);
+        }
+        let view = (self.editor.zoom, self.editor.pan);
+        let fit_asked = std::mem::take(&mut self.fit_asked) | crate::input::fit_pressed(ui.ctx());
         self.canvas_tools.before_show(&mut self.editor, ui.ctx());
         let mut response = self.editor.show_with(ui, crate::input::map());
         self.canvas_tools
             .after_show(&mut self.editor, ui, &mut response);
+        let shown = (self.editor.zoom, self.editor.pan);
+        if shown != view {
+            // Zoomed or panned by the user, who has the view from here, or fitted.
+            self.glide.stop();
+            if fit_asked && !fitting {
+                // The editor fits at once: this pass, which shows that, is not painted, and the
+                // one in its place starts from where the view was.
+                self.glide.start(view, shown);
+                (self.editor.zoom, self.editor.pan) = view;
+                ui.ctx().request_discard("the view glides to its fit");
+            }
+        }
+        // The editor may fit the drawing then, from the next frame on.
+        self.fit_asked = response.response.double_clicked();
         if self.suggest_mechanism {
             // So does the Apply button beside a selected reaction arrow.
             self.mechanism_requested |=
