@@ -17,6 +17,7 @@ license) rather than its bytes; that is what goes out of date when dependencies 
 
 import json
 import sys
+from pathlib import Path
 
 HEADER = """\
 Open DrawChemistry is licensed under the GNU Affero General Public License,
@@ -57,8 +58,21 @@ def render(src: str, out: str) -> None:
         parts.append(f"{name} ({id_})\nUsed by:\n")
         parts.extend(f"  {crate} {version}\n" for crate, version in sorted(crates))
         parts.append("-" * 78 + "\n\n" + text + "\n")
+    parts.append(fonts())
     with open(out, "w", encoding="utf-8", newline="\n") as f:
         f.write("".join(parts))
+
+
+def fonts() -> str:
+    """The notice of the fonts built in from assets/fonts, which no crate brings."""
+    folder = Path(__file__).resolve().parent.parent / "assets" / "fonts"
+    names = "".join(f"  {f.name}\n" for f in sorted(folder.glob("*.?tf")))
+    text = (folder / "OFL.txt").read_text(encoding="utf-8").strip("\n")
+    return (
+        "\n\n" + "=" * 78 + "\n"
+        "SIL Open Font License 1.1: the fonts of the app's own texts, made from Noto Sans\n"
+        f"by scripts/ui-fonts.py:\n{names}" + "-" * 78 + f"\n\n{text}\n"
+    )
 
 
 def listed(path: str) -> set[tuple[str, str, str]]:

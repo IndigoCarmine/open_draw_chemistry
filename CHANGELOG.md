@@ -23,6 +23,8 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   of placing an atom on it. A wedge's narrow end is the atom nearer the pointer.
 - **Dragging the Eraser erases everything it passes over**, as one undo step. It used to move the
   atom it began on, or lasso.
+- **The app's own texts are in Noto Sans**, built in, in every language and on every OS. A
+  drawing's fonts are as before.
 
 ### Fixed
 
@@ -34,6 +36,8 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - Structures with deuterium (key `d`) or tritium get a SMILES, property estimates and a 3D model,
   which used to fail with "Fragments nest in one another too deeply". The 3D model shows them as
   plain hydrogens.
+- Japanese, Chinese and Korean texts stand on one line with the letters, digits and icons beside
+  them, in buttons, menus, tabs and tables. They used to sit too high on some systems.
 
 ## 0.20.0
 
