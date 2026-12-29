@@ -83,6 +83,8 @@ no_document = "Nessun documento aperto"
 fragment_added = { one = "Frammento “{name}” aggiunto ({n} atomo)", other = "Frammento “{name}” aggiunto ({n} atomi)" }
 fragment_deleted = "Frammento “{name}” eliminato"
 fragment_renamed = "“{from}” rinominato in “{to}”"
+fragment_next_set = "Dopo che un tasto ha disegnato “{name}”, il successivo prosegue dall’atomo con l’anello blu"
+fragment_next_cleared = "Dopo che un tasto ha disegnato “{name}”, il successivo agisce dov’era"
 settings_folder_missing = "Cartella delle impostazioni utente non trovata"
 flat_coordinates = "Le coordinate sono piane, quindi non possono essere usate come struttura 3D"
 
@@ -344,6 +346,7 @@ rename_apply = "Rinomina"
 atom_count = { one = "{n} atomo", other = "{n} atomi" }
 confirm_delete = "Elimina"
 delete_question = "Eliminarlo?"
+next_tip = "L’anello arancione indica l’atomo con cui si lega. Fai clic su un atomo perché il tasto successivo prosegua da lì dopo che un tasto ha disegnato questo frammento (anello blu); fai di nuovo clic per toglierlo"
 delete = "Elimina"
 rename = "Rinomina"
 

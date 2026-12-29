@@ -80,6 +80,8 @@ no_document = "Aucun document ouvert"
 fragment_added = { one = "Fragment « {name} » ajouté ({n} atome)", many = "Fragment « {name} » ajouté ({n} d'atomes)", other = "Fragment « {name} » ajouté ({n} atomes)" }
 fragment_deleted = "Fragment « {name} » supprimé"
 fragment_renamed = "« {from} » renommé en « {to} »"
+fragment_next_set = "Une fois « {name} » dessiné avec une touche, la suivante continue à partir de l’atome cerclé de bleu"
+fragment_next_cleared = "Une fois « {name} » dessiné avec une touche, la suivante agit au même endroit"
 settings_folder_missing = "Dossier des paramètres utilisateur introuvable"
 flat_coordinates = "Les coordonnées sont planes et ne peuvent pas servir de structure 3D"
 
@@ -341,6 +343,7 @@ rename_apply = "Renommer"
 atom_count = { one = "{n} atome", many = "{n} d'atomes", other = "{n} atomes" }
 confirm_delete = "Supprimer"
 delete_question = "Le supprimer ?"
+next_tip = "L’anneau orange marque l’atome par lequel il se lie. Cliquez sur un atome pour que la touche suivante continue à partir de lui une fois ce fragment dessiné avec une touche (anneau bleu) ; cliquez à nouveau pour l’enlever"
 delete = "Supprimer"
 rename = "Renommer"
 

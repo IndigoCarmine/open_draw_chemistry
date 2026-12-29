@@ -118,6 +118,8 @@ fragment_added = { one = "Added fragment “{name}” ({n} atom)", other = "Adde
 fragment_deleted = "Deleted fragment “{name}”"
 # {from} and {to} are fragment names.
 fragment_renamed = "Renamed “{from}” to “{to}”"
+fragment_next_set = "After a key draws “{name}”, the next key goes on from the atom ringed in blue"
+fragment_next_cleared = "After a key draws “{name}”, the next key stays where it was"
 settings_folder_missing = "The user settings folder could not be found"
 # Error when a 3D file used as a monomer has only flat (2D) coordinates.
 flat_coordinates = "The coordinates are flat, so they cannot be used as a 3D structure"
@@ -448,6 +450,8 @@ atom_count = { one = "{n} atom", other = "{n} atoms" }
 # Button confirming the deletion
 confirm_delete = "Delete"
 delete_question = "Delete it?"
+# Hover text of the small drawing of a user fragment.
+next_tip = "The orange ring marks the atom it is attached by. Click an atom to let the next key go on from there after a key has drawn this fragment (blue ring); click it again for none"
 # Button starting the deletion (confirmed afterwards)
 delete = "Delete"
 # Button starting a rename

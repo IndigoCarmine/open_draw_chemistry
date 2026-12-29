@@ -364,6 +364,29 @@ fn atom_keys() {
         let (bonds, drawn) = (molecule.bonds.len(), molecule.atoms.len());
         assert_eq!(bonds + 1 - drawn, rings, "rings of {again}");
     }
+    // With the pointer at rest on an atom, the keys build on what the last one drew.
+    for (typed, meant) in [
+        ("1q", "C1=CC=CC=C1OC"),
+        ("Zz", "C1=CC=CC=C1CCCCCC"),
+        ("11", "C1=CC=CC=C1CC"),
+        ("1a", "C1=CC=CC=C1C1=CC=CC=C1"),
+    ] {
+        let app = after("ca");
+        let script = over(atom(&app, 3)).then(keys(typed));
+        let app = suite.play(format!("{typed}, the pointer still"), app, script);
+        assert_drawn(&editor(&app).molecule, &[meant]);
+        assert_eq!(history(&app), 4, "{typed}: a step for each");
+    }
+    let app = after("ca");
+    let script = over(atom(&app, 3))
+        .then(keys("1"))
+        .key(Key::Backtick)
+        .wait(2)
+        .type_text("NO2")
+        .key(Key::Enter)
+        .wait(3);
+    let app = suite.play("1 and a label, the pointer still", app, script);
+    assert_eq!(elements(&app), "C C C C C C NO_2");
     suite.check();
 }
 

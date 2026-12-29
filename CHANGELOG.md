@@ -66,6 +66,11 @@ arc arrow opens there as a file changed outside the app does.
   bond button is chosen: pick N, click a ring atom. With C chosen, a click on an N or O makes it C. It
   used to hang the chosen element on the atom, which is now done by a drag from the atom; a click
   on an atom of the chosen element grows a bond as before.
+- **Keys typed one after the other build on what was just drawn**, with the pointer still: over a ring
+  atom, `1` `q` is a methoxy group and `Z` `z` a chain of six, where the second key used to act on the
+  ring atom again. `1` `1` is now a chain of two, not two branches. Chains, Et and rings have an atom
+  to go on from; other groups leave the target where it was, so `2` `2` on a sulfur is a sulfone as
+  before. A fragment of your own can have one: click the atom in Manage Fragments.
 - **Dragging the Eraser erases everything it passes over**, as one undo step. It used to move the
   atom it began on, or lasso.
 - **The app's own texts are in Noto Sans**, built in, in every language and on every OS. A

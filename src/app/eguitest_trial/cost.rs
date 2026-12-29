@@ -510,13 +510,6 @@ fn cost_of_atoms() {
         },
         methoxy,
     );
-    cost(
-        "OMe on a ring",
-        "idea: 1 q, the pointer still",
-        TOLUENE,
-        |p, w| w.over(p.atoms[3], ATOM).keys("1q"),
-        |_| true,
-    );
 
     let nitro = |a: &OpenDrawApp| mol(a).atoms.last().unwrap().element == "NO_2";
     cost(
@@ -525,6 +518,21 @@ fn cost_of_atoms() {
         TOLUENE,
         |p, w| {
             w.over(p.atoms[3], ATOM).keys("1").over(next(p), ATOM).then(
+                Script::new()
+                    .key(Key::Backtick)
+                    .wait(2)
+                    .type_text("NO2")
+                    .key(Key::Enter),
+            )
+        },
+        nitro,
+    );
+    cost(
+        "NO2 on a ring",
+        "key 1, ` NO2, the pointer still",
+        TOLUENE,
+        |p, w| {
+            w.over(p.atoms[3], ATOM).keys("1").then(
                 Script::new()
                     .key(Key::Backtick)
                     .wait(2)
@@ -799,13 +807,6 @@ fn cost_of_bonds() {
         TOLUENE,
         |p, w| w.over(p.atoms[6], ATOM).keys("Zz"),
         straight,
-    );
-    cost(
-        "hexyl chain",
-        "idea: Z z, the pointer still",
-        TOLUENE,
-        |p, w| w.over(p.atoms[6], ATOM).keys("Zz"),
-        |_| true,
     );
 }
 
@@ -1452,15 +1453,8 @@ fn suzuki(hand: Hand) {
     };
     let enter = |t: &str| Script::new().type_text(t).key(Key::Enter);
     let mouse = hand == Hand::Mouse;
-    // A carbon on the ring atom at `on`, away from the one at `far`, and what the key makes of it.
-    let substituent = |w: Way, on: Pos2, far: Pos2, key: &str| match hand {
-        Hand::Idea => w.over(on, ATOM).keys("1").keys(key),
-        _ => w
-            .over(on, ATOM)
-            .keys("1")
-            .over(on + (on - far) / 2.0, ATOM)
-            .keys(key),
-    };
+    // A carbon on the ring atom at `on`, and what the key makes of it.
+    let substituent = |w: Way, on: Pos2, key: &str| w.over(on, ATOM).keys("1").keys(key);
     let ring = |s: &mut Sheet, name: &str, x: f32| {
         s.stage(name, hand, |_, w| {
             if mouse {
@@ -1480,7 +1474,7 @@ fn suzuki(hand: Hand) {
                     .ui(element("C"))
                     .drag(o, bent(l, o, 60.0), NEXT)
             } else {
-                substituent(w, l, r, "q")
+                substituent(w, l, "q")
             }
         })
     };
@@ -1492,7 +1486,7 @@ fn suzuki(hand: Hand) {
         if mouse {
             w.ui(element("Br")).drag(r, beside(&p.atoms, r), NEXT)
         } else {
-            substituent(w, r, p.atoms[p.atoms.len() - drawn], "b")
+            substituent(w, r, "b")
         }
     });
     ring(&mut s, "ring 2", 480.0);
@@ -1507,13 +1501,8 @@ fn suzuki(hand: Hand) {
                 .ui(element("O"))
                 .drag(b, bent(r, b, 60.0), NEXT)
                 .drag(b, bent(r, b, -60.0), NEXT)
-        } else if hand == Hand::Idea {
-            w.over(r, ATOM).keys("1").then(label("B(OH)2"))
         } else {
-            w.over(r, ATOM)
-                .keys("1")
-                .over(r + (r - l) / 2.0, ATOM)
-                .then(label("B(OH)2"))
+            w.over(r, ATOM).keys("1").then(label("B(OH)2"))
         }
     });
     s.stage("arrow", hand, |_, w| {
@@ -1570,7 +1559,7 @@ fn suzuki(hand: Hand) {
                 .ui("Benzene ring")
                 .click(r + (r - far) / 2.0, ATOM)
         } else {
-            substituent(w, r, far, "a")
+            substituent(w, r, "a")
         }
     });
     let state = s.app.state();

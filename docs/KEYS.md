@@ -172,55 +172,57 @@ These are the same in every tool. They are off while typing. Letter keys do noth
 
 When a letter or digit key is pressed, what it acts on is decided in this order.
 
-1. An atom is hovered → the [atom key](#atom-keys) is applied to it.
+1. The last key drew something that has an atom to go on from (third column of the [atom key](#atom-keys) table) and the pointer has rested since → the atom key is applied to that atom, whatever is hovered. Otherwise an atom is hovered → the atom key is applied to it.
 2. No atom is hovered and the key is an "element key" (marked ● in the atom key table) → one atom of that element is placed at the pointer. This step is skipped when the pointer is off the canvas and a hotspot exists. It is also skipped when a bond is hovered and the key is also a bond key.
 3. A bond is hovered, or a bond target exists → the [bond key](#bond-keys) is applied to it.
 4. A hotspot exists → the atom key is applied to it.
 
 So over a bond, `w`, `h`, `b`, `B`, `d` and `9`, which are also element keys, act as bond keys. Over empty space they place an atom.
 
-**Several atoms at once.** With two or more atoms selected, an atom key, `x` or a label used on one of them (hovered, or the hotspot) goes to all of them, as one undo step, and they stay selected. It acts on the one atom only when its whole molecule is selected (after a paste, a double-click or `Ctrl`+`A`), or when the new parts would run into something.
+**Keys one after the other.** After `1`, `z`, `Z`, `e` or a ring, the keys go on from what was just drawn, so with the pointer still on a ring atom `1` `q` is a methoxy group, `Z` `z` a chain of six, `1` `1` a chain of two (not two branches), and `1` `` ` `` writes a label on the new carbon. The atom the next key acts on is the one marked as hovered; `Enter`, `g`, `x`, `` ` `` and `Delete` take it too. A group with nothing in that column (`2`, `o`, `q`, `A`, …) leaves the target where it was: `2` `2` on a sulfur is still a sulfone. The pointer takes over again once it has moved 6 pixels from where it was at the key, or a mouse button is pressed; `Space`, `Tab`, `Esc` and the arrow keys let go of the atom as well, and undo goes back to where the key undone was aimed. A ring fused onto a hovered bond leaves the target on that bond.
+
+**Several atoms at once.** With two or more atoms selected, an atom key, `x` or a label used on one of them (hovered, or the hotspot) goes to all of them, as one undo step, and they stay selected: the next key goes to all of them again. It acts on the one atom only when its whole molecule is selected (after a paste, a double-click or `Ctrl`+`A`), or when the new parts would run into something.
 
 #### Atom keys
 
 Capitals are typed with `Shift`. ● marks the keys that are also element keys (step 2 above).
 
-| Key | On an atom | ● |
-| --- | --- | --- |
-| `0`, `1` | Add one carbon | |
-| `z` / `Z` | Add a zigzag chain of 2 / 4 carbons | |
-| `v` | Three-membered ring | |
-| `4`, `u` | Four-membered ring | |
-| `5` / `6` / `7` / `8` | Five- / six- / seven- / eight-membered ring | |
-| `a`, `3`, `P` | Benzene ring | |
-| `2` | Oxo (=O) | |
-| `c`, `m` | Me (one carbon) | ● |
-| `e` | Et | |
-| `A` | Ac | |
-| `E` | CO₂Me | |
-| `F` | CF₃ | |
-| `Q`, `y` | Boc | |
-| `H` | Cbz | |
-| `o` | OH | ● |
-| `O` | O | ● |
-| `q` | OMe | ● |
-| `n`, `w` | NH₂ | ● |
-| `N` | N | ● |
-| `9` | N₃ | ● |
-| `s` | SH | ● |
-| `S` | SiH₃ | ● |
-| `p` | PH₂ | ● |
-| `f` | F | ● |
-| `C`, `l` | Cl | ● |
-| `b` | Br | ● |
-| `i`, `I` | I | ● |
-| `h` | H | ● |
-| `d` | D | ● |
-| `B` | BH₂ | ● |
-| `L` | Li | ● |
-| `M` | MgBr | ● |
-| `+`, `=` | Charge +1 | |
-| `-` | Charge −1 | |
+| Key | On an atom | The next key goes on from | ● |
+| --- | --- | --- | --- |
+| `0`, `1` | Add one carbon | The new carbon | |
+| `z` / `Z` | Add a zigzag chain of 2 / 4 carbons | The end of the chain | |
+| `v` | Three-membered ring | The atom of the ring where the hotspot goes | |
+| `4`, `u` | Four-membered ring | The atom of the ring where the hotspot goes | |
+| `5` / `6` / `7` / `8` | Five- / six- / seven- / eight-membered ring | The atom of the ring where the hotspot goes | |
+| `a`, `3`, `P` | Benzene ring | The atom of the ring where the hotspot goes | |
+| `2` | Oxo (=O) | | |
+| `c`, `m` | Me (one carbon) | | ● |
+| `e` | Et | The end carbon | |
+| `A` | Ac | | |
+| `E` | CO₂Me | | |
+| `F` | CF₃ | | |
+| `Q`, `y` | Boc | | |
+| `H` | Cbz | | |
+| `o` | OH | | ● |
+| `O` | O | | ● |
+| `q` | OMe | | ● |
+| `n`, `w` | NH₂ | | ● |
+| `N` | N | | ● |
+| `9` | N₃ | | ● |
+| `s` | SH | | ● |
+| `S` | SiH₃ | | ● |
+| `p` | PH₂ | | ● |
+| `f` | F | | ● |
+| `C`, `l` | Cl | | ● |
+| `b` | Br | | ● |
+| `i`, `I` | I | | ● |
+| `h` | H | | ● |
+| `d` | D | | ● |
+| `B` | BH₂ | | ● |
+| `L` | Li | | ● |
+| `M` | MgBr | | ● |
+| `+`, `=` | Charge +1 | | |
+| `-` | Charge −1 | | |
 
 - A group that begins with a heteroatom (`o`, `n`, …) replaces the element of the atom it is pressed on (`o` on a carbon makes that carbon the O of OH).
 - A skeleton that begins with carbon (rings, `e`, `A`, `Q`, …) leaves the atom's element alone (`a` on an N gives pyridine).

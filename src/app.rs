@@ -2092,6 +2092,12 @@ impl OpenDrawApp {
             FragmentAction::Rename { from, to } => store
                 .rename(from, to)
                 .map(|()| t!("app.status.fragment_renamed", from = from, to = to)),
+            FragmentAction::SetNext { name, atom } => {
+                store.set_next(name, *atom).map(|()| match atom {
+                    Some(_) => t!("app.status.fragment_next_set", name = name),
+                    None => t!("app.status.fragment_next_cleared", name = name),
+                })
+            }
             FragmentAction::OpenFolder => match store.dir() {
                 Some(dir) => fragments::open_in_file_manager(dir).map(|()| String::new()),
                 None => Err(t!("app.status.settings_folder_missing").to_owned()),

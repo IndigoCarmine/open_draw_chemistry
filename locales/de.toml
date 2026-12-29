@@ -80,6 +80,8 @@ no_document = "Kein Dokument geöffnet"
 fragment_added = { one = "Fragment „{name}“ hinzugefügt ({n} Atom)", other = "Fragment „{name}“ hinzugefügt ({n} Atome)" }
 fragment_deleted = "Fragment „{name}“ gelöscht"
 fragment_renamed = "„{from}“ in „{to}“ umbenannt"
+fragment_next_set = "Nachdem eine Taste „{name}“ gezeichnet hat, geht es mit der nächsten am blau umringten Atom weiter"
+fragment_next_cleared = "Nachdem eine Taste „{name}“ gezeichnet hat, bleibt die nächste, wo sie war"
 settings_folder_missing = "Der Ordner für Benutzereinstellungen wurde nicht gefunden"
 flat_coordinates = "Die Koordinaten sind eben und daher nicht als 3D-Struktur verwendbar"
 
@@ -341,6 +343,7 @@ rename_apply = "Umbenennen"
 atom_count = { one = "{n} Atom", other = "{n} Atome" }
 confirm_delete = "Löschen"
 delete_question = "Löschen?"
+next_tip = "Der orange Ring markiert das Atom, über das es gebunden wird. Klicken Sie auf ein Atom, damit die nächste Taste dort weiterzeichnet, nachdem eine Taste dieses Fragment gezeichnet hat (blauer Ring); erneuter Klick hebt das auf"
 delete = "Löschen"
 rename = "Umbenennen"
 

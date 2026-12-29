@@ -331,6 +331,15 @@ impl FragmentStore {
         Ok(path)
     }
 
+    /// Make atom `next` of the user fragment `name` its second attachment position, where the next
+    /// key goes on once a key has drawn it, or leave it without one.
+    pub fn set_next(&self, name: &str, next: Option<usize>) -> Result<(), String> {
+        let file = self.user_files().into_iter().find(|f| f.def.name == name);
+        let mut file = file.ok_or_else(|| t!("fragments.error.not_found", name = name))?;
+        file.def.next_attach_idx = next;
+        write_def(&file.path, &file.def)
+    }
+
     /// Delete the user fragment `name`. A built-in or app fragment it overrode comes back.
     pub fn delete(&self, name: &str) -> Result<(), String> {
         let path = self
@@ -463,6 +472,7 @@ pub fn selection_fragment(editor: &ChemStructEditor, name: &str) -> Result<Fragm
         atoms,
         bonds,
         attach_idx,
+        next_attach_idx: None,
     })
 }
 
@@ -510,11 +520,29 @@ mod tests {
                 order: BondOrder::Single,
             }],
             attach_idx: 0,
+            next_attach_idx: None,
         }
     }
 
     fn names(store: &FragmentStore) -> Vec<String> {
         store.user_fragments().into_iter().map(|d| d.name).collect()
+    }
+
+    /// The second attachment position is kept in the fragment's file, and taken out of it again.
+    #[test]
+    fn the_atom_the_keys_go_on_from_is_kept() {
+        let store = FragmentStore::at(temp_dir("next"));
+        store.save(&two_atoms("Zz")).unwrap();
+        let file = store.dir().unwrap().join("Zz.json");
+        let as_saved = std::fs::read_to_string(&file).unwrap();
+        assert!(!as_saved.contains("next_attach_idx"), "as before");
+
+        store.set_next("Zz", Some(1)).unwrap();
+        assert_eq!(store.user_fragments()[0].next_attach_idx, Some(1));
+        store.set_next("Zz", None).unwrap();
+        assert_eq!(std::fs::read_to_string(&file).unwrap(), as_saved);
+        assert!(store.set_next("Ph", Some(1)).is_err(), "built in");
+        let _ = std::fs::remove_dir_all(store.dir().unwrap());
     }
 
     #[test]

@@ -235,6 +235,8 @@ impl CanvasTools {
             editor.config.bond_shortcuts = bond;
             let key = ring_key_event();
             ui.ctx().input_mut(|i| i.events.retain(|e| *e != key));
+            // It was a click, after which the user's own keys are for what the pointer is on.
+            editor.aim_at_pointer();
         }
         let selection = self.selection.take();
         let Some(tool) = self.active else { return };

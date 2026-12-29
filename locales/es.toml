@@ -83,6 +83,8 @@ no_document = "No hay ningún documento abierto"
 fragment_added = { one = "Fragmento “{name}” añadido ({n} átomo)", other = "Fragmento “{name}” añadido ({n} átomos)" }
 fragment_deleted = "Fragmento “{name}” eliminado"
 fragment_renamed = "“{from}” renombrado como “{to}”"
+fragment_next_set = "Después de dibujar «{name}» con una tecla, la siguiente continúa desde el átomo con anillo azul"
+fragment_next_cleared = "Después de dibujar «{name}» con una tecla, la siguiente actúa donde estaba"
 settings_folder_missing = "No se encontró la carpeta de configuración del usuario"
 flat_coordinates = "Las coordenadas son planas, por lo que no se pueden usar como estructura 3D"
 
@@ -344,6 +346,7 @@ rename_apply = "Renombrar"
 atom_count = { one = "{n} átomo", other = "{n} átomos" }
 confirm_delete = "Eliminar"
 delete_question = "¿Eliminarlo?"
+next_tip = "El anillo naranja marca el átomo por el que se une. Haz clic en un átomo para que la siguiente tecla continúe desde él después de dibujar este fragmento con una tecla (anillo azul); vuelve a hacer clic para quitarlo"
 delete = "Eliminar"
 rename = "Renombrar"
 
