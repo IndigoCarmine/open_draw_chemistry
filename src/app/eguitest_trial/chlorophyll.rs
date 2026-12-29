@@ -532,6 +532,9 @@ fn ring_e(desk: &mut Desk) {
         [end[0] + x * inset + y * deep, end[1] + y * inset - x * deep]
     };
     let (first, second) = (corner(c13, inset), corner(c15, -inset));
+    // Straight out of the ring.
+    let out = [0, 1].map(|i| 2.0 * first[i] - c13[i] - second[i]);
+    let ketone = next(first, out[1].atan2(out[0]).to_degrees());
     let on_page = page(desk.app());
     let place = |[x, y]: [f32; 2]| At::from(on_page(x, y)).within([20.0, 20.0]);
     let at = desk.atoms();
@@ -543,7 +546,7 @@ fn ring_e(desk: &mut Desk) {
         .drag_to(place(second), at(core[&15]), 6)
         .wait(20)
         .then(pick("O", "Double bond"))
-        .click(place(first))
+        .drag_to(place(first), place(ketone), 6)
         .wait(20);
     desk.play("ring E and its ketone", script);
 }
@@ -581,10 +584,10 @@ fn propionate(desk: &mut Desk) {
         .drag_to(place(second), place(third), 6)
         .wait(20)
         .then(pick("O", "Double bond"))
-        .click(place(third))
+        .drag_to(place(third), place(next(third, 30.0)), 6)
         .wait(20)
         .click("Single bond")
-        .click(place(third))
+        .drag_to(place(third), place(next(third, 150.0)), 6)
         .wait(20)
         // Off the page, and no atom for the keys: nothing is marked.
         .move_to(At::from("Fit to window"))

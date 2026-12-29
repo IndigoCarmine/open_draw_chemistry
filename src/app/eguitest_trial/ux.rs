@@ -107,6 +107,13 @@ impl U {
         let [x, y] = self.ed().molecule.atoms[n].pos;
         self.at(x, y)
     }
+    /// Where the next bond from atom `n` has the most room to go.
+    fn beside(&mut self, n: usize) -> At {
+        let atom = &self.ed().molecule.atoms[n];
+        let (id, [x, y]) = (atom.id, atom.pos);
+        let (sin, cos) = self.ed().best_new_bond_angle(id).sin_cos();
+        self.at(x + BOND * cos, y + BOND * sin)
+    }
     fn bond(&mut self, n: usize) -> At {
         let m = &self.ed().molecule;
         let b = &m.bonds[n];
@@ -191,26 +198,34 @@ fn ux_first() {
     let a = u.atom(1);
     u.go("single bond on ring atom", click("Single bond").click(a));
     let n = u.ed().molecule.atoms.len() - 1;
-    let a = u.atom(n);
+    let (a, away) = (u.atom(n), u.beside(n));
     u.go("O picked", click(At::role(Role::Button, "O")));
-    u.go("O double on it", click("Double bond").click(a.clone()));
-    u.go("O single on it", click("Single bond").click(a));
-    let a = u.atom(2);
-    u.go("O on neighbour", click(a));
+    u.go(
+        "O double on it",
+        click("Double bond").drag_to(a.clone(), away, 6),
+    );
+    let away = u.beside(n);
+    u.go("O single on it", click("Single bond").drag_to(a, away, 6));
+    let (a, away) = (u.atom(2), u.beside(2));
+    u.go("O on neighbour", Script::new().drag_to(a, away, 6));
     let n = u.ed().molecule.atoms.len() - 1;
-    let o = u.atom(n);
+    let (o, away) = (u.atom(n), u.beside(n));
     u.go("acetyl carbon wrong element", click(o.clone()));
     let un = u.w("Undo", 0);
     u.go("undo wrong", click(un));
-    u.go("C on O", click(At::role(Role::Button, "C")).click(o));
+    u.go(
+        "C on O",
+        click(At::role(Role::Button, "C")).drag_to(o, away, 6),
+    );
     let n = u.ed().molecule.atoms.len() - 1;
     let c = u.atom(n);
     u.go("methyl", click(c.clone()));
+    let away = u.beside(n);
     u.go(
         "carbonyl",
         click(At::role(Role::Button, "O"))
             .click("Double bond")
-            .click(c),
+            .drag_to(c, away, 6),
     );
     u.dump("end");
     u.end();

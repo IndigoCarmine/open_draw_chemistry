@@ -17,6 +17,27 @@ use eguitest::Effort;
 
 const ATOM: [f32; 2] = [30.0, 30.0];
 const BOND_SIZE: [f32; 2] = [45.0, 16.0];
+/// Where a bond is dragged to, for a new atom.
+const NEXT: [f32; 2] = [20.0, 20.0];
+
+/// Where the next atom on the one at `on` goes, away from what is bonded to it.
+fn beside(atoms: &[Pos2], on: Pos2) -> Pos2 {
+    let far = |a: &Pos2| on.distance(*a);
+    let length = atoms.iter().map(far).filter(|d| *d > 1.0);
+    let length = length.fold(f32::INFINITY, f32::min);
+    let bonded = atoms
+        .iter()
+        .filter(|a| (1.0..length * 1.2).contains(&far(a)));
+    on - bonded
+        .fold(egui::Vec2::ZERO, |sum, a| sum + (*a - on))
+        .normalized()
+        * length
+}
+
+/// Where the next atom goes after `from` and `on`, turned by this many degrees from straight on.
+fn bent(from: Pos2, on: Pos2, degrees: f32) -> Pos2 {
+    on + egui::emath::Rot2::from_angle(degrees.to_radians()) * (on - from)
+}
 
 #[derive(Clone, Copy, PartialEq)]
 enum Kind {
@@ -389,7 +410,12 @@ fn cost_of_atoms() {
         "ring C to N",
         "mouse: N, atom",
         TOLUENE,
-        |p, w| w.ui(At::role(Role::Button, "N")).click(p.atoms[3], ATOM),
+        |p, w| {
+            w.ui(At::role(Role::Button, "N"))
+                .click(p.atoms[3], ATOM)
+                .back()
+                .ui(At::role(Role::Button, "C"))
+        },
         nitrogen,
     );
     cost(
@@ -424,13 +450,6 @@ fn cost_of_atoms() {
         },
         |_| true,
     );
-    cost(
-        "ring C to N",
-        "idea: N pressed and dropped on it",
-        TOLUENE,
-        |p, w| w.ui(At::role(Role::Button, "N")).click(p.atoms[3], ATOM),
-        |_| true,
-    );
 
     let ketone = |a: &OpenDrawApp| {
         elements(a) == "C C C C C C C O" && mol(a).bonds.last().unwrap().order == BondOrder::Double
@@ -442,7 +461,7 @@ fn cost_of_atoms() {
         |p, w| {
             w.ui(At::role(Role::Button, "O"))
                 .ui("Double bond")
-                .click(p.atoms[6], ATOM)
+                .drag(p.atoms[6], beside(&p.atoms, p.atoms[6]), NEXT)
                 .back()
                 .ui(At::role(Role::Button, "C"))
                 .ui("Single bond")
@@ -463,12 +482,11 @@ fn cost_of_atoms() {
         "mouse",
         TOLUENE,
         |p, w| {
-            let d = p.atoms[3] - p.atoms[0];
-            let o = p.atoms[3] + d / 2.0;
+            let o = beside(&p.atoms, p.atoms[3]);
             w.ui(At::role(Role::Button, "O"))
-                .click(p.atoms[3], ATOM)
+                .drag(p.atoms[3], o, NEXT)
                 .ui(At::role(Role::Button, "C"))
-                .click(o, ATOM)
+                .drag(o, bent(p.atoms[3], o, 60.0), NEXT)
         },
         methoxy,
     );
@@ -521,14 +539,13 @@ fn cost_of_atoms() {
         "mouse, N O O",
         TOLUENE,
         |p, w| {
-            let d = (p.atoms[3] - p.atoms[0]) / 2.0;
-            let n = p.atoms[3] + d;
+            let n = beside(&p.atoms, p.atoms[3]);
             w.ui(At::role(Role::Button, "N"))
-                .click(p.atoms[3], ATOM)
+                .drag(p.atoms[3], n, NEXT)
                 .ui(At::role(Role::Button, "O"))
-                .click(n, ATOM)
+                .drag(n, bent(p.atoms[3], n, 60.0), NEXT)
                 .ui("Double bond")
-                .click(n, ATOM)
+                .drag(n, bent(p.atoms[3], n, -60.0), NEXT)
                 .back()
                 .ui(At::role(Role::Button, "C"))
                 .ui("Single bond")
@@ -597,6 +614,19 @@ fn cost_of_atoms() {
                 .back()
                 .ui(At::role(Role::Button, "C"))
                 .ui("Single bond")
+        },
+        palladium,
+    );
+    cost(
+        "rare element",
+        "mouse: table, atom",
+        TOLUENE,
+        |p, w| {
+            w.ui("Periodic table…")
+                .ui(At::role(Role::Button, "Pd"))
+                .click(p.atoms[6], ATOM)
+                .back()
+                .ui(At::role(Role::Button, "C"))
         },
         palladium,
     );
@@ -1446,9 +1476,9 @@ fn suzuki(hand: Hand) {
             if mouse {
                 let o = l + (l - r) / 2.0;
                 w.ui(element("O"))
-                    .click(l, ATOM)
+                    .drag(l, o, NEXT)
                     .ui(element("C"))
-                    .click(o, ATOM)
+                    .drag(o, bent(l, o, 60.0), NEXT)
             } else {
                 substituent(w, l, r, "q")
             }
@@ -1460,7 +1490,7 @@ fn suzuki(hand: Hand) {
     s.stage("Br", hand, |p, w| {
         let [_, r] = ends(p, drawn);
         if mouse {
-            w.ui(element("Br")).click(r, ATOM)
+            w.ui(element("Br")).drag(r, beside(&p.atoms, r), NEXT)
         } else {
             substituent(w, r, p.atoms[p.atoms.len() - drawn], "b")
         }
@@ -1473,10 +1503,10 @@ fn suzuki(hand: Hand) {
             // Boron, and the two oxygens on it.
             w.ui("Periodic table…")
                 .ui(element("B"))
-                .click(r, ATOM)
+                .drag(r, b, NEXT)
                 .ui(element("O"))
-                .click(b, ATOM)
-                .click(b, ATOM)
+                .drag(b, bent(r, b, 60.0), NEXT)
+                .drag(b, bent(r, b, -60.0), NEXT)
         } else if hand == Hand::Idea {
             w.over(r, ATOM).keys("1").then(label("B(OH)2"))
         } else {

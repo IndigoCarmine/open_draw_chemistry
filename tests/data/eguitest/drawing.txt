@@ -163,15 +163,11 @@
 @61 press Primary
 + Unknown = focused
 @62 release Primary
-~ atoms = C C O
-~ bonds = Single Single
+~ atoms = C O
 ~ history = 3 undo 0 redo
-~ places = -2.7466 0.1800 -1.2466 0.1800 -0.4966 -1.1190
 @63
-- Label "Atoms 2 · Bonds 1"
 - Label "C2H6"
-+ Label "Atoms 3 · Bonds 2"
-+ Label "C2H6O"
++ Label "CH4O"
 @end 64
 
 ## a benzene ring

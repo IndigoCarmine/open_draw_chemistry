@@ -62,6 +62,10 @@ arc arrow opens there as a file changed outside the app does.
 - **Shortcuts are written the Mac way on macOS** (⌘Z, ⇧⌘S) in menus, tooltips and hints.
 - `w`, `h`, `b`, `B`, `d` and `9` over a bond act on the bond, as the other bond keys do, instead
   of placing an atom on it. A wedge's narrow end is the atom nearer the pointer.
+- **A click with the Bond tool on an atom of another element makes it the chosen element**, whichever
+  bond button is chosen: pick N, click a ring atom. With C chosen, a click on an N or O makes it C. It
+  used to hang the chosen element on the atom, which is now done by a drag from the atom; a click
+  on an atom of the chosen element grows a bond as before.
 - **Dragging the Eraser erases everything it passes over**, as one undo step. It used to move the
   atom it began on, or lasso.
 - **The app's own texts are in Noto Sans**, built in, in every language and on every OS. A

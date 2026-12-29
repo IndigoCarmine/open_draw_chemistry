@@ -573,12 +573,12 @@
 ~ history = 43 undo 0 redo
 @102 release Primary
 ~ tool = Bond O
-@110 release Primary
+@116 release Primary
 ~ atoms = C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C Mg N N N N O
 ~ bonds = Single Single Single Double Single Double Single Double Single Single Double Single Single Double Single Double Single Single Single Double Single Single Single Single Double Double Single Double Single Single Single Single Single Single Single Single Single Single Double Single Single Single Single Double
 ~ history = 44 undo 0 redo
 ~ places = -0.7016 -0.8367 0.3493 0.2106 1.6945 -0.4407 1.4374 -1.9321 -0.0549 -2.1841 3.0064 0.2865 5.6633 0.2016 6.7106 -0.8493 6.0593 -2.1945 4.5679 -1.9374 4.3159 -0.4451 6.7865 -3.5064 6.7016 -6.1633 5.6507 -7.2106 4.3055 -6.5593 4.5626 -5.0679 6.0549 -4.8159 2.9936 -7.2865 0.3367 -7.2016 -0.7106 -6.1507 -0.0593 -4.8055 1.4321 -5.0626 1.6841 -6.5549 -0.7865 -3.4936 3.0000 -3.5000 -2.1899 -6.3992 0.0832 -8.6800 5.8992 -8.6899 8.1800 -6.4168 8.1899 -0.6008 -2.1800 -0.5832 -1.3239 -9.1997 8.6997 -7.8239 5.1287 1.6031 3.6295 1.6510 5.9992 2.8246
-@end 130
+@end 136
 
 ## the methyl ester
 @0
@@ -639,16 +639,16 @@
 ~ places = -0.7016 -0.8367 0.3493 0.2106 1.6945 -0.4407 1.4374 -1.9321 -0.0549 -2.1841 3.0064 0.2865 5.6633 0.2016 6.7106 -0.8493 6.0593 -2.1945 4.5679 -1.9374 4.3159 -0.4451 6.7865 -3.5064 6.7016 -6.1633 5.6507 -7.2106 4.3055 -6.5593 4.5626 -5.0679 6.0549 -4.8159 2.9936 -7.2865 0.3367 -7.2016 -0.7106 -6.1507 -0.0593 -4.8055 1.4321 -5.0626 1.6841 -6.5549 -0.7865 -3.4936 3.0000 -3.5000 -2.1899 -6.3992 0.0832 -8.6800 5.8992 -8.6899 8.1800 -6.4168 8.1899 -0.6008 -2.1800 -0.5832 -1.3239 -9.1997 8.6997 -7.8239 5.1287 1.6031 3.6295 1.6510 5.9992 2.8246 2.8795 2.9500 1.3795 2.9500 3.6297 4.2492 2.8800 5.5484 0.3493 1.7106 -0.9498 2.4606 -0.9498 3.9606
 @102 release Primary
 ~ tool = Bond O
-@110 release Primary
+@116 release Primary
 ~ atoms = C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C Mg N N N N O O O O
 ~ bonds = Single Single Single Double Single Double Single Double Single Single Double Single Single Double Single Double Single Single Single Double Single Single Single Single Double Double Single Double Single Single Single Single Single Single Single Single Single Single Double Single Single Single Single Double Single Double Single Single Single Single Single Double
 ~ history = 50 undo 0 redo
 ~ places = -0.7016 -0.8367 0.3493 0.2106 1.6945 -0.4407 1.4374 -1.9321 -0.0549 -2.1841 3.0064 0.2865 5.6633 0.2016 6.7106 -0.8493 6.0593 -2.1945 4.5679 -1.9374 4.3159 -0.4451 6.7865 -3.5064 6.7016 -6.1633 5.6507 -7.2106 4.3055 -6.5593 4.5626 -5.0679 6.0549 -4.8159 2.9936 -7.2865 0.3367 -7.2016 -0.7106 -6.1507 -0.0593 -4.8055 1.4321 -5.0626 1.6841 -6.5549 -0.7865 -3.4936 3.0000 -3.5000 -2.1899 -6.3992 0.0832 -8.6800 5.8992 -8.6899 8.1800 -6.4168 8.1899 -0.6008 -2.1800 -0.5832 -1.3239 -9.1997 8.6997 -7.8239 5.1287 1.6031 3.6295 1.6510 5.9992 2.8246 2.8795 2.9500 1.3795 2.9500 3.6297 4.2492 2.8800 5.5484 0.3493 1.7106 -0.9498 2.4606 -0.9498 3.9606 0.3493 4.7106
-@138 release Primary
+@150 release Primary
 ~ atoms = C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C C Mg N N N N O O O O O
 ~ bonds = Single Single Single Double Single Double Single Double Single Single Double Single Single Double Single Double Single Single Single Double Single Single Single Single Double Double Single Double Single Single Single Single Single Single Single Single Single Single Double Single Single Single Single Double Single Double Single Single Single Single Single Double Single
 ~ places = -0.7016 -0.8367 0.3493 0.2106 1.6945 -0.4407 1.4374 -1.9321 -0.0549 -2.1841 3.0064 0.2865 5.6633 0.2016 6.7106 -0.8493 6.0593 -2.1945 4.5679 -1.9374 4.3159 -0.4451 6.7865 -3.5064 6.7016 -6.1633 5.6507 -7.2106 4.3055 -6.5593 4.5626 -5.0679 6.0549 -4.8159 2.9936 -7.2865 0.3367 -7.2016 -0.7106 -6.1507 -0.0593 -4.8055 1.4321 -5.0626 1.6841 -6.5549 -0.7865 -3.4936 3.0000 -3.5000 -2.1899 -6.3992 0.0832 -8.6800 5.8992 -8.6899 8.1800 -6.4168 8.1899 -0.6008 -2.1800 -0.5832 -1.3239 -9.1997 8.6997 -7.8239 5.1287 1.6031 3.6295 1.6510 5.9992 2.8246 2.8795 2.9500 1.3795 2.9500 3.6297 4.2492 2.8800 5.5484 0.3493 1.7106 -0.9498 2.4606 -0.9498 3.9606 0.3493 4.7106 -2.2488 4.7106
-@end 185
+@end 197
 
 ## a unit of the phytyl
 @0

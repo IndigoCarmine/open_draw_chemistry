@@ -147,7 +147,7 @@ commands! {
 
 /// The rows of the documentation: how the heading over the table begins, and the row, as its
 /// first cell or that and how the next ones begin; without backticks.
-const KEYS: [(&str, &str, Entry); 248] = [
+const KEYS: [(&str, &str, Entry); 249] = [
     ("Mouse", "Wheel", By(&[("mouse", "Wheel one notch up")])),
     (
         "Mouse",
@@ -809,7 +809,16 @@ const KEYS: [(&str, &str, Entry); 248] = [
         ]),
     ),
     ("2.3", "Click | Empty space", By(&[("drawing", "a bond")])),
-    ("2.3", "Click | On an atom", Todo(2)),
+    (
+        "2.3",
+        "Click | On an atom of another",
+        By(&[("drawing", "a bond, then its end made O")]),
+    ),
+    (
+        "2.3",
+        "Click | On an atom of the chosen",
+        By(&[("quinazolinedione_synthesis", "palette: the structures")]),
+    ),
     (
         "2.3",
         "Click | On a bond, with",

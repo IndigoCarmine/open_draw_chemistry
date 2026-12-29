@@ -257,13 +257,14 @@ Only the mouse differs from the Select tool; the keys are those of [2.2](#22-ope
 | Operation | Condition | Effect |
 | --- | --- | --- |
 | Click | Empty space | Place an atom (the element chosen in the palette) |
-| Click | On an atom | Grow one bond from it. If an atom is already where it lands, bond to that one; if they are already bonded, change the order |
+| Click | On an atom of another element than the one chosen in the palette, or on a label such as `NO2` | Make it the chosen element, whichever bond button is chosen. Its bonds stay; its charge goes, as with the element keys. Only the atom clicked changes, also when it is one of several selected |
+| Click | On an atom of the chosen element (an OH is an O) | Grow one bond from it. If an atom is already where it lands, bond to that one; if they are already bonded, change the order |
 | Click | On a bond, with the single, double or triple button chosen | Cycle the order: single → double → triple → single |
 | Click | On a single bond, with the wedge, hashed wedge, wavy or dative button chosen | Replace it with that kind. A wedge's narrow end, and a dative bond's tail, is the atom nearer the click |
 | Click | On a bond already of the chosen kind | A wedge, hashed wedge or dative bond is turned round. A wavy bond goes back to a plain single bond |
 | Click | On a double or triple bond, with the wedge, hashed wedge, wavy or dative button chosen | Cycle the order (the kind is not applied) |
-| Double-click | On an atom, a bond or empty space | Two clicks (it does not select the molecule or fit the view) |
-| Drag | From an atom | Draw a bond. It joins the atom where it is released, or places a new one. A dative bond (a coordinate bond) points from the atom the drag began on: drag from the ligand's donor atom to the metal |
+| Double-click | On an atom, a bond or empty space | Two clicks (it does not select the molecule or fit the view). On an atom of another element the first makes it the chosen one and the second grows a bond |
+| Drag | From an atom | Draw a bond. It joins the atom where it is released, or places a new one of the chosen element: this is how to hang an O on a carbon. A dative bond (a coordinate bond) points from the atom the drag began on: drag from the ligand's donor atom to the metal |
 | Drag | From an atom to a neighbour it is already bonded to | Does to that bond what a click does. A wedge's narrow end, and a dative bond's tail, is the atom the drag began on |
 | Drag | From empty space or a bond | Lasso (as in the Select tool) |
 
