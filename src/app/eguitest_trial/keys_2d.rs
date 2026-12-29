@@ -1660,6 +1660,11 @@ fn the_text_box() {
             select().then(menu("Reaction", "Reaction conditions text `").wait(3)),
             3,
         ),
+        (
+            "conditions from the menu, for the arrow just drawn",
+            menu("Reaction", "Reaction conditions text `").wait(3),
+            3,
+        ),
     ] {
         let app = suite.play(what, arrow(), open.then(both()));
         assert_eq!(texts(&app), ["K_2CO_3", "dioxane"], "{what}");
@@ -1673,6 +1678,47 @@ fn the_text_box() {
         assert!(at[0][1] < line && line < at[1][1], "{what}: over and under");
         assert_ne!(editor(&app).tool, chembuider_rs::Tool::Text, "{what}");
     }
+
+    // Of two arrows the one just drawn; another thing done since, it is the Text tool.
+    let second = |then: Script| {
+        let down = vec2(0.0, 160.0);
+        let script = Script::new().drag_to(
+            FREE + vec2(-100.0, 0.0) + down,
+            FREE + vec2(100.0, 0.0) + down,
+            6,
+        );
+        let script = script.wait(20).then(away()).then(then);
+        script.then(menu("Reaction", "Reaction conditions text `").wait(3))
+    };
+    let app = suite.play(
+        "conditions from the menu, for the later of two arrows",
+        arrow(),
+        second(Script::new()).then(both()),
+    );
+    let arrows = editor(&app).molecule.objects.iter();
+    let lines: Vec<_> = arrows
+        .filter_map(|o| o.as_arrow())
+        .map(|a| a.tail[1])
+        .collect();
+    let texts_at = editor(&app).molecule.objects.iter();
+    let at: Vec<_> = texts_at
+        .filter_map(|o| o.as_text())
+        .map(|t| t.pos[1])
+        .collect();
+    assert_eq!((lines.len(), at.len()), (2, 2));
+    assert!(at[0] < lines[1] && lines[1] < at[1] && at[0] > lines[0] + 1.0);
+    let app = suite.play(
+        "of two arrows none is meant",
+        arrow(),
+        second(
+            Script::new()
+                .click("Single bond")
+                .click(FREE + vec2(0.0, 60.0))
+                .then(away()),
+        ),
+    );
+    assert_eq!(open_box(editor(&app)), "none");
+    assert_eq!(editor(&app).tool, chembuider_rs::Tool::Text);
 
     let script = open().type_text("wide").click(At::from("Bold")).wait(2);
     let app = suite.play("the format section is part of the typing", start(), script);

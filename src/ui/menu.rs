@@ -481,7 +481,8 @@ pub fn menu_bar(
             ] {
                 item(ui, state.view, label, "", state.has_document, command, out);
             }
-            // With an arrow selected, the box the key opens over one; else the Text tool.
+            // With an arrow selected, just drawn or alone on the page, the box the key opens over one;
+            // else the Text tool.
             item(
                 ui,
                 state.view,

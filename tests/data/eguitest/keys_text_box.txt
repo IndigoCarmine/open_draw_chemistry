@@ -322,6 +322,128 @@
 ~ texts = "\"K_2CO_3\" \"dioxane\""
 @end 44
 
+## conditions from the menu, for the arrow just drawn
+@0 as conditions over and under an arrow
+@1 pointer to Button "Reaction"
+- ran
+@10 release Primary
+~ box = "text \"\""
++ ran = TextTool
+@11
+- ran
+@14 Text("K")
+~ box = "text \"K\""
+@15 Text("_")
+~ box = "text \"K_\""
+@16 Text("2")
+~ box = "text \"K_2\""
+@17 Text("C")
+~ box = "text \"K_2C\""
+@18 Text("O")
+~ box = "text \"K_2CO\""
+@19 Text("_")
+~ box = "text \"K_2CO_\""
+@20 Text("3")
+~ box = "text \"K_2CO_3\""
+@21 key Tab down, key Tab up
+~ box = "text \"\""
+~ history = 2 undo 0 redo
+~ objects = 2 and 0 selected
+~ texts = "\"K_2CO_3\""
+@24 Text("d")
+~ box = "text \"d\""
+@25 Text("i")
+~ box = "text \"di\""
+@26 Text("o")
+~ box = "text \"dio\""
+@27 Text("x")
+~ box = "text \"diox\""
+@28 Text("a")
+~ box = "text \"dioxa\""
+@29 Text("n")
+~ box = "text \"dioxan\""
+@30 Text("e")
+~ box = "text \"dioxane\""
+@31 key Tab down, key Tab up
+~ box = none
+~ history = 3 undo 0 redo
+~ objects = 3 and 0 selected
+~ texts = "\"K_2CO_3\" \"dioxane\""
+@end 33
+
+## conditions from the menu, for the later of two arrows
+@0 as conditions over and under an arrow
+@1 pointer to 600 460
+- ran
+@10 release Primary
+~ history = 2 undo 0 redo
+~ objects = 2 and 0 selected
+@43 release Primary
+~ box = "text \"\""
++ ran = TextTool
+@44
+- ran
+@47 Text("K")
+~ box = "text \"K\""
+@48 Text("_")
+~ box = "text \"K_\""
+@49 Text("2")
+~ box = "text \"K_2\""
+@50 Text("C")
+~ box = "text \"K_2C\""
+@51 Text("O")
+~ box = "text \"K_2CO\""
+@52 Text("_")
+~ box = "text \"K_2CO_\""
+@53 Text("3")
+~ box = "text \"K_2CO_3\""
+@54 key Tab down, key Tab up
+~ box = "text \"\""
+~ history = 3 undo 0 redo
+~ objects = 3 and 0 selected
+~ texts = "\"K_2CO_3\""
+@57 Text("d")
+~ box = "text \"d\""
+@58 Text("i")
+~ box = "text \"di\""
+@59 Text("o")
+~ box = "text \"dio\""
+@60 Text("x")
+~ box = "text \"diox\""
+@61 Text("a")
+~ box = "text \"dioxa\""
+@62 Text("n")
+~ box = "text \"dioxan\""
+@63 Text("e")
+~ box = "text \"dioxane\""
+@64 key Tab down, key Tab up
+~ box = none
+~ history = 4 undo 0 redo
+~ objects = 4 and 0 selected
+~ texts = "\"K_2CO_3\" \"dioxane\""
+@end 66
+
+## of two arrows none is meant
+@0 as conditions over and under an arrow
+@1 pointer to 600 460
+- ran
+@10 release Primary
+~ history = 2 undo 0 redo
+~ objects = 2 and 0 selected
+@37 release Primary
+~ tool = Bond C
+@41 release Primary
+~ atoms = C
+~ history = 3 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -2.6200
+@54 release Primary
++ ran = TextTool
+~ tool = Text C
+@55
+- ran
+@end 57
+
 ## the format section is part of the typing
 @0 as typed, and Enter
 @1 pointer to "Text"

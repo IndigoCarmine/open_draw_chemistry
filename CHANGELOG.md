@@ -12,8 +12,9 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   is the product. Structures are not redrawn, and one Undo takes it all back.
 - **Reaction conditions without the Text tool**: with the pointer over an arrow, `` ` `` opens a box
   above it and `Tab` the one below; both texts are centred on the arrow. A double-click on the arrow
-  does the same, and so does Reaction > Reaction conditions text while an arrow is selected. The
-  texts an arrow has already are opened for editing.
+  does the same, and so does Reaction > Reaction conditions text for the arrow selected, just drawn,
+  or alone on the page. The texts an arrow has already are opened for editing, and a new one keeps
+  clear of a structure over the arrow where there is room.
 - **`Tab` goes from cell to cell in the reaction table**, along the rows and on to the products, and
   `Shift`+`Tab` back. Computed values are passed over and stay computed.
 - **Clean up puts a structure straight**: the bond that was nearest to horizontal ends exactly

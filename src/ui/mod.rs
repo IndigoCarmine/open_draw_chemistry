@@ -300,8 +300,8 @@ pub enum Command {
     ShapeTool(chembuider_rs::molecule::ShapeKind),
     /// Change the arrows, curly arrows, shapes or texts selected on the page.
     Objects(page_objects::Change),
-    /// Open the box for the conditions of the arrow selected, or without one switch the active
-    /// document's editor to the text tool.
+    /// Open the box for the conditions of the arrow selected, just drawn, or alone on the page; where
+    /// none is meant, switch the active document's editor to the text tool.
     TextTool,
     /// 周期表: open the palette's periodic table, from which the element picked becomes the one
     /// the bond tool places, as when it is opened from the palette (see

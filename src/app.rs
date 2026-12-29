@@ -1041,7 +1041,7 @@ impl OpenDrawApp {
             }
             Command::TextTool => {
                 if let Some(doc) = self.active_doc_mut()
-                    && !doc.editor.edit_conditions()
+                    && !doc.editor.edit_conditions_from_menu()
                 {
                     crate::ui::palette::select_text_tool(&mut doc.editor);
                 }
