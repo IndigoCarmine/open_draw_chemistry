@@ -1670,7 +1670,10 @@ impl OpenDrawApp {
                     || !e.selected_objects.is_empty()
             }),
             on_arrow: editor.is_some_and(|e| e.is_on_arrow()),
-            arrow_gap: self.arrow_gap,
+            // A drawing with something on its arrows has a gap of its own; what is set is for the others.
+            arrow_gap: editor
+                .and_then(|e| e.placed_arrow_gap())
+                .unwrap_or(self.arrow_gap),
             view: self.view,
             recent: &self.recent,
             running_3d: job.and_then(|j| j.task()),

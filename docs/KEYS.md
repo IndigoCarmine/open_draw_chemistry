@@ -303,7 +303,9 @@ A layout frame (Structure > Arrange in a frame) works alike in every tool:
 | Drag a structure or text | Into a grid | Within a row, only that row moves on, and a column is added if it is full. Between two rows, above the first or below the last: a new row. On a blank slot (outlined): fills it. With "Down first", the same by columns |
 | `Shift`+arrow or `Ctrl`+arrow | Structures in the frame selected | A structure moved goes back to its place, its caption with it: only a drag takes it out. With every structure of the frame selected, the frame moves |
 
-Structures, texts and symbols can be placed over and under a straight arrow, in a frame and out of one, in every tool. Each is centred on the arrow, its box a set gap clear of the shaft (5 pt, or what Reaction > Gap from the arrow says; counted from the arrowhead for what would touch that), and several stack outward. They stay there when the arrow is moved, turned or made longer, when they change, and through a clean-up. In a frame they are the arrow's, not places in the row, which leaves room for them. What only lies over an arrow, as in drawings made before this, is not moved; what is placed goes past it.
+Structures, texts and symbols can be placed over and under a straight arrow, in a frame and out of one, in every tool. Each is centred on the arrow, its box a set gap clear of the shaft (5 pt, or what Reaction > Gap from the arrow says; counted from the arrowhead for what would touch that), and several stack outward. They stay there when the arrow is moved, turned or made longer, when they change, and through a clean-up. In a frame they are the arrow's, not places in the row, which leaves room for them. What only lies over an arrow, as in drawings made before this, is not moved; what is placed goes past it. Bonded to a structure that is on no arrow, such as the reactant, a placed one is part of that and is on the arrow no more.
+
+Each drawing has one gap. Gap from the arrow shows that of the open drawing, and changing it changes all that is on its arrows; for a drawing with nothing placed, it is the gap last set.
 
 | Operation | Condition | Effect |
 | --- | --- | --- |
@@ -311,7 +313,9 @@ Structures, texts and symbols can be placed over and under a straight arrow, in 
 | Drag a structure, text or symbol | From an arrow, away | Take it off the arrow |
 | `Shift`+arrow or `Ctrl`+arrow | A structure on an arrow selected | It goes back to its place |
 
-Reaction > Place above the arrow, Place below the arrow and Take off the arrow (also in the canvas's right-click menu) do it for the selection. The arrow is the one selected too, the one just drawn, or the only one on the page.
+Reaction > Place above the arrow, Place below the arrow and Take off the arrow (also in the canvas's right-click menu) do it for the selection. What is taken off an arrow in a frame is a place in the row from then on, next to the arrow's tail, and what was on an arrow that is deleted takes its place there. The arrow is the one selected too, the one just drawn, or the only one on the page.
+
+A drag does not place a lone "+" (the menu does), nor a box drawn round what is placed. A caption dragged without its structure goes back under it. Of a placed structure cut in two, each half can be dragged away or taken off by itself.
 
 ### 2.5 Eraser, Arrow tool, Curly arrow tool, Shape tool, Text tool, 3D rotate tool
 

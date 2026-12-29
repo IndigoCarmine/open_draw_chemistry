@@ -467,19 +467,7 @@ fn structures_placed_by_the_menu_in_a_frame() {
     assert_same_places(&places(&app), &once);
 
     // Another gap, typed into the menu's field: for these too, and as one step.
-    Script::new()
-        .click(At::role(Role::Button, "Reaction"))
-        .wait(3)
-        .click("Gap from the arrow")
-        .wait(5)
-        .click(At::role(Role::Slider, "Gap from the arrow"))
-        .wait(3)
-        .type_text("8")
-        .key(Key::Enter)
-        .wait(5)
-        .key(Key::Escape)
-        .wait(5)
-        .run(&mut app);
+    set_gap(&mut app, "8");
     check(&app, 8.0);
     select(&mut app);
     key(&mut app, scripts::CTRL, Key::Z);
@@ -558,6 +546,147 @@ fn conditions_typed_over_a_structure_in_a_frame() {
     let etoh = text_id(&app, "EtOH, piperidine 5 mol%");
     assert_on(&app, &[ring, etoh], Above, GAP);
     assert_apart(&app, &[etoh, reflux, ring]);
+}
+
+/// The gap typed into the menu's field.
+fn set_gap(app: &mut App, points: &str) {
+    Script::new()
+        .click(At::role(Role::Button, "Reaction"))
+        .wait(3)
+        .click("Gap from the arrow")
+        .wait(5)
+        .click(At::role(Role::Slider, "Gap from the arrow"))
+        .wait(3)
+        .type_text(points)
+        .key(Key::Enter)
+        .wait(5)
+        .key(Key::Escape)
+        .wait(5)
+        .run(app);
+}
+
+/// An arrow with "EtOH" typed over it, by itself on the page.
+fn arrow_with_etoh(app: &mut App) {
+    let at = page(app);
+    let arrow = |x: f32| At::from(at(x, 0.0)).within([40.0, 40.0]);
+    Script::new()
+        .click("Reaction arrow")
+        .drag_to(arrow(-3.0), arrow(3.0), 6)
+        .wait(5)
+        .run(app);
+    select(app);
+    let at = page(app);
+    Script::new()
+        .move_to(At::from(at(-2.0, 0.0)).within([12.0, 8.0]))
+        .wait(2)
+        .key(Key::Backtick)
+        .wait(3)
+        .type_text("EtOH")
+        .key(Key::Enter)
+        .wait(5)
+        .run(app);
+}
+
+/// The gap set in one drawing is not another's: gone back to, that is as it was, the menu shows its own
+/// gap, and what is placed there next has it.
+#[test]
+fn each_drawing_keeps_its_own_gap() {
+    let mut app = start();
+    arrow_with_etoh(&mut app);
+    set_gap(&mut app, "8");
+    assert_on(&app, &[text_id(&app, "EtOH")], Above, 8.0);
+    let was = molecule(&app).clone();
+
+    key(&mut app, scripts::CTRL, Key::N);
+    assert_eq!((app.state().docs.len(), app.state().active), (2, 1));
+    assert_eq!(app.state().menu_state().arrow_gap, 8.0, "the one last set");
+    set_gap(&mut app, "3");
+    assert_eq!(app.state().menu_state().arrow_gap, 3.0);
+
+    app.state_mut().active = 0;
+    app.run_steps(5);
+    assert_eq!(*molecule(&app), was);
+    assert_eq!(app.state().menu_state().arrow_gap, 8.0);
+    let at = page(&mut app);
+    text(at(0.0, 4.0), "reflux").run(&mut app);
+    select(&mut app);
+    let reflux = text_id(&app, "reflux");
+    let r = room(&app, reflux);
+    drag(
+        &mut app,
+        [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0],
+        [0.3, 1.2],
+    );
+    assert_on(&app, &[reflux], Below, 8.0);
+    set_gap(&mut app, "6");
+    assert_on(&app, &[text_id(&app, "EtOH")], Above, 6.0);
+    assert_on(&app, &[reflux], Below, 6.0);
+}
+
+/// The reaction in a frame with its conditions typed, copied by the frame and pasted: the copy has them on
+/// its own arrow. Taken off the arrow by the menu they are places in the row, under nothing.
+#[cfg(not(windows))]
+#[test]
+fn a_frame_is_copied_with_its_conditions() {
+    let mut app = reaction(true);
+    let a = the_arrow(molecule(&app)).clone();
+    let at = page(&mut app);
+    Script::new()
+        .move_to(At::from(at(a.tail[0] + 0.3, a.tail[1])).within([12.0, 8.0]))
+        .wait(2)
+        .key(Key::Backtick)
+        .wait(3)
+        .type_text("EtOH")
+        .key(Key::Tab)
+        .wait(3)
+        .type_text("reflux")
+        .key(Key::Enter)
+        .wait(5)
+        .run(&mut app);
+    let (etoh, reflux) = (text_id(&app, "EtOH"), text_id(&app, "reflux"));
+    let alone = molecule(&app).clone();
+    let frame = alone.layouts[0].id;
+    assert!(app.state_mut().docs[0].editor.select_layout(frame));
+    let paste = paste_copied(&app);
+    paste.wait(5).run(&mut app);
+    {
+        let mol = molecule(&app);
+        assert_eq!(mol.layouts.len(), 2);
+        let arrows = mol.objects.iter().filter_map(|o| o.as_arrow());
+        let on: Vec<Vec<&OnArrow>> = arrows.map(|a| mol.on_arrow(a.id).collect()).collect();
+        assert_eq!(on.iter().map(Vec::len).collect::<Vec<_>>(), [2, 2]);
+        assert_ne!(on[0][0].what.objects, on[1][0].what.objects);
+        assert_eq!(mol.atoms.len(), 2 * alone.atoms.len());
+        assert_eq!(mol.objects.len(), 2 * alone.objects.len());
+    }
+    key(&mut app, scripts::CTRL, Key::Z);
+    assert_same_places(&places(&app), &{
+        let objects = alone.objects.iter().flat_map(|o| o.key_points());
+        alone
+            .atoms
+            .iter()
+            .map(|a| a.pos)
+            .chain(objects)
+            .collect::<Vec<_>>()
+    });
+
+    select(&mut app);
+    let r = room(&app, etoh);
+    let at = page(&mut app);
+    let on = At::from(at((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0)).within([12.0, 8.0]);
+    Script::new()
+        .click(on)
+        .wait(3)
+        .then(menu("Reaction", "Take off the arrow"))
+        .wait(4)
+        .run(&mut app);
+    assert_on(&app, &[], Above, GAP);
+    assert_on(&app, &[reflux], Below, GAP);
+    assert_eq!(molecule(&app).layouts[0].cells.len(), 6);
+    assert_apart(&app, &[etoh, reflux]);
+    let arrow = the_arrow(molecule(&app)).clone();
+    let r = room(&app, etoh);
+    assert!(r[2] < arrow.tail[0].min(arrow.head[0]), "beside its tail");
 }
 
 /// Without a frame, two texts on one side: they stay on the arrow that is moved, turned slantwise and
