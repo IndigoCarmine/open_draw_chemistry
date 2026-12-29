@@ -152,6 +152,176 @@
 - cursor
 @end 25
 
+## conditions over and under an arrow
+@0
++ atoms
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 1 undo 0 redo
++ hotspot = none
++ kinds
++ objects = 1 and 0 selected
++ pan = 0.0000 0.0000
++ places
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Arrow(Reaction) C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to "Single bond"
+- ran
+@4 release Primary
+~ tool = Bond C
+@10 key Backtick down, key Backtick up
+~ box = "text \"\""
+@13 Text("K")
+~ box = "text \"K\""
+@14 Text("_")
+~ box = "text \"K_\""
+@15 Text("2")
+~ box = "text \"K_2\""
+@16 Text("C")
+~ box = "text \"K_2C\""
+@17 Text("O")
+~ box = "text \"K_2CO\""
+@18 Text("_")
+~ box = "text \"K_2CO_\""
+@19 Text("3")
+~ box = "text \"K_2CO_3\""
+@20 key Tab down, key Tab up
+~ box = "text \"\""
+~ history = 2 undo 0 redo
+~ objects = 2 and 0 selected
+~ texts = "\"K_2CO_3\""
+@23 Text("d")
+~ box = "text \"d\""
+@24 Text("i")
+~ box = "text \"di\""
+@25 Text("o")
+~ box = "text \"dio\""
+@26 Text("x")
+~ box = "text \"diox\""
+@27 Text("a")
+~ box = "text \"dioxa\""
+@28 Text("n")
+~ box = "text \"dioxan\""
+@29 Text("e")
+~ box = "text \"dioxane\""
+@30 key Tab down, key Tab up
+~ box = none
+~ history = 3 undo 0 redo
+~ objects = 3 and 0 selected
+~ texts = "\"K_2CO_3\" \"dioxane\""
+@end 32
+
+## conditions by a double-click
+@0 as conditions over and under an arrow
+@1 pointer to "Select"
+- ran
+@4 release Primary
+~ tool = Select C
+@48 release Primary
+~ objects = 1 and 1 selected
+@52 release Primary
+~ box = "text \"\""
+@55 Text("K")
+~ box = "text \"K\""
+@56 Text("_")
+~ box = "text \"K_\""
+@57 Text("2")
+~ box = "text \"K_2\""
+@58 Text("C")
+~ box = "text \"K_2C\""
+@59 Text("O")
+~ box = "text \"K_2CO\""
+@60 Text("_")
+~ box = "text \"K_2CO_\""
+@61 Text("3")
+~ box = "text \"K_2CO_3\""
+@62 key Tab down, key Tab up
+~ box = "text \"\""
+~ history = 2 undo 0 redo
+~ objects = 2 and 1 selected
+~ texts = "\"K_2CO_3\""
+@65 Text("d")
+~ box = "text \"d\""
+@66 Text("i")
+~ box = "text \"di\""
+@67 Text("o")
+~ box = "text \"dio\""
+@68 Text("x")
+~ box = "text \"diox\""
+@69 Text("a")
+~ box = "text \"dioxa\""
+@70 Text("n")
+~ box = "text \"dioxan\""
+@71 Text("e")
+~ box = "text \"dioxane\""
+@72 key Tab down, key Tab up
+~ box = none
+~ history = 3 undo 0 redo
+~ objects = 3 and 1 selected
+~ texts = "\"K_2CO_3\" \"dioxane\""
+@end 74
+
+## conditions from the menu
+@0 as conditions over and under an arrow
+@1 pointer to "Select"
+- ran
+@4 release Primary
+~ tool = Select C
+@8 release Primary
+~ objects = 1 and 1 selected
+@21 release Primary
+~ box = "text \"\""
++ ran = TextTool
+@22
+- ran
+@25 Text("K")
+~ box = "text \"K\""
+@26 Text("_")
+~ box = "text \"K_\""
+@27 Text("2")
+~ box = "text \"K_2\""
+@28 Text("C")
+~ box = "text \"K_2C\""
+@29 Text("O")
+~ box = "text \"K_2CO\""
+@30 Text("_")
+~ box = "text \"K_2CO_\""
+@31 Text("3")
+~ box = "text \"K_2CO_3\""
+@32 key Tab down, key Tab up
+~ box = "text \"\""
+~ history = 2 undo 0 redo
+~ objects = 2 and 1 selected
+~ texts = "\"K_2CO_3\""
+@35 Text("d")
+~ box = "text \"d\""
+@36 Text("i")
+~ box = "text \"di\""
+@37 Text("o")
+~ box = "text \"dio\""
+@38 Text("x")
+~ box = "text \"diox\""
+@39 Text("a")
+~ box = "text \"dioxa\""
+@40 Text("n")
+~ box = "text \"dioxan\""
+@41 Text("e")
+~ box = "text \"dioxane\""
+@42 key Tab down, key Tab up
+~ box = none
+~ history = 3 undo 0 redo
+~ objects = 3 and 1 selected
+~ texts = "\"K_2CO_3\" \"dioxane\""
+@end 44
+
 ## the format section is part of the typing
 @0 as typed, and Enter
 @1 pointer to "Text"

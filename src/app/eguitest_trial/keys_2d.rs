@@ -1528,6 +1528,57 @@ fn the_text_box() {
         [true, false]
     );
 
+    let arrow = || {
+        let mut app = start();
+        let from = FREE + vec2(-100.0, 0.0);
+        let script = Script::new().click("Reaction arrow");
+        let script = script.drag_to(from, FREE + vec2(100.0, 0.0), 6).wait(20);
+        script.then(away()).run(&mut app);
+        app
+    };
+    let both = || {
+        let above = Script::new().type_text("K_2CO_3").key(Key::Tab).wait(2);
+        above.type_text("dioxane").key(Key::Tab).wait(2)
+    };
+    let backtick = || Script::new().key(Key::Backtick).wait(2);
+    let single = || Script::new().click("Single bond").wait(2);
+    let select = || Script::new().click("Select").click(FREE).then(away());
+    for (what, open, steps) in [
+        (
+            "conditions over and under an arrow",
+            single().then(over(At::from(FREE))).then(backtick()),
+            3,
+        ),
+        (
+            "conditions by a double-click",
+            // Not so soon after the click on the button that it makes a triple click of them.
+            Script::new()
+                .click("Select")
+                .wait(40)
+                .click(FREE)
+                .click(FREE)
+                .wait(2),
+            3,
+        ),
+        (
+            "conditions from the menu",
+            select().then(menu("Reaction", "Reaction conditions text `").wait(3)),
+            3,
+        ),
+    ] {
+        let app = suite.play(what, arrow(), open.then(both()));
+        assert_eq!(texts(&app), ["K_2CO_3", "dioxane"], "{what}");
+        assert_eq!(open_box(editor(&app)), "none", "{what}");
+        assert_eq!(history(&app), steps, "{what}: the arrow and each text");
+        let objects = editor(&app).molecule.objects.iter();
+        let arrow = the_arrow(&editor(&app).molecule);
+        let (middle, line) = ((arrow.tail[0] + arrow.head[0]) / 2.0, arrow.tail[1]);
+        let at: Vec<_> = objects.filter_map(|o| o.as_text()).map(|t| t.pos).collect();
+        assert!(close(at[0][0], middle) && close(at[1][0], middle), "{what}");
+        assert!(at[0][1] < line && line < at[1][1], "{what}: over and under");
+        assert_ne!(editor(&app).tool, chembuider_rs::Tool::Text, "{what}");
+    }
+
     let script = open().type_text("wide").click(At::from("Bold")).wait(2);
     let app = suite.play("the format section is part of the typing", start(), script);
     assert_eq!(open_box(editor(&app)), "text \"**wide**\"");

@@ -183,7 +183,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @end 7
 

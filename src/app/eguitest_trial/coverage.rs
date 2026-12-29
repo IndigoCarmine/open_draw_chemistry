@@ -147,7 +147,7 @@ commands! {
 
 /// The rows of the documentation: how the heading over the table begins, and the row, as its
 /// first cell or that and how the next ones begin; without backticks.
-const KEYS: [(&str, &str, Entry); 249] = [
+const KEYS: [(&str, &str, Entry); 252] = [
     ("Mouse", "Wheel", By(&[("mouse", "Wheel one notch up")])),
     (
         "Mouse",
@@ -416,6 +416,11 @@ const KEYS: [(&str, &str, Entry); 249] = [
             ("keys_moving", "Alt+ArrowRight"),
             ("keys_moving", "Alt+ArrowLeft"),
         ]),
+    ),
+    (
+        "Canvas keys",
+        "(backtick) | Over a straight arrow",
+        By(&[("keys_text_box", "conditions over and under an arrow")]),
     ),
     (
         "Canvas keys",
@@ -856,6 +861,11 @@ const KEYS: [(&str, &str, Entry); 249] = [
         "Double-click | On a cell",
         By(&[("keys_cell_box", "typed, and Enter")]),
     ),
+    (
+        "2.4",
+        "Double-click | On a straight",
+        By(&[("keys_text_box", "conditions by a double-click")]),
+    ),
     ("2.4", "Double-click | Empty", Todo(2)),
     (
         "2.4",
@@ -936,6 +946,14 @@ const KEYS: [(&str, &str, Entry); 249] = [
             ("keys_label_box", "a superscript"),
             ("keys_label_box", "bold"),
             ("keys_label_box", "italic"),
+        ]),
+    ),
+    (
+        "2.6",
+        "Reaction conditions",
+        By(&[
+            ("keys_text_box", "conditions over and under an arrow"),
+            ("keys_text_box", "conditions from the menu"),
         ]),
     ),
     (

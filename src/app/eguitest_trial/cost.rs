@@ -302,6 +302,25 @@ fn texts(app: &OpenDrawApp) -> usize {
         .count()
 }
 
+/// The texts on the page, and where they are.
+fn condition_texts(app: &OpenDrawApp) -> Vec<(String, [f32; 2])> {
+    let texts = mol(app).objects.iter().filter_map(|o| o.as_text());
+    texts.map(|t| (t.text.clone(), t.pos)).collect()
+}
+
+/// What is over an arrow and what under it, typed with the pointer over the arrow.
+fn conditions(above: &str, below: &str) -> Script {
+    Script::new()
+        .key(Key::Backtick)
+        .wait(2)
+        .type_text(above)
+        .key(Key::Tab)
+        .wait(2)
+        .type_text(below)
+        .key(Key::Tab)
+        .wait(2)
+}
+
 fn arrows(app: &OpenDrawApp) -> usize {
     mol(app)
         .objects
@@ -1050,36 +1069,48 @@ fn cost_of_schemes() {
         ("conditions over and under an arrow", above, below),
         ("the same without the typing", "x", "y"),
     ] {
-        cost(
-            name,
-            "mouse",
-            TWO,
-            |p, w| {
-                let m = middle(p);
-                w.ui("Text")
-                    .click(m - vec2(0.0, 22.0), END)
-                    .then(line(a).then(enter()))
-                    .click(m + vec2(0.0, 22.0), END)
-                    .then(line(b).then(enter()))
-                    .then_bond()
-            },
-            |a| texts(a) == 2,
-        );
-        cost(
-            name,
-            "idea: ` over the arrow, Tab between",
-            TWO,
-            |p, w| {
-                w.over(middle(p), [60.0, 16.0]).then(
-                    line("`")
-                        .then(line(a))
-                        .key(Key::F9)
-                        .then(line(b))
-                        .key(Key::F9),
-                )
-            },
-            |_| true,
-        );
+        // The arrow is there already.
+        let ready = || {
+            let (mut app, p) = desk(TWO);
+            let (from, to) = gap(&p);
+            Script::new()
+                .click("Reaction arrow")
+                .drag_to(from, to, 8)
+                .wait(5)
+                .click("Single bond")
+                .wait(5)
+                .run(&mut app);
+            let place = place(&mut app);
+            (app, place)
+        };
+        let (mut app, place) = ready();
+        let by_mouse = |p: &Place, w: Way| {
+            let m = middle(p);
+            w.ui("Text")
+                .click(m - vec2(0.0, 22.0), END)
+                .then(line(a).then(enter()))
+                .click(m + vec2(0.0, 22.0), END)
+                .then(line(b).then(enter()))
+                .then_bond()
+        };
+        tell(name, "mouse", &mut app, by_mouse, place, |a| texts(a) == 2);
+
+        let (mut app, place) = ready();
+        let by_key = |p: &Place, w: Way| w.over(middle(p), [60.0, 16.0]).then(conditions(a, b));
+        let ok = |app: &OpenDrawApp| {
+            let [over, under] = &condition_texts(app)[..] else {
+                return false;
+            };
+            let arrow = the_arrow(mol(app));
+            let middle = (arrow.tail[0] + arrow.head[0]) / 2.0;
+            let y = arrow.tail[1];
+            [&over.0, &under.0] == [a, b]
+                && [over, under].iter().all(|t| (t.1[0] - middle).abs() < 0.01)
+                && over.1[1] < y
+                && y < under.1[1]
+        };
+        let way = "` over the arrow, Tab between";
+        tell(name, way, &mut app, by_key, place, ok);
     }
     cost(
         "+ between structures",
@@ -1528,7 +1559,13 @@ fn suzuki(hand: Hand) {
                 )
                 .over(plus, END)
                 .then(Script::new().key(Key::F9)),
-            _ => w
+            Hand::Keys => w
+                .over(m, [120.0, 16.0])
+                .then(conditions(above, below))
+                .ui("Text")
+                .click(plus, END)
+                .then(enter("+")),
+            Hand::Mouse => w
                 .ui("Text")
                 .click(m - vec2(0.0, 24.0), END)
                 .then(enter(above))

@@ -460,10 +460,19 @@ pub fn menu_bar(
                     t!("menu.reaction.add_equilibrium_arrow"),
                     Command::ArrowTool(ArrowKind::Equilibrium),
                 ),
-                (t!("menu.reaction.conditions_text"), Command::TextTool),
             ] {
                 item(ui, state.view, label, "", state.has_document, command, out);
             }
+            // With an arrow selected, the box the key opens over one; else the Text tool.
+            item(
+                ui,
+                state.view,
+                t!("menu.reaction.conditions_text"),
+                "`",
+                state.has_document,
+                Command::TextTool,
+                out,
+            );
             ui.add_enabled_ui(state.has_document && state.view.is_drawing(), |ui| {
                 let arrows = super::page_objects::Group::Arrows;
                 ui.menu_button(arrows.name(), |ui| {

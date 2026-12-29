@@ -1209,7 +1209,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = Arrow(Reaction) C
@@ -1225,7 +1225,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Reaction arrow"
@@ -1247,7 +1247,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = Arrow(Equilibrium) C
@@ -1263,13 +1263,13 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Equilibrium arrow"
 @end 14
 
-## Reaction > click Button "Reaction" / Button "Reaction conditions text "
+## Reaction > click Button "Reaction" / Button "Reaction conditions text `"
 @0 as File > click Button "File" / Button "New Ctrl+N"
 @4 release Primary
 - Unknown
@@ -1285,7 +1285,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = Text C
@@ -1301,7 +1301,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Text"
@@ -1323,7 +1323,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @9
 + Button "Reaction" / Button "Other arrows" / Button "Arc arrow" = off
@@ -1350,7 +1350,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = CurlyArrow(Pair) C
@@ -1366,7 +1366,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Curly arrow"
@@ -1388,7 +1388,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = CurlyArrow(Single) C
@@ -1404,7 +1404,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Fish-hook arrow"
@@ -1426,7 +1426,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Select a curly arrow to flip
@@ -1442,7 +1442,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Select a curly arrow to flip"
@@ -1464,7 +1464,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Select a curly arrow shaped by hand
@@ -1480,7 +1480,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Select a curly arrow shaped by hand"
@@ -1502,7 +1502,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Select the reaction arrow between reactants and products
@@ -1518,7 +1518,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Select the reaction arrow between reactants and products"
@@ -1540,7 +1540,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = off
@@ -1556,7 +1556,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 @end 14
 
@@ -1576,7 +1576,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Draw at least two structures to arrange, or select two or more
@@ -1592,7 +1592,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Draw at least two structures to arrange, or select two or more"
@@ -1614,7 +1614,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ history = 3 undo 0 redo
@@ -1632,7 +1632,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 - Label "Tool: Single bond"

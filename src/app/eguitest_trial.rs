@@ -404,6 +404,13 @@ fn page(app: &mut App) -> impl Fn(f32, f32) -> Pos2 + use<> {
     move |x, y| FREE + vec2(x - x0, y - y0) * scale
 }
 
+/// The first arrow of a drawing.
+#[track_caller]
+fn the_arrow(molecule: &chembuider_rs::Molecule) -> &chembuider_rs::molecule::PageArrow {
+    let mut arrows = molecule.objects.iter().filter_map(|o| o.as_arrow());
+    arrows.next().expect("an arrow")
+}
+
 /// The reaction table of the drawing, if it has one.
 fn reaction_table(app: &OpenDrawApp) -> Option<&ReactionTable> {
     let objects = &app.docs[0].editor.molecule.objects;

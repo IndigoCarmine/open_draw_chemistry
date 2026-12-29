@@ -10,6 +10,10 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **Arrange as reaction scheme** (Reaction menu): puts the selected structures, or all on the page,
   in a row with "+" and an arrow, and the reaction table below. The last structure in reading order
   is the product. Structures are only moved, and one Undo takes it all back.
+- **Reaction conditions without the Text tool**: with the pointer over an arrow, `` ` `` opens a box
+  above it and `Tab` the one below; both texts are centred on the arrow. A double-click on the arrow
+  does the same, and so does Reaction > Reaction conditions text while an arrow is selected. The
+  texts an arrow has already are opened for editing.
 - **Several atoms at once**: with two or more atoms selected, a key or a label used on one of them
   goes to all of them, as one undo step. A molecule selected whole is left as it is but for the one
   atom.

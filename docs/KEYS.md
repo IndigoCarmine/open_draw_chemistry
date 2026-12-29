@@ -165,6 +165,7 @@ These are the same in every tool. They are off while typing. Letter keys do noth
 | `Ctrl`+arrow, `Shift`+arrow | Atoms selected | Move the selected atoms by one bond length |
 | `Alt`+`→` / `Alt`+`←` | Atoms selected | Rotate the selected atoms 15° clockwise / anticlockwise |
 | `` ` `` (backtick) | Hovering an atom, a hotspot exists, or two or more atoms selected | Open the label box ([2.6](#26-input-boxes)) |
+| `` ` `` (backtick) | Over a straight arrow and no atom, or one such arrow and nothing else selected and no atom to act on | Open the box for the conditions above the arrow ([2.6](#26-input-boxes)) |
 | `x`, `X` | Hovering an atom, or a hotspot exists | If the label is a fragment name (`Boc`, `Ph`, …; chained names such as `MeOPh` too), expand it into the structure |
 | Letter and digit keys | See "What a key acts on" below | [Atom keys](#atom-keys) or [bond keys](#bond-keys) |
 
@@ -281,6 +282,7 @@ What the Select tool does is the default for every tool. Its keys are those of [
 | Double-click | On an atom or bond | Select the whole connected molecule |
 | Double-click | On a text or a bracket's label | Open the text box |
 | Double-click | On a cell of a reaction table | Open the cell's box |
+| Double-click | On a straight arrow | Open the box for its conditions ([2.6](#26-input-boxes)) |
 | Double-click | Empty space | Fit the whole drawing |
 | Drag | From an atom | Move that atom, or the whole selection if it is part of it |
 | Drag | From an object | Move that object, or the whole selection if it is part of it |
@@ -336,6 +338,7 @@ While a box is open, the canvas tools' keys and mouse operations are off. The `E
 | Box | Opened by | Commit | Cancel | Also |
 | --- | --- | --- | --- | --- |
 | Atom label | `` ` `` over an atom or on the hotspot | `Enter`, or a click outside the box | `Esc` | The click outside only commits; it does not also place an atom. Opened on one of several selected atoms it is for all of them, and says how many. One undo step |
+| Reaction conditions | `` ` `` over a straight arrow (reaction, equilibrium, retrosynthesis, …, not a curly one or an arc), a double-click on one (not with the Eraser, the Arrow, Shape or Text tool), or, with one selected, `` ` `` or Reaction → Reaction conditions text | `Enter`, or a click outside the box | `Esc` (this box only) | Opens above the arrow. `Tab` commits and goes to the box below, and from there closes; `Shift`+`Tab` goes the other way. `Shift`+`Enter` starts a new line. A text that is there already is opened instead of a second. The texts are centred on the arrow; beside a steep arrow they stand left and right of its middle. One undo step for each |
 | Text | A click with the Text tool, a double-click on a text (not with the Eraser or the Arrow tool) | `Enter`, or a click outside the box | `Esc` | `Shift`+`Enter` starts a new line. `Ctrl`+`G` turns the Symbol font (Greek letters) on or off. A click on the toolbar's format section is part of the typing |
 | Reaction table cell | A double-click on the cell (not with the Eraser, the Arrow or the Text tool) | `Enter`, or a click outside the box | `Esc` | A value that cannot be read is not committed by `Enter`; the box stays |
 | Rotation angle | `Ctrl`+`R`, a double-click on the rotation handle, Structure → Rotate in the menu | `Enter` (rotates by the angle; positive is clockwise) | `Esc`, or a click outside the box | Something that is not a number keeps the box open on `Enter`. Decimals, negative values and full-width digits are accepted |
