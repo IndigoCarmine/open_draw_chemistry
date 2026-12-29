@@ -24,6 +24,8 @@ use crate::ui::{self, Command, ViewMode, menu::MenuState};
 use crate::update::flow::{Event, UpdateFlow};
 use crate::update::{self, http, install, signature::PublicKey};
 
+#[cfg(test)]
+mod eguitest_trial;
 mod ole;
 mod recovery;
 mod view_save;
@@ -884,6 +886,8 @@ impl OpenDrawApp {
         if !self.view.applies(&command) {
             return;
         }
+        #[cfg(test)]
+        eguitest_trial::coverage::ran(&command);
         // Anything but formatting ends an open text box the way a click elsewhere on the canvas
         // does, keeping what was typed: saving or closing includes it, and undo takes back
         // exactly that text (redo brings it back) rather than dropping it and an earlier step.

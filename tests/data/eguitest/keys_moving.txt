@@ -1,0 +1,170 @@
+## Ctrl+ArrowRight
+@0
++ atoms = C C C
++ bond target = none
++ bonds = Single Single
++ box = none
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #1
++ kinds = None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
++ ran = ToggleProperties
++ selected = 2 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key ArrowRight down, key ArrowRight up
+~ history = 4 undo 0 redo
+~ places = 0.0000 0.0000 2.2500 1.2990 3.7500 1.2990
+@end 5
+
+## Ctrl+ArrowLeft
+@0
++ atoms = C C C
++ bond target = none
++ bonds = Single Single
++ box = none
++ documents = 1
++ history = 4 undo 0 redo
++ hotspot = #1
++ kinds = None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 2.2500 1.2990 3.7500 1.2990
++ selected = 2 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key ArrowLeft down, key ArrowLeft up
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@end 5
+
+## Ctrl+ArrowUp
+@0
++ atoms = C C C
++ bond target = none
++ bonds = Single Single
++ box = none
++ documents = 1
++ history = 5 undo 0 redo
++ hotspot = #1
++ kinds = None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
++ selected = 2 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key ArrowUp down, key ArrowUp up
+~ history = 6 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 -0.2010 2.2500 -0.2010
+@end 5
+
+## Ctrl+ArrowDown
+@0
++ atoms = C C C
++ bond target = none
++ bonds = Single Single
++ box = none
++ documents = 1
++ history = 6 undo 0 redo
++ hotspot = #1
++ kinds = None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 -0.2010 2.2500 -0.2010
++ selected = 2 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key ArrowDown down, key ArrowDown up
+~ history = 7 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@end 5
+
+## Shift+ArrowRight
+@0 as Ctrl+ArrowRight
+@1 hold Modifiers { shift: true }
+- ran
+@2 key ArrowRight down, key ArrowRight up
+~ history = 4 undo 0 redo
+~ places = 0.0000 0.0000 2.2500 1.2990 3.7500 1.2990
+@end 5
+
+## Shift+ArrowLeft
+@0 as Ctrl+ArrowLeft
+@2 key ArrowLeft down, key ArrowLeft up
+~ history = 5 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@end 5
+
+## Shift+ArrowUp
+@0 as Ctrl+ArrowUp
+@2 key ArrowUp down, key ArrowUp up
+~ history = 6 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 -0.2010 2.2500 -0.2010
+@end 5
+
+## Shift+ArrowDown
+@0 as Ctrl+ArrowDown
+@2 key ArrowDown down, key ArrowDown up
+~ history = 7 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@end 5
+
+## Alt+ArrowRight
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ ran = ToggleProperties
++ selected = 6 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { alt: true }
+- ran
+@2 key ArrowRight down, key ArrowRight up
+~ history = 3 undo 0 redo
+~ places = 0.0511 -0.3882 0.4393 1.0607 1.8882 1.4489 2.9488 0.3883 2.5606 -1.0606 1.1117 -1.4489
+@end 5
+
+## Alt+ArrowLeft
+@0 as Alt+ArrowRight
+@1 hold Modifiers { alt: true }
+- ran
+@2 key ArrowLeft down, key ArrowLeft up
+~ history = 3 undo 0 redo
+~ places = 0.0511 0.3882 1.1118 1.4489 2.5606 1.0607 2.9488 -0.3882 1.8882 -1.4488 0.4393 -1.0606
+@end 5
+

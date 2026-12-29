@@ -342,6 +342,17 @@ cargo test --lib -- input:: feel_tests     # chembuider-rs: レイヤ単体と 2
 
 記録は、このリポジトリでは `tests/data/feel/`、chembuider-rs では `src/widget/feel/` にあり、マウスとトラックパッドは別のファイルです。**トラックパッドのための変更で変えてよいのは、トラックパッドの記録だけです。** 記録を取り直すには、ファイルを消してテストを 2 回走らせ（1 回目は書き出して失敗します）、差分を確認します。
 
+## 操作の台本
+
+`src/app/eguitest_trial.rs` のテストは、[eguitest](https://github.com/IndigoCarmine/eguitest) で操作の台本（クリック、ドラッグ、キー）をウィンドウ全体に対して再生します。画面は出ません。1 フレームごとの状態を `tests/data/eguitest` の記録と比べます。
+
+- **UI の動きを意図して変えたとき**は、記録を作り直し、差分を読んでからコミットします: `EGUITEST_UPDATE=1 cargo test --lib eguitest_trial`。記録はどの OS でも共通です。
+- **台本の動きを見るとき**は、画像付きのページにします: `EGUITEST_REPLAY="undo: menu" cargo test --lib --features eguitest/replay eguitest_trial::undo_three_ways`。ページは `target/eguitest-replay` にできます。テストは失敗と表示されますが、仕様です。
+- **いろいろな大きさや言語のウィンドウの画像**: `cargo test --lib --features ui-pictures ux_windows`（または `ux_langs`）。`target/ux-review` にできます。
+- `eguitest_trial/coverage.rs` は、すべてのコマンドと `docs/KEYS.md` の行について、どの台本が確かめているかの一覧です。コマンドや行を足したら、ここにも足してください（`Todo` でも構いません）。
+
+台本は人と同じように、パレット、メニュー、マウス、キーで操作し、部品は名前で指します。ファイルダイアログ、ブラウザ、実物のクリップボードは使いません。
+
 ## act でワークフローを試す
 
 [`act`](https://github.com/nektos/act) を使うと Docker 上でワークフローをローカル実行できます。

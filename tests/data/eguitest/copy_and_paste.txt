@@ -1,0 +1,75 @@
+## a benzene by keys, all selected
+@0
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@2 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = 0.0000 0.0000
+~ unsaved = true
+@3 hold Modifiers::NONE
+- asked 1
+@7 key A down, key A up
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 2 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+@12 key A down, key A up
+~ selected = 6 atoms 0 bonds
+@end 15
+
+## pasted
+@0
++ atoms = C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 6 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 Paste("chembuilder-mol:{\"atoms\":[{\"element\":\"C\",\"pos\":[0.0,0.0],\"charge\":0,\"group_h\":false},{\"element\":\"C\",\"pos\":[0.74999994,1.2990382],\"charge\":0,\"group_h\":false},{\"element\":\"C\",\"pos\":[2.249967,1.2990572],\"charge\":0,\"group_h\":false},{\"element\":\"C\",\"pos\":[2.9999342,0.000038266182],\"charge\":0,\"group_h\":false},{\"element\":\"C\",\"pos\":[2.2499342,-1.2989999],\"charge\":0,\"group_h\":false},{\"element\":\"C\",\"pos\":[0.7499671,-1.2990191],\"charge\":0,\"group_h\":false}],\"bonds\":[{\"begin\":0,\"end\":1,\"order\":\"Single\",\"stereo\":\"None\",\"double_position\":\"Auto\"},{\"begin\":1,\"end\":2,\"order\":\"Double\",\"stereo\":\"None\",\"double_position\":\"Auto\"},{\"begin\":2,\"end\":3,\"order\":\"Single\",\"stereo\":\"None\",\"double_position\":\"Auto\"},{\"begin\":3,\"end\":4,\"order\":\"Double\",\"stereo\":\"None\",\"double_position\":\"Auto\"},{\"begin\":4,\"end\":5,\"order\":\"Single\",\"stereo\":\"None\",\"double_position\":\"Auto\"},{\"begin\":5,\"end\":0,\"order\":\"Double\",\"stereo\":\"None\",\"double_position\":\"Auto\"}],\"ring_fills\":[],\"molecule\":{\"name\":\"MOL\",\"atoms\":[{\"id\":1,\"element\":\"C\",\"pos\":[0.0,0.0],\"charge\":0,\"group_h\":false},{\"id\":2,\"element\":\"C\",\"pos\":[0.74999994,1.2990382],\"charge\":0,\"group_h\":false},{\"id\":3,\"element\":\"C\",\"pos\":[2.249967,1.2990572],\"charge\":0,\"group_h\":false},{\"id\":4,\"element\":\"C\",\"pos\":[2.9999342,0.000038266182],\"charge\":0,\"group_h\":false},{\"id\":5,\"element\":\"C\",\"pos\":[2.2499342,-1.2989999],\"charge\":0,\"group_h\":false},{\"id\":6,\"element\":\"C\",\"pos\":[0.7499671,-1.2990191],\"charge\":0,\"group_h\":false}],\"bonds\":[{\"id\":7,\"begin\":1,\"end\":2,\"order\":\"Single\",\"stereo\":\"None\",\"double_position\":\"Auto\"},{\"id\":8,\"begin\":2,\"end\":3,\"order\":\"Double\",\"stereo\":\"None\",\"double_position\":\"Auto\"},{\"id\":9,\"begin\":3,\"end\":4,\"order\":\"Single\",\"stereo\":\"None\",\"double_position\":\"Auto\"},{\"id\":10,\"begin\":4,\"end\":5,\"order\":\"Double\",\"stereo\":\"None\",\"double_position\":\"Auto\"},{\"id\":11,\"begin\":5,\"end\":6,\"order\":\"Single\",\"stereo\":\"None\",\"double_position\":\"Auto\"},{\"id\":12,\"begin\":6,\"end\":1,\"order\":\"Double\",\"stereo\":\"None\",\"double_position\":\"Auto\"}],\"ring_fills\":[]}}")
+~ atoms = C C C C C C C C C C C C
+~ bonds = Single Double Single Double Single Double Single Double Single Double Single Double
+~ history = 3 undo 0 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 1.5000 1.5000 2.2500 2.7990 3.7500 2.7991 4.4999 1.5000 3.7499 0.2010 2.2500 0.2010
+~ status = Pasted
+@end 21
+
+## pasted, then undone
+@0
++ atoms = C C C C C C C C C C C C
++ bonds = Single Double Single Double Single Double Single Double Single Double Single Double
++ documents = 1
++ history = 3 undo 0 redo
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 1.5000 1.5000 2.2500 2.7990 3.7500 2.7991 4.4999 1.5000 3.7499 0.2010 2.2500 0.2010
++ selected = 6 atoms 0 bonds
++ status = Pasted
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key Z down, key Z up
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 2 undo 1 redo
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
+~ selected = 0 atoms 0 bonds
+@end 23
+

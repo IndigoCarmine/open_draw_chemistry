@@ -1,0 +1,310 @@
+## swipe
+@0
++ atoms = C C
++ bonds = Single
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 0.1800 -1.2466 0.1800
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@5 wheel 1 -2 Point Move Trackpad
+~ pan = 1.0000 -2.0000
+@6 wheel 6 -14 Point Move Trackpad
+~ pan = 7.0000 -16.0000
+@7 wheel 15 -30 Point Move Trackpad
+~ pan = 22.0000 -46.0000
+@8 wheel -4 3 Point Move Trackpad
+~ pan = 18.0000 -43.0000
+@end 29
+
+## swipe with momentum
+@0 as swipe
+@5 wheel 1 -2 Point Move Trackpad
+~ pan = 1.0000 -2.0000
+@6 wheel 6 -14 Point Move Trackpad
+~ pan = 7.0000 -16.0000
+@7 wheel 15 -30 Point Move Trackpad
+~ pan = 22.0000 -46.0000
+@10 wheel 15 -30 Point Move Momentum
+~ pan = 37.0000 -76.0000
+@11 wheel 6 -14 Point Move Momentum
+~ pan = 43.0000 -90.0000
+@12 wheel 1 -2 Point Move Momentum
+~ pan = 44.0000 -92.0000
+@end 33
+
+## swipe as parts of a notch
+@0 as swipe
+@4 wheel 0.025 -0.05 Line Move Unknown
+~ pan = 0.2072 -0.2433
+~ zoom = 0.9987
+@5 wheel 0.15 -0.35 Line Move Unknown
+~ pan = 1.7904 -2.1022
+~ zoom = 0.9890
+@6 wheel 0.375 -0.75 Line Move Unknown
+~ pan = 5.8871 -6.9123
+~ zoom = 0.9638
+@7 wheel -0.1 0.075 Line Move Unknown
+~ pan = 8.3234 -9.7728
+~ zoom = 0.9488
+@8
+~ pan = 9.9614 -11.6962
+~ zoom = 0.9388
+@9
+~ pan = 11.0675 -12.9948
+~ zoom = 0.9320
+@10
+~ pan = 11.8165 -13.8742
+~ zoom = 0.9274
+@11
+~ pan = 12.3246 -14.4708
+~ zoom = 0.9242
+@12
+~ pan = 12.6698 -14.8762
+~ zoom = 0.9221
+@13
+~ pan = 12.9045 -15.1518
+~ zoom = 0.9207
+@14
+~ pan = 13.0642 -15.3393
+~ zoom = 0.9197
+@15
+~ pan = 13.1729 -15.4669
+~ zoom = 0.9190
+@16
+~ pan = 13.4050 -15.7395
+~ zoom = 0.9176
+@end 27
+
+## swipe of an unknown source
+@0 as swipe
+@5 wheel 1 -2 Point Move Unknown
+~ pan = 0.6494 -0.7625
+~ zoom = 0.9960
+@6 wheel 6 -14 Point Move Unknown
+~ pan = 5.1231 -6.0153
+~ zoom = 0.9685
+@7 wheel 15 -30 Point Move Unknown
+~ pan = 14.2980 -16.7879
+~ zoom = 0.9121
+@8 wheel -4 3 Point Move Unknown
+~ pan = 13.4052 -15.7395
+~ zoom = 0.9176
+@end 29
+
+## pinch
+@0 as swipe
+@4 Zoom(1.02)
+~ pan = -3.2534 3.8200
+~ zoom = 1.0200
+@5 Zoom(1.1)
+~ pan = -19.8459 23.3020
+~ zoom = 1.1220
+@6 Zoom(0.97)
+~ pan = -14.3704 16.8730
+~ zoom = 1.0883
+@end 26
+
+## ctrl swipe
+@0 as swipe
+@5 wheel 1 -2 Point Move Trackpad
+~ pan = 0.8113 -0.9526
+~ zoom = 0.9950
+@6 wheel 6 -14 Point Move Trackpad
+~ pan = 7.1580 -8.4045
+~ zoom = 0.9560
+@7 wheel 15 -30 Point Move Trackpad
+~ pan = 18.3948 -21.5982
+~ zoom = 0.8869
+@8 wheel -4 3 Point Move Trackpad
+~ pan = 19.1144 -22.4431
+~ zoom = 0.8825
+@end 29
+
+## ctrl swipe with momentum
+@0 as swipe
+@5 wheel 1 -2 Point Move Trackpad
+~ pan = 0.8113 -0.9526
+~ zoom = 0.9950
+@6 wheel 6 -14 Point Move Trackpad
+~ pan = 7.1580 -8.4045
+~ zoom = 0.9560
+@7 wheel 15 -30 Point Move Trackpad
+~ pan = 18.3948 -21.5982
+~ zoom = 0.8869
+@10 wheel 15 -30 Point Move Momentum
+~ pan = 28.8198 -33.8386
+~ zoom = 0.8228
+@11 wheel 6 -14 Point Move Momentum
+~ pan = 34.0682 -40.0010
+~ zoom = 0.7906
+@12 wheel 1 -2 Point Move Momentum
+~ pan = 34.7097 -40.7541
+~ zoom = 0.7866
+@end 33
+
+## ctrl swipe as parts of a notch
+@0 as swipe
+@4 wheel 0.025 -0.05 Line Move Unknown
+~ pan = 0.2590 -0.3041
+~ zoom = 0.9984
+@5 wheel 0.15 -0.35 Line Move Unknown
+~ pan = 2.4904 -2.9241
+~ zoom = 0.9847
+@6 wheel 0.375 -0.75 Line Move Unknown
+~ pan = 7.7409 -9.0890
+~ zoom = 0.9524
+@7 wheel -0.1 0.075 Line Move Unknown
+~ pan = 11.4603 -13.4561
+~ zoom = 0.9295
+@8
+~ pan = 13.9431 -16.3712
+~ zoom = 0.9143
+@9
+~ pan = 15.6111 -18.3297
+~ zoom = 0.9040
+@10
+~ pan = 16.7369 -19.6515
+~ zoom = 0.8971
+@11
+~ pan = 17.4989 -20.5462
+~ zoom = 0.8924
+@12
+~ pan = 18.0157 -21.1531
+~ zoom = 0.8893
+@13
+~ pan = 17.9080 -21.0265
+~ zoom = 0.8899
+@14
+~ pan = 18.2936 -21.4793
+~ zoom = 0.8875
+@15
+~ pan = 18.5557 -21.7870
+~ zoom = 0.8859
+@16
+~ pan = 19.1145 -22.4431
+~ zoom = 0.8825
+@end 27
+
+## ctrl swipe of an unknown source
+@0 as swipe
+@5 wheel 1 -2 Point Move Unknown
+~ pan = 0.8113 -0.9526
+~ zoom = 0.9950
+@6 wheel 6 -14 Point Move Unknown
+~ pan = 7.1580 -8.4045
+~ zoom = 0.9560
+@7 wheel 15 -30 Point Move Unknown
+~ pan = 18.3948 -21.5982
+~ zoom = 0.8869
+@8 wheel -4 3 Point Move Unknown
+~ pan = 19.1144 -22.4431
+~ zoom = 0.8825
+@end 29
+
+## ctrl pinch
+@0 as swipe
+@4 Zoom(1.02)
+~ pan = -3.2534 3.8200
+~ zoom = 1.0200
+@5 Zoom(1.1)
+~ pan = -19.8459 23.3020
+~ zoom = 1.1220
+@6 Zoom(0.97)
+~ pan = -14.3704 16.8730
+~ zoom = 1.0883
+@end 26
+
+## shift swipe
+@0 as swipe
+@5 wheel 1 -2 Point Move Trackpad
+~ pan = -1.0000 0.0000
+@6 wheel 6 -14 Point Move Trackpad
+~ pan = -9.0000 0.0000
+@7 wheel 15 -30 Point Move Trackpad
+~ pan = -24.0000 0.0000
+@8 wheel -4 3 Point Move Trackpad
+~ pan = -25.0000 0.0000
+@end 29
+
+## shift swipe with momentum
+@0 as swipe
+@5 wheel 1 -2 Point Move Trackpad
+~ pan = -1.0000 0.0000
+@6 wheel 6 -14 Point Move Trackpad
+~ pan = -9.0000 0.0000
+@7 wheel 15 -30 Point Move Trackpad
+~ pan = -24.0000 0.0000
+@10 wheel 15 -30 Point Move Momentum
+~ pan = -39.0000 0.0000
+@11 wheel 6 -14 Point Move Momentum
+~ pan = -47.0000 0.0000
+@12 wheel 1 -2 Point Move Momentum
+~ pan = -48.0000 0.0000
+@end 33
+
+## shift swipe as parts of a notch
+@0 as swipe
+@4 wheel 0.025 -0.05 Line Move Unknown
+~ pan = -0.3187 0.0000
+@5 wheel 0.15 -0.35 Line Move Unknown
+~ pan = -3.0855 0.0000
+@6 wheel 0.375 -0.75 Line Move Unknown
+~ pan = -9.7511 0.0000
+@7 wheel -0.1 0.075 Line Move Unknown
+~ pan = -14.6111 0.0000
+@8
+~ pan = -17.9221 0.0000
+@9
+~ pan = -20.1779 0.0000
+@10
+~ pan = -21.7147 0.0000
+@11
+~ pan = -22.7618 0.0000
+@12
+~ pan = -23.4751 0.0000
+@13
+~ pan = -23.9611 0.0000
+@14
+~ pan = -24.2922 0.0000
+@15
+~ pan = -25.0000 0.0000
+@end 27
+
+## shift swipe of an unknown source
+@0 as swipe
+@5 wheel 1 -2 Point Move Unknown
+~ pan = -1.0000 0.0000
+@6 wheel 6 -14 Point Move Unknown
+~ pan = -9.0000 0.0000
+@7 wheel 15 -30 Point Move Unknown
+~ pan = -24.0000 0.0000
+@8 wheel -4 3 Point Move Unknown
+~ pan = -25.0000 0.0000
+@end 29
+
+## shift pinch
+@0 as swipe
+@4 Zoom(1.02)
+~ pan = -3.2534 3.8200
+~ zoom = 1.0200
+@5 Zoom(1.1)
+~ pan = -19.8459 23.3020
+~ zoom = 1.1220
+@6 Zoom(0.97)
+~ pan = -14.3704 16.8730
+~ zoom = 1.0883
+@end 26
+
+## swipe and pinch in one frame
+@0 as swipe
+@4 Zoom(1.1), MouseWheel { unit: Point, delta: [5.0 7.0], phase: Move, source: Trackpad, modifiers: Modifiers::NONE }
+~ pan = -10.7672 26.8000
+~ zoom = 1.1000
+@end 25
+

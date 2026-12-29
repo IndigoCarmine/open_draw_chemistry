@@ -1,0 +1,340 @@
+## a bond
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "100%"
++ Label "2D structure"
++ Label "Atoms 0 · Bonds 0"
++ Label "Draw"
++ Label "Element: C"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Select a structure to analyse it"
++ Label "Tool: Single bond"
++ Splitter "Resize panel" = 0.2323
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close"
++ Unknown "Collapse panel"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@3 press Primary
++ Unknown = focused
+@4 release Primary
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = -2.7466 0.1800
+~ unsaved = true
+@5
+- Label "Atoms 0 · Bonds 0"
+- Unknown "Close"
+- asked 1
++ Label "Atoms 1 · Bonds 0"
++ Label "C"
++ Unknown "Close (unsaved changes)"
++ Unknown "Undo (Ctrl+Z)"
+@34 release Primary
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 0 redo
+~ places = -2.7466 0.1800 -1.2466 0.1800
+@35
+- Label "Atoms 1 · Bonds 0"
+- Label "C"
++ Label "Atoms 2 · Bonds 1"
++ Label "C2H6"
+@end 54
+
+## a bond, then its end made O
+@0 as a bond
+@3 press Primary
++ Unknown = focused
+@4 release Primary
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ places = -2.7466 0.1800
+~ unsaved = true
+@5
+- Label "Atoms 0 · Bonds 0"
+- Unknown "Close"
+- asked 1
++ Label "Atoms 1 · Bonds 0"
++ Label "C"
++ Unknown "Close (unsaved changes)"
++ Unknown "Undo (Ctrl+Z)"
+@34 release Primary
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 0 redo
+~ places = -2.7466 0.1800 -1.2466 0.1800
+@35
+- Label "Atoms 1 · Bonds 0"
+- Label "C"
++ Label "Atoms 2 · Bonds 1"
++ Label "C2H6"
+@58 release Primary
+- Unknown
+~ tool = Bond O
+@59 pointer to 475 500
+- Label "Element: C"
+~ Button "C" = off
+~ Button "O" = on
++ Label "Element: O"
+@61 press Primary
++ Unknown = focused
+@62 release Primary
+~ atoms = C C O
+~ bonds = Single Single
+~ history = 3 undo 0 redo
+~ places = -2.7466 0.1800 -1.2466 0.1800 -0.4966 -1.1190
+@63
+- Label "Atoms 2 · Bonds 1"
+- Label "C2H6"
++ Label "Atoms 3 · Bonds 2"
++ Label "C2H6O"
+@end 64
+
+## a benzene ring
+@0 as a bond
+@4 release Primary
+~ tool = Select C
+@5 pointer to 700 300
+- Label "Tool: Single bond"
++ Label "Tool: Benzene ring"
+@7 press Primary
++ Unknown = focused
+@8 release Primary
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 1 undo 0 redo
+~ places = 2.5034 -2.5210 4.0034 -2.5210 4.7534 -3.8200 4.0034 -5.1190 2.5034 -5.1190 1.7534 -3.8200
+~ unsaved = true
+@9
+- Label "Atoms 0 · Bonds 0"
+- Unknown "Close"
+- asked 1
++ Label "Atoms 6 · Bonds 6"
++ Label "C6H6"
++ Unknown "Close (unsaved changes)"
++ Unknown "Undo (Ctrl+Z)"
+@end 10
+
+## an atom erased
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "100%"
++ Label "2D structure"
++ Label "Atoms 2 · Bonds 1"
++ Label "C2H6"
++ Label "Draw"
++ Label "Element: C"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Select a structure to analyse it"
++ Label "Tool: Single bond"
++ Splitter "Resize panel" = 0.2323
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown = focused
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Collapse panel"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C
++ bonds = Single
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 0.1800 -1.2466 0.1800
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+- Unknown
+~ tool = Eraser C
+@5 pointer to 475 500
+- Label "Tool: Single bond"
++ Label "Tool: Eraser"
+@7 press Primary
++ Unknown = focused
+@8 release Primary
+~ atoms = C
+~ bonds
+~ history = 3 undo 0 redo
+~ places = -2.7466 0.1800
+@9
+- Label "Atoms 2 · Bonds 1"
+- Label "C2H6"
++ Label "Atoms 1 · Bonds 0"
++ Label "C"
+@end 10
+
+## a bond made double by the palette
+@0 as an atom erased
+@4 release Primary
+- Unknown
+@5 pointer to 437.5 500
+- Label "Tool: Single bond"
++ Label "Tool: Double bond"
+@7 press Primary
++ Unknown = focused
+@8 release Primary
+~ bonds = Double
+~ history = 3 undo 0 redo
+@9
+- Label "C2H6"
++ Label "C2H4"
+@end 10
+

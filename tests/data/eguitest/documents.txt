@@ -1,0 +1,703 @@
+## close: tab, cancelled
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "100%"
++ Label "2D structure"
++ Label "Atoms 2 · Bonds 1"
++ Label "C2H6"
++ Label "Draw"
++ Label "Element: C"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Select a structure to analyse it"
++ Label "Tool: Single bond"
++ Splitter "Resize panel" = 0.2323
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown = focused
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Collapse panel"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C
++ bonds = Single
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 0.1800 -1.2466 0.1800
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 close: release Primary
+- Unknown
+@5 wait for "Don't save" to be there
++ Button "Cancel"
++ Button "Don't save"
++ Button "Save"
++ Label "Save changes?"
++ Label "“Untitled 1” has unsaved changes."
+@10
+- Button "Cancel"
+- Button "Don't save"
+- Button "Save"
+- Label "Save changes?"
+- Label "“Untitled 1” has unsaved changes."
+@end 11
+
+## close: menu, cancelled
+@0 as close: tab, cancelled
+@4 close: release Primary
+- Unknown
+@5 close:
++ Button "File" / Button "Close Ctrl+W"
++ Button "File" / Button "Export"
++ Button "File" / Button "New Ctrl+N"
++ Button "File" / Button "Open recent" = disabled
++ Button "File" / Button "Open… Ctrl+O"
++ Button "File" / Button "Quit "
++ Button "File" / Button "Save Ctrl+S"
++ Button "File" / Button "Save as… Ctrl+Shift+S"
+@11 wait for "Don't save" to be there
+- Button "File" / Button "Close Ctrl+W"
+- Button "File" / Button "Export"
+- Button "File" / Button "New Ctrl+N"
+- Button "File" / Button "Open recent"
+- Button "File" / Button "Open… Ctrl+O"
+- Button "File" / Button "Quit "
+- Button "File" / Button "Save Ctrl+S"
+- Button "File" / Button "Save as… Ctrl+Shift+S"
++ Button "Cancel"
++ Button "Don't save"
++ Button "Save"
++ Label "Save changes?"
++ Label "“Untitled 1” has unsaved changes."
+@16
+- Button "Cancel"
+- Button "Don't save"
+- Button "Save"
+- Label "Save changes?"
+- Label "“Untitled 1” has unsaved changes."
+@end 17
+
+## close: keys, cancelled
+@0 as close: tab, cancelled
+@3 close: hold Modifiers::NONE
+- Unknown
++ Button "Cancel"
++ Button "Don't save"
++ Button "Save"
++ Label "Save changes?"
++ Label "“Untitled 1” has unsaved changes."
+@8
+- Button "Cancel"
+- Button "Don't save"
+- Button "Save"
+- Label "Save changes?"
+- Label "“Untitled 1” has unsaved changes."
+@end 9
+
+## close: tab, discarded
+@0 as close: tab, cancelled
+@4 close: release Primary
+- Unknown
+@5 wait for "Don't save" to be there
++ Button "Cancel"
++ Button "Don't save"
++ Button "Save"
++ Label "Save changes?"
++ Label "“Untitled 1” has unsaved changes."
+@9 answer: release Primary
+- atoms
+- bonds
+- history
+- pan
+- places
+- selected
+- tool
+- unsaved
+- zoom
++ asked 1 = window Title("Open DrawChemistry")
+~ documents = 0
+@10
+- Button "+"
+- Button "Br"
+- Button "C"
+- Button "Cancel"
+- Button "Cl"
+- Button "Don't save"
+- Button "F"
+- Button "H"
+- Button "I"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Button "Save"
+- Label "100%"
+- Label "2D structure"
+- Label "Atoms 2 · Bonds 1"
+- Label "C2H6"
+- Label "Draw"
+- Label "Element: C"
+- Label "Elements"
+- Label "ODCHEM"
+- Label "Save changes?"
+- Label "Select a structure to analyse it"
+- Label "Tool: Single bond"
+- Label "“Untitled 1” has unsaved changes."
+- Splitter "Resize panel"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Close (unsaved changes)"
+- Unknown "Collapse panel"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
+- Unknown "Reaction arrow"
+- Unknown "Save (Ctrl+S)"
+- Unknown "Select"
+- Unknown "Shapes"
+- Unknown "Single bond"
+- Unknown "Symbols"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Undo (Ctrl+Z)"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
+- asked 1
+~ Button "Fit to window" = disabled
+~ Button "More formatting" = disabled
++ Button "New document"
++ Button "Open file…"
+~ Button "Text alignment" = disabled
+~ CheckBox "Bold" = off disabled
+~ CheckBox "Italic" = off disabled
+~ CheckBox "Subscript" = off disabled
+~ CheckBox "Superscript" = off disabled
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off disabled
+~ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font" disabled
+~ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default" disabled
++ Label "Open DrawChemistry"
++ Label "You can also drop CDX / CDXML or 3D structure files (MOL2, PDB, XYZ, MOL, SDF) here to open them"
+@end 12
+
+## close: menu, discarded
+@0 as close: tab, cancelled
+@4 close: release Primary
+- Unknown
+@5 close:
++ Button "File" / Button "Close Ctrl+W"
++ Button "File" / Button "Export"
++ Button "File" / Button "New Ctrl+N"
++ Button "File" / Button "Open recent" = disabled
++ Button "File" / Button "Open… Ctrl+O"
++ Button "File" / Button "Quit "
++ Button "File" / Button "Save Ctrl+S"
++ Button "File" / Button "Save as… Ctrl+Shift+S"
+@11 wait for "Don't save" to be there
+- Button "File" / Button "Close Ctrl+W"
+- Button "File" / Button "Export"
+- Button "File" / Button "New Ctrl+N"
+- Button "File" / Button "Open recent"
+- Button "File" / Button "Open… Ctrl+O"
+- Button "File" / Button "Quit "
+- Button "File" / Button "Save Ctrl+S"
+- Button "File" / Button "Save as… Ctrl+Shift+S"
++ Button "Cancel"
++ Button "Don't save"
++ Button "Save"
++ Label "Save changes?"
++ Label "“Untitled 1” has unsaved changes."
+@15 answer: release Primary
+- atoms
+- bonds
+- history
+- pan
+- places
+- selected
+- tool
+- unsaved
+- zoom
++ asked 1 = window Title("Open DrawChemistry")
+~ documents = 0
+@16
+- Button "+"
+- Button "Br"
+- Button "C"
+- Button "Cancel"
+- Button "Cl"
+- Button "Don't save"
+- Button "F"
+- Button "H"
+- Button "I"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Button "Save"
+- Label "100%"
+- Label "2D structure"
+- Label "Atoms 2 · Bonds 1"
+- Label "C2H6"
+- Label "Draw"
+- Label "Element: C"
+- Label "Elements"
+- Label "ODCHEM"
+- Label "Save changes?"
+- Label "Select a structure to analyse it"
+- Label "Tool: Single bond"
+- Label "“Untitled 1” has unsaved changes."
+- Splitter "Resize panel"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Close (unsaved changes)"
+- Unknown "Collapse panel"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
+- Unknown "Reaction arrow"
+- Unknown "Save (Ctrl+S)"
+- Unknown "Select"
+- Unknown "Shapes"
+- Unknown "Single bond"
+- Unknown "Symbols"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Undo (Ctrl+Z)"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
+- asked 1
+~ Button "Fit to window" = disabled
+~ Button "More formatting" = disabled
++ Button "New document"
++ Button "Open file…"
+~ Button "Text alignment" = disabled
+~ CheckBox "Bold" = off disabled
+~ CheckBox "Italic" = off disabled
+~ CheckBox "Subscript" = off disabled
+~ CheckBox "Superscript" = off disabled
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off disabled
+~ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font" disabled
+~ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default" disabled
++ Label "Open DrawChemistry"
++ Label "You can also drop CDX / CDXML or 3D structure files (MOL2, PDB, XYZ, MOL, SDF) here to open them"
+@end 18
+
+## close: keys, discarded
+@0 as close: tab, cancelled
+@3 close: hold Modifiers::NONE
+- Unknown
++ Button "Cancel"
++ Button "Don't save"
++ Button "Save"
++ Label "Save changes?"
++ Label "“Untitled 1” has unsaved changes."
+@7 answer: release Primary
+- atoms
+- bonds
+- history
+- pan
+- places
+- selected
+- tool
+- unsaved
+- zoom
++ asked 1 = window Title("Open DrawChemistry")
+~ documents = 0
+@8
+- Button "+"
+- Button "Br"
+- Button "C"
+- Button "Cancel"
+- Button "Cl"
+- Button "Don't save"
+- Button "F"
+- Button "H"
+- Button "I"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Button "Save"
+- Label "100%"
+- Label "2D structure"
+- Label "Atoms 2 · Bonds 1"
+- Label "C2H6"
+- Label "Draw"
+- Label "Element: C"
+- Label "Elements"
+- Label "ODCHEM"
+- Label "Save changes?"
+- Label "Select a structure to analyse it"
+- Label "Tool: Single bond"
+- Label "“Untitled 1” has unsaved changes."
+- Splitter "Resize panel"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Close (unsaved changes)"
+- Unknown "Collapse panel"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
+- Unknown "Reaction arrow"
+- Unknown "Save (Ctrl+S)"
+- Unknown "Select"
+- Unknown "Shapes"
+- Unknown "Single bond"
+- Unknown "Symbols"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Undo (Ctrl+Z)"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
+- asked 1
+~ Button "Fit to window" = disabled
+~ Button "More formatting" = disabled
++ Button "New document"
++ Button "Open file…"
+~ Button "Text alignment" = disabled
+~ CheckBox "Bold" = off disabled
+~ CheckBox "Italic" = off disabled
+~ CheckBox "Subscript" = off disabled
+~ CheckBox "Superscript" = off disabled
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off disabled
+~ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font" disabled
+~ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default" disabled
++ Label "Open DrawChemistry"
++ Label "You can also drop CDX / CDXML or 3D structure files (MOL2, PDB, XYZ, MOL, SDF) here to open them"
+@end 10
+
+## close an empty one
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "100%"
++ Label "2D structure"
++ Label "Atoms 0 · Bonds 0"
++ Label "Draw"
++ Label "Element: C"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Select a structure to analyse it"
++ Label "Tool: Single bond"
++ Splitter "Resize panel" = 0.2323
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close"
++ Unknown "Collapse panel"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@2 key W down, key W up
+- atoms
+- bonds
+- history
+- pan
+- places
+- selected
+- tool
+- unsaved
+- zoom
++ asked 1 = window Title("Open DrawChemistry")
+~ documents = 0
+@3 hold Modifiers::NONE
+- Button "+"
+- Button "Br"
+- Button "C"
+- Button "Cl"
+- Button "F"
+- Button "H"
+- Button "I"
+- Button "N"
+- Button "O"
+- Button "P"
+- Button "Periodic table…"
+- Button "S"
+- Label "100%"
+- Label "2D structure"
+- Label "Atoms 0 · Bonds 0"
+- Label "Draw"
+- Label "Element: C"
+- Label "Elements"
+- Label "ODCHEM"
+- Label "Select a structure to analyse it"
+- Label "Tool: Single bond"
+- Splitter "Resize panel"
+- Tab "Analysis"
+- Tab "Design"
+- Tab "Layout"
+- Unknown "3D rotate"
+- Unknown "Arrange in a frame"
+- Unknown "Benzene ring"
+- Unknown "Bracket"
+- Unknown "Chain"
+- Unknown "Close"
+- Unknown "Collapse panel"
+- Unknown "Curly arrow"
+- Unknown "Cyclohexane"
+- Unknown "Cyclopentane"
+- Unknown "Dative bond"
+- Unknown "Double bond"
+- Unknown "Equilibrium arrow"
+- Unknown "Eraser"
+- Unknown "Fish-hook arrow"
+- Unknown "Hashed wedge"
+- Unknown "Insert reaction table"
+- Unknown "Orbitals"
+- Unknown "Other arrows"
+- Unknown "Reaction arrow"
+- Unknown "Save (Ctrl+S)"
+- Unknown "Select"
+- Unknown "Shapes"
+- Unknown "Single bond"
+- Unknown "Symbols"
+- Unknown "Text"
+- Unknown "Triple bond"
+- Unknown "Wavy bond"
+- Unknown "Wedge bond"
+- asked 1
+~ Button "Fit to window" = disabled
+~ Button "More formatting" = disabled
++ Button "New document"
++ Button "Open file…"
+~ Button "Text alignment" = disabled
+~ CheckBox "Bold" = off disabled
+~ CheckBox "Italic" = off disabled
+~ CheckBox "Subscript" = off disabled
+~ CheckBox "Superscript" = off disabled
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off disabled
+~ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font" disabled
+~ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default" disabled
++ Label "Open DrawChemistry"
++ Label "You can also drop CDX / CDXML or 3D structure files (MOL2, PDB, XYZ, MOL, SDF) here to open them"
+@end 5
+
+## a second one
+@0 as close: tab, cancelled
+@4 release Primary
+- Unknown
++ asked 1 = window Title("Untitled 2 — Open DrawChemistry")
+~ atoms
+~ bonds
+~ documents = 2
+~ history = 0 undo 0 redo
+~ places
+~ unsaved = false
+@5
+- Label "Atoms 2 · Bonds 1"
+- Label "C2H6"
+- Unknown "Undo (Ctrl+Z)"
+- asked 1
++ Label "Atoms 0 · Bonds 0"
++ Unknown "Close"
+@28 release Primary
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C C
+~ bonds = Single
+~ history = 2 undo 0 redo
+~ places = -2.7466 0.1800 -1.2466 0.1800
+~ unsaved = true
+@29
+- Label "Atoms 0 · Bonds 0"
+- asked 1
++ Label "Atoms 2 · Bonds 1"
++ Label "C2H6"
++ Unknown "Undo (Ctrl+Z)"
+@end 30
+

@@ -1,0 +1,450 @@
+## a straight drag across both
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "100%"
++ Label "2D structure"
++ Label "Atoms 2 · Bonds 1"
++ Label "C2H6"
++ Label "Draw"
++ Label "Element: C"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Select a structure to analyse it"
++ Label "Tool: Single bond"
++ Splitter "Resize panel" = 0.2323
++ Tab "Analysis" = on
++ Tab "Design" = off
++ Tab "Layout" = off
++ Unknown = focused
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Collapse panel"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C
++ bonds = Single
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 0.1800 -1.2466 0.1800
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 release Primary
+- Unknown
+~ tool = Select C
+@5 pointer to 350 450
+- Label "Tool: Single bond"
++ Label "Tool: Select"
+@7 press Primary
++ Unknown = focused
+@end 16
+
+## a rectangle with Ctrl
+@0 as a straight drag across both
+@4 release Primary
+- Unknown
+~ tool = Select C
+@5 hold Modifiers { ctrl: true, command: true }
+- Label "Tool: Single bond"
++ Label "Tool: Select"
+@8 press Primary
++ Unknown = focused
+@15 release Primary
+~ selected = 2 atoms 0 bonds
+@16 waited for "CC" to be there
+- Label "Select a structure to analyse it"
+~ Button "Line color"
+~ Button "Line width"
+~ Button "Text color"
++ Button "📋 Copy"
++ ComboBox = "Neutral (M)"
++ Label "30.0470 (100.0%)"
++ Label "30.0470"
++ Label "30.0700"
++ Label "31.0503 (2.2%)"
++ Label "Adduct"
++ Label "Analysis"
++ Label "C, 79.89"
++ Label "Chemical formula"
++ Label "Elemental analysis"
++ Label "Exact mass"
++ Label "H, 20.11"
++ Label "IUPAC name"
++ Label "Molecular weight"
++ Label "Physical properties"
++ Label "SMILES"
++ Label "Selected structures"
++ Label "ethane"
++ Label "m/z"
+@end 20
+
+## one, and another with Shift
+@0 as a straight drag across both
+@4 release Primary
+- Unknown
+~ tool = Select C
+@5 pointer to 400 500
+- Label "Tool: Single bond"
++ Label "Tool: Select"
+@7 press Primary
++ Unknown = focused
+@8 release Primary
+~ selected = 1 atoms 0 bonds
+@9 waited for "CC" to be there
+- Label "Select a structure to analyse it"
+~ Button "Text color"
++ Button "📋 Copy"
++ ComboBox = "Neutral (M)"
++ Label "30.0470 (100.0%)"
++ Label "30.0470"
++ Label "30.0700"
++ Label "31.0503 (2.2%)"
++ Label "Adduct"
++ Label "Analysis"
++ Label "C, 79.89"
++ Label "Chemical formula"
++ Label "Elemental analysis"
++ Label "Exact mass"
++ Label "H, 20.11"
++ Label "IUPAC name"
++ Label "Molecular weight"
++ Label "Physical properties"
++ Label "SMILES"
++ Label "Selected structures"
++ Label "ethane"
++ Label "m/z"
+@35 release Primary
+~ selected = 2 atoms 0 bonds
+@36 waited for "CC" to be there
+~ Button "Line color"
+~ Button "Line width"
+@end 40
+
+## around, then Escape
+@0 as a straight drag across both
+@4 release Primary
+- Unknown
+~ tool = Select C
+@5 pointer to 350 450
+- Label "Tool: Single bond"
++ Label "Tool: Select"
+@7 press Primary
++ Unknown = focused
+@12 release Primary
+~ selected = 2 atoms 0 bonds
+@13 waited for "CC" to be there
+- Label "Select a structure to analyse it"
+~ Button "Line color"
+~ Button "Line width"
+~ Button "Text color"
++ Button "📋 Copy"
++ ComboBox = "Neutral (M)"
++ Label "30.0470 (100.0%)"
++ Label "30.0470"
++ Label "30.0700"
++ Label "31.0503 (2.2%)"
++ Label "Adduct"
++ Label "Analysis"
++ Label "C, 79.89"
++ Label "Chemical formula"
++ Label "Elemental analysis"
++ Label "Exact mass"
++ Label "H, 20.11"
++ Label "IUPAC name"
++ Label "Molecular weight"
++ Label "Physical properties"
++ Label "SMILES"
++ Label "Selected structures"
++ Label "ethane"
++ Label "m/z"
+@35 key Escape down, key Escape up
+~ selected = 0 atoms 0 bonds
+@36
+- Button "📋 Copy"
+- ComboBox
+- Label "30.0470 (100.0%)"
+- Label "30.0470"
+- Label "30.0700"
+- Label "31.0503 (2.2%)"
+- Label "Adduct"
+- Label "Analysis"
+- Label "C, 79.89"
+- Label "Chemical formula"
+- Label "Elemental analysis"
+- Label "Exact mass"
+- Label "H, 20.11"
+- Label "IUPAC name"
+- Label "Molecular weight"
+- Label "Physical properties"
+- Label "SMILES"
+- Label "Selected structures"
+- Label "ethane"
+- Label "m/z"
+~ Button "Line color" = disabled
+~ Button "Line width" = disabled
+~ Button "Text color" = disabled
++ Label "Select a structure to analyse it"
+@end 37
+
+## around, then Delete
+@0 as a straight drag across both
+@4 release Primary
+- Unknown
+~ tool = Select C
+@5 pointer to 350 450
+- Label "Tool: Single bond"
++ Label "Tool: Select"
+@7 press Primary
++ Unknown = focused
+@12 release Primary
+~ selected = 2 atoms 0 bonds
+@13 waited for "CC" to be there
+- Label "Select a structure to analyse it"
+~ Button "Line color"
+~ Button "Line width"
+~ Button "Text color"
++ Button "📋 Copy"
++ ComboBox = "Neutral (M)"
++ Label "30.0470 (100.0%)"
++ Label "30.0470"
++ Label "30.0700"
++ Label "31.0503 (2.2%)"
++ Label "Adduct"
++ Label "Analysis"
++ Label "C, 79.89"
++ Label "Chemical formula"
++ Label "Elemental analysis"
++ Label "Exact mass"
++ Label "H, 20.11"
++ Label "IUPAC name"
++ Label "Molecular weight"
++ Label "Physical properties"
++ Label "SMILES"
++ Label "Selected structures"
++ Label "ethane"
++ Label "m/z"
+@35 key Delete down, key Delete up
+~ atoms
+~ bonds
+~ history = 3 undo 0 redo
+~ places
+~ selected = 0 atoms 0 bonds
+@36
+- Button "📋 Copy"
+- ComboBox
+- Label "30.0470 (100.0%)"
+- Label "30.0470"
+- Label "30.0700"
+- Label "31.0503 (2.2%)"
+- Label "Adduct"
+- Label "Analysis"
+- Label "Atoms 2 · Bonds 1"
+- Label "C, 79.89"
+- Label "C2H6"
+- Label "Chemical formula"
+- Label "Elemental analysis"
+- Label "Exact mass"
+- Label "H, 20.11"
+- Label "IUPAC name"
+- Label "Molecular weight"
+- Label "Physical properties"
+- Label "SMILES"
+- Label "Selected structures"
+- Label "ethane"
+- Label "m/z"
+~ Button "Line color" = disabled
+~ Button "Line width" = disabled
+~ Button "Text color" = disabled
++ Label "Atoms 0 · Bonds 0"
++ Label "Select a structure to analyse it"
+@end 37
+
+## around, then moved
+@0 as a straight drag across both
+@4 release Primary
+- Unknown
+~ tool = Select C
+@5 pointer to 350 450
+- Label "Tool: Single bond"
++ Label "Tool: Select"
+@7 press Primary
++ Unknown = focused
+@12 release Primary
+~ selected = 2 atoms 0 bonds
+@13 waited for "CC" to be there
+- Label "Select a structure to analyse it"
+~ Button "Line color"
+~ Button "Line width"
+~ Button "Text color"
++ Button "📋 Copy"
++ ComboBox = "Neutral (M)"
++ Label "30.0470 (100.0%)"
++ Label "30.0470"
++ Label "30.0700"
++ Label "31.0503 (2.2%)"
++ Label "Adduct"
++ Label "Analysis"
++ Label "C, 79.89"
++ Label "Chemical formula"
++ Label "Elemental analysis"
++ Label "Exact mass"
++ Label "H, 20.11"
++ Label "IUPAC name"
++ Label "Molecular weight"
++ Label "Physical properties"
++ Label "SMILES"
++ Label "Selected structures"
++ Label "ethane"
++ Label "m/z"
+@38 pointer toward 460 620, 6 to go
+~ places = -2.5466 0.5800 -1.0466 0.5800
+@39 pointer toward 460 620, 5 to go
+~ places = -2.3466 0.9800 -0.8466 0.9800
+@40 pointer toward 460 620, 4 to go
+~ places = -2.1466 1.3800 -0.6466 1.3800
+@41 pointer toward 460 620, 3 to go
+~ places = -1.9466 1.7800 -0.4466 1.7800
+@42 pointer toward 460 620, 2 to go
+~ places = -1.7466 2.1800 -0.2466 2.1800
+@43 pointer toward 460 620, 1 to go
+~ places = -1.5466 2.5800 -0.0466 2.5800
+@44 release Primary
+~ history = 3 undo 0 redo
+@end 46
+
+## a click on nothing
+@0 as a straight drag across both
+@4 release Primary
+- Unknown
+~ tool = Select C
+@5 pointer to 350 450
+- Label "Tool: Single bond"
++ Label "Tool: Select"
+@7 press Primary
++ Unknown = focused
+@12 release Primary
+~ selected = 2 atoms 0 bonds
+@13 waited for "CC" to be there
+- Label "Select a structure to analyse it"
+~ Button "Line color"
+~ Button "Line width"
+~ Button "Text color"
++ Button "📋 Copy"
++ ComboBox = "Neutral (M)"
++ Label "30.0470 (100.0%)"
++ Label "30.0470"
++ Label "30.0700"
++ Label "31.0503 (2.2%)"
++ Label "Adduct"
++ Label "Analysis"
++ Label "C, 79.89"
++ Label "Chemical formula"
++ Label "Elemental analysis"
++ Label "Exact mass"
++ Label "H, 20.11"
++ Label "IUPAC name"
++ Label "Molecular weight"
++ Label "Physical properties"
++ Label "SMILES"
++ Label "Selected structures"
++ Label "ethane"
++ Label "m/z"
+@38 release Primary
+~ selected = 0 atoms 0 bonds
+@39
+- Button "📋 Copy"
+- ComboBox
+- Label "30.0470 (100.0%)"
+- Label "30.0470"
+- Label "30.0700"
+- Label "31.0503 (2.2%)"
+- Label "Adduct"
+- Label "Analysis"
+- Label "C, 79.89"
+- Label "Chemical formula"
+- Label "Elemental analysis"
+- Label "Exact mass"
+- Label "H, 20.11"
+- Label "IUPAC name"
+- Label "Molecular weight"
+- Label "Physical properties"
+- Label "SMILES"
+- Label "Selected structures"
+- Label "ethane"
+- Label "m/z"
+~ Button "Line color" = disabled
+~ Button "Line width" = disabled
+~ Button "Text color" = disabled
++ Label "Select a structure to analyse it"
+@end 40
+

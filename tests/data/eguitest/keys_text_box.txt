@@ -1,0 +1,368 @@
+## typed, and Enter
+@0
++ atoms
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 0 undo 0 redo
++ hotspot = none
++ kinds
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to "Text"
+- ran
+@4 release Primary
+~ tool = Text C
+@8 release Primary
+~ box = "text \"\""
+@11 Text("H")
+~ box = "text \"H\""
++ cursor = Text
+@12 Text("_")
+~ box = "text \"H_\""
+@13 Text("2")
+~ box = "text \"H_2\""
+@14 Text("O")
+~ box = "text \"H_2O\""
+@15 key Enter down, key Enter up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ box = none
+~ history = 1 undo 0 redo
+~ objects = 1 and 0 selected
+~ texts = "\"H_2O\""
+~ unsaved = true
+@16
+- asked 1
+- cursor
+@end 17
+
+## typed, and a click elsewhere
+@0 as typed, and Enter
+@1 pointer to "Text"
+- ran
+@4 release Primary
+~ tool = Text C
+@8 release Primary
+~ box = "text \"\""
+@11 Text("2")
+~ box = "text \"2\""
++ cursor = Text
+@12 Text("5")
+~ box = "text \"25\""
+@13 pointer to 500 450
+- cursor
+@15 press Primary
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ box = none
+~ history = 1 undo 0 redo
+~ objects = 1 and 0 selected
+~ texts = "\"25\""
+~ unsaved = true
+@16 release Primary
+- asked 1
+@end 18
+
+## typed, and Escape
+@0 as typed, and Enter
+@1 pointer to "Text"
+- ran
+@4 release Primary
+~ tool = Text C
+@8 release Primary
+~ box = "text \"\""
+@11 Text("n")
+~ box = "text \"n\""
++ cursor = Text
+@12 Text("o")
+~ box = "text \"no\""
+@13 key Escape down, key Escape up
+~ box = none
+@14
+- cursor
+@end 15
+
+## Shift+Enter begins a line
+@0 as typed, and Enter
+@1 pointer to "Text"
+- ran
+@4 release Primary
+~ tool = Text C
+@8 release Primary
+~ box = "text \"\""
+@11 Text("o")
+~ box = "text \"o\""
++ cursor = Text
+@12 Text("n")
+~ box = "text \"on\""
+@13 Text("e")
+~ box = "text \"one\""
+@15 key Enter down, key Enter up
+~ box = "text \"one\\n\""
+@19 Text("t")
+~ box = "text \"one\\nt\""
+@20 Text("w")
+~ box = "text \"one\\ntw\""
+@21 Text("o")
+~ box = "text \"one\\ntwo\""
+@22 key Enter down, key Enter up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ box = none
+~ history = 1 undo 0 redo
+~ objects = 1 and 0 selected
+~ texts = "\"one\\ntwo\""
+~ unsaved = true
+@23
+- asked 1
+- cursor
+@end 24
+
+## Ctrl+G, Greek and back
+@0 as typed, and Enter
+@1 pointer to "Text"
+- ran
+@4 release Primary
+~ tool = Text C
+@8 release Primary
+~ box = "text \"\""
+@11 hold Modifiers { ctrl: true, command: true }
++ cursor = Text
+@16 Text("D")
+~ box = "text \"{@Symbol:D}\""
+@22 Text("H")
+~ box = "text \"{@Symbol:D}H\""
+@23 key Enter down, key Enter up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ box = none
+~ history = 1 undo 0 redo
+~ objects = 1 and 0 selected
+~ texts = "\"{@Symbol:D}H\""
+~ unsaved = true
+@24
+- asked 1
+- cursor
+@end 25
+
+## the format section is part of the typing
+@0 as typed, and Enter
+@1 pointer to "Text"
+- ran
+@4 release Primary
+~ tool = Text C
+@8 release Primary
+~ box = "text \"\""
+@11 Text("w")
+~ box = "text \"w\""
++ cursor = Text
+@12 Text("i")
+~ box = "text \"wi\""
+@13 Text("d")
+~ box = "text \"wid\""
+@14 Text("e")
+~ box = "text \"wide\""
+@15 pointer to "Bold"
+- cursor
+@18 release Primary
+~ box = "text \"**wide**\""
++ ran = TextFormat
+@19
+- ran
+@end 20
+
+## the format section, and Enter
+@0
++ atoms
++ bond target = none
++ bonds
++ box = "text \"**wide**\""
++ documents = 1
++ history = 0 undo 0 redo
++ hotspot = none
++ kinds
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Text C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@1 key Enter down, key Enter up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ box = none
+~ history = 1 undo 0 redo
+~ objects = 1 and 0 selected
+~ texts = "\"**wide**\""
+~ unsaved = true
+@2
+- asked 1
+@end 3
+
+## one there is, with the Text tool
+@0
++ atoms
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 1 undo 0 redo
++ hotspot = none
++ kinds
++ objects = 1 and 0 selected
++ pan = 0.0000 0.0000
++ places
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts = "\"old\""
++ tool = Text C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to 708 314.2292
+- ran
+@4 release Primary
+~ box = "text \"old\""
+@6
++ cursor = Text
+@8 key A down, key A up
++ asked 1 = select "old"
+@9 hold Modifiers::NONE
+- asked 1
+@12 Text("n")
+~ box = "text \"n\""
+@13 Text("e")
+~ box = "text \"ne\""
+@14 Text("w")
+~ box = "text \"new\""
+@15 key Enter down, key Enter up
+~ box = none
+~ history = 2 undo 0 redo
+~ texts = "\"new\""
+@16
+- cursor
+@end 17
+
+## a double-click on it, Single bond
+@0 as one there is, with the Text tool
+@1 pointer to "Single bond"
+- ran
+@4 release Primary
+~ tool = Bond C
+@28 release Primary
+~ objects = 1 and 1 selected
+@32 release Primary
+~ box = "text \"old\""
+@34
++ cursor = Text
+@end 35
+
+## a double-click on it, Select
+@0 as one there is, with the Text tool
+@1 pointer to "Select"
+- ran
+@4 release Primary
+~ tool = Select C
+@28 release Primary
+~ objects = 1 and 1 selected
+@32 release Primary
+~ box = "text \"old\""
+@34
++ cursor = Text
+@end 35
+
+## a double-click on it, Eraser
+@0 as one there is, with the Text tool
+@1 pointer to "Eraser"
+- ran
+@4 release Primary
+~ tool = Eraser C
+@28 release Primary
+~ history = 2 undo 0 redo
+~ objects = 0 and 0 selected
+~ texts
+@end 35
+
+## a double-click on it, Reaction arrow
+@0 as one there is, with the Text tool
+@1 pointer to "Reaction arrow"
+- ran
+@4 release Primary
+~ tool = Arrow(Reaction) C
+@28 release Primary
+~ history = 2 undo 0 redo
+~ objects = 2 and 0 selected
+@32 release Primary
+~ history = 3 undo 0 redo
+~ objects = 3 and 0 selected
+@end 35
+
+## a double-click on it, Curly arrow
+@0 as one there is, with the Text tool
+@1 pointer to "Curly arrow"
+- ran
+@4 release Primary
+~ tool = CurlyArrow(Pair) C
+@28 release Primary
+~ objects = 1 and 1 selected
+@32 release Primary
+~ box = "text \"old\""
+@34
++ cursor = Text
+@end 35
+
+## a double-click on it, Text
+@0 as one there is, with the Text tool
+@1 pointer to "Text"
+- ran
+@28 release Primary
+~ box = "text \"old\""
+@30
++ cursor = Text
+@32 release Primary
++ asked 1 = select "old"
+@33
+- asked 1
+@end 35
+
+## a double-click on it, 3D rotate
+@0 as one there is, with the Text tool
+@1 pointer to "3D rotate"
+- ran
+@4 release Primary
+~ tool = Rotate3D C
+@25 pointer to 708 314.2292
++ cursor = AllScroll
+@28 release Primary
+~ objects = 1 and 1 selected
+@32 release Primary
+~ box = "text \"old\""
+@33
+- cursor
+@34
++ cursor = Text
+@end 35
+
+## the keys are the box's
+@0 as typed, and Enter
+@1 pointer to "Text"
+- ran
+@4 release Primary
+~ tool = Text C
+@8 release Primary
+~ box = "text \"\""
+@11 hold Modifiers { shift: true }
++ cursor = Text
+@end 28
+

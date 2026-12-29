@@ -360,6 +360,17 @@ cargo test --lib -- input:: feel_tests     # in chembuider-rs: the layer by itse
 
 The traces are `tests/data/feel/` here and `src/widget/feel/` in chembuider-rs, those of the mouse and of the trackpad in separate files. **A change for the trackpad may change the trackpad's traces only.** To record a trace anew, delete its file, run the test twice (the first run writes it and fails), and look at the diff.
 
+## Scripts of input
+
+The tests in `src/app/eguitest_trial.rs` play scripts of input (clicks, drags, keys) on the whole window, without showing it, by [eguitest](https://github.com/IndigoCarmine/eguitest). Each frame's state is compared with a record in `tests/data/eguitest`.
+
+- **When the UI is meant to behave differently**, record anew and read the diff before committing it: `EGUITEST_UPDATE=1 cargo test --lib eguitest_trial`. Records are the same on every OS.
+- **To see what a script does**, play it as a page of pictures: `EGUITEST_REPLAY="undo: menu" cargo test --lib --features eguitest/replay eguitest_trial::undo_three_ways`. The page is in `target/eguitest-replay`; the test is reported as failed, as it is meant to be.
+- **For pictures of the window** in several sizes and languages: `cargo test --lib --features ui-pictures ux_windows` (or `ux_langs`), into `target/ux-review`.
+- `eguitest_trial/coverage.rs` lists every command and every row of `docs/KEYS.md`, with the script that covers it. A new command or row needs an entry there; `Todo` will do.
+
+Scripts work as a person does, by the palette, menus, mouse and keys, and aim at widgets by name. They never open a file dialog, a browser or the real clipboard.
+
 ## Testing workflows with act
 
 [`act`](https://github.com/nektos/act) runs the workflows in Docker locally:

@@ -1,0 +1,316 @@
+## Ctrl+K: all of it
+@0
++ atoms = C C C
++ bond target = none
++ bonds = Single Single
++ box = none
++ documents = 1
++ history = 4 undo 0 redo
++ hotspot = #2
++ kinds = None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 3.7500 1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key K down, key K up
+~ history = 5 undo 0 redo
+@6 waited for "Stop cleanup" to be gone
+~ places = 0.3917 0.1438 1.3111 1.3290 2.7972 1.1253
+@end 8
+
+## Ctrl+K: an atom selected
+@0 as Ctrl+K: all of it
+@1 hold Modifiers::NONE
+- ran
+@2 key G down, key G up
+~ selected = 1 atoms 0 bonds
+@7 key K down, key K up
+~ history = 5 undo 0 redo
+@11 waited for "Stop cleanup" to be gone
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2990
+@end 13
+
+## Ctrl+K again stops it
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@end 5
+
+## Ctrl+Z gives it up
+@0 as Ctrl+K again stops it
+@1 hold Modifiers { ctrl: true, command: true }
+- ran
+@2 key Z down, key Z up
+~ history = 2 undo 0 redo
+@end 5
+
+## running: off are the mouse and the keys
+@0 as Ctrl+K again stops it
+@1 pointer to 700 300
+- ran
++ cursor = Progress
+@end 65
+
+## running: Ctrl+1 and Ctrl+A
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ cursor = Progress
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key Num1 down, key Num1 up
+~ tool = Select C
+@7 key A down, key A up
+~ selected = 6 atoms 0 bonds
+@end 10
+
+## running: the wheel
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ cursor = Progress
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 6 atoms 0 bonds
++ status
++ texts
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@3 wheel 0 1 Line Move Wheel
+~ pan = -0.9535 4.9325
+~ zoom = 1.0258
+@4
+~ pan = -1.6172 8.3657
+~ zoom = 1.0438
+@5
+~ pan = -2.0760 10.7391
+~ zoom = 1.0562
+@6
+~ pan = -2.3917 12.3723
+~ zoom = 1.0648
+@7
+~ pan = -2.6082 13.4925
+~ zoom = 1.0706
+@8
+~ pan = -2.7564 14.2592
+~ zoom = 1.0747
+@9
+~ pan = -2.8577 14.7832
+~ zoom = 1.0774
+@10
+~ pan = -2.9269 15.1410
+~ zoom = 1.0793
+@11
+~ pan = -2.9741 15.3850
+~ zoom = 1.0805
+@12
+~ pan = -3.0062 15.5515
+~ zoom = 1.0814
+@13
+~ pan = -3.0751 15.9078
+~ zoom = 1.0833
+@end 23
+
+## running: a swipe
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ cursor = Progress
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = -3.0751 15.9078
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 6 atoms 0 bonds
++ status
++ texts
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0833
+@4 wheel 10 5 Point Move Trackpad
+~ pan = 6.9249 20.9078
+@5 wheel 10 5 Point Move Trackpad
+~ pan = 16.9249 25.9078
+@6 wheel 10 5 Point Move Trackpad
+~ pan = 26.9249 30.9078
+@end 27
+
+## running: Ctrl+0
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ cursor = Progress
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 26.9249 30.9078
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ selected = 6 atoms 0 bonds
++ status
++ texts
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0833
+@3 hold Modifiers::NONE
+~ pan = 26.4867 30.7749
+~ zoom = 1.0829
+@4
+~ pan = 25.1726 30.3764
+~ zoom = 1.0819
+@5
+~ pan = 22.9853 29.7131
+~ zoom = 1.0801
+@6
+~ pan = 19.9292 28.7863
+~ zoom = 1.0776
+@7
+~ pan = 16.0104 27.5979
+~ zoom = 1.0744
+@8
+~ pan = 11.2365 26.1502
+~ zoom = 1.0705
+@9
+~ pan = 5.6170 24.4461
+~ zoom = 1.0659
+@10
+~ pan = -0.5623 22.5722
+~ zoom = 1.0608
+@11
+~ pan = -6.7295 20.7019
+~ zoom = 1.0558
+@12
+~ pan = -12.8674 18.8406
+~ zoom = 1.0508
+@13
+~ pan = -18.9762 16.9881
+~ zoom = 1.0458
+@14
+~ pan = -25.0559 15.1444
+~ zoom = 1.0408
+@15
+~ pan = -31.1067 13.3094
+~ zoom = 1.0359
+@16
+~ pan = -37.1287 11.4832
+~ zoom = 1.0309
+@17
+~ pan = -43.1222 9.6656
+~ zoom = 1.0260
+@18
+~ pan = -49.0872 7.8567
+~ zoom = 1.0212
+@19
+~ pan = -55.0075 6.0614
+~ zoom = 1.0163
+@20
+~ pan = -60.3428 4.4434
+~ zoom = 1.0120
+@21
+~ pan = -64.8395 3.0798
+~ zoom = 1.0083
+@22
+~ pan = -68.5062 1.9678
+~ zoom = 1.0053
+@23
+~ pan = -71.3508 1.1052
+~ zoom = 1.0030
+@24
+~ pan = -73.3786 0.4902
+~ zoom = 1.0013
+@25
+~ pan = -74.5937 0.1217
+~ zoom = 1.0003
+@26
+~ pan = -74.9984 -0.0010
+~ zoom = 1.0000
+@end 65
+
+## Ctrl+Shift+K
+@0
++ atoms = C C C C C C C C
++ bond target = none
++ bonds = Single Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 5 undo 0 redo
++ hotspot = #7
++ kinds = None None None None None None None
++ objects = 1 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 10.5000 -3.0000 11.2500 -1.7010 12.7500 -1.7009 13.4999 -3.0000 12.7499 -4.2990 11.2500 -4.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Arrow(Reaction) C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { ctrl: true, shift: true, command: true }
+- ran
+@2 key K down, key K up
+~ history = 6 undo 0 redo
+~ places = -0.3750 -1.6495 0.3750 -0.3505 10.1250 -1.0000 10.8750 0.2990 12.3750 0.2990 13.1250 -1.0000 12.3750 -2.2990 10.8750 -2.2990
+@end 5
+

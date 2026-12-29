@@ -1,0 +1,370 @@
+## c on the empty page
+@0
++ atoms
++ bond target = none
++ bonds
++ box = none
++ documents = 1
++ history = 0 undo 0 redo
++ hotspot = none
++ kinds
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to 700 300
+- ran
+@5 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## m on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key M down, key M up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## o on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key O down, key O up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = O
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## O on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key O down, key O up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = O
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## q on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key Q down, key Q up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = O
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## n on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key N down, key N up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = N
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## w on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key W down, key W up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = N
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## N on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key N down, key N up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = N
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## 9 on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key Num9 down, key Num9 up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = N
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## s on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key S down, key S up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = S
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## S on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key S down, key S up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = Si
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## p on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key P down, key P up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = P
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## f on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key F down, key F up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = F
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## C on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key C down, key C up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = Cl
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## l on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key L down, key L up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = Cl
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## b on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key B down, key B up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = Br
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## i on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key I down, key I up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = I
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## I on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key I down, key I up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = I
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## h on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key H down, key H up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = H
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## d on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key D down, key D up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = D
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## B on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key B down, key B up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = B
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## L on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key L down, key L up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = Li
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## M on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@5 key M down, key M up
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = Mg
+~ history = 1 undo 0 redo
+~ hotspot = #0
+~ places = 0.7384 -3.8200
+~ unsaved = true
+@6 hold Modifiers::NONE
+- asked 1
+@end 8
+
+## the other atom keys on the empty page
+@0 as c on the empty page
+@1 pointer to 700 300
+- ran
+@end 128
+

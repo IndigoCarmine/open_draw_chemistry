@@ -1,0 +1,1053 @@
+## Wheel one notch up
+@0
++ atoms = C C
++ bonds = Single
++ documents = 1
++ history = 2 undo 0 redo
++ pan = 0.0000 0.0000
++ places = -2.7466 0.1800 -1.2466 0.1800
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 wheel 0 1 Line Move Wheel
+~ pan = -4.2009 4.9325
+~ zoom = 1.0258
+@5
+~ pan = -7.1249 8.3657
+~ zoom = 1.0438
+@6
+~ pan = -9.1464 10.7391
+~ zoom = 1.0562
+@7
+~ pan = -10.5373 12.3723
+~ zoom = 1.0648
+@8
+~ pan = -11.4913 13.4925
+~ zoom = 1.0706
+@9
+~ pan = -12.1443 14.2592
+~ zoom = 1.0747
+@10
+~ pan = -12.5906 14.7832
+~ zoom = 1.0774
+@11
+~ pan = -12.8953 15.1410
+~ zoom = 1.0793
+@12
+~ pan = -13.1032 15.3850
+~ zoom = 1.0805
+@13
+~ pan = -13.2450 15.5515
+~ zoom = 1.0814
+@14
+~ pan = -13.5485 15.9078
+~ zoom = 1.0833
+@end 24
+
+## Wheel one notch down
+@0 as Wheel one notch up
+@4 wheel 0 -1 Line Move Wheel
+~ pan = 4.0952 -4.8083
+~ zoom = 0.9748
+@5
+~ pan = 6.8259 -8.0146
+~ zoom = 0.9580
+@6
+~ pan = 8.6594 -10.1674
+~ zoom = 0.9468
+@7
+~ pan = 9.8962 -11.6196
+~ zoom = 0.9392
+@8
+~ pan = 10.7332 -12.6022
+~ zoom = 0.9340
+@9
+~ pan = 11.3007 -13.2686
+~ zoom = 0.9305
+@10
+~ pan = 11.6862 -13.7212
+~ zoom = 0.9282
+@11
+~ pan = 11.9482 -14.0289
+~ zoom = 0.9266
+@12
+~ pan = 12.1265 -14.2382
+~ zoom = 0.9255
+@13
+~ pan = 12.2478 -14.3807
+~ zoom = 0.9247
+@14
+~ pan = 12.5068 -14.6848
+~ zoom = 0.9231
+@end 24
+
+## Wheel quick notches
+@0 as Wheel one notch up
+@4 wheel 0 1 Line Move Wheel
+~ pan = -4.2009 4.9325
+~ zoom = 1.0258
+@5
+~ pan = -7.1249 8.3657
+~ zoom = 1.0438
+@6 wheel 0 1 Line Move Wheel
+~ pan = -13.5834 15.9489
+~ zoom = 1.0835
+@7
+~ pan = -18.1237 21.2798
+~ zoom = 1.1114
+@8 wheel 0 2 Line Move Wheel
+~ pan = -30.9075 36.2899
+~ zoom = 1.1900
+@9
+~ pan = -40.1310 47.1195
+~ zoom = 1.2467
+@10 wheel 0 1 Line Move Wheel
+~ pan = -52.0713 61.1391
+~ zoom = 1.3201
+@11
+~ pan = -60.6063 71.1604
+~ zoom = 1.3726
+@12 wheel 0 -1 Line Move Wheel
+~ pan = -60.8424 71.4377
+~ zoom = 1.3740
+@13
+~ pan = -61.0034 71.6268
+~ zoom = 1.3750
+@14
+~ pan = -61.3480 72.0314
+~ zoom = 1.3771
+@end 32
+
+## ctrl Wheel one notch up
+@0 as Wheel one notch up
+@4 wheel 0 1 Line Move Wheel
+~ pan = -10.7065 12.5710
+~ zoom = 1.0658
+@5
+~ pan = -18.4017 21.6062
+~ zoom = 1.1131
+@6
+~ pan = -23.8390 27.9904
+~ zoom = 1.1465
+@7
+~ pan = -27.6366 32.4494
+~ zoom = 1.1699
+@8
+~ pan = -30.2681 35.5391
+~ zoom = 1.1861
+@9
+~ pan = -32.0817 37.6686
+~ zoom = 1.1972
+@10
+~ pan = -33.3270 39.1308
+~ zoom = 1.2049
+@11
+~ pan = -34.1801 40.1324
+~ zoom = 1.2101
+@12
+~ pan = -34.7633 40.8172
+~ zoom = 1.2137
+@13
+~ pan = -35.1617 41.2849
+~ zoom = 1.2162
+@14
+~ pan = -36.0159 42.2880
+~ zoom = 1.2214
+@end 24
+
+## ctrl Wheel one notch down
+@0 as Wheel one notch up
+@4 wheel 0 -1 Line Move Wheel
+~ pan = 10.0454 -11.7947
+~ zoom = 0.9382
+@5
+~ pan = 16.5316 -19.4105
+~ zoom = 0.8984
+@6
+~ pan = 20.7920 -24.4128
+~ zoom = 0.8722
+@7
+~ pan = 23.6232 -27.7370
+~ zoom = 0.8548
+@8
+~ pan = 25.5197 -29.9637
+~ zoom = 0.8431
+@9
+~ pan = 26.7969 -31.4634
+~ zoom = 0.8353
+@10
+~ pan = 27.6602 -32.4771
+~ zoom = 0.8300
+@11
+~ pan = 28.2452 -33.1640
+~ zoom = 0.8264
+@12
+~ pan = 28.6423 -33.6303
+~ zoom = 0.8239
+@13
+~ pan = 28.9122 -33.9472
+~ zoom = 0.8223
+@14
+~ pan = 29.4874 -34.6224
+~ zoom = 0.8187
+@end 24
+
+## ctrl Wheel quick notches
+@0 as Wheel one notch up
+@4 wheel 0 1 Line Move Wheel
+~ pan = -10.7065 12.5710
+~ zoom = 1.0658
+@5
+~ pan = -18.4017 21.6062
+~ zoom = 1.1131
+@6 wheel 0 1 Line Move Wheel
+~ pan = -36.1146 42.4037
+~ zoom = 1.2220
+@7
+~ pan = -49.1646 57.7263
+~ zoom = 1.3022
+@8 wheel 0 2 Line Move Wheel
+~ pan = -88.6204 104.0530
+~ zoom = 1.5448
+@9
+~ pan = -119.6317 140.4647
+~ zoom = 1.7354
+@10 wheel 0 1 Line Move Wheel
+~ pan = -163.0370 191.4286
+~ zoom = 2.0022
+@11
+~ pan = -196.3714 230.5680
+~ zoom = 2.2072
+@12 wheel 0 -1 Line Move Wheel
+~ pan = -197.3215 231.6836
+~ zoom = 2.2130
+@13
+~ pan = -197.9703 232.4453
+~ zoom = 2.2170
+@14
+~ pan = -199.3611 234.0783
+~ zoom = 2.2255
+@end 32
+
+## shift Wheel one notch up
+@0 as Wheel one notch up
+@4 wheel 0 1 Line Move Wheel
+~ pan = 12.7483 0.0000
+@5
+~ pan = 21.4336 0.0000
+@6
+~ pan = 27.3509 0.0000
+@7
+~ pan = 31.3823 0.0000
+@8
+~ pan = 34.1288 0.0000
+@9
+~ pan = 36.0000 0.0000
+@10
+~ pan = 37.2748 0.0000
+@11
+~ pan = 38.1434 0.0000
+@12
+~ pan = 38.7351 0.0000
+@13
+~ pan = 39.1382 0.0000
+@14
+~ pan = 40.0000 0.0000
+@end 24
+
+## shift Wheel one notch down
+@0 as Wheel one notch up
+@4 wheel 0 -1 Line Move Wheel
+~ pan = -12.7483 0.0000
+@5
+~ pan = -21.4336 0.0000
+@6
+~ pan = -27.3509 0.0000
+@7
+~ pan = -31.3823 0.0000
+@8
+~ pan = -34.1288 0.0000
+@9
+~ pan = -36.0000 0.0000
+@10
+~ pan = -37.2748 0.0000
+@11
+~ pan = -38.1434 0.0000
+@12
+~ pan = -38.7351 0.0000
+@13
+~ pan = -39.1382 0.0000
+@14
+~ pan = -40.0000 0.0000
+@end 24
+
+## shift Wheel quick notches
+@0 as Wheel one notch up
+@4 wheel 0 1 Line Move Wheel
+~ pan = 12.7483 0.0000
+@5
+~ pan = 21.4336 0.0000
+@6 wheel 0 1 Line Move Wheel
+~ pan = 40.0992 0.0000
+@7
+~ pan = 52.8159 0.0000
+@8 wheel 0 2 Line Move Wheel
+~ pan = 86.9763 0.0000
+@9
+~ pan = 110.2495 0.0000
+@10 wheel 0 1 Line Move Wheel
+~ pan = 138.8537 0.0000
+@11
+~ pan = 158.3415 0.0000
+@12 wheel 0 -1 Line Move Wheel
+~ pan = 158.8701 0.0000
+@13
+~ pan = 159.2302 0.0000
+@14
+~ pan = 160.0000 0.0000
+@end 32
+
+## Wheel tilted
+@0 as Wheel one notch up
+@3 wheel 1 0 Line Move Wheel
+~ pan = 12.7483 0.0000
+@4
+~ pan = 21.4336 0.0000
+@5
+~ pan = 27.3509 0.0000
+@6
+~ pan = 31.3823 0.0000
+@7
+~ pan = 34.1288 0.0000
+@8
+~ pan = 36.0000 0.0000
+@9
+~ pan = 37.2748 0.0000
+@10
+~ pan = 38.1434 0.0000
+@11
+~ pan = 38.7351 0.0000
+@12
+~ pan = 39.1382 0.0000
+@13
+~ pan = 40.0000 0.0000
+@end 23
+
+## Wheel by the page
+@0 as Wheel one notch up
+@3 wheel 0 0.2 Page Move Wheel
+~ pan = -19.7770 23.2210
+~ zoom = 1.1216
+@4
+~ pan = -34.6108 40.6381
+~ zoom = 1.2128
+@5
+~ pan = -45.4020 53.3084
+~ zoom = 1.2791
+@6
+~ pan = -53.0900 62.3353
+~ zoom = 1.3264
+@7
+~ pan = -58.4899 68.6755
+~ zoom = 1.3596
+@8
+~ pan = -62.2459 73.0856
+~ zoom = 1.3826
+@9
+~ pan = -64.8414 76.1331
+~ zoom = 1.3986
+@10
+~ pan = -66.6268 78.2294
+~ zoom = 1.4096
+@11
+~ pan = -67.8512 79.6670
+~ zoom = 1.4171
+@12
+~ pan = -68.6891 80.6508
+~ zoom = 1.4223
+@13
+~ pan = -69.2617 81.3231
+~ zoom = 1.4258
+@14
+~ pan = -69.6526 81.7821
+~ zoom = 1.4282
+@15
+~ pan = -69.9193 82.0952
+~ zoom = 1.4298
+@16
+~ pan = -70.1012 82.3088
+~ zoom = 1.4309
+@17
+~ pan = -70.4905 82.7659
+~ zoom = 1.4333
+@end 23
+
+## Unknown one notch up
+@0 as Wheel one notch up
+@4 wheel 0 1 Line Move Unknown
+~ pan = -4.2009 4.9325
+~ zoom = 1.0258
+@5
+~ pan = -7.1249 8.3657
+~ zoom = 1.0438
+@6
+~ pan = -9.1464 10.7391
+~ zoom = 1.0562
+@7
+~ pan = -10.5373 12.3723
+~ zoom = 1.0648
+@8
+~ pan = -11.4913 13.4925
+~ zoom = 1.0706
+@9
+~ pan = -12.1443 14.2592
+~ zoom = 1.0747
+@10
+~ pan = -12.5906 14.7832
+~ zoom = 1.0774
+@11
+~ pan = -12.8953 15.1410
+~ zoom = 1.0793
+@12
+~ pan = -13.1032 15.3850
+~ zoom = 1.0805
+@13
+~ pan = -13.2450 15.5515
+~ zoom = 1.0814
+@14
+~ pan = -13.5485 15.9078
+~ zoom = 1.0833
+@end 24
+
+## Unknown one notch down
+@0 as Wheel one notch up
+@4 wheel 0 -1 Line Move Unknown
+~ pan = 4.0952 -4.8083
+~ zoom = 0.9748
+@5
+~ pan = 6.8259 -8.0146
+~ zoom = 0.9580
+@6
+~ pan = 8.6594 -10.1674
+~ zoom = 0.9468
+@7
+~ pan = 9.8962 -11.6196
+~ zoom = 0.9392
+@8
+~ pan = 10.7332 -12.6022
+~ zoom = 0.9340
+@9
+~ pan = 11.3007 -13.2686
+~ zoom = 0.9305
+@10
+~ pan = 11.6862 -13.7212
+~ zoom = 0.9282
+@11
+~ pan = 11.9482 -14.0289
+~ zoom = 0.9266
+@12
+~ pan = 12.1265 -14.2382
+~ zoom = 0.9255
+@13
+~ pan = 12.2478 -14.3807
+~ zoom = 0.9247
+@14
+~ pan = 12.5068 -14.6848
+~ zoom = 0.9231
+@end 24
+
+## Unknown quick notches
+@0 as Wheel one notch up
+@4 wheel 0 1 Line Move Unknown
+~ pan = -4.2009 4.9325
+~ zoom = 1.0258
+@5
+~ pan = -7.1249 8.3657
+~ zoom = 1.0438
+@6 wheel 0 1 Line Move Unknown
+~ pan = -13.5834 15.9489
+~ zoom = 1.0835
+@7
+~ pan = -18.1237 21.2798
+~ zoom = 1.1114
+@8 wheel 0 2 Line Move Unknown
+~ pan = -30.9075 36.2899
+~ zoom = 1.1900
+@9
+~ pan = -40.1310 47.1195
+~ zoom = 1.2467
+@10 wheel 0 1 Line Move Unknown
+~ pan = -52.0713 61.1391
+~ zoom = 1.3201
+@11
+~ pan = -60.6063 71.1604
+~ zoom = 1.3726
+@12 wheel 0 -1 Line Move Unknown
+~ pan = -60.8424 71.4377
+~ zoom = 1.3740
+@13
+~ pan = -61.0034 71.6268
+~ zoom = 1.3750
+@14
+~ pan = -61.3480 72.0314
+~ zoom = 1.3771
+@end 32
+
+## ctrl Unknown one notch up
+@0 as Wheel one notch up
+@4 wheel 0 1 Line Move Unknown
+~ pan = -10.7065 12.5710
+~ zoom = 1.0658
+@5
+~ pan = -18.4017 21.6062
+~ zoom = 1.1131
+@6
+~ pan = -23.8390 27.9904
+~ zoom = 1.1465
+@7
+~ pan = -27.6366 32.4494
+~ zoom = 1.1699
+@8
+~ pan = -30.2681 35.5391
+~ zoom = 1.1861
+@9
+~ pan = -32.0817 37.6686
+~ zoom = 1.1972
+@10
+~ pan = -33.3270 39.1308
+~ zoom = 1.2049
+@11
+~ pan = -34.1801 40.1324
+~ zoom = 1.2101
+@12
+~ pan = -34.7633 40.8172
+~ zoom = 1.2137
+@13
+~ pan = -35.1617 41.2849
+~ zoom = 1.2162
+@14
+~ pan = -36.0159 42.2880
+~ zoom = 1.2214
+@end 24
+
+## ctrl Unknown one notch down
+@0 as Wheel one notch up
+@4 wheel 0 -1 Line Move Unknown
+~ pan = 10.0454 -11.7947
+~ zoom = 0.9382
+@5
+~ pan = 16.5316 -19.4105
+~ zoom = 0.8984
+@6
+~ pan = 20.7920 -24.4128
+~ zoom = 0.8722
+@7
+~ pan = 23.6232 -27.7370
+~ zoom = 0.8548
+@8
+~ pan = 25.5197 -29.9637
+~ zoom = 0.8431
+@9
+~ pan = 26.7969 -31.4634
+~ zoom = 0.8353
+@10
+~ pan = 27.6602 -32.4771
+~ zoom = 0.8300
+@11
+~ pan = 28.2452 -33.1640
+~ zoom = 0.8264
+@12
+~ pan = 28.6423 -33.6303
+~ zoom = 0.8239
+@13
+~ pan = 28.9122 -33.9472
+~ zoom = 0.8223
+@14
+~ pan = 29.4874 -34.6224
+~ zoom = 0.8187
+@end 24
+
+## ctrl Unknown quick notches
+@0 as Wheel one notch up
+@4 wheel 0 1 Line Move Unknown
+~ pan = -10.7065 12.5710
+~ zoom = 1.0658
+@5
+~ pan = -18.4017 21.6062
+~ zoom = 1.1131
+@6 wheel 0 1 Line Move Unknown
+~ pan = -36.1146 42.4037
+~ zoom = 1.2220
+@7
+~ pan = -49.1646 57.7263
+~ zoom = 1.3022
+@8 wheel 0 2 Line Move Unknown
+~ pan = -88.6204 104.0530
+~ zoom = 1.5448
+@9
+~ pan = -119.6317 140.4647
+~ zoom = 1.7354
+@10 wheel 0 1 Line Move Unknown
+~ pan = -163.0370 191.4286
+~ zoom = 2.0022
+@11
+~ pan = -196.3714 230.5680
+~ zoom = 2.2072
+@12 wheel 0 -1 Line Move Unknown
+~ pan = -197.3215 231.6836
+~ zoom = 2.2130
+@13
+~ pan = -197.9703 232.4453
+~ zoom = 2.2170
+@14
+~ pan = -199.3611 234.0783
+~ zoom = 2.2255
+@end 32
+
+## shift Unknown one notch up
+@0 as Wheel one notch up
+@4 wheel 0 1 Line Move Unknown
+~ pan = 12.7483 0.0000
+@5
+~ pan = 21.4336 0.0000
+@6
+~ pan = 27.3509 0.0000
+@7
+~ pan = 31.3823 0.0000
+@8
+~ pan = 34.1288 0.0000
+@9
+~ pan = 36.0000 0.0000
+@10
+~ pan = 37.2748 0.0000
+@11
+~ pan = 38.1434 0.0000
+@12
+~ pan = 38.7351 0.0000
+@13
+~ pan = 39.1382 0.0000
+@14
+~ pan = 40.0000 0.0000
+@end 24
+
+## shift Unknown one notch down
+@0 as Wheel one notch up
+@4 wheel 0 -1 Line Move Unknown
+~ pan = -12.7483 0.0000
+@5
+~ pan = -21.4336 0.0000
+@6
+~ pan = -27.3509 0.0000
+@7
+~ pan = -31.3823 0.0000
+@8
+~ pan = -34.1288 0.0000
+@9
+~ pan = -36.0000 0.0000
+@10
+~ pan = -37.2748 0.0000
+@11
+~ pan = -38.1434 0.0000
+@12
+~ pan = -38.7351 0.0000
+@13
+~ pan = -39.1382 0.0000
+@14
+~ pan = -40.0000 0.0000
+@end 24
+
+## shift Unknown quick notches
+@0 as Wheel one notch up
+@4 wheel 0 1 Line Move Unknown
+~ pan = 12.7483 0.0000
+@5
+~ pan = 21.4336 0.0000
+@6 wheel 0 1 Line Move Unknown
+~ pan = 40.0992 0.0000
+@7
+~ pan = 52.8159 0.0000
+@8 wheel 0 2 Line Move Unknown
+~ pan = 86.9763 0.0000
+@9
+~ pan = 110.2495 0.0000
+@10 wheel 0 1 Line Move Unknown
+~ pan = 138.8537 0.0000
+@11
+~ pan = 158.3415 0.0000
+@12 wheel 0 -1 Line Move Unknown
+~ pan = 158.8701 0.0000
+@13
+~ pan = 159.2302 0.0000
+@14
+~ pan = 160.0000 0.0000
+@end 32
+
+## Unknown tilted
+@0 as Wheel one notch up
+@3 wheel 1 0 Line Move Unknown
+~ pan = 12.7483 0.0000
+@4
+~ pan = 21.4336 0.0000
+@5
+~ pan = 27.3509 0.0000
+@6
+~ pan = 31.3823 0.0000
+@7
+~ pan = 34.1288 0.0000
+@8
+~ pan = 36.0000 0.0000
+@9
+~ pan = 37.2748 0.0000
+@10
+~ pan = 38.1434 0.0000
+@11
+~ pan = 38.7351 0.0000
+@12
+~ pan = 39.1382 0.0000
+@13
+~ pan = 40.0000 0.0000
+@end 23
+
+## Unknown by the page
+@0 as Wheel one notch up
+@3 wheel 0 0.2 Page Move Unknown
+~ pan = -19.7770 23.2210
+~ zoom = 1.1216
+@4
+~ pan = -34.6108 40.6381
+~ zoom = 1.2128
+@5
+~ pan = -45.4020 53.3084
+~ zoom = 1.2791
+@6
+~ pan = -53.0900 62.3353
+~ zoom = 1.3264
+@7
+~ pan = -58.4899 68.6755
+~ zoom = 1.3596
+@8
+~ pan = -62.2459 73.0856
+~ zoom = 1.3826
+@9
+~ pan = -64.8414 76.1331
+~ zoom = 1.3986
+@10
+~ pan = -66.6268 78.2294
+~ zoom = 1.4096
+@11
+~ pan = -67.8512 79.6670
+~ zoom = 1.4171
+@12
+~ pan = -68.6891 80.6508
+~ zoom = 1.4223
+@13
+~ pan = -69.2617 81.3231
+~ zoom = 1.4258
+@14
+~ pan = -69.6526 81.7821
+~ zoom = 1.4282
+@15
+~ pan = -69.9193 82.0952
+~ zoom = 1.4298
+@16
+~ pan = -70.1012 82.3088
+~ zoom = 1.4309
+@17
+~ pan = -70.4905 82.7659
+~ zoom = 1.4333
+@end 23
+
+## Unknown notches in points after Start
+@0 as Wheel one notch up
+@4 wheel 0 40 Point Move Unknown
+~ pan = -13.5485 15.9078
+~ zoom = 1.0833
+@8 wheel 0 40 Point Move Unknown
+~ pan = -28.2253 33.1406
+~ zoom = 1.1735
+@end 31
+
+## Unknown notches in points after Move
+@0 as Wheel one notch up
+@4 wheel 0 40 Point Move Unknown
+~ pan = -4.2009 4.9325
+~ zoom = 1.0258
+@5
+~ pan = -7.1249 8.3657
+~ zoom = 1.0438
+@6
+~ pan = -9.1464 10.7391
+~ zoom = 1.0562
+@7
+~ pan = -10.5373 12.3723
+~ zoom = 1.0648
+@8 wheel 0 40 Point Move Unknown
+~ pan = -15.9890 18.7734
+~ zoom = 1.0983
+@9
+~ pan = -19.8012 23.2494
+~ zoom = 1.1217
+@10
+~ pan = -22.4449 26.3535
+~ zoom = 1.1380
+@11
+~ pan = -24.2679 28.4940
+~ zoom = 1.1492
+@12
+~ pan = -25.5202 29.9643
+~ zoom = 1.1569
+@13
+~ pan = -26.3782 30.9717
+~ zoom = 1.1622
+@14
+~ pan = -26.9650 31.6606
+~ zoom = 1.1658
+@15
+~ pan = -27.3658 32.1313
+~ zoom = 1.1682
+@16
+~ pan = -27.6393 32.4525
+~ zoom = 1.1699
+@17
+~ pan = -27.8259 32.6715
+~ zoom = 1.1711
+@18
+~ pan = -27.9531 32.8209
+~ zoom = 1.1718
+@19
+~ pan = -28.2253 33.1406
+~ zoom = 1.1735
+@end 31
+
+## Primary drag
+@0 as Wheel one notch up
+@end 29
+
+## Primary click
+@0 as Wheel one notch up
+@5 release Primary
+~ atoms = C C C
+~ history = 3 undo 0 redo
+~ places = -2.7466 0.1800 -1.2466 0.1800 3.2534 -3.8200
+@end 25
+
+## ctrl Primary drag
+@0 as Wheel one notch up
+@end 29
+
+## ctrl Primary click
+@0 as Wheel one notch up
+@5 release Primary
+~ atoms = C C C
+~ history = 3 undo 0 redo
+~ places = -2.7466 0.1800 -1.2466 0.1800 3.2534 -3.8200
+@end 25
+
+## shift Primary drag
+@0 as Wheel one notch up
+@end 29
+
+## shift Primary click
+@0 as Wheel one notch up
+@5 release Primary
+~ atoms = C C C
+~ history = 3 undo 0 redo
+~ places = -2.7466 0.1800 -1.2466 0.1800 3.2534 -3.8200
+@end 25
+
+## alt Primary drag
+@0 as Wheel one notch up
+@end 29
+
+## alt Primary click
+@0 as Wheel one notch up
+@5 release Primary
+~ atoms = C C C
+~ history = 3 undo 0 redo
+~ places = -2.7466 0.1800 -1.2466 0.1800 3.2534 -3.8200
+@end 25
+
+## Primary shaky click
+@0 as Wheel one notch up
+@6 release Primary
+~ atoms = C C C
+~ history = 3 undo 0 redo
+~ places = -2.7466 0.1800 -1.2466 0.1800 3.2734 -3.7800
+@end 26
+
+## Primary double click
+@0 as Wheel one notch up
+@4 release Primary
+~ atoms = C C C
+~ history = 3 undo 0 redo
+~ places = -2.7466 0.1800 -1.2466 0.1800 3.2534 -3.8200
+@6 release Primary
+~ atoms = C C C C
+~ bonds = Single Single
+~ history = 4 undo 0 redo
+~ places = -2.7466 0.1800 -1.2466 0.1800 3.2534 -3.8200 4.0034 -2.5210
+@end 26
+
+## Primary long drag
+@0 as Wheel one notch up
+@end 26
+
+## Secondary drag
+@0 as Wheel one notch up
+@6 pointer by 9 -4
+~ pan = 9.0000 -4.0000
+@7 pointer by 20 12
+~ pan = 29.0000 8.0000
+@8 pointer by -6 15
+~ pan = 23.0000 23.0000
+@end 29
+
+## Secondary click
+@0 as Wheel one notch up
+@end 25
+
+## ctrl Secondary drag
+@0 as Wheel one notch up
+@6 pointer by 9 -4
+~ pan = 9.0000 -4.0000
+@7 pointer by 20 12
+~ pan = 29.0000 8.0000
+@8 pointer by -6 15
+~ pan = 23.0000 23.0000
+@end 29
+
+## ctrl Secondary click
+@0 as Wheel one notch up
+@end 25
+
+## shift Secondary drag
+@0 as Wheel one notch up
+@6 pointer by 9 -4
+~ pan = 9.0000 -4.0000
+@7 pointer by 20 12
+~ pan = 29.0000 8.0000
+@8 pointer by -6 15
+~ pan = 23.0000 23.0000
+@end 29
+
+## shift Secondary click
+@0 as Wheel one notch up
+@end 25
+
+## alt Secondary drag
+@0 as Wheel one notch up
+@6 pointer by 9 -4
+~ pan = 9.0000 -4.0000
+@7 pointer by 20 12
+~ pan = 29.0000 8.0000
+@8 pointer by -6 15
+~ pan = 23.0000 23.0000
+@end 29
+
+## alt Secondary click
+@0 as Wheel one notch up
+@end 25
+
+## Secondary shaky click
+@0 as Wheel one notch up
+@end 26
+
+## Secondary double click
+@0 as Wheel one notch up
+@end 26
+
+## Secondary long drag
+@0 as Wheel one notch up
+@4 pointer by 600 0
+~ pan = 600.0000 0.0000
+@5 pointer by -30 10
+~ pan = 570.0000 10.0000
+@end 26
+
+## Middle drag
+@0 as Wheel one notch up
+@5 pointer by 3 1
+~ pan = 3.0000 1.0000
+@6 pointer by 9 -4
+~ pan = 12.0000 -3.0000
+@7 pointer by 20 12
+~ pan = 32.0000 9.0000
+@8 pointer by -6 15
+~ pan = 26.0000 24.0000
+@end 29
+
+## Middle click
+@0 as Wheel one notch up
+@end 25
+
+## ctrl Middle drag
+@0 as Wheel one notch up
+@5 pointer by 3 1
+~ pan = 3.0000 1.0000
+@6 pointer by 9 -4
+~ pan = 12.0000 -3.0000
+@7 pointer by 20 12
+~ pan = 32.0000 9.0000
+@8 pointer by -6 15
+~ pan = 26.0000 24.0000
+@end 29
+
+## ctrl Middle click
+@0 as Wheel one notch up
+@end 25
+
+## shift Middle drag
+@0 as Wheel one notch up
+@5 pointer by 3 1
+~ pan = 3.0000 1.0000
+@6 pointer by 9 -4
+~ pan = 12.0000 -3.0000
+@7 pointer by 20 12
+~ pan = 32.0000 9.0000
+@8 pointer by -6 15
+~ pan = 26.0000 24.0000
+@end 29
+
+## shift Middle click
+@0 as Wheel one notch up
+@end 25
+
+## alt Middle drag
+@0 as Wheel one notch up
+@5 pointer by 3 1
+~ pan = 3.0000 1.0000
+@6 pointer by 9 -4
+~ pan = 12.0000 -3.0000
+@7 pointer by 20 12
+~ pan = 32.0000 9.0000
+@8 pointer by -6 15
+~ pan = 26.0000 24.0000
+@end 29
+
+## alt Middle click
+@0 as Wheel one notch up
+@end 25
+
+## Middle shaky click
+@0 as Wheel one notch up
+@4 pointer by 2 1
+~ pan = 2.0000 1.0000
+@5 pointer by -1 1
+~ pan = 1.0000 2.0000
+@end 26
+
+## Middle double click
+@0 as Wheel one notch up
+@end 26
+
+## Middle long drag
+@0 as Wheel one notch up
+@4 pointer by 600 0
+~ pan = 600.0000 0.0000
+@5 pointer by -30 10
+~ pan = 570.0000 10.0000
+@end 26
+

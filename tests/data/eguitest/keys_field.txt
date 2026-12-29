@@ -1,0 +1,81 @@
+## the keys are the field's
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ cursor = Text
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ ran = ToggleProperties ManageFragments
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 hold Modifiers { shift: true }
+- ran
+@end 18
+
+## a click on the page draws
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ cursor = Text
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #1
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to 463.07813 771
+- cursor
+@4 release Primary
+~ atoms = C C C
+~ history = 3 undo 0 redo
+~ hotspot = #2
+~ places = 0.0000 0.0000 0.7500 1.2990 -4.0000 5.6000
+@end 24
+
+## and the keys are the page's again
+@0
++ atoms = C C C
++ bond target = none
++ bonds = Single
++ box = none
++ documents = 1
++ history = 3 undo 0 redo
++ hotspot = #2
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 -4.0000 5.6000
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@2 key O down, key O up
+~ atoms = C C O
+~ history = 4 undo 0 redo
+@end 5
+
