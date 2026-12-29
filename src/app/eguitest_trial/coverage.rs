@@ -56,6 +56,13 @@ macro_rules! commands {
 commands! {
     ArrangeScheme => Todo(2),
     AlignReactions => By(&[("keys_clean_up", "structures laid alike, from the menu")]),
+    PlaceOnArrow => By(&[
+        ("over_arrow", "above, from the menu"),
+        ("over_arrow", "below, from the menu"),
+    ]),
+    TakeOffArrow => By(&[("over_arrow", "taken off, from the menu")]),
+    // Played in `over_arrow`, but noted as the `Live` that a control's change comes in.
+    ArrowGap => Todo(2),
     ShapeTool => Todo(2),
     Objects => Todo(2),
     New => By(&[("documents", "a second one")]),
@@ -149,7 +156,7 @@ commands! {
 
 /// The rows of the documentation: how the heading over the table begins, and the row, as its
 /// first cell or that and how the next ones begin; without backticks.
-const KEYS: [(&str, &str, Entry); 252] = [
+const KEYS: [(&str, &str, Entry); 256] = [
     ("Mouse", "Wheel", By(&[("mouse", "Wheel one notch up")])),
     (
         "Mouse",
@@ -208,6 +215,14 @@ const KEYS: [(&str, &str, Entry); 252] = [
         "Mouse",
         "Alt+drag",
         By(&[("keys_mouse", "Alt+drag, Eraser")]),
+    ),
+    (
+        "Mouse",
+        "Drag the round knob",
+        By(&[
+            ("keys_mouse", "Dragging the round knob, Select"),
+            ("keys_mouse", "Clicking the round knob"),
+        ]),
     ),
     (
         "Mouse",
@@ -890,7 +905,22 @@ const KEYS: [(&str, &str, Entry); 252] = [
     ("2.4", "Delete", Todo(2)),
     ("2.4", "Drag a structure or text | Into, within", Todo(2)),
     ("2.4", "Drag a structure or text | Into a grid", Todo(2)),
-    ("2.4", "Shift+arrow or", Todo(2)),
+    ("2.4", "Shift+arrow or Ctrl+arrow | Structures", Todo(2)),
+    (
+        "2.4",
+        "Drag a structure, text or symbol | To above",
+        By(&[("over_arrow", "dropped over the arrow")]),
+    ),
+    (
+        "2.4",
+        "Drag a structure, text or symbol | From an",
+        By(&[("over_arrow", "dragged away from it")]),
+    ),
+    (
+        "2.4",
+        "Shift+arrow or Ctrl+arrow | A structure on",
+        By(&[("over_arrow", "Shift+arrow, on the arrow")]),
+    ),
     (
         "2.5",
         "Eraser | Click",

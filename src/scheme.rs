@@ -10,7 +10,7 @@ use std::collections::HashSet;
 use chembuider_rs::config::StyleConfig;
 use chembuider_rs::molecule::reaction_cleanup::{Bounds, Extents};
 use chembuider_rs::molecule::reaction_table::new_table;
-use chembuider_rs::molecule::{ArrowKind, PageObject};
+use chembuider_rs::molecule::{ArrowKind, PageArrow, PageObject};
 use chembuider_rs::widget::scene::{MoleculeScene, RenderTransform};
 use chembuider_rs::widget::{SCALE_FACTOR, fonts};
 use chembuider_rs::{ChemStructEditor, Molecule};
@@ -62,6 +62,12 @@ pub fn arrange(editor: &mut ChemStructEditor) -> Result<usize, Refused> {
         .collect();
     selected.extend(&editor.selected_atoms);
     let mut structures = mol.structures();
+    // What is placed over or under an arrow is that arrow's.
+    let on_arrows = arrows_of(mol)
+        .flat_map(|a| mol.on_arrow(a.id))
+        .flat_map(|on| &on.what.atoms);
+    let on_arrows: HashSet<u32> = on_arrows.copied().collect();
+    structures.retain(|s| !on_arrows.contains(&s[0]));
     if !selected.is_empty() {
         structures.retain(|s| s.iter().any(|a| selected.contains(a)));
     }
@@ -70,10 +76,10 @@ pub fn arrange(editor: &mut ChemStructEditor) -> Result<usize, Refused> {
 
     let page = Page::measured(mol, &editor.config.style);
     let parts: Vec<Part> = structures.iter().map(|s| page.part(mol, s)).collect();
-    let arrows = mol.objects.iter().filter_map(PageObject::as_arrow);
-    let mut arrows = arrows.filter_map(|a| Some((a.id, page.object(a.id)?)));
+    let arrows = arrows_of(mol).filter_map(|a| Some((a.id, page.object(a.id)?)));
+    let arrows: Vec<(u32, Bounds)> = arrows.collect();
     let around = parts.iter().map(|p| p.bounds).reduce(Bounds::union);
-    if arrows.any(|(id, arrow)| {
+    if arrows.into_iter().any(|(id, arrow)| {
         selected.is_empty()
             || editor.selected_objects.contains(&id)
             || around.is_some_and(|around| around.overlaps(&arrow))
@@ -118,6 +124,10 @@ pub fn arrange(editor: &mut ChemStructEditor) -> Result<usize, Refused> {
     editor.selected_bonds.clear();
     editor.selected_objects = table.into_iter().collect();
     Ok(reactants)
+}
+
+fn arrows_of(mol: &Molecule) -> impl Iterator<Item = &PageArrow> {
+    mol.objects.iter().filter_map(PageObject::as_arrow)
 }
 
 /// A structure, and what goes along with it.

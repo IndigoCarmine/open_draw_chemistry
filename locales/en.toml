@@ -339,6 +339,13 @@ apply_mechanism = "Apply suggested curly arrows"
 suggest_mechanism = "Suggest curly arrows automatically"
 # Text tool for the reaction conditions written over/under an arrow.
 conditions_text = "Reaction conditions text"
+place_above = "Place above the arrow"
+place_below = "Place below the arrow"
+take_off_arrow = "Take off the arrow"
+place_tip = "Centres what is selected on the arrow, clear of it by the gap below. It stays there when the arrow is moved, turned or made longer. Several stack outward. The arrow is the one selected, just drawn, or alone on the page. Dragging something over or under an arrow does the same"
+take_off_tip = "Takes what is selected off its arrow, or everything off the selected arrow. It stays where it is; in a frame it becomes a member of its own, next to the arrow. Dragging it away does the same"
+arrow_gap = "Gap from the arrow"
+arrow_gap_tip = "How far the box of what is above or below an arrow is from its shaft, and from the next one. It applies to what is on the arrows of this drawing and to what is placed later, typed conditions too"
 arrange_scheme = "Arrange as reaction scheme"
 arrange_scheme_tip = "Puts the selected structures (or all of them) in a row with + and an arrow, and a reaction table below. The last one in reading order, bottom right, becomes the product"
 align = "Align structures with the product"
@@ -912,9 +919,15 @@ aligned = "Structures aligned: {n}"
 align_unlike = "Cannot be aligned by turning (drawn mirrored or in another shape): {n}"
 # {n} and {unlike} are numbers of structures.
 aligned_but_unlike = "Structures aligned: {n}. Cannot be aligned by turning (drawn mirrored or in another shape): {unlike}"
+placed = "Placed on the arrow"
+place_nothing = "Select what to place: a structure, a text or a symbol"
+place_no_arrow = "Select the arrow too: it is not clear which one is meant"
+taken_off = "Taken off the arrow"
 
 [palette.reaction_table]
 inserted = "Inserted a reaction table. Double-click a cell to enter equivalents, masses and so on (Enter confirms the field)"
+# {names}: the substances the text over and under the arrow names, "K2CO3; EtOH"; the first four.
+inserted_with_text = "Inserted a reaction table, with {names} from the text at the arrow"
 nothing_to_tabulate = "No structures for a reaction table. Draw the structures and a reaction arrow first"
 
 [palette.bracket]

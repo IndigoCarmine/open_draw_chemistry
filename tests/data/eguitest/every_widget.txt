@@ -183,9 +183,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @end 7
 

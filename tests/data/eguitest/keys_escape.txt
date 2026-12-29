@@ -127,6 +127,7 @@
 @5 pointer by 12 9
 ~ places = 0.2400 0.1800 0.9900 1.4790
 @6 pointer by 12 9
++ cursor = Move
 ~ places = 0.4800 0.3600 1.2300 1.6590
 @7 pointer by 12 9
 ~ places = 0.7200 0.5400 1.4700 1.8390
@@ -135,9 +136,30 @@
 @end 8
 
 ## moving the selection: given up
-@0 as moving an atom: given up
+@0
++ atoms = C C
++ bond target = none
++ bonds = Single
++ box = none
++ cursor = Move
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #0
++ kinds = None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.9600 0.7200 1.7100 2.0190
++ selected = 2 atoms 0 bonds
++ status
++ texts
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
 @1 key Escape down, key Escape up
 ~ places = 0.0000 0.0000 0.7500 1.2990
+@2
+- cursor
 @end 8
 
 ## turning the selection: under way

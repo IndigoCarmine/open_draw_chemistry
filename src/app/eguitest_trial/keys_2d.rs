@@ -1333,13 +1333,18 @@ fn applying_a_mechanism() {
     suite.check();
 }
 
-/// Where the round handle over the selection is.
+/// Where the curved arrow over the selection is, which turns it.
 fn handle(app: &App) -> Pos2 {
     let chosen = selected(app);
     let all = places(app);
     let on_screen = chosen.iter().map(|n| on_screen(app, all[*n]));
     let bounds = egui::Rect::from_points(&on_screen.collect::<Vec<_>>());
     bounds.center_top() - vec2(0.0, 26.0)
+}
+
+/// Where the round knob is, which moves the selection: right of the curved arrow.
+fn knob(app: &App) -> Pos2 {
+    handle(app) + vec2(24.0, 0.0)
 }
 
 /// A drag that turns by this angle about `pivot`, from `from`.
@@ -1462,6 +1467,29 @@ fn modifiers_with_the_mouse() {
         );
         assert_eq!(history(&app), steps + 1);
     }
+    // The round knob does what a Shift+drag does, also where Shift is the tool's own.
+    for tool in TOOLS {
+        let mut app = ring();
+        Script::new().click(tool).run(&mut app);
+        let (before, steps) = (places(&app), history(&app));
+        let from = At::from(knob(&app)).within([14.0, 14.0]);
+        let to = knob(&app) + vec2(50.0, 25.0);
+        let script = held_drag(Modifiers::NONE, from, to);
+        let app = suite.play(format!("Dragging the round knob, {tool}"), app, script);
+        assert_moved(&before, &places(&app), [1.0, 0.5]);
+        assert_eq!(editor(&app).molecule.objects.len(), 0, "{tool}");
+        assert_eq!(history(&app), steps + 1, "{tool}");
+        let mut app = app;
+        chord(scripts::CTRL, Key::Z).wait(2).run(&mut app);
+        assert_moved(&before, &places(&app), [0.0, 0.0]);
+    }
+    let app = ring();
+    let (before, steps) = (places(&app), history(&app));
+    let script = Script::new().click(knob(&app)).wait(3).click(knob(&app));
+    let app = suite.play("Clicking the round knob", app, script.wait(20));
+    assert_moved(&before, &places(&app), [0.0, 0.0]);
+    assert_eq!((history(&app), selected(&app).len()), (steps, before.len()));
+
     let script = |app: &App| Script::new().click(handle(app)).click(handle(app)).wait(3);
     let app = ring();
     let script = script(&app);

@@ -1,0 +1,153 @@
+## above, from the menu
+@0
++ atoms = C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 2 undo 0 redo
++ on the arrow
++ pan = 0.0000 0.0000
++ places = -0.7500 -2.7010 0.7500 -2.7010 1.5000 -4.0000 0.7500 -5.2990 -0.7500 -5.2990 -1.5000 -4.0000
++ ran = ToggleProperties
++ selected = 6 atoms 0 bonds
++ status
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to Button "Reaction"
+- ran
+@10 release Primary
+~ history = 3 undo 0 redo
+~ on the arrow = Above 5 pt
+~ places = -0.7500 -0.5208 0.7500 -0.5208 1.5000 -1.8198 0.7500 -3.1188 -0.7500 -3.1188 -1.5000 -1.8198
++ ran = PlaceOnArrow
+~ status = Placed on the arrow
+@11
+- ran
+@end 30
+
+## below, from the menu
+@0
++ atoms = C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 3 undo 0 redo
++ on the arrow = Above 5 pt
++ pan = 0.0000 0.0000
++ places = -0.7500 -0.5208 0.7500 -0.5208 1.5000 -1.8198 0.7500 -3.1188 -0.7500 -3.1188 -1.5000 -1.8198
++ selected = 6 atoms 0 bonds
++ status = Placed on the arrow
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@10 release Primary
+~ history = 4 undo 0 redo
+~ on the arrow = Below 5 pt
+~ places = -0.7500 3.1188 0.7500 3.1188 1.5000 1.8198 0.7500 0.5208 -0.7500 0.5208 -1.5000 1.8198
++ ran = PlaceOnArrow
+@11
+- ran
+@end 30
+
+## taken off, from the menu
+@0
++ atoms = C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 4 undo 0 redo
++ on the arrow = Below 5 pt
++ pan = 0.0000 0.0000
++ places = -0.7500 3.1188 0.7500 3.1188 1.5000 1.8198 0.7500 0.5208 -0.7500 0.5208 -1.5000 1.8198
++ selected = 6 atoms 0 bonds
++ status = Placed on the arrow
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@10 release Primary
+~ history = 5 undo 0 redo
+~ on the arrow
++ ran = TakeOffArrow
+~ status = Taken off the arrow
+@11
+- ran
+@end 30
+
+## dropped over the arrow
+@0
++ atoms = C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 6 undo 0 redo
++ on the arrow
++ pan = 0.0000 0.0000
++ places = -0.2500 -2.7010 1.2500 -2.7010 2.0000 -4.0000 1.2500 -5.2990 -0.2500 -5.2990 -1.0000 -4.0000
++ selected = 6 atoms 0 bonds
++ status = Taken off the arrow
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@4 pointer toward 763.0781 401, 8 to go
+~ places = -0.2500 -2.4260 1.2500 -2.4260 2.0000 -3.7250 1.2500 -5.0240 -0.2500 -5.0240 -1.0000 -3.7250
+@5 pointer toward 763.0781 401, 7 to go
+~ places = -0.2500 -2.1510 1.2500 -2.1510 2.0000 -3.4500 1.2500 -4.7490 -0.2500 -4.7490 -1.0000 -3.4500
+@6 pointer toward 763.0781 401, 6 to go
+~ places = -0.2500 -1.8760 1.2500 -1.8760 2.0000 -3.1750 1.2500 -4.4740 -0.2500 -4.4740 -1.0000 -3.1750
+@7 pointer toward 763.0781 401, 5 to go
+~ places = -0.2500 -1.6010 1.2500 -1.6010 2.0000 -2.9000 1.2500 -4.1990 -0.2500 -4.1990 -1.0000 -2.9000
+@8 pointer toward 763.0781 401, 4 to go
+~ places = -0.2500 -1.3260 1.2500 -1.3260 2.0000 -2.6250 1.2500 -3.9240 -0.2500 -3.9240 -1.0000 -2.6250
+@9 pointer toward 763.0781 401, 3 to go
+~ places = -0.2500 -1.0510 1.2500 -1.0510 2.0000 -2.3500 1.2500 -3.6490 -0.2500 -3.6490 -1.0000 -2.3500
+@10 pointer toward 763.0781 401, 2 to go
+~ places = -0.2500 -0.7760 1.2500 -0.7760 2.0000 -2.0750 1.2500 -3.3740 -0.2500 -3.3740 -1.0000 -2.0750
+@11 pointer toward 763.0781 401, 1 to go
+~ places = -0.2500 -0.5010 1.2500 -0.5010 2.0000 -1.8000 1.2500 -3.0990 -0.2500 -3.0990 -1.0000 -1.8000
+@12 release Primary
+~ history = 7 undo 0 redo
+~ on the arrow = Above 5 pt
+~ places = -0.7500 -0.5208 0.7500 -0.5208 1.5000 -1.8198 0.7500 -3.1188 -0.7500 -3.1188 -1.5000 -1.8198
+@end 32
+
+## Shift+arrow, on the arrow
+@0
++ atoms = C C C C C C
++ bonds = Single Double Single Double Single Double
++ documents = 1
++ history = 7 undo 0 redo
++ on the arrow = Above 5 pt
++ pan = 0.0000 0.0000
++ places = -0.7500 -0.5208 0.7500 -0.5208 1.5000 -1.8198 0.7500 -3.1188 -0.7500 -3.1188 -1.5000 -1.8198
++ selected = 6 atoms 0 bonds
++ status = Taken off the arrow
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@end 25
+
+## dragged away from it
+@0 as Shift+arrow, on the arrow
+@4 pointer toward 738.0781 281, 8 to go
+~ places = -0.7500 -0.8184 0.7500 -0.8184 1.5000 -2.1174 0.7500 -3.4164 -0.7500 -3.4164 -1.5000 -2.1174
+@5 pointer toward 738.0781 281, 7 to go
+~ places = -0.7500 -1.1159 0.7500 -1.1159 1.5000 -2.4149 0.7500 -3.7139 -0.7500 -3.7139 -1.5000 -2.4149
+@6 pointer toward 738.0781 281, 6 to go
+~ places = -0.7500 -1.4134 0.7500 -1.4134 1.5000 -2.7124 0.7500 -4.0114 -0.7500 -4.0114 -1.5000 -2.7124
+@7 pointer toward 738.0781 281, 5 to go
+~ places = -0.7500 -1.7109 0.7500 -1.7109 1.5000 -3.0099 0.7500 -4.3089 -0.7500 -4.3089 -1.5000 -3.0099
+@8 pointer toward 738.0781 281, 4 to go
+~ places = -0.7500 -2.0084 0.7500 -2.0084 1.5000 -3.3074 0.7500 -4.6064 -0.7500 -4.6064 -1.5000 -3.3074
+@9 pointer toward 738.0781 281, 3 to go
+~ places = -0.7500 -2.3060 0.7500 -2.3060 1.5000 -3.6050 0.7500 -4.9040 -0.7500 -4.9040 -1.5000 -3.6050
+@10 pointer toward 738.0781 281, 2 to go
+~ places = -0.7500 -2.6035 0.7500 -2.6035 1.5000 -3.9025 0.7500 -5.2015 -0.7500 -5.2015 -1.5000 -3.9025
+@11 pointer toward 738.0781 281, 1 to go
+~ places = -0.7500 -2.9010 0.7500 -2.9010 1.5000 -4.2000 0.7500 -5.4990 -0.7500 -5.4990 -1.5000 -4.2000
+@12 release Primary
+~ history = 8 undo 0 redo
+~ on the arrow
+@end 32
+

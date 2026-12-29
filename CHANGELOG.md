@@ -14,7 +14,31 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   above it and `Tab` the one below; both texts are centred on the arrow. A double-click on the arrow
   does the same, and so does Reaction > Reaction conditions text for the arrow selected, just drawn,
   or alone on the page. The texts an arrow has already are opened for editing, and a new one keeps
-  clear of a structure over the arrow where there is room.
+  clear of a structure over the arrow.
+- **Structures, texts and symbols can be placed over and under an arrow**: drag one there (its place
+  is shown), or choose Reaction > Place above the arrow or Place below the arrow. It is centred on
+  the arrow and a set gap clear of it (5 pt; Reaction > Gap from the arrow), several stack outward,
+  and it stays so when the arrow is moved, turned or made longer, when it changes itself and through
+  a clean-up. In a frame it is the arrow's and not a place in the row, which leaves room for it, and
+  it is copied and cut with the frame. Drag it away, or choose Take off the arrow, to undo it;
+  bonded to the reactant or product it is part of that. Taken off an arrow in a frame, or left there
+  by an arrow that is deleted, it is a place in the row. Each drawing keeps its gap: Gap from the
+  arrow shows that of the open one, and changing it changes all that is on its arrows. Reaction
+  conditions typed at an arrow are placed the same way. ChemDraw and earlier versions open such a
+  drawing with everything where it is, but do not keep it there.
+- **The reaction table reads the text at the arrow**: `K2CO3 (2 eq), Pd(PPh3)4 (5 mol%), dioxane/H2O (4:1),
+  80 °C` gives four columns after the reactants, with their formulas, weights and equivalents.
+  Commas, semicolons and line breaks part the substances, but not the numbers in a name
+  (`1,2-dichloroethane`). Temperatures, times, reflux, rt, yields and inert gases get no column, and a
+  name that is not known gets one without a mass. So does a name that can be read in two ways
+  (`PtBu2Me`), and an amount is entered only where it is clear what it is of: not the yield in
+  `NaOH, rt, 95%`, a range, or `CuI/phen (10 mol%)`. `4 M HCl/dioxane` gives the acid its concentration,
+  and `2 (1.2 eq)` the compound's number a column. Where a content is stated that cannot be used
+  (`mCPBA (≤77%, 1.2 eq)`, `conc. HCl`), the mass to weigh out stays blank until you type %Weight. What you
+  type goes before all that the text says against it. The columns follow the text; what you type in the table
+  goes before what the text says and stays with its substance. Nothing over or under the arrow, drawn
+  or written, is the limiting reagent of a new table unless you choose it. A table already in a file is
+  left as it was: insert it anew to have the text in it.
 - **`Tab` goes from cell to cell in the reaction table**, along the rows and on to the products, and
   `Shift`+`Tab` back. Computed values are passed over and stay computed.
 - **Clean up puts a structure straight**: the bond that was nearest to horizontal ends exactly
@@ -76,6 +100,9 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Changed
 
+- **The knob that turns the selection is a curved arrow now, and a round one beside it moves the
+  selection**, as `Shift`+drag does, in every tool. One atom, a text or an arrow, which cannot be turned
+  so, has the round one alone. They keep off atoms, texts and other handles, and stay in the window.
 - **Shortcuts are written the Mac way on macOS** (⌘Z, ⇧⌘S) in menus, tooltips and hints.
 - `w`, `h`, `b`, `B`, `d` and `9` over a bond act on the bond, as the other bond keys do, instead
   of placing an atom on it. A wedge's narrow end is the atom nearer the pointer.
@@ -106,6 +133,8 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- The reaction clean-up (`Ctrl`+`Shift`+`K`) no longer draws a text or structure that is outside a frame
+  over what is in it.
 - A click that closes a menu, a list or a text's box no longer draws an atom on the page too.
 - The label box grows with its text, which used to be cut off after a few letters.
 - Undo takes back a label typed on an atom; it used to pass over it.

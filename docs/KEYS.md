@@ -64,7 +64,8 @@ Only the most used operations. The conditions are in the sections below.
 | `` ` `` over an atom | Open the label box. Type a fragment name, then `x` expands it into the structure |
 | Right-click a bond | Menu of bond types |
 | Drag with the Select tool | From an atom: move. From empty space: lasso |
-| Drag the round handle above the selection | Rotate the selection in 15° steps (`Shift`: any angle) |
+| Drag the round knob above the selection | Move the selection, as `Shift`+drag does, in every tool |
+| Drag the curved arrow beside it | Rotate the selection in 15° steps (`Shift`: any angle) |
 | `Ctrl`+`R` | Rotate the selection by a typed angle |
 | `Ctrl`+`Shift`+`F` | Flip the selection over the one bond that leaves it |
 | `Ctrl`+`B` / `Ctrl`+`I` | Bold / italic for the selected texts and atom labels, or in the text box |
@@ -117,12 +118,13 @@ The drawing canvas. Some mouse operations mean different things depending on the
 | `Ctrl`+`A` | Any tool, no text box open | Select everything on the page |
 | `Shift`+drag | Atoms or objects selected; any tool but the Arrow, Curly arrow and Shape tools (start anywhere) | Move the whole selection. One undo step. With nothing selected it is a plain drag |
 | `Alt`+drag | One or more atoms selected (start anywhere) | Rotate the selection freely about its centre |
-| Drag the rotation handle | Two or more atoms selected (a round handle appears above the selection) | Rotate the selection in 15° steps |
+| Drag the round knob | Something selected that can be moved (the knob is above the selection, or below it or further out where it would cover something) | Move the whole selection, as `Shift`+drag does. One undo step. A click on it does nothing |
+| Drag the rotation handle | Two or more atoms selected (a curved arrow appears above the selection, the round knob right of it) | Rotate the selection in 15° steps |
 | `Shift`+drag the rotation handle | Same | Rotate freely |
 | Double-click the rotation handle | Same | Open the angle box |
 | Click the flip button | The button is shown left of the handle (one bond joins the selection to the rest) | Flip the selection (same as `Ctrl`+`Shift`+`F`) |
 
-A drag's modifiers are read when it starts, in this order: the rotation handle or `Alt` (with atoms selected) rotates, `Ctrl` draws the rectangle, `Shift` moves the selection, and only then is the drag the tool's. Where `Shift` has a meaning of its own, it keeps it and does not move the selection: on the rotation handle (any angle), on the end of the selected arrow (any direction), on a curly arrow's handle (the head between two atoms), and in the Arrow, Curly arrow and Shape tools.
+A drag's modifiers are read when it starts, in this order: the rotation handle or `Alt` (with atoms selected) rotates, the round knob moves the selection, `Ctrl` draws the rectangle, `Shift` moves the selection, and only then is the drag the tool's. Where `Shift` has a meaning of its own, it keeps it and does not move the selection: on the rotation handle (any angle), on the end of the selected arrow (any direction), on a curly arrow's handle (the head between two atoms), and in the Arrow, Curly arrow and Shape tools.
 
 #### Keys with `Ctrl`
 
@@ -301,6 +303,20 @@ A layout frame (Structure > Arrange in a frame) works alike in every tool:
 | Drag a structure or text | Into a grid | Within a row, only that row moves on, and a column is added if it is full. Between two rows, above the first or below the last: a new row. On a blank slot (outlined): fills it. With "Down first", the same by columns |
 | `Shift`+arrow or `Ctrl`+arrow | Structures in the frame selected | A structure moved goes back to its place, its caption with it: only a drag takes it out. With every structure of the frame selected, the frame moves |
 
+Structures, texts and symbols can be placed over and under a straight arrow, in a frame and out of one, in every tool. Each is centred on the arrow, its box a set gap clear of the shaft (5 pt, or what Reaction > Gap from the arrow says; counted from the arrowhead for what would touch that), and several stack outward. They stay there when the arrow is moved, turned or made longer, when they change, and through a clean-up. In a frame they are the arrow's, not places in the row, which leaves room for them. What only lies over an arrow, as in drawings made before this, is not moved; what is placed goes past it. Bonded to a structure that is on no arrow, such as the reactant, a placed one is part of that and is on the arrow no more.
+
+Each drawing has one gap. Gap from the arrow shows that of the open drawing, and changing it changes all that is on its arrows; for a drawing with nothing placed, it is the gap last set.
+
+| Operation | Condition | Effect |
+| --- | --- | --- |
+| Drag a structure, text or symbol | To above or below an arrow, its middle between the two ends and at most a bond away from the arrow or from what is there | Place it there. The box shows where it will be. Among several on one side it goes where it is let go |
+| Drag a structure, text or symbol | From an arrow, away | Take it off the arrow |
+| `Shift`+arrow or `Ctrl`+arrow | A structure on an arrow selected | It goes back to its place |
+
+Reaction > Place above the arrow, Place below the arrow and Take off the arrow (also in the canvas's right-click menu) do it for the selection. What is taken off an arrow in a frame is a place in the row from then on, next to the arrow's tail, and what was on an arrow that is deleted takes its place there. The arrow is the one selected too, the one just drawn, or the only one on the page.
+
+A drag does not place a lone "+" (the menu does), nor a box drawn round what is placed. A caption dragged without its structure goes back under it. Of a placed structure cut in two, each half can be dragged away or taken off by itself.
+
 ### 2.5 Eraser, Arrow tool, Curly arrow tool, Shape tool, Text tool, 3D rotate tool
 
 What is not listed here is as in the Select tool; the keys are those of [2.2](#22-operations-that-work-in-every-tool) in every tool.
@@ -338,9 +354,9 @@ While a box is open, the canvas tools' keys and mouse operations are off. The `E
 | Box | Opened by | Commit | Cancel | Also |
 | --- | --- | --- | --- | --- |
 | Atom label | `` ` `` over an atom or on the hotspot | `Enter`, or a click outside the box | `Esc` | The click outside only commits; it does not also place an atom. Opened on one of several selected atoms it is for all of them, and says how many. One undo step |
-| Reaction conditions | `` ` `` over a straight arrow (reaction, equilibrium, retrosynthesis, …, not a curly one or an arc), a double-click on one (not with the Eraser, the Arrow, Shape or Text tool), with one selected, `` ` ``, or Reaction → Reaction conditions text, which takes the arrow selected, the one just drawn, or the only one on the page | `Enter`, or a click outside the box | `Esc` (this box only) | Opens above the arrow. `Tab` commits and goes to the box below, and from there closes; `Shift`+`Tab` goes the other way. `Shift`+`Enter` starts a new line. A text that is there already is opened instead of a second. The texts are centred on the arrow; beside a steep arrow they stand left and right of its middle. A new one goes out past a structure drawn there, if there is room within two bonds of the arrow. Of arrows close together, a text belongs to the nearest. One undo step for each |
+| Reaction conditions | `` ` `` over a straight arrow (reaction, equilibrium, retrosynthesis, …, not a curly one or an arc), a double-click on one (not with the Eraser, the Arrow, Shape or Text tool), with one selected, `` ` ``, or Reaction → Reaction conditions text, which takes the arrow selected, the one just drawn, or the only one on the page | `Enter`, or a click outside the box | `Esc` (this box only) | Opens above the arrow. `Tab` commits and goes to the box below, and from there closes; `Shift`+`Tab` goes the other way. `Shift`+`Enter` starts a new line. A text that is there already is opened instead of a second. The texts are placed on the arrow ([2.4](#24-select-tool)); beside a steep arrow they stand left and right of its middle. A new one goes out past a structure drawn there, whatever its size. One undo step for each. The substances they name, parted by commas, semicolons or new lines, are columns of the reaction table |
 | Text | A click with the Text tool, a double-click on a text (not with the Eraser or the Arrow tool) | `Enter`, or a click outside the box | `Esc` | `Shift`+`Enter` starts a new line. `Ctrl`+`G` turns the Symbol font (Greek letters) on or off. A click on the toolbar's format section is part of the typing |
-| Reaction table cell | A double-click on the cell (not with the Eraser, the Arrow or the Text tool) | `Enter`, or a click outside the box | `Esc` | `Tab` commits and goes to the next cell that can be typed into: along the row to the next structure, then the next row, then from the reactants to the products; `Shift`+`Tab` goes back. Computed cells and `Limiting?` are passed over, a box left as it was writes nothing, and after the last cell (before the first) `Tab` closes. A value that cannot be read is not committed by `Enter` or `Tab`; the box stays. One undo step for each value |
+| Reaction table cell | A double-click on the cell (not with the Eraser, the Arrow or the Text tool) | `Enter`, or a click outside the box | `Esc` | `Tab` commits and goes to the next cell that can be typed into: along the row to the next structure or substance, then the next row, then from the reactants to the products; `Shift`+`Tab` goes back. Computed cells and `Limiting?` are passed over, a box left as it was writes nothing, and after the last cell (before the first) `Tab` closes. A value that cannot be read is not committed by `Enter` or `Tab`; the box stays. One undo step for each value |
 | Rotation angle | `Ctrl`+`R`, a double-click on the rotation handle, Structure → Rotate in the menu | `Enter` (rotates by the angle; positive is clockwise) | `Esc`, or a click outside the box | Something that is not a number keeps the box open on `Enter`. Decimals, negative values and full-width digits are accepted |
 
 Inside a label or a text, `_2` is a subscript, `^+` a superscript, `**…**` bold and `//…//` italic.
@@ -613,7 +629,7 @@ Only the functions whose operations still differ.
 
 ### 8.3 What works only after switching tools (2D editor)
 
-The keys, `Ctrl`+drag, `Alt`+drag, the rotation handle and the flip button work in every tool. What depends on the tool is the mouse:
+The keys, `Ctrl`+drag, `Alt`+drag, the round knob, the rotation handle and the flip button work in every tool. What depends on the tool is the mouse:
 
 | Operation | Tools it works in |
 | --- | --- |
