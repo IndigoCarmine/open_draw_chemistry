@@ -154,6 +154,9 @@ impl ViewMode {
             | Command::ToggleMechanism
             | Command::ArrangeScheme
             | Command::AlignReactions
+            | Command::PlaceOnArrow(_)
+            | Command::TakeOffArrow
+            | Command::ArrowGap(_)
             | Command::InsertReactionTable
             | Command::FillRing(_)
             | Command::ClearRingFill
@@ -335,6 +338,12 @@ pub enum Command {
     ArrangeScheme,
     /// Turn the structures of the reactions drawn to lie alike.
     AlignReactions,
+    /// Place the selection over or under an arrow, where it stays.
+    PlaceOnArrow(chembuider_rs::molecule::ArrowSide),
+    /// Have the selection, or all that is on the selected arrow, be on it no more.
+    TakeOffArrow,
+    /// How far from an arrow what is placed on it is, in points: what is there, and what comes.
+    ArrowGap(f32),
     /// Put a reaction (stoichiometry) table under the active document's reaction.
     InsertReactionTable,
     /// 枠に並べる: put the selected structures in a row, a column or a grid.

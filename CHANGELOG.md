@@ -14,7 +14,15 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   above it and `Tab` the one below; both texts are centred on the arrow. A double-click on the arrow
   does the same, and so does Reaction > Reaction conditions text for the arrow selected, just drawn,
   or alone on the page. The texts an arrow has already are opened for editing, and a new one keeps
-  clear of a structure over the arrow where there is room.
+  clear of a structure over the arrow.
+- **Structures, texts and symbols can be placed over and under an arrow**: drag one there (its place is
+  shown), or choose Reaction > Place above the arrow or Place below the arrow. It is centred on the
+  arrow and a set gap clear of it (5 pt; Reaction > Gap from the arrow), several stack outward, and it
+  stays so when the arrow is moved, turned or made longer, when it changes itself and through a
+  clean-up. In a frame it is the arrow's and not a place in the row, which leaves room for it. Drag it
+  away, or choose Take off the arrow, to undo it. Reaction conditions typed at an arrow are placed the
+  same way. ChemDraw and earlier versions open such a drawing with everything where it is, but do not
+  keep it there.
 - **`Tab` goes from cell to cell in the reaction table**, along the rows and on to the products, and
   `Shift`+`Tab` back. Computed values are passed over and stay computed.
 - **Clean up puts a structure straight**: the bond that was nearest to horizontal ends exactly
@@ -106,6 +114,8 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- The reaction clean-up (`Ctrl`+`Shift`+`K`) no longer draws a text or structure that is outside a frame
+  over what is in it.
 - A click that closes a menu, a list or a text's box no longer draws an atom on the page too.
 - The label box grows with its text, which used to be cut off after a few letters.
 - Undo takes back a label typed on an atom; it used to pass over it.

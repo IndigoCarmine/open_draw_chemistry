@@ -129,6 +129,8 @@ pub struct OpenDrawApp {
     suggest_mechanism: bool,
     /// Which bond of each structure a clean-up makes level or upright (構造 menu).
     straighten: chembuider_rs::molecule::Straighten,
+    /// How far from an arrow what is placed over or under it is, in points (反応 menu).
+    arrow_gap: f32,
     /// The UI scale relative to the OS's scale factor (egui's zoom factor), as the user last
     /// left it.
     ui_zoom: f32,
@@ -228,6 +230,7 @@ impl Default for OpenDrawApp {
             devices: Default::default(),
             suggest_mechanism: true,
             straighten: Default::default(),
+            arrow_gap: chembuider_rs::molecule::on_arrow::DEFAULT_ARROW_GAP,
             ui_zoom: DEFAULT_UI_ZOOM,
             fonts_for: None,
             docs: Vec::new(),
@@ -1194,6 +1197,31 @@ impl OpenDrawApp {
                     };
                 }
             }
+            Command::PlaceOnArrow(side) => {
+                use chembuider_rs::widget::on_arrow::NotPlaced;
+                if let Some(doc) = self.docs.get_mut(self.active) {
+                    doc.editor.arrow_gap = self.arrow_gap;
+                    self.status = match doc.editor.place_on_arrow(side) {
+                        Ok(_) => t!("scheme.placed"),
+                        Err(NotPlaced::Nothing) => t!("scheme.place_nothing"),
+                        Err(NotPlaced::NoArrow) => t!("scheme.place_no_arrow"),
+                    }
+                    .to_owned();
+                }
+            }
+            Command::TakeOffArrow => {
+                if let Some(doc) = self.active_doc_mut()
+                    && doc.editor.take_off_arrow()
+                {
+                    self.status = t!("scheme.taken_off").to_owned();
+                }
+            }
+            Command::ArrowGap(points) => {
+                self.arrow_gap = points;
+                if let Some(doc) = self.active_doc_mut() {
+                    doc.editor.set_arrow_gap(points);
+                }
+            }
             Command::InsertReactionTable => {
                 if let Some(doc) = self.active_doc_mut() {
                     // They leave the Select tool on, to edit what they put in with a double-click.
@@ -1259,6 +1287,9 @@ impl OpenDrawApp {
                 }
             }
             Command::Live(gesture, command) => {
+                if let Command::ArrowGap(points) = *command {
+                    self.arrow_gap = points;
+                }
                 if let Some(doc) = self.docs.get_mut(self.active)
                     && let Some(message) =
                         ui::live::run(&mut doc.editor, &mut self.live_step, gesture, &command)
@@ -1633,6 +1664,13 @@ impl OpenDrawApp {
             check_updates: self.check_updates,
             suggest_mechanism: self.suggest_mechanism,
             straighten: self.straighten,
+            can_place_on_arrow: editor.is_some_and(|e| {
+                !e.selected_atoms.is_empty()
+                    || !e.selected_bonds.is_empty()
+                    || !e.selected_objects.is_empty()
+            }),
+            on_arrow: editor.is_some_and(|e| e.is_on_arrow()),
+            arrow_gap: self.arrow_gap,
             view: self.view,
             recent: &self.recent,
             running_3d: job.and_then(|j| j.task()),
@@ -2343,6 +2381,8 @@ fn editor_canvas(
         ui.separator();
         ui::layout_panel::context_items(ui, editor, out);
         ui.separator();
+        ui::menu::on_arrow_items(ui, editor.can_add_layout(), editor.is_on_arrow(), out);
+        ui.separator();
         let selection = ui::appearance::Selection::of(editor);
         ui::appearance::items(ui, appearance, Some(selection), out);
     });
@@ -2743,6 +2783,7 @@ impl eframe::App for OpenDrawApp {
                 Some(doc) => {
                     doc.suggest_mechanism = self.suggest_mechanism;
                     doc.editor.straighten = self.straighten;
+                    doc.editor.arrow_gap = self.arrow_gap;
                     editor_canvas(
                         ui,
                         doc,

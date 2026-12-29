@@ -6,6 +6,7 @@ use egui::vec2;
 
 use super::appearance::{self, Appearance};
 use super::format_bar::{self, FormatState};
+use super::hover_slider::HoverSlider;
 use super::icons::{self, Frame, Icon};
 use super::text_format::TextFormatBar;
 use super::viewport3d::{Style3d, ViewLook};
@@ -39,6 +40,12 @@ pub struct MenuState<'a> {
     /// Curly arrows are suggested for the reactions drawn.
     pub suggest_mechanism: bool,
     pub straighten: chembuider_rs::molecule::Straighten,
+    /// Something is selected that could be placed on an arrow.
+    pub can_place_on_arrow: bool,
+    /// Something of the selection is on an arrow, or the arrow selected has something on it.
+    pub on_arrow: bool,
+    /// How far from an arrow what is placed on it is, in points.
+    pub arrow_gap: f32,
     pub view: ViewMode,
     pub recent: &'a [PathBuf],
     /// The 3D work running, whose button and menu item cancel it meanwhile.
@@ -497,6 +504,24 @@ pub fn menu_bar(
                 ui.menu_button(arrows.name(), |ui| {
                     if super::page_objects::tool_menu(ui, arrows, None, out) {
                         ui.close();
+                    }
+                });
+            });
+            ui.separator();
+            ui.add_enabled_ui(state.has_document && state.view.is_drawing(), |ui| {
+                on_arrow_items(ui, state.can_place_on_arrow, state.on_arrow, out);
+                appearance::submenu(ui, t!("menu.reaction.arrow_gap"), |ui| {
+                    let mut gap = state.arrow_gap;
+                    let range = chembuider_rs::molecule::on_arrow::ARROW_GAPS;
+                    let label = t!("menu.reaction.arrow_gap");
+                    let (_, change) = HoverSlider::new(label, &mut gap, range)
+                        .slider_range(0.0..=30.0)
+                        .decimals(1)
+                        .suffix(" pt")
+                        .tip(t!("menu.reaction.arrow_gap_tip"))
+                        .show(ui);
+                    if let Some(change) = change {
+                        out.push(change.command(Command::ArrowGap(gap)));
                     }
                 });
             });
@@ -1082,6 +1107,43 @@ fn item(
     {
         out.push(command);
         ui.close();
+    }
+}
+
+/// What places the selection over or under an arrow and takes it off, for the 反応 menu and the
+/// canvas's right-click menu.
+pub fn on_arrow_items(ui: &mut egui::Ui, can_place: bool, on_arrow: bool, out: &mut Vec<Command>) {
+    use chembuider_rs::molecule::ArrowSide;
+    let place_tip = t!("menu.reaction.place_tip");
+    for (label, tip, enabled, command) in [
+        (
+            t!("menu.reaction.place_above"),
+            place_tip,
+            can_place,
+            Command::PlaceOnArrow(ArrowSide::Above),
+        ),
+        (
+            t!("menu.reaction.place_below"),
+            place_tip,
+            can_place,
+            Command::PlaceOnArrow(ArrowSide::Below),
+        ),
+        (
+            t!("menu.reaction.take_off_arrow"),
+            t!("menu.reaction.take_off_tip"),
+            on_arrow,
+            Command::TakeOffArrow,
+        ),
+    ] {
+        let button = ui.add_enabled(enabled, egui::Button::new(label));
+        if button
+            .on_hover_text(tip)
+            .on_disabled_hover_text(tip)
+            .clicked()
+        {
+            out.push(command);
+            ui.close();
+        }
     }
 }
 

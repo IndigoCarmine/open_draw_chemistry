@@ -1239,9 +1239,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = Arrow(Reaction) C
@@ -1256,9 +1260,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Reaction arrow"
@@ -1279,9 +1287,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = Arrow(Equilibrium) C
@@ -1296,9 +1308,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Equilibrium arrow"
@@ -1319,9 +1335,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = Text C
@@ -1336,9 +1356,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Text"
@@ -1359,9 +1383,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @9
 + Button "Reaction" / Button "Other arrows" / Button "Arc arrow" = off
@@ -1370,6 +1398,33 @@
 + Button "Reaction" / Button "Other arrows" / Button "Resonance (double-headed)" = off
 + Button "Reaction" / Button "Other arrows" / Button "Retrosynthesis (open)" = off
 + Button "Reaction" / Button "Other arrows" / Button "Struck through (no reaction)" = off
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Gap from the arrow"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
++ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@9
++ Button "Reaction" / Button "Gap from the arrow" / Slider "Gap from the arrow" = 5.0000
 @end 14
 
 ## Reaction > click Button "Reaction" / Button "Add curly arrow (electron pair) "
@@ -1387,9 +1442,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = CurlyArrow(Pair) C
@@ -1404,9 +1463,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Curly arrow"
@@ -1427,9 +1490,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = CurlyArrow(Single) C
@@ -1444,9 +1511,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Fish-hook arrow"
@@ -1467,9 +1538,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Select a curly arrow to flip
@@ -1484,9 +1559,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Select a curly arrow to flip"
@@ -1507,9 +1586,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Select a curly arrow shaped by hand
@@ -1524,9 +1607,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Select a curly arrow shaped by hand"
@@ -1547,9 +1634,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Select the reaction arrow between reactants and products
@@ -1564,9 +1655,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Select the reaction arrow between reactants and products"
@@ -1587,9 +1682,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = off
@@ -1604,9 +1703,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 @end 14
 
@@ -1625,9 +1728,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Draw at least two structures to arrange, or select two or more
@@ -1642,9 +1749,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Draw at least two structures to arrange, or select two or more"
@@ -1665,9 +1776,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = There is no reaction arrow with structures on both sides
@@ -1682,9 +1797,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "There is no reaction arrow with structures on both sides"
@@ -1705,9 +1824,13 @@
 + Button "Reaction" / Button "Back to automatic shape "
 + Button "Reaction" / Button "Curly arrow settings" = disabled
 + Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Gap from the arrow"
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Place above the arrow" = disabled
++ Button "Reaction" / Button "Place below the arrow" = disabled
 + Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ history = 3 undo 0 redo
@@ -1724,9 +1847,13 @@
 - Button "Reaction" / Button "Back to automatic shape "
 - Button "Reaction" / Button "Curly arrow settings"
 - Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Gap from the arrow"
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Place above the arrow"
+- Button "Reaction" / Button "Place below the arrow"
 - Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 - Label "Tool: Single bond"

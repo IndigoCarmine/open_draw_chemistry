@@ -28,6 +28,7 @@ pub(super) mod coverage;
 #[cfg(not(windows))]
 mod gallate;
 mod keys_2d;
+mod over_arrow;
 #[cfg(feature = "ui-pictures")]
 mod ux;
 
