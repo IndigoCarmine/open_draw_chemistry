@@ -212,6 +212,73 @@ fn a_label_in_a_reaction() {
     suite.check();
 }
 
+/// The same acid by its name in the text over an arrow: urea and 1 give quinazolinedione.
+fn text_story(mut app: App, mut play: impl FnMut(&str, App, Script) -> App) {
+    Script::new().click("Collapse panel").wait(20).run(&mut app);
+    zoom_out(&mut app, 4);
+    let at = page(&mut app);
+    let line = 3.5;
+    let drawn = aminobenzoic_acid(&at, SOURCE[0], SOURCE[1])
+        .then(urea(&at, SOURCE[0], line))
+        .click("Reaction arrow")
+        .drag_to(place(&at, [-6.0, line]), place(&at, [1.0, line]), 6)
+        .wait(20)
+        .then(quinazolinedione(&at, 4.0, line + 1.0));
+    let app = play("text: the reaction drawn", app, drawn);
+    let named = select_source(&at)
+        .then(menu("Structure", "Label structure…"))
+        .wait(5)
+        .key(Key::Enter)
+        .wait(3)
+        .then(away());
+    let app = play("text: the acid named", app, named);
+    let typed = Script::new()
+        .move_to(place(&at, [-2.5, line]))
+        .wait(3)
+        .key(Key::Backtick)
+        .wait(3)
+        .type_text("1 (1.2 eq), K2CO3")
+        .key(Key::Enter)
+        .wait(3)
+        .then(away())
+        .click("Insert reaction table")
+        .wait(5)
+        .then(away());
+    let app = play("text: 1 over the arrow, and the table", app, typed);
+    assert_eq!(
+        row(&app, "Reactants Formula"),
+        format!("CH4N2O | {ACID} | CK2O3")
+    );
+    assert!(row(&app, "Reactants Equivalents").contains("1.20"));
+    let edited = Script::new()
+        .click(At::role(Role::Button, "Cl"))
+        .click("Single bond")
+        .drag_to(
+            place(&at, [SOURCE[0] - BOND, SOURCE[1]]),
+            place(&at, [SOURCE[0] - 2.0 * BOND, SOURCE[1]]),
+            6,
+        )
+        .wait(20)
+        .click("Select")
+        .then(away());
+    let app = play("text: its structure edited", app, edited);
+    assert_eq!(row(&app, "Reactants Formula"), "CH4N2O | C7H6ClNO2 | CK2O3");
+}
+
+#[test]
+fn a_label_in_the_text_at_an_arrow() {
+    let mut suite = suite("labels_text").observe(|app, seen| {
+        see(app, seen);
+        for (what, value) in table_rows(app) {
+            seen.set(&what, value);
+        }
+    });
+    text_story(start(), |what, app, script| {
+        suite.play(what, app, settled(script))
+    });
+    suite.check();
+}
+
 /// A picture of the window after each step, in Japanese and at twice the size, in `target/compound-label`
 /// or where `LABEL_PICTURES` says. Not a test: see `ux`.
 #[cfg(feature = "ui-pictures")]
@@ -222,7 +289,7 @@ fn pictures_of_labels() {
     let dir = std::env::var_os("LABEL_PICTURES").map_or(own, Into::into);
     std::fs::create_dir_all(&dir).unwrap();
     let mut n = 0;
-    story(start_at(2.0), |what, mut app, script| {
+    let mut play = |what: &str, mut app: App, script: Script| {
         settled(script).run(&mut app);
         app.run_steps(5);
         app.state_mut().apply_language(Lang::Ja);
@@ -237,5 +304,7 @@ fn pictures_of_labels() {
         app.state_mut().apply_language(Lang::En);
         app.run_steps(6);
         app
-    });
+    };
+    story(start_at(2.0), &mut play);
+    text_story(start_at(2.0), &mut play);
 }

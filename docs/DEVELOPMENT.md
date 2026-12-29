@@ -117,6 +117,7 @@ through `Molecule::resolve_compounds`**, which puts the structures in the places
 `MolecularFormula::of`, the namer, `to_smiles`, `analysis_target`, `three_d::part::scoped` and
 `mechanism::propose` do. A label that stands for nothing keeps `Atom::compound` set and must be taken
 as unknown, never by its text (`C1` is no carbon). Clean-up works on the labels as they are drawn.
+The text at an arrow is read with the drawing's names (`read_conditions_with`), which go before all else.
 `src/compound.rs` has the menu items and what the status bar says.
 
 In CDX and CDXML (`cdx_compound.rs` in chembuider-rs) a label is a node of type `Fragment` with the

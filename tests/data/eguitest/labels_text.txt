@@ -1,0 +1,898 @@
+## text: the reaction drawn
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = on
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 0 · Bonds 0"
++ Label "Draw"
++ Label "Element: C"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Tool: Single bond"
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms
++ bonds
++ documents = 1
++ history = 0 undo 0 redo
++ pan = 20.3317 -105.1783
++ places
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond C
++ unsaved = false
++ view = TwoD
++ zoom = 0.4493
+@4 release Primary
+~ tool = Select C
+@5 pointer to 481.21185 273.4895
+- Label "Tool: Single bond"
++ Label "Tool: Benzene ring"
+@7 press Primary
++ Unknown = focused
+@8 release Primary
++ asked 1 = window Title("Untitled 1 ● — Open DrawChemistry")
+~ atoms = C C C C C C
+~ bonds = Single Double Single Double Single Double
+~ history = 1 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000
+~ unsaved = true
+@9
+- Label "Atoms 0 · Bonds 0"
+- Unknown "Close"
+- asked 1
++ Label "Atoms 6 · Bonds 6"
++ Label "C6H6"
++ Unknown "Close (unsaved changes)"
++ Unknown "Undo (Ctrl+Z)"
+@32 release Primary
+- Unknown
+~ tool = Bond N
+@33 pointer to "Single bond"
+- Label "Element: C"
+- Label "Tool: Benzene ring"
+~ Button "C" = off
+~ Button "N" = on
++ Label "Element: N"
++ Label "Tool: Single bond"
+@39 press Primary
++ Unknown = focused
+@46 release Primary
+~ atoms = C C C C C C N
+~ bonds = Single Double Single Double Single Double Single
+~ history = 2 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000
+@47
+- Label "Atoms 6 · Bonds 6"
+- Label "C6H6"
++ Label "Atoms 7 · Bonds 7"
++ Label "C6H7N"
+@70 release Primary
+- Unknown
+~ Button "N" = off
+~ tool = Bond C
+@71 pointer to "Single bond"
+- Label "Element: N"
+~ Button "C" = on
++ Label "Element: C"
+@77 press Primary
++ Unknown = focused
+@78 release Primary
+~ atoms = C C C C C C C N
+~ bonds = Single Double Single Double Single Double Single Single
+~ history = 3 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980
+@79
+- Label "Atoms 7 · Bonds 7"
+- Label "C6H7N"
++ Label "Atoms 8 · Bonds 8"
++ Label "C7H9N"
+@102 release Primary
+- Unknown
+~ tool = Bond O
+@103 pointer to "Double bond"
+- Label "Element: C"
+~ Button "C" = off
+~ Button "O" = on
++ Label "Element: O"
+@107 pointer to 514.9115 215.12
+- Label "Tool: Single bond"
++ Label "Tool: Double bond"
+@109 press Primary
++ Unknown = focused
+@116 release Primary
+~ atoms = C C C C C C C N O
+~ bonds = Single Double Single Double Single Double Single Single Double
+~ history = 4 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971
+@117
+- Label "Atoms 8 · Bonds 8"
+- Label "C7H9N"
++ Label "Atoms 9 · Bonds 9"
++ Label "C7H7NO"
+@140 release Primary
+- Unknown
+@145 pointer to 514.9115 215.12
+- Label "Tool: Double bond"
++ Label "Tool: Single bond"
+@147 press Primary
++ Unknown = focused
+@154 release Primary
+~ atoms = C C C C C C C N O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single
+~ history = 5 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981
+@155
+- Label "Atoms 9 · Bonds 9"
+- Label "C7H7NO"
++ Label "Atoms 10 · Bonds 10"
++ Label "C7H7NO2"
+@178 release Primary
+- Unknown
+~ Button "O" = off
+~ tool = Bond C
+@179 pointer to "Single bond"
+- Label "Element: O"
+~ Button "C" = on
++ Label "Element: C"
+@185 press Primary
++ Unknown = focused
+@186 release Primary
+~ atoms = C C C C C C C C N O O
+~ history = 6 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000
+@187
+- Label "Atoms 10 · Bonds 10"
+- Label "C7H7NO2"
++ Label "Atoms 11 · Bonds 10"
++ Label "C8H7NO2"
+@210 release Primary
+- Unknown
+~ tool = Bond O
+@211 pointer to "Double bond"
+- Label "Element: C"
+~ Button "C" = off
+~ Button "O" = on
++ Label "Element: O"
+@215 pointer to 481.21185 464.4543
+- Label "Tool: Single bond"
++ Label "Tool: Double bond"
+@217 press Primary
++ Unknown = focused
+@224 release Primary
+~ atoms = C C C C C C C C N O O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double
+~ history = 7 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000
+@225
+- Label "Atoms 11 · Bonds 10"
+- Label "C8H7NO2"
++ Label "Atoms 12 · Bonds 11"
++ Label "C8H9NO3"
+@248 release Primary
+- Unknown
+~ Button "O" = off
+~ tool = Bond N
+@249 pointer to "Single bond"
+- Label "Element: O"
+~ Button "N" = on
++ Label "Element: N"
+@253 pointer to 481.21185 464.4543
+- Label "Tool: Double bond"
++ Label "Tool: Single bond"
+@255 press Primary
++ Unknown = focused
+@262 release Primary
+~ atoms = C C C C C C C C N N O O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single
+~ history = 8 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500
+@263
+- Label "Atoms 12 · Bonds 11"
+- Label "C8H9NO3"
++ Label "Atoms 13 · Bonds 12"
++ Label "C8H10N2O3"
+@292 release Primary
+~ atoms = C C C C C C C C N N N O O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single
+~ history = 9 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500
+@293
+- Label "Atoms 13 · Bonds 12"
+- Label "C8H10N2O3"
++ Label "Atoms 14 · Bonds 13"
++ Label "C8H11N3O3"
+@316 release Primary
+- Unknown
+~ tool = Arrow(Reaction) N
+@317 pointer to 548.6112 464.4543
+- Label "Tool: Single bond"
++ Label "Tool: Reaction arrow"
+@319 press Primary
++ Unknown = focused
+@326 release Primary
+~ history = 10 undo 0 redo
+@350 release Primary
+- Unknown
+~ tool = Select N
+@351 pointer to 773.27563 486.92078
+- Label "Tool: Reaction arrow"
++ Label "Tool: Benzene ring"
+@353 press Primary
++ Unknown = focused
+@354 release Primary
+~ atoms = C C C C C C C C C C C C C C N N N O O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double
+~ history = 11 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000
+@355
+- Label "Atoms 14 · Bonds 13"
+- Label "C8H11N3O3"
++ Label "Atoms 20 · Bonds 19"
++ Label "C14H17N3O3"
+@378 release Primary
+- Unknown
+@379 pointer to 798.5504 472.32837
+- Label "Tool: Benzene ring"
++ Label "Tool: Cyclohexane"
+@381 press Primary
++ Unknown = focused
+@383
+~ atoms = C C C C C C C C C C C C C C C C C C N N N O O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single
+~ history = 12 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000
+@384
+- Label "Atoms 20 · Bonds 19"
+- Label "C14H17N3O3"
++ Label "Atoms 24 · Bonds 24"
++ Label "C18H23N3O3"
+@407 key N down, key N up
+~ atoms = C C C C C C C C C C C C C C C C C H N N N N O O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single
+~ history = 13 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989
+@408
+- Label "Atoms 24 · Bonds 24"
+- Label "C18H23N3O3"
++ Label "Atoms 25 · Bonds 25"
++ Label "C17H22N4O3"
+@414 key N down, key N up
+~ atoms = C C C C C C C C C C C C C C C C H H N N N N N O O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single
+~ history = 14 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030
+@415
+- Label "Atoms 25 · Bonds 25"
+- Label "C17H22N4O3"
++ Label "Atoms 26 · Bonds 26"
++ Label "C16H21N5O3"
+@420 release Primary
+- Unknown
+~ tool = Bond O
+@421 pointer to "Double bond"
+- Label "Element: N"
+- Label "Tool: Cyclohexane"
+~ Button "N" = off
+~ Button "O" = on
++ Label "Element: O"
++ Label "Tool: Single bond"
+@425 pointer to 857.5248 457.736
+- Label "Tool: Single bond"
++ Label "Tool: Double bond"
+@427 press Primary
++ Unknown = focused
+@434 release Primary
+~ atoms = C C C C C C C C C C C C C C C C H H N N N N N O O O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double
+~ history = 15 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010
+@435
+- Label "Atoms 26 · Bonds 26"
+- Label "C16H21N5O3"
++ Label "Atoms 27 · Bonds 27"
++ Label "C16H19N5O4"
+@464 release Primary
+~ atoms = C C C C C C C C C C C C C C C C H H N N N N N O O O O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
+~ history = 16 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
+@465
+- Label "Atoms 27 · Bonds 27"
+- Label "C16H19N5O4"
++ Label "Atoms 28 · Bonds 28"
++ Label "C16H17N5O5"
+@end 487
+
+## text: the acid named
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = on
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 28 · Bonds 28"
++ Label "C16H17N5O5"
++ Label "Draw"
++ Label "Element: O"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Tool: Double bond"
++ Unknown = focused
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
++ documents = 1
++ history = 16 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
++ selected = 0 atoms 0 bonds
++ status
++ tool = Bond O
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@4 release Primary
+- Unknown
+~ tool = Select O
+@5 pointer to "Fit to window"
+- Label "Tool: Double bond"
++ Label "Tool: Select"
+@30 press Primary
++ Unknown = focused
+@31 release Primary
+~ selected = 1 atoms 0 bonds
+@32 pointer to 498.06165 302.6743
+~ Button "Text color"
+@35 release Primary
+~ selected = 10 atoms 0 bonds
+@36
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+~ Button "Line color"
+~ Button "Line width"
+~ Button "Text alignment" = disabled
+~ CheckBox "Subscript" = off disabled
+~ CheckBox "Superscript" = off disabled
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off disabled
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 3 selected atom labels" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: 3 selected atom labels" = "Default"
+@42 release Primary
+- Unknown
+@43
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Back to structure" = disabled
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Label structure…"
++ Button "Structure" / Button "Place label" = disabled
++ Button "Structure" / Button "Rotate… Ctrl+R"
++ Button "Structure" / Button "Straighten a bond when cleaning up"
+@49
+- Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Add a symbol or shape"
+- Button "Structure" / Button "Arrange in a frame"
+- Button "Structure" / Button "Back to structure"
+- Button "Structure" / Button "Bracket type and shape"
+- Button "Structure" / Button "Clean up "
+- Button "Structure" / Button "Copy IUPAC name "
+- Button "Structure" / Button "Enclose in brackets (repeating unit) "
+- Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
+- Button "Structure" / Button "Insert IUPAC name as text "
+- Button "Structure" / Button "Label structure…"
+- Button "Structure" / Button "Place label"
+- Button "Structure" / Button "Rotate… Ctrl+R"
+- Button "Structure" / Button "Straighten a bond when cleaning up"
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 3 selected atom labels"
+- ComboBox "Text size (default 10 pt)\nApplies to: 3 selected atom labels"
+~ Button "Text alignment"
+~ CheckBox "Subscript" = off
+~ CheckBox "Superscript" = off
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
+@50
++ MultilineTextInput = "1" focused
++ asked 1 = select "1"
+@51
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text"
+- ComboBox "Text size (default 10 pt)\nApplies to: Whole text"
+- asked 1
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Selected characters" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Selected characters" = "Default"
+@54 key Enter down, key Enter up
+~ MultilineTextInput = "1"
+~ history = 17 undo 0 redo
+@55
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Selected characters"
+- ComboBox "Text size (default 10 pt)\nApplies to: Selected characters"
+- MultilineTextInput
+~ Button "Text alignment" = disabled
+~ CheckBox "Subscript" = off disabled
+~ CheckBox "Superscript" = off disabled
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off disabled
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 3 selected atom labels" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: 3 selected atom labels" = "Default"
+@60 key Escape down, key Escape up
+~ selected = 0 atoms 0 bonds
+@61
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 3 selected atom labels"
+- ComboBox "Text size (default 10 pt)\nApplies to: 3 selected atom labels"
+~ Button "Line color" = disabled
+~ Button "Line width" = disabled
+~ Button "Text alignment"
+~ Button "Text color" = disabled
+~ CheckBox "Subscript" = off
+~ CheckBox "Superscript" = off
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
+@end 66
+
+## text: 1 over the arrow, and the table
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = on
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 28 · Bonds 28"
++ Label "C16H17N5O5"
++ Label "Draw"
++ Label "Element: O"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Ready"
++ Label "Tool: Select"
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
++ documents = 1
++ history = 17 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
++ selected = 0 atoms 0 bonds
++ status
++ tool = Select O
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@7
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
++ MultilineTextInput = "" focused
+@10 Text("1")
+~ MultilineTextInput = "1" focused
+@11 Text(" ")
+~ MultilineTextInput = "1 " focused
+@12 Text("(")
+~ MultilineTextInput = "1 (" focused
+@13 Text("1")
+~ MultilineTextInput = "1 (1" focused
+@14 Text(".")
+~ MultilineTextInput = "1 (1." focused
+@15 Text("2")
+~ MultilineTextInput = "1 (1.2" focused
+@16 Text(" ")
+~ MultilineTextInput = "1 (1.2 " focused
+@17 Text("e")
+~ MultilineTextInput = "1 (1.2 e" focused
+@18 Text("q")
+~ MultilineTextInput = "1 (1.2 eq" focused
+@19 Text(")")
+~ MultilineTextInput = "1 (1.2 eq)" focused
+@20 Text(",")
+~ MultilineTextInput = "1 (1.2 eq)," focused
+@21 Text(" ")
+~ MultilineTextInput = "1 (1.2 eq), " focused
+@22 Text("K")
+~ MultilineTextInput = "1 (1.2 eq), K" focused
+@23 Text("2")
+~ MultilineTextInput = "1 (1.2 eq), K2" focused
+@24 Text("C")
+~ MultilineTextInput = "1 (1.2 eq), K2C" focused
+@25 Text("O")
+~ MultilineTextInput = "1 (1.2 eq), K2CO" focused
+@26 Text("3")
+~ MultilineTextInput = "1 (1.2 eq), K2CO3" focused
+@27 key Enter down, key Enter up
+~ MultilineTextInput = "1 (1.2 eq), K2CO3"
+~ history = 18 undo 0 redo
+@28
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text"
+- ComboBox "Text size (default 10 pt)\nApplies to: Whole text"
+- MultilineTextInput
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
+@40 release Primary
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | C7H7NO2 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 | 137.14 | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
+~ history = 19 undo 0 redo
+~ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
+@41
+- Label "Ready"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
+@end 54
+
+## text: its structure edited
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = on
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 28 · Bonds 28"
++ Label "C16H17N5O5"
++ Label "Draw"
++ Label "Element: O"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | C7H7NO2 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 | 137.14 | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
++ documents = 1
++ history = 19 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select O
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@4 release Primary
+~ tool = Bond Cl
+@5 pointer to "Single bond"
+- Label "Element: O"
+- Label "Tool: Select"
+~ Button "Cl" = on
+~ Button "O" = off
++ Label "Element: Cl"
++ Label "Tool: Double bond"
+@9 pointer to 447.51215 273.4895
+- Label "Tool: Double bond"
++ Label "Tool: Single bond"
+@11 press Primary
++ Unknown = focused
+@18 release Primary
+~ Reactants Formula = CH4N2O | C7H6ClNO2 | CK2O3
+~ Reactants MW = 60.06 | 171.58 | 138.20
+~ atoms = C C C C C C C C C C C C C C C C Cl H H N N N N N O O O O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double Single
+~ history = 20 undo 0 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029 -12.0000 -5.0000
+@19
+- Label "Atoms 28 · Bonds 28"
+- Label "C16H17N5O5"
++ Label "Atoms 29 · Bonds 29"
++ Label "C16H16ClN5O5"
+@42 release Primary
+- Unknown
+~ tool = Select Cl
+@43 pointer to "Fit to window"
+- Label "Tool: Single bond"
++ Label "Tool: Select"
+@end 51
+
