@@ -616,6 +616,7 @@ mod tests {
                 ..TableEntry::default()
             }],
             products: Vec::new(),
+            written: None,
             source: None,
         }));
     }
@@ -1026,6 +1027,7 @@ mod tests {
             arrow: None,
             reactants: Vec::new(),
             products: Vec::new(),
+            written: None,
             source: None,
         }));
         mol.push_object(PageObject::Bracket(Bracket::new(

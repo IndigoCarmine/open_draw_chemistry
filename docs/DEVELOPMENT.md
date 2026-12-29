@@ -94,6 +94,16 @@ and curly brackets nest to any depth; full-width brackets and digits read as ASC
 with a group that is not known, or with brackets that do not match, has no weight, and the
 status bar says which.
 
+### Reagents written at an arrow
+
+The reaction table also reads the texts over and under its arrow, in chembuider-rs:
+`src/reaction/conditions.rs` parts them into substances, amounts and conditions, and
+`src/reaction/reagents.rs` lists the common reagents and solvents by name (`DMF` as the solvent, not as
+the group a label means). What is not in that list is read as a label is, with the groups above. To add
+a name, add it to that list, and its molar mass to `reagents_masses.txt` beside it, which the tests check
+the formula against. A table saved by an earlier version has no `written` entries and does not read the
+texts; inserting the table anew does.
+
 ## Icons
 
 Every icon is drawn once, in [`scripts/icons.py`](../scripts/icons.py), on a 20 × 20 grid in two

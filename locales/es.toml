@@ -719,6 +719,7 @@ taken_off = "Quitado de la flecha"
 
 [palette.reaction_table]
 inserted = "Tabla de reacción insertada. Haz doble clic en una celda para introducir equivalentes, masas, etc. (Intro confirma el campo)"
+inserted_with_text = "Tabla de reacción insertada, con {names} del texto de la flecha"
 nothing_to_tabulate = "No hay estructuras para una tabla de reacción. Dibuja primero las estructuras y una flecha de reacción"
 
 [palette.bracket]

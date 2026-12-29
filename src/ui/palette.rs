@@ -324,15 +324,29 @@ pub fn select_text_tool(editor: &mut ChemStructEditor) {
 
 /// 「反応表を挿入」: put a reaction table under the selected arrow's reaction (or the first
 /// reaction on the page) and switch to the select tool, with which its cells are edited by a
-/// double-click. The status bar message: what was done, or why nothing was.
-pub fn insert_reaction_table(editor: &mut ChemStructEditor) -> &'static str {
-    match editor.insert_reaction_table() {
-        Some(_) => {
-            apply(editor, Action::Tool(PaletteTool::Select));
-            t!("palette.reaction_table.inserted")
-        }
-        None => t!("palette.reaction_table.nothing_to_tabulate"),
+/// double-click. The status bar message: what was done, with the substances read from the text at the
+/// arrow, or why nothing was.
+pub fn insert_reaction_table(editor: &mut ChemStructEditor) -> String {
+    let Some(id) = editor.insert_reaction_table() else {
+        return t!("palette.reaction_table.nothing_to_tabulate").to_owned();
+    };
+    apply(editor, Action::Tool(PaletteTool::Select));
+    let table = editor.molecule.object_by_id(id).and_then(|o| o.as_table());
+    let written = table.and_then(|t| t.written.as_deref()).unwrap_or_default();
+    if written.is_empty() {
+        return t!("palette.reaction_table.inserted").to_owned();
     }
+    // As many as the status bar has room for.
+    const NAMED: usize = 4;
+    let mut names: Vec<&str> = written.iter().map(|w| w.name.as_str()).collect();
+    if names.len() > NAMED {
+        names.truncate(NAMED);
+        names.push("…");
+    }
+    t!(
+        "palette.reaction_table.inserted_with_text",
+        names = names.join("; ")
+    )
 }
 
 /// The bracket usages the chooser offers: all there are (labels from [`usage_name`]).

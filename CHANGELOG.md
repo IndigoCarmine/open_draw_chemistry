@@ -26,6 +26,14 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   arrow shows that of the open one, and changing it changes all that is on its arrows. Reaction
   conditions typed at an arrow are placed the same way. ChemDraw and earlier versions open such a
   drawing with everything where it is, but do not keep it there.
+- **The reaction table reads the text at the arrow**: `K2CO3 (2 eq), Pd(PPh3)4 (5 mol%), dioxane/H2O (4:1),
+  80 °C` gives four columns after the reactants, with their formulas, weights and equivalents.
+  Commas, semicolons and line breaks part the substances, but not the numbers in a name
+  (`1,2-dichloroethane`). Temperatures, times, reflux, rt, yields and inert gases get no column, and a
+  name that is not known gets one without a mass. The columns follow the text; what you type in the table
+  goes before what the text says and stays with its substance. Nothing over or under the arrow, drawn
+  or written, is the limiting reagent of a new table unless you choose it. A table already in a file is
+  left as it was: insert it anew to have the text in it.
 - **`Tab` goes from cell to cell in the reaction table**, along the rows and on to the products, and
   `Shift`+`Tab` back. Computed values are passed over and stay computed.
 - **Clean up puts a structure straight**: the bond that was nearest to horizontal ends exactly

@@ -926,6 +926,8 @@ taken_off = "Taken off the arrow"
 
 [palette.reaction_table]
 inserted = "Inserted a reaction table. Double-click a cell to enter equivalents, masses and so on (Enter confirms the field)"
+# {names}: the substances the text over and under the arrow names, "K2CO3; EtOH"; the first four.
+inserted_with_text = "Inserted a reaction table, with {names} from the text at the arrow"
 nothing_to_tabulate = "No structures for a reaction table. Draw the structures and a reaction arrow first"
 
 [palette.bracket]

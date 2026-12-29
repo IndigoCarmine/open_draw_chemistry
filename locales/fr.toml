@@ -716,6 +716,7 @@ taken_off = "Détaché de la flèche"
 
 [palette.reaction_table]
 inserted = "Tableau de réaction inséré. Double-cliquez sur une cellule pour saisir équivalents, masses, etc. (Entrée valide le champ)"
+inserted_with_text = "Tableau de réaction inséré, avec {names} d’après le texte de la flèche"
 nothing_to_tabulate = "Aucune structure pour un tableau de réaction. Dessinez d'abord les structures et une flèche de réaction"
 
 [palette.bracket]

@@ -38,6 +38,7 @@ mod tests {
                 ..Default::default()
             }],
             products: Vec::new(),
+            written: None,
             source: Some(99),
         }));
         mol

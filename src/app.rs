@@ -1226,8 +1226,7 @@ impl OpenDrawApp {
                 if let Some(doc) = self.active_doc_mut() {
                     // They leave the Select tool on, to edit what they put in with a double-click.
                     doc.canvas_tools.select(&mut doc.editor, None);
-                    let message = crate::ui::palette::insert_reaction_table(&mut doc.editor);
-                    self.status = message.to_owned();
+                    self.status = crate::ui::palette::insert_reaction_table(&mut doc.editor);
                 }
             }
             Command::RotateSelection => {

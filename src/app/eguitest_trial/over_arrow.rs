@@ -841,3 +841,175 @@ fn from_the_menu() {
     assert_eq!(on(&app), 0);
     suite.check();
 }
+
+/// Types `what` in the box that the backtick opens over the arrow, in place of what is there.
+fn conditions(app: &mut App, what: &str) {
+    let a = the_arrow(molecule(app)).clone();
+    let at = page(app);
+    Script::new()
+        .move_to(At::from(at(a.tail[0] + 0.3, a.tail[1])).within([12.0, 8.0]))
+        .wait(2)
+        .key(Key::Backtick)
+        .wait(3)
+        .then(chord(scripts::CTRL, Key::A))
+        .type_text(what)
+        .key(Key::Enter)
+        .wait(5)
+        .run(app);
+}
+
+/// The values of a row of the reactants, a string for each column.
+fn values(app: &App, row: &str) -> Vec<String> {
+    let rows = table_rows(app.state());
+    let row = rows
+        .iter()
+        .find(|(what, _)| *what == format!("Reactants {row}"));
+    let values = &row.expect("a table with the row").1;
+    values.split('|').map(|v| v.trim().to_owned()).collect()
+}
+
+/// Shows all of the drawing, table included, and waits until the view has come to rest.
+fn fit(app: &mut App) {
+    key(app, scripts::CTRL, Key::Num0);
+    app.run_steps(60);
+}
+
+/// Conditions typed at the arrow are in the reaction table: a column for each substance, none for
+/// "reflux". What is typed in the table stays with its substance when the text is changed, and Tab goes
+/// through the new cells as through the others.
+#[test]
+fn what_is_written_over_the_arrow_is_in_the_table() {
+    let mut app = reaction(false);
+    conditions(&mut app, "K2CO3, EtOH, reflux");
+    Script::new()
+        .click("Insert reaction table")
+        .wait(5)
+        .run(&mut app);
+    assert_eq!(
+        app.state().status,
+        "Inserted a reaction table, with K2CO3; EtOH from the text at the arrow"
+    );
+    select(&mut app);
+    fit(&mut app);
+    let drawn = ["C4H4N2O3", "C7H6O"];
+    let with = |more: &[&'static str]| [&drawn[..], more].concat();
+    assert_eq!(values(&app, "Formula"), with(&["CK2O3", "C2H6O"]));
+    assert_eq!(values(&app, "MW")[2..], ["138.20", "46.07"]);
+    assert_eq!(values(&app, "Limiting?"), ["Yes", "No", "No", "No"]);
+    assert_eq!(values(&app, "Equivalents"), ["1.00", "", "", ""]);
+
+    // 1 g of the first reactant, and by Tab from the second one's equivalents on.
+    let open = |app: &App, column: usize, row: &str| {
+        let cell = reactant_cell(app, column, row);
+        // Not a third click after the two before.
+        let still = Script::new().wait(40);
+        still.click(cell.clone()).click(cell).wait(2)
+    };
+    let script = open(&app, 0, "Sample Mass").type_text("1 g");
+    script.key(Key::Enter).wait(5).run(&mut app);
+    let tab = || Script::new().key(Key::Tab).wait(2);
+    let script = open(&app, 1, "Equivalents").type_text("1.1").then(tab());
+    let script = script.type_text("2").then(tab()).then(tab());
+    script.run(&mut app);
+    let editor = &app.state().docs[0].editor;
+    let cell = editor.table_edit.as_ref().expect("a box is open").cell;
+    assert_eq!((cell.column, REACTANT_ROWS[cell.row]), (0, "Sample Mass"));
+    Script::new().key(Key::Escape).wait(5).run(&mut app);
+    assert_eq!(values(&app, "Equivalents"), ["1.00", "1.10", "2.00", ""]);
+    let moles = values(&app, "Reactant Moles");
+    assert_eq!(
+        moles,
+        ["7.81mmol", "8.59mmol", "15.61mmol", ""],
+        "a solvent is not one equivalent"
+    );
+
+    // The text changed: the 2 equivalents are the carbonate's still.
+    select(&mut app);
+    let steps = app.state().docs[0].editor.undo_stack.len();
+    conditions(
+        &mut app,
+        "10 mol% Pd(OAc)2, dioxane/H2O (4:1), K2CO3, 80 °C, 12 h",
+    );
+    let changed = with(&["C4H6O4Pd", "C4H8O2", "H2O", "CK2O3"]);
+    assert_eq!(values(&app, "Formula"), changed);
+    let equivalents = ["1.00", "1.10", "0.10", "", "", "2.00"];
+    assert_eq!(values(&app, "Equivalents"), equivalents);
+    assert_eq!(app.state().docs[0].editor.undo_stack.len(), steps + 1);
+    key(&mut app, scripts::CTRL, Key::Z);
+    assert_eq!(values(&app, "Formula"), with(&["CK2O3", "C2H6O"]));
+    assert_eq!(values(&app, "Equivalents"), ["1.00", "1.10", "2.00", ""]);
+    key(&mut app, scripts::CTRL, Key::Y);
+    assert_eq!(values(&app, "Formula"), changed);
+
+    // Saved and opened again, in the app's file and in ChemDraw's.
+    for (extension, format) in [
+        ("odchem", crate::io::Format::Package),
+        ("cdx", crate::io::Format::Cdx),
+        ("cdxml", crate::io::Format::Cdxml),
+    ] {
+        let name = format!("odc-reagents-{}.{extension}", std::process::id());
+        let path = std::env::temp_dir().join(name);
+        let was = molecule(&app).objects.clone();
+        let doc = &mut app.state_mut().docs[0];
+        doc.save_as(&path, format).expect("saved");
+        let read = crate::io::load(&path).expect("read").molecule;
+        std::fs::remove_file(&path).unwrap();
+        let table = |objects: &[PageObject]| {
+            let mut tables = objects.iter().filter_map(|o| o.as_table());
+            tables.next().expect("a table").written.clone()
+        };
+        assert_eq!(table(&read.objects), table(&was), "{extension}");
+        let mut again = start();
+        again.state_mut().docs[0].editor.molecule = read;
+        again.run_steps(3);
+        assert_eq!(table_rows(again.state()), table_rows(app.state()));
+    }
+
+    // Dragged off the arrow it is no part of the reaction, and undone it is as it was.
+    let arrow = the_arrow(molecule(&app)).id;
+    let on = molecule(&app).on_arrow(arrow).next().expect("the text");
+    let id = on.what.objects[0];
+    let r = room(&app, id);
+    let from = [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0];
+    drag(&mut app, from, [from[0], from[1] - 5.0]);
+    assert_eq!(values(&app, "Formula"), drawn);
+    key(&mut app, scripts::CTRL, Key::Z);
+    assert_eq!(values(&app, "Equivalents"), equivalents);
+}
+
+/// A text written elsewhere counts once it is put on the arrow, by a drag as from the menu, and
+/// a table that is there already shows it.
+#[test]
+fn a_text_put_on_the_arrow_comes_into_the_table() {
+    let mut app = reaction(false);
+    let at = page(&mut app);
+    text(at(-6.0, -7.0), "NaH (2 eq); DMF").run(&mut app);
+    text(at(-6.0, 5.0), "FooCat, rt").run(&mut app);
+    Script::new()
+        .click("Insert reaction table")
+        .wait(5)
+        .run(&mut app);
+    select(&mut app);
+    assert_eq!(values(&app, "Formula"), ["C4H4N2O3", "C7H6O"]);
+    let middle = |app: &App, what: &str| {
+        let r = room(app, text_id(app, what));
+        [(r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0]
+    };
+    let from = middle(&app, "NaH (2 eq); DMF");
+    let to = [(ARROW[0][0] + ARROW[1][0]) / 2.0, -1.2];
+    drag(&mut app, from, to);
+    assert_eq!(values(&app, "Formula")[2..], ["HNa", "C3H7NO"]);
+    let [x, y] = middle(&app, "FooCat, rt");
+    let at = page(&mut app);
+    Script::new()
+        .wait(40)
+        .click(At::from(at(x, y)).within([12.0, 12.0]))
+        .wait(3)
+        .then(menu("Reaction", "Place below the arrow"))
+        .wait(4)
+        .run(&mut app);
+    // A name that is not known has no mass.
+    assert_eq!(values(&app, "Formula")[2..], ["HNa", "C3H7NO", "FooCat"]);
+    assert_eq!(values(&app, "MW")[2..], ["24.00", "73.09", ""]);
+    assert_eq!(values(&app, "Equivalents")[2..], ["2.00", "", ""]);
+}

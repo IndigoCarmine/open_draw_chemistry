@@ -734,6 +734,7 @@ taken_off = "화살표에서 뗐습니다"
 
 [palette.reaction_table]
 inserted = "반응표를 삽입했습니다. 셀을 더블클릭하면 당량, 질량 등을 입력할 수 있습니다(Enter로 입력 확정)"
+inserted_with_text = "반응표를 삽입했습니다(화살표의 텍스트에서: {names})"
 nothing_to_tabulate = "반응표로 만들 구조가 없습니다. 먼저 구조와 반응 화살표를 그리세요"
 
 [palette.bracket]

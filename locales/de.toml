@@ -716,6 +716,7 @@ taken_off = "Vom Pfeil gelöst"
 
 [palette.reaction_table]
 inserted = "Reaktionstabelle eingefügt. Doppelklicken Sie auf eine Zelle, um Äquivalente, Massen usw. einzugeben (Enter bestätigt das Feld)"
+inserted_with_text = "Reaktionstabelle eingefügt, mit {names} aus dem Text am Pfeil"
 nothing_to_tabulate = "Keine Strukturen für eine Reaktionstabelle. Zeichnen Sie zuerst die Strukturen und einen Reaktionspfeil"
 
 [palette.bracket]

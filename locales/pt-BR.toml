@@ -720,6 +720,7 @@ taken_off = "Retirado da seta"
 
 [palette.reaction_table]
 inserted = "Tabela de reação inserida. Clique duas vezes em uma célula para inserir equivalentes, massas etc. (Enter confirma o campo)"
+inserted_with_text = "Tabela de reação inserida, com {names} do texto da seta"
 nothing_to_tabulate = "Não há estruturas para uma tabela de reação. Desenhe primeiro as estruturas e uma seta de reação"
 
 [palette.bracket]

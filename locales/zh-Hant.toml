@@ -734,6 +734,7 @@ taken_off = "已從箭頭上取下"
 
 [palette.reaction_table]
 inserted = "已插入反應表。按兩下儲存格可輸入當量、質量等（按 Enter 確認欄位）"
+inserted_with_text = "已插入反應表（來自箭頭處的文字：{names}）"
 nothing_to_tabulate = "沒有可製成反應表的結構。請先繪製結構和反應箭頭"
 
 [palette.bracket]

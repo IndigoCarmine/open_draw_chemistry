@@ -719,6 +719,7 @@ taken_off = "Staccato dalla freccia"
 
 [palette.reaction_table]
 inserted = "Tabella di reazione inserita. Fai doppio clic su una cella per inserire equivalenti, masse e così via (Invio conferma il campo)"
+inserted_with_text = "Tabella di reazione inserita, con {names} dal testo della freccia"
 nothing_to_tabulate = "Nessuna struttura per una tabella di reazione. Disegna prima le strutture e una freccia di reazione"
 
 [palette.bracket]

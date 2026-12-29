@@ -709,6 +709,7 @@ taken_off = "矢印から外しました"
 
 [palette.reaction_table]
 inserted = "反応表を挿入しました。セルをダブルクリックすると当量・質量などを入力できます（入力欄は Enter で確定）"
+inserted_with_text = "反応表を挿入しました（矢印のテキストから: {names}）"
 nothing_to_tabulate = "反応表にする構造がありません。先に構造と反応矢印を描いてください"
 
 [palette.bracket]
