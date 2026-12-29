@@ -111,7 +111,7 @@ cargo run --release --features mace            # LIBTORCH が指す libtorch を
 ラベルをその構造に置き換えた図が返ります。`MolecularFormula::of`、命名、`to_smiles`、`analysis_target`、
 `three_d::part::scoped`、`mechanism::propose` は通しています。指す構造のないラベルは `Atom::compound` が
 残るので、文字を読まずに不明として扱います（`C1` は炭素ではありません）。クリーンアップはラベルのまま
-行います。矢印の文字は、図の名前を何より先に照合して読みます（`read_conditions_with`）。メニュー項目とステータスバーの文は `src/compound.rs` にあります。
+行います。矢印の文字は、図の名前を先に照合して読みます（`src/reaction/written_names.rs` の `read_conditions_with`）。ただし `Pd/C` のような、より長い既知の名前の一部にはしません。メニュー項目とステータスバーの文は `src/compound.rs` にあります。
 
 CDX と CDXML（chembuider-rs の `cdx_compound.rs`）では、ラベルは構造全体を中に持つ `Fragment` 型の節で、
 `ChemBuilder/Compound` の印が付きます。元の構造も同じ key を持ち、`chemicalproperty` で名前の文字と

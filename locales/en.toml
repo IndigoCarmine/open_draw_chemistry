@@ -2741,6 +2741,7 @@ not_one = "Select one structure to label"
 label_of_label = "“{name}” is a label. Give the structure it stands for a name instead"
 kept_apart = "This drawing has another “{name}”. What was pasted still stands for its own structure"
 follows = "What was pasted stands for this drawing's “{name}”, whose structure is not the one copied"
+not_in_text = "“{old}” is “{new}” now, but not in the text at an arrow, which would not read as that name there. Change that text by hand"
 joined = "The joined structure is “{kept}”. Labels of “{lost}” stand for what it was"
 relinked = "The labels “{name}” placed before now stand for this structure"
 # When the pointer rests on a label. {formula}: its structure's formula.

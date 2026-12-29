@@ -41,6 +41,10 @@ fn every_notice_says_which_label() {
         CompoundNotice::KeptApart(name()),
         CompoundNotice::Follows(name()),
         CompoundNotice::Relinked(name()),
+        CompoundNotice::NotInText {
+            old: name(),
+            new: "3h".into(),
+        },
         CompoundNotice::Joined {
             kept: name(),
             lost: "1".into(),

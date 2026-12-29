@@ -21,6 +21,7 @@ pub fn message(notice: &CompoundNotice) -> String {
         CompoundNotice::Joined { kept, lost } => {
             t!("compound.joined", kept = kept, lost = lost)
         }
+        CompoundNotice::NotInText { old, new } => t!("compound.not_in_text", old = old, new = new),
         CompoundNotice::Relinked(name) => t!("compound.relinked", name = name),
     }
 }
