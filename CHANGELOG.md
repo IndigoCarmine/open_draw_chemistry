@@ -45,8 +45,8 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   (`` ` ``), then is that structure everywhere: in the reaction table, the analysis, the IUPAC name,
   SMILES, 3D and mechanisms. So is the name in the text at an arrow (`1 (1.2 eq), K2CO3`), ahead of a time
   (`3h`) or a formula (`C1`), but not inside a longer name (`Pd/C`); a number is one apart from its amount
-  and what it is joined to (`1 and NaH`, `1 in THF`), and beside a condition (`1 reflux`) it is shown as an unknown
-  name. Edit the structure and all of them follow at once; change the name under
+  and what it is joined to (`1 and NaH`, `1 in THF`), and beside a condition (`1 reflux`) or another number (`1 2`)
+  it is shown as an unknown name. Edit the structure and all of them follow at once; change the name under
   it and its labels, and the texts at arrows, change; a text that would read differently then is left as it
   was, and the status bar says so. Values typed in the reaction table stay with the structure. Pointing at a label shows its structure. Delete the structure and its
   labels go on standing for what it was last, with a small mark. `x` on a label, or Structure > Back to
