@@ -84,6 +84,9 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Changed
 
+- **The knob that turns the selection is a curved arrow now, and a round one beside it moves the
+  selection**, as `Shift`+drag does, in every tool. One atom, a text or an arrow, which cannot be turned
+  so, has the round one alone. They keep off atoms, texts and other handles, and stay in the window.
 - **Shortcuts are written the Mac way on macOS** (⌘Z, ⇧⌘S) in menus, tooltips and hints.
 - `w`, `h`, `b`, `B`, `d` and `9` over a bond act on the bond, as the other bond keys do, instead
   of placing an atom on it. A wedge's narrow end is the atom nearer the pointer.

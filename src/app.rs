@@ -3908,6 +3908,21 @@ mod tests {
         }
     }
 
+    /// The gap between an arrow and what is placed on it is remembered; settings saved before there was one
+    /// have the usual.
+    #[test]
+    fn the_arrow_gap_round_trips() {
+        use chembuider_rs::molecule::on_arrow::DEFAULT_ARROW_GAP;
+        let saved = SavedState("(show_properties: false)".to_owned());
+        let mut app: OpenDrawApp = eframe::get_value(&saved, eframe::APP_KEY).unwrap();
+        assert_eq!(app.arrow_gap, DEFAULT_ARROW_GAP);
+        app.run(&egui::Context::default(), Command::ArrowGap(8.5));
+        let mut storage = SavedState(String::new());
+        eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+        app = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+        assert_eq!(app.arrow_gap, 8.5);
+    }
+
     /// A file holding one carbon atom, in a fresh directory.
     fn one_atom_file(name: &str) -> (PathBuf, PathBuf) {
         let dir = std::env::temp_dir().join(format!("odc-app-test-{}-{name}", std::process::id()));

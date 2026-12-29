@@ -64,7 +64,8 @@ Only the most used operations. The conditions are in the sections below.
 | `` ` `` over an atom | Open the label box. Type a fragment name, then `x` expands it into the structure |
 | Right-click a bond | Menu of bond types |
 | Drag with the Select tool | From an atom: move. From empty space: lasso |
-| Drag the round handle above the selection | Rotate the selection in 15° steps (`Shift`: any angle) |
+| Drag the round knob above the selection | Move the selection, as `Shift`+drag does, in every tool |
+| Drag the curved arrow beside it | Rotate the selection in 15° steps (`Shift`: any angle) |
 | `Ctrl`+`R` | Rotate the selection by a typed angle |
 | `Ctrl`+`Shift`+`F` | Flip the selection over the one bond that leaves it |
 | `Ctrl`+`B` / `Ctrl`+`I` | Bold / italic for the selected texts and atom labels, or in the text box |
@@ -117,12 +118,13 @@ The drawing canvas. Some mouse operations mean different things depending on the
 | `Ctrl`+`A` | Any tool, no text box open | Select everything on the page |
 | `Shift`+drag | Atoms or objects selected; any tool but the Arrow, Curly arrow and Shape tools (start anywhere) | Move the whole selection. One undo step. With nothing selected it is a plain drag |
 | `Alt`+drag | One or more atoms selected (start anywhere) | Rotate the selection freely about its centre |
-| Drag the rotation handle | Two or more atoms selected (a round handle appears above the selection) | Rotate the selection in 15° steps |
+| Drag the round knob | Something selected that can be moved (the knob is above the selection, or below it or further out where it would cover something) | Move the whole selection, as `Shift`+drag does. One undo step. A click on it does nothing |
+| Drag the rotation handle | Two or more atoms selected (a curved arrow appears above the selection, the round knob right of it) | Rotate the selection in 15° steps |
 | `Shift`+drag the rotation handle | Same | Rotate freely |
 | Double-click the rotation handle | Same | Open the angle box |
 | Click the flip button | The button is shown left of the handle (one bond joins the selection to the rest) | Flip the selection (same as `Ctrl`+`Shift`+`F`) |
 
-A drag's modifiers are read when it starts, in this order: the rotation handle or `Alt` (with atoms selected) rotates, `Ctrl` draws the rectangle, `Shift` moves the selection, and only then is the drag the tool's. Where `Shift` has a meaning of its own, it keeps it and does not move the selection: on the rotation handle (any angle), on the end of the selected arrow (any direction), on a curly arrow's handle (the head between two atoms), and in the Arrow, Curly arrow and Shape tools.
+A drag's modifiers are read when it starts, in this order: the rotation handle or `Alt` (with atoms selected) rotates, the round knob moves the selection, `Ctrl` draws the rectangle, `Shift` moves the selection, and only then is the drag the tool's. Where `Shift` has a meaning of its own, it keeps it and does not move the selection: on the rotation handle (any angle), on the end of the selected arrow (any direction), on a curly arrow's handle (the head between two atoms), and in the Arrow, Curly arrow and Shape tools.
 
 #### Keys with `Ctrl`
 
@@ -623,7 +625,7 @@ Only the functions whose operations still differ.
 
 ### 8.3 What works only after switching tools (2D editor)
 
-The keys, `Ctrl`+drag, `Alt`+drag, the rotation handle and the flip button work in every tool. What depends on the tool is the mouse:
+The keys, `Ctrl`+drag, `Alt`+drag, the round knob, the rotation handle and the flip button work in every tool. What depends on the tool is the mouse:
 
 | Operation | Tools it works in |
 | --- | --- |

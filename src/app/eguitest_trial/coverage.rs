@@ -156,7 +156,7 @@ commands! {
 
 /// The rows of the documentation: how the heading over the table begins, and the row, as its
 /// first cell or that and how the next ones begin; without backticks.
-const KEYS: [(&str, &str, Entry); 255] = [
+const KEYS: [(&str, &str, Entry); 256] = [
     ("Mouse", "Wheel", By(&[("mouse", "Wheel one notch up")])),
     (
         "Mouse",
@@ -215,6 +215,14 @@ const KEYS: [(&str, &str, Entry); 255] = [
         "Mouse",
         "Alt+drag",
         By(&[("keys_mouse", "Alt+drag, Eraser")]),
+    ),
+    (
+        "Mouse",
+        "Drag the round knob",
+        By(&[
+            ("keys_mouse", "Dragging the round knob, Select"),
+            ("keys_mouse", "Clicking the round knob"),
+        ]),
     ),
     (
         "Mouse",

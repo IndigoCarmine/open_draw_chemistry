@@ -588,6 +588,24 @@ fn a_stack_on_an_arrow_that_is_turned() {
     }
     assert_on(&app, &ids, Above, GAP);
 
+    // Away by the round knob over it, and back by it: over the arrow as by any other drag.
+    let knob = |app: &App| {
+        let r = room(app, ids[1]);
+        let zoom = app.state().docs[0].editor.zoom * SCALE_FACTOR;
+        [(r[0] + r[2]) / 2.0, r[1] - 26.0 / zoom]
+    };
+    let r = room(&app, ids[1]);
+    let at = page(&mut app);
+    let text = At::from(at((r[0] + r[2]) / 2.0, (r[1] + r[3]) / 2.0)).within([12.0, 8.0]);
+    Script::new().click(text).wait(3).run(&mut app);
+    let from = knob(&app);
+    drag(&mut app, from, [from[0], from[1] - 5.0]);
+    assert_on(&app, &ids[..1], Above, GAP);
+    let up = knob(&app);
+    drag(&mut app, up, from);
+    assert_on(&app, &ids, Above, GAP);
+    select(&mut app);
+
     drag(&mut app, [-2.0, 0.0], [-1.5, 2.0]);
     assert_on(&app, &ids, Above, GAP);
     assert!((the_arrow(molecule(&app)).tail[1] - 2.0).abs() < 0.3);
