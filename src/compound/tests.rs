@@ -34,17 +34,12 @@ fn every_notice_says_which_label() {
     let name = || "2a".to_owned();
     for notice in [
         CompoundNotice::LabelIsWhole(name()),
-        CompoundNotice::InItself(name()),
         CompoundNotice::NameTaken(name()),
         CompoundNotice::BadName(name()),
         CompoundNotice::LabelOfLabel(name()),
         CompoundNotice::KeptApart(name()),
         CompoundNotice::Follows(name()),
         CompoundNotice::Relinked(name()),
-        CompoundNotice::NotInText {
-            old: name(),
-            new: "3h".into(),
-        },
         CompoundNotice::Joined {
             kept: name(),
             lost: "1".into(),
@@ -53,6 +48,7 @@ fn every_notice_says_which_label() {
         assert!(message(&notice).contains("2a"), "{notice:?}");
     }
     assert!(!message(&CompoundNotice::NotOneStructure).is_empty());
+    assert!(!message(&CompoundNotice::OffArrow).is_empty());
 }
 
 /// The model of a label is that of its structure, and is out of date once that is edited: not by
@@ -254,3 +250,47 @@ fn names_that_were_not_read_are_told() {
 }
 
 mod check_file;
+
+/// A label in a text comes back from every format, with the app's own data and from what ChemDraw reads alone.
+#[test]
+fn a_label_in_a_text_comes_back_from_every_format() {
+    let mut m = Molecule::default();
+    labelled(&mut m, "CCO");
+    let name = m.compounds()[0].name.clone();
+    let text = m.add_text(
+        [0.0, 30.0],
+        format!("{{#:{name}}} (1 eq), **{{#:{name}}}**, {name}"),
+    );
+    let says = |m: &Molecule| {
+        let texts = m.objects.iter().filter_map(|o| o.as_text());
+        texts.last().unwrap().text.clone()
+    };
+    let want = m
+        .object_by_id(text)
+        .unwrap()
+        .as_text()
+        .unwrap()
+        .text
+        .clone();
+    for format in [Format::Cdxml, Format::Cdx] {
+        let bytes = encode(format, &m, None).unwrap();
+        let read = decode(format, &bytes).unwrap();
+        assert_eq!(
+            (says(&read.molecule), read.note()),
+            (want.clone(), String::new())
+        );
+        // Another program leaves out what is not its own.
+        let bytes = String::from_utf8_lossy(&bytes).replace("ODC/Molecule", "XYZ/Molecule");
+        if format == Format::Cdxml {
+            let read = decode(format, bytes.as_bytes()).unwrap();
+            assert_eq!(says(&read.molecule), want);
+            // Of two items that say the same neither is certain.
+            let changed = bytes.replace(" (1 eq), ", " (2 eq), ");
+            let read = decode(format, changed.as_bytes()).unwrap();
+            assert!(says(&read.molecule).starts_with(&format!("{name} (2 eq)")));
+            assert!(read.note().contains('2'), "{}", read.note());
+        }
+    }
+    let saved: Molecule = serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
+    assert_eq!(says(&saved), want);
+}

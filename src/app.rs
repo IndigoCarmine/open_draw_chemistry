@@ -906,6 +906,7 @@ impl OpenDrawApp {
         let formats = matches!(
             command,
             Command::TextFormat(_)
+                | Command::InsertLabel(_)
                 | Command::FillRing(_)
                 | Command::ClearRingFill
                 | Command::LineColor(_)
@@ -1210,6 +1211,11 @@ impl OpenDrawApp {
             Command::PlaceLabel(id, at) => {
                 if let Some(doc) = self.active_doc_mut() {
                     doc.editor.place_label(id, at);
+                }
+            }
+            Command::InsertLabel(id) => {
+                if let Some(doc) = self.docs.get_mut(self.active) {
+                    doc.editor.insert_label(id);
                 }
             }
             Command::LabelToStructure(atom) => {
@@ -1627,12 +1633,29 @@ impl OpenDrawApp {
 
     /// Ctrl+B and Ctrl+I in the drawing: what the bold and italic buttons do, for the same
     /// text and labels ([`ui::text_format::shortcut`]).
-    fn format_shortcuts(&self, ctx: &egui::Context, out: &mut Vec<Command>) {
+    fn format_shortcuts(&mut self, ctx: &egui::Context, out: &mut Vec<Command>) {
         if self.view.is_drawing()
             && let Some(doc) = self.active_doc()
             && let Some(change) = ui::text_format::shortcut(ctx, &doc.editor)
         {
             out.push(Command::TextFormat(change));
+        }
+        // Ctrl+L: the label button.
+        let press = self
+            .active_doc()
+            .filter(|_| self.view.is_drawing())
+            .and_then(|doc| ui::text_format::label_shortcut(ctx, &doc.editor));
+        match press {
+            Some(ui::text_format::LabelPress::Change(change)) => {
+                out.push(Command::TextFormat(change))
+            }
+            Some(ui::text_format::LabelPress::List) => {
+                if !ui::text_format::open_label_list(ctx) {
+                    self.status = t!("text_format.label_needs").to_owned();
+                }
+            }
+            Some(ui::text_format::LabelPress::Not(why)) => self.status = why.to_owned(),
+            None => {}
         }
     }
 
@@ -2381,6 +2404,7 @@ fn editor_canvas(
     if let Some(tip) = editor
         .hovered_atom
         .and_then(|a| crate::compound::tip(editor, a))
+        .or_else(|| crate::compound::text_tip(editor, editor.hovered_object?))
         && !egui::Popup::is_any_open(ui.ctx())
     {
         response.clone().on_hover_text_at_pointer(tip);

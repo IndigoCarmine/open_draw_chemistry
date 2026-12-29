@@ -120,12 +120,16 @@ through `Molecule::resolve_compounds`**, which puts the structures in the places
 `MolecularFormula::of`, the namer, `to_smiles`, `analysis_target`, `three_d::part::scoped` and
 `mechanism::propose` do. A label that stands for nothing keeps `Atom::compound` set and must be taken
 as unknown, never by its text (`C1` is no carbon). Clean-up works on the labels as they are drawn.
-The text at an arrow is read with the drawing's names (`read_conditions_with` in `src/reaction/written_names.rs`), which go before all else but a longer known name (`Pd/C`).
+In a text a label is a style of its characters like bold (`SpanStyle::label`, `{#:1}` in the markup), never
+guessed from what is typed. `PageText::lines` leaves it out, so nothing that draws or exports a text knows of
+it; `PageText::labels` tells it, and `Molecule::compound_in` whose it is. The text at an arrow is read with a
+letter in the place of each (`src/reaction/written_labels.rs`).
 `src/compound.rs` has the menu items and what the status bar says.
 
 In CDX and CDXML (`cdx_compound.rs` in chembuider-rs) a label is a node of type `Fragment` with the
 whole structure inside, tagged `ChemBuilder/Compound`; the named structure has the same key and is
-bound to its text by a `chemicalproperty`. The `ODC/Molecule` tag's `inside` holds a hash of each label
+bound to its text by a `chemicalproperty`. A text has the tag for each of its labels, with where they are
+and what the whole text said, to find them again if another program changed it. The `ODC/Molecule` tag's `inside` holds a hash of each label
 whose structure is not on the page, since the outline does not tell of an edit in there.
 
 ## Icons

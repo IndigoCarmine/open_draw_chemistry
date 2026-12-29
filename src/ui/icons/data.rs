@@ -197,6 +197,11 @@ pub(super) fn parts(icon: Icon) -> &'static [Part] {
         Icon::Symbol => &[
             Part { role: Ink, paint: Line(1.5), points: &[(15.0, 6.0), (15.0, 4.0), (5.0, 4.0), (10.8, 10.0), (5.0, 16.0), (15.0, 16.0), (15.0, 14.0)] },
         ],
+        // text-label.svg
+        Icon::TextLabel => &[
+            Part { role: Ink, paint: Loop(1.5), points: &[(3.0, 5.0), (12.5, 5.0), (17.0, 10.0), (12.5, 15.0), (3.0, 15.0)] },
+            Part { role: Ink, paint: Line(1.5), points: &[(5.8, 11.4), (8.4, 8.6), (11.0, 11.4)] },
+        ],
         // align-left.svg
         Icon::AlignLeft => &[
             Part { role: Ink, paint: Line(1.5), points: &[(3.0, 4.5), (17.0, 4.5)] },
@@ -403,7 +408,7 @@ pub(super) fn parts(icon: Icon) -> &'static [Part] {
 
 /// Every icon with its SVG.
 #[cfg(test)]
-pub(super) const ALL: [(Icon, &str); 67] = [
+pub(super) const ALL: [(Icon, &str); 68] = [
     (Icon::Select, include_str!("../../../assets/icons/select.svg")),
     (Icon::Eraser, include_str!("../../../assets/icons/eraser.svg")),
     (Icon::Single, include_str!("../../../assets/icons/bond-single.svg")),
@@ -437,6 +442,7 @@ pub(super) const ALL: [(Icon, &str); 67] = [
     (Icon::Subscript, include_str!("../../../assets/icons/subscript.svg")),
     (Icon::Superscript, include_str!("../../../assets/icons/superscript.svg")),
     (Icon::Symbol, include_str!("../../../assets/icons/symbol.svg")),
+    (Icon::TextLabel, include_str!("../../../assets/icons/text-label.svg")),
     (Icon::AlignLeft, include_str!("../../../assets/icons/align-left.svg")),
     (Icon::AlignCenter, include_str!("../../../assets/icons/align-center.svg")),
     (Icon::AlignRight, include_str!("../../../assets/icons/align-right.svg")),
@@ -475,4 +481,4 @@ pub(super) const ALL: [(Icon, &str); 67] = [
 
 /// SHA-256 of the SVGs, in that order, the table was made with.
 #[cfg(test)]
-pub(super) const SVGS_SHA256: &str = "c1d43450bc634091fd088847ab96f7a839b3f22d2dc6ead194ae667976c8d819";
+pub(super) const SVGS_SHA256: &str = "6f786ceed1f9c96c3e32e8f0e428b7da7be90a03d5588fb557c41f620f4beab2";

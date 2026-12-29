@@ -97,6 +97,8 @@ pub enum Icon {
     Superscript,
     /// "Σ": ChemDraw's Symbol font.
     Symbol,
+    /// A tag with a bond in it: the label of a structure, in a text.
+    TextLabel,
     /// An A over a bar in the texts' colour (see [`paint_with_value`]).
     TextColor,
     /// A line over a bar in the lines' colour (see [`paint_with_value`]).

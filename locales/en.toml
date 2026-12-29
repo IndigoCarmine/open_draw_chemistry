@@ -617,6 +617,7 @@ extended_changed = ". The drawing was changed outside Open DrawChemistry (in Che
 extended_unreadable = ". The extra data Open DrawChemistry saved with the drawing (atom ids, fonts, transparency) cannot be read, perhaps because a newer version wrote it, so it was not used"
 # Appended to "Opened …" when the file names more structures than are read.
 names_left_out = { one = ". {n} more named structure was not read (too many): its labels are plain text now", other = ". {n} more named structures were not read (too many): their labels are plain text now" }
+labels_lost = { one = ". {n} label in a text was not found again, as the text was changed elsewhere: it is plain text now", other = ". {n} labels in texts were not found again, as the texts were changed elsewhere: they are plain text now" }
 
 [smiles.row]
 computing = "Computing…"
@@ -2166,6 +2167,9 @@ superscript = "Superscript"
 symbol_tip = "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
 # Why sub-, superscript and Symbol are greyed out with only atoms' labels selected.
 not_for_labels = "Applies to texts only: atom labels keep the scripts of their formula"
+label = "Label of a structure"
+label_needs = "Open a text and select the name of a structure in it"
+no_names = "No structure in this drawing has a name yet: Structure > Label structure…"
 
 [text_format.target]
 # What the format bar applies to: texts created next.
@@ -2734,14 +2738,13 @@ compared_tip = "In the comparison"
 # done, or what became of a label. {name}: the label's text ("1", "2a").
 [compound]
 label_is_whole = "“{name}” stands for a whole structure: nothing can be bonded to it or change it. Press x on it for the structure"
-in_itself = "The label “{name}” cannot be inside its own structure"
 name_taken = "“{name}” is the label of another structure. Nothing was changed"
 bad_name = "“{name}” cannot be a label: the first line has up to 32 characters, with no commas"
 not_one = "Select one structure to label"
 label_of_label = "“{name}” is a label. Give the structure it stands for a name instead"
 kept_apart = "This drawing has another “{name}”. What was pasted still stands for its own structure"
 follows = "What was pasted stands for this drawing's “{name}”, whose structure is not the one copied"
-not_in_text = "“{old}” is “{new}” now, but not in the text at an arrow, which would not read as that name there. Change that text by hand"
+off_arrow = "A text is now so long that it is no longer at its arrow, and what it says is not in the reaction table. Center it on the arrow"
 joined = "The joined structure is “{kept}”. Labels of “{lost}” stand for what it was"
 relinked = "The labels “{name}” placed before now stand for this structure"
 # When the pointer rests on a label. {formula}: its structure's formula.

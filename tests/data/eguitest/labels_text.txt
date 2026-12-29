@@ -32,6 +32,7 @@
 + Button "View"
 + CheckBox "Bold" = off
 + CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
 + CheckBox "Subscript" = off
 + CheckBox "Superscript" = off
 + CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
@@ -406,6 +407,7 @@
 + Button "View"
 + CheckBox "Bold" = off
 + CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
 + CheckBox "Subscript" = off
 + CheckBox "Superscript" = off
 + CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
@@ -571,7 +573,7 @@
 + ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
 @end 66
 
-## text: 1 over the arrow, and the table
+## text: 1 typed over the arrow, and the table
 @0
 + Button "+"
 + Button "2D"
@@ -605,6 +607,7 @@
 + Button "View"
 + CheckBox "Bold" = off
 + CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
 + CheckBox "Subscript" = off
 + CheckBox "Superscript" = off
 + CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
@@ -669,6 +672,7 @@
 @7
 - ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
 - ComboBox "Text size (default 10 pt)\nApplies to: New text"
+~ CheckBox "Label of a structure" = off
 + ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
 + ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
 + MultilineTextInput = "" focused
@@ -713,6 +717,7 @@
 - ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text"
 - ComboBox "Text size (default 10 pt)\nApplies to: Whole text"
 - MultilineTextInput
+~ CheckBox "Label of a structure" = off disabled
 + ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
 + ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
 @40 release Primary
@@ -730,9 +735,9 @@
 + Reactants %Weight = |  |
 + Reactants Density = |  |
 + Reactants Equivalents = 1.00 | 1.20 |
-+ Reactants Formula = CH4N2O | C7H7NO2 | CK2O3
++ Reactants Formula = CH4N2O | 1 | CK2O3
 + Reactants Limiting? = Yes | No | No
-+ Reactants MW = 60.06 | 137.14 | 138.20
++ Reactants MW = 60.06 |  | 138.20
 + Reactants Molarity = |  |
 + Reactants Reactant Mass = |  |
 + Reactants Reactant Moles = |  |
@@ -745,7 +750,7 @@
 + Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
 @end 54
 
-## text: its structure edited
+## text: the 1 selected
 @0
 + Button "+"
 + Button "2D"
@@ -779,6 +784,402 @@
 + Button "View"
 + CheckBox "Bold" = off
 + CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 28 · Bonds 28"
++ Label "C16H17N5O5"
++ Label "Draw"
++ Label "Element: O"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | 1 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 |  | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
++ documents = 1
++ history = 19 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select O
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@7
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+~ CheckBox "Label of a structure" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
++ MultilineTextInput = "1 (1.2 eq), K2CO3" focused
+@14 key ArrowRight down, key ArrowRight up
++ asked 1 = select "1"
+@15 hold Modifiers::NONE
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text"
+- ComboBox "Text size (default 10 pt)\nApplies to: Whole text"
+- asked 1
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Selected characters" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Selected characters" = "Default"
+@end 21
+
+## text: made a label with the button
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = on
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Selected characters" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Selected characters" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 28 · Bonds 28"
++ Label "C16H17N5O5"
++ Label "Draw"
++ Label "Element: O"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ MultilineTextInput = "1 (1.2 eq), K2CO3" focused
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | 1 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 |  | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
++ documents = 1
++ history = 19 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select O
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@5
+~ CheckBox "Label of a structure" = on
+~ MultilineTextInput = "{#:1} (1.2 eq), K2CO3" focused
++ asked 1 = select "1"
+@6
+- asked 1
+@end 12
+
+## text: and the box closed
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = on
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = on
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Selected characters" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Selected characters" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 28 · Bonds 28"
++ Label "C16H17N5O5"
++ Label "Draw"
++ Label "Element: O"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ MultilineTextInput = "{#:1} (1.2 eq), K2CO3" focused
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | 1 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 |  | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
++ documents = 1
++ history = 19 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select O
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@1 key Enter down, key Enter up
+~ MultilineTextInput = "{#:1} (1.2 eq), K2CO3"
+~ Reactants Formula = CH4N2O | C7H7NO2 | CK2O3
+~ Reactants MW = 60.06 | 137.14 | 138.20
+~ history = 20 undo 0 redo
+@2
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Selected characters"
+- ComboBox "Text size (default 10 pt)\nApplies to: Selected characters"
+- MultilineTextInput
+~ CheckBox "Label of a structure" = off disabled
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
+@end 13
+
+## text: the text pointed at
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = on
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
 + CheckBox "Subscript" = off
 + CheckBox "Superscript" = off
 + CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
@@ -853,7 +1254,7 @@
 + atoms = C C C C C C C C C C C C C C C C H H N N N N N O O O O O
 + bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
 + documents = 1
-+ history = 19 undo 0 redo
++ history = 20 undo 0 redo
 + pan = 20.3317 -105.1783
 + places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
 + selected = 0 atoms 0 bonds
@@ -862,6 +1263,131 @@
 + unsaved = true
 + view = TwoD
 + zoom = 0.4493
+@1 pointer to 627.2438 440.1718
++ Unknown "1 = C7H7NO2"
+@end 25
+
+## text: its structure edited
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = off
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = on
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 28 · Bonds 28"
++ Label "C16H17N5O5"
++ Label "Draw"
++ Label "Element: O"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | C7H7NO2 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 | 137.14 | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown "1 = C7H7NO2"
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
++ documents = 1
++ history = 20 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select O
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@1 pointer to Button "Cl"
+- Unknown "1 = C7H7NO2"
 @4 release Primary
 ~ tool = Bond Cl
 @5 pointer to "Single bond"
@@ -881,7 +1407,7 @@
 ~ Reactants MW = 60.06 | 171.58 | 138.20
 ~ atoms = C C C C C C C C C C C C C C C C Cl H H N N N N N O O O O O
 ~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double Single
-~ history = 20 undo 0 redo
+~ history = 21 undo 0 redo
 ~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029 -12.0000 -5.0000
 @19
 - Label "Atoms 28 · Bonds 28"
@@ -894,5 +1420,948 @@
 @43 pointer to "Fit to window"
 - Label "Tool: Single bond"
 + Label "Tool: Select"
+@end 51
+
+## text: called 3h
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = on
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 29 · Bonds 29"
++ Label "C16H16ClN5O5"
++ Label "Draw"
++ Label "Element: Cl"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | C7H6ClNO2 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 | 171.58 | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C Cl H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double Single
++ documents = 1
++ history = 21 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029 -12.0000 -5.0000
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select Cl
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@30 press Primary
++ Unknown = focused
+@31 release Primary
+~ selected = 1 atoms 0 bonds
+@32 pointer to 498.06165 302.6743
+~ Button "Text color"
+@35 release Primary
+~ selected = 11 atoms 0 bonds
+@36
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+~ Button "Line color"
+~ Button "Line width"
+~ Button "Text alignment" = disabled
+~ CheckBox "Subscript" = off disabled
+~ CheckBox "Superscript" = off disabled
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off disabled
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 4 selected atom labels" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: 4 selected atom labels" = "Default"
+@42 release Primary
+- Unknown
+@43
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Back to structure" = disabled
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Label structure…"
++ Button "Structure" / Button "Place label"
++ Button "Structure" / Button "Rotate… Ctrl+R"
++ Button "Structure" / Button "Straighten a bond when cleaning up"
+@49
+- Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Add a symbol or shape"
+- Button "Structure" / Button "Arrange in a frame"
+- Button "Structure" / Button "Back to structure"
+- Button "Structure" / Button "Bracket type and shape"
+- Button "Structure" / Button "Clean up "
+- Button "Structure" / Button "Copy IUPAC name "
+- Button "Structure" / Button "Enclose in brackets (repeating unit) "
+- Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
+- Button "Structure" / Button "Insert IUPAC name as text "
+- Button "Structure" / Button "Label structure…"
+- Button "Structure" / Button "Place label"
+- Button "Structure" / Button "Rotate… Ctrl+R"
+- Button "Structure" / Button "Straighten a bond when cleaning up"
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 4 selected atom labels"
+- ComboBox "Text size (default 10 pt)\nApplies to: 4 selected atom labels"
+~ Button "Text alignment"
+~ CheckBox "Subscript" = off
+~ CheckBox "Superscript" = off
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
++ MultilineTextInput = "1" focused
+@50
++ asked 1 = select "1"
+@51
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text"
+- ComboBox "Text size (default 10 pt)\nApplies to: Whole text"
+- asked 1
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Selected characters" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Selected characters" = "Default"
+@54 Text("3")
+~ MultilineTextInput = "3" focused
+@55 Text("h")
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Selected characters"
+- ComboBox "Text size (default 10 pt)\nApplies to: Selected characters"
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
+~ MultilineTextInput = "3h" focused
+@56 key Enter down, key Enter up
+~ MultilineTextInput = "3h"
+~ history = 22 undo 0 redo
+@57
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text"
+- ComboBox "Text size (default 10 pt)\nApplies to: Whole text"
+- MultilineTextInput
+~ Button "Text alignment" = disabled
+~ CheckBox "Subscript" = off disabled
+~ CheckBox "Superscript" = off disabled
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off disabled
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 4 selected atom labels" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: 4 selected atom labels" = "Default"
+@62 key Escape down, key Escape up
+~ selected = 0 atoms 0 bonds
+@63
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 4 selected atom labels"
+- ComboBox "Text size (default 10 pt)\nApplies to: 4 selected atom labels"
+~ Button "Line color" = disabled
+~ Button "Line width" = disabled
+~ Button "Text alignment"
+~ Button "Text color" = disabled
+~ CheckBox "Subscript" = off
+~ CheckBox "Superscript" = off
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
+@end 68
+
+## text: opened again
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = on
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 29 · Bonds 29"
++ Label "C16H16ClN5O5"
++ Label "Draw"
++ Label "Element: Cl"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | C7H6ClNO2 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 | 171.58 | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C Cl H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double Single
++ documents = 1
++ history = 22 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029 -12.0000 -5.0000
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select Cl
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@7
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+~ CheckBox "Label of a structure" = on
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
++ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
+@14 key End down, key End up
++ asked 1 = select "{#:3h} (1.2 eq), K2CO3"
+@15 hold Modifiers::NONE
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text"
+- ComboBox "Text size (default 10 pt)\nApplies to: Whole text"
+- asked 1
+~ CheckBox "Label of a structure" = mixed
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Selected characters" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Selected characters" = "Default"
+@20
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Selected characters"
+- ComboBox "Text size (default 10 pt)\nApplies to: Selected characters"
+~ CheckBox "Label of a structure" = on
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
+@end 25
+
+## text: Ctrl+L behind the label takes it off
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = on
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = on
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 29 · Bonds 29"
++ Label "C16H16ClN5O5"
++ Label "Draw"
++ Label "Element: Cl"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | C7H6ClNO2 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 | 171.58 | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C Cl H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double Single
++ documents = 1
++ history = 22 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029 -12.0000 -5.0000
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select Cl
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@1 key ArrowRight down, key ArrowRight up
+~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne" = focused
+~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3"
+@2
+~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
+~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
+@3 key ArrowRight down, key ArrowRight up
+~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne" = focused
+~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3"
+@4
+~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
+~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
+@5 key ArrowRight down, key ArrowRight up
+~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne" = focused
+~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3"
+@6
+~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
+~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
+@7 key ArrowRight down, key ArrowRight up
+~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne" = focused
+~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3"
+@8
+~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
+~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
+@9 key ArrowRight down, key ArrowRight up
+~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne" = focused
+~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3"
+@10
+~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
+~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
+@16 hold Modifiers::NONE
+~ CheckBox "Label of a structure" = off
+~ MultilineTextInput = "3h (1.2 eq), K2CO3" focused
+@end 24
+
+## text: Ctrl+L with no name selected lists them
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = on
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 29 · Bonds 29"
++ Label "C16H16ClN5O5"
++ Label "Draw"
++ Label "Element: Cl"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ MultilineTextInput = "3h (1.2 eq), K2CO3" focused
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | C7H6ClNO2 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 | 171.58 | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C Cl H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double Single
++ documents = 1
++ history = 22 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029 -12.0000 -5.0000
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select Cl
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@3 hold Modifiers::NONE
++ CheckBox "Label of a structure" / Button "3h"
+@end 11
+
+## text: 1 put in from the list
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = on
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off
++ CheckBox "Label of a structure" / Button "3h"
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 29 · Bonds 29"
++ Label "C16H16ClN5O5"
++ Label "Draw"
++ Label "Element: Cl"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ MultilineTextInput = "3h (1.2 eq), K2CO3" focused
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | C7H6ClNO2 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 | 171.58 | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C Cl H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double Single
++ documents = 1
++ history = 22 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029 -12.0000 -5.0000
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select Cl
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@5
+- CheckBox "Label of a structure" / Button "3h"
+~ CheckBox "Label of a structure" = on
+~ MultilineTextInput = "3h{#:3h} (1.2 eq), K2CO3" focused
+@end 12
+
+## text: and dropped
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = on
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = on
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 29 · Bonds 29"
++ Label "C16H16ClN5O5"
++ Label "Draw"
++ Label "Element: Cl"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ MultilineTextInput = "3h{#:3h} (1.2 eq), K2CO3" focused
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | C7H6ClNO2 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 | 171.58 | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C C C C C C C C Cl H H N N N N N O O O O O
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double Single
++ documents = 1
++ history = 22 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029 -12.0000 -5.0000
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select Cl
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@1 key Escape down, key Escape up
+~ MultilineTextInput = "3h{#:3h} (1.2 eq), K2CO3"
+@2
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text"
+- ComboBox "Text size (default 10 pt)\nApplies to: Whole text"
+- MultilineTextInput
+~ CheckBox "Label of a structure" = off disabled
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
+@end 13
+
+## text: its structure deleted
+@0 as text: opened again
+@30 press Primary
++ Unknown = focused
+@31 release Primary
+~ selected = 1 atoms 0 bonds
+@32 pointer to 498.06165 302.6743
+~ Button "Text color"
+@35 release Primary
+~ selected = 11 atoms 0 bonds
+@36
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
+~ Button "Line color"
+~ Button "Line width"
+~ Button "Text alignment" = disabled
+~ CheckBox "Subscript" = off disabled
+~ CheckBox "Superscript" = off disabled
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off disabled
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 4 selected atom labels" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: 4 selected atom labels" = "Default"
+@39 key Delete down, key Delete up
+~ atoms = C C C C C C C C C H H N N N N O O O
+~ bonds = Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
+~ history = 23 undo 0 redo
+~ places = -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
+~ selected = 0 atoms 0 bonds
+@40
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 4 selected atom labels"
+- ComboBox "Text size (default 10 pt)\nApplies to: 4 selected atom labels"
+- Label "Atoms 29 · Bonds 29"
+- Label "C16H16ClN5O5"
+~ Button "Line color" = disabled
+~ Button "Line width" = disabled
+~ Button "Text alignment"
+~ Button "Text color" = disabled
+~ CheckBox "Subscript" = off
+~ CheckBox "Superscript" = off
+~ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "Atoms 18 · Bonds 18"
++ Label "C9H10N4O3"
 @end 51
 

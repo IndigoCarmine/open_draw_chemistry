@@ -6,6 +6,8 @@ use chembuider_rs::Molecule;
 use chembuider_rs::reaction::MolecularFormula;
 
 const ACID: &str = "C7H7NO2";
+/// The label button of the format bar.
+const LABEL_BUTTON: &str = "Label of a structure";
 /// Off the canvas, where no key is meant for what is under the pointer.
 const AWAY: &str = "Fit to window";
 /// The middle of the acid's ring, where its label goes, and the arrow.
@@ -276,12 +278,53 @@ fn text_story(mut app: App, mut play: impl FnMut(&str, App, Script) -> App) {
         .click("Insert reaction table")
         .wait(5)
         .then(away());
-    let app = play("text: 1 over the arrow, and the table", app, typed);
+    let app = play("text: 1 typed over the arrow, and the table", app, typed);
+    // A number that is only typed is no label.
+    assert_eq!(row(&app, "Reactants Formula"), "CH4N2O | 1 | CK2O3");
+    let text = |app: &App| {
+        let texts = molecule(app).objects.iter().filter_map(|o| o.as_text());
+        texts.last().unwrap().clone()
+    };
+    let steps = app.state().docs[0].editor.undo_stack.len();
+    let open = || {
+        Script::new()
+            .move_to(place(&at, [-2.5, line]))
+            .wait(3)
+            .key(Key::Backtick)
+            .wait(3)
+    };
+    let first = open()
+        .key(Key::Home)
+        .wait(2)
+        .then(chord(Modifiers::SHIFT, Key::ArrowRight))
+        .wait(3);
+    let app = play("text: the 1 selected", app, first);
+    let app = play(
+        "text: made a label with the button",
+        app,
+        Script::new().click(LABEL_BUTTON).wait(5),
+    );
+    let edit = app.state().docs[0].editor.text_edit.as_ref().unwrap();
+    assert_eq!(edit.text, "{#:1} (1.2 eq), K2CO3");
+    let app = play(
+        "text: and the box closed",
+        app,
+        Script::new().key(Key::Enter).wait(3).then(away()),
+    );
+    assert_eq!(app.state().docs[0].editor.undo_stack.len(), steps + 1);
     assert_eq!(
         row(&app, "Reactants Formula"),
         format!("CH4N2O | {ACID} | CK2O3")
     );
     assert!(row(&app, "Reactants Equivalents").contains("1.20"));
+    let over = text(&app).pos;
+    let app = play(
+        "text: the text pointed at",
+        app,
+        Script::new()
+            .move_to(place(&at, [over[0], over[1] - 0.3]))
+            .wait(20),
+    );
     let edited = Script::new()
         .click(At::role(Role::Button, "Cl"))
         .click("Single bond")
@@ -295,6 +338,63 @@ fn text_story(mut app: App, mut play: impl FnMut(&str, App, Script) -> App) {
         .then(away());
     let app = play("text: its structure edited", app, edited);
     assert_eq!(row(&app, "Reactants Formula"), "CH4N2O | C7H6ClNO2 | CK2O3");
+
+    // Called something that reads as a time, it is written so in its label, and is the structure still.
+    let renamed = select_source(&at)
+        .then(menu("Structure", "Label structure…"))
+        .wait(5)
+        .type_text("3h")
+        .key(Key::Enter)
+        .wait(3)
+        .then(away());
+    let app = play("text: called 3h", app, renamed);
+    assert_eq!(text(&app).text, "{#:3h} (1.2 eq), K2CO3");
+    assert_eq!(row(&app, "Reactants Formula"), "CH4N2O | C7H6ClNO2 | CK2O3");
+
+    // Off again with the key, and in again from the list, in the place of the name.
+    let off = open()
+        .key(Key::Home)
+        .wait(2)
+        .then(chord(Modifiers::SHIFT, Key::End))
+        .wait(3)
+        .key(Key::Home)
+        .wait(3);
+    let app = play("text: opened again", app, off);
+    let selected = |app: &App| app.state().docs[0].editor.text_edit.clone().unwrap();
+    // Behind the label's last letter: over its opening, `3` and `h`.
+    let behind = (0..5).fold(Script::new(), |script, _| {
+        script.key(Key::ArrowRight).wait(1)
+    });
+    let app = play(
+        "text: Ctrl+L behind the label takes it off",
+        app,
+        behind.wait(3).then(chord(scripts::CTRL, Key::L)).wait(5),
+    );
+    assert_eq!(selected(&app).text, "3h (1.2 eq), K2CO3");
+    let app = play(
+        "text: Ctrl+L with no name selected lists them",
+        app,
+        chord(scripts::CTRL, Key::L).wait(5),
+    );
+    let app = play(
+        "text: 1 put in from the list",
+        app,
+        Script::new().click(At::role(Role::Button, "3h")).wait(5),
+    );
+    assert_eq!(selected(&app).text, "3h{#:3h} (1.2 eq), K2CO3");
+    let app = play(
+        "text: and dropped",
+        app,
+        Script::new().key(Key::Escape).wait(3).then(away()),
+    );
+    assert_eq!(text(&app).text, "{#:3h} (1.2 eq), K2CO3");
+
+    // Deleted, it is what the text stands for still, with a mark.
+    let deleted = select_source(&at).key(Key::Delete).wait(3).then(away());
+    let app = play("text: its structure deleted", app, deleted);
+    assert_eq!(row(&app, "Reactants Formula"), "CH4N2O | C7H6ClNO2 | CK2O3");
+    let mol = molecule(&app);
+    assert!(!mol.is_linked(&mol.compounds()[0]));
 }
 
 #[test]

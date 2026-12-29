@@ -14,11 +14,13 @@ fn write_check_files() {
     let (id, _) = m.name_compound(atoms[0], "1", Some(caption)).unwrap();
     m.add_compound_label(id, [6.0, 14.0]).unwrap();
     m.add_arrow([8.0, 14.0], [14.0, 14.0], ArrowKind::Reaction);
+    let text = m.add_text([8.4, 13.4], "{#:1} (1.2 eq), K_2CO_3");
     put(&mut m, "CC(=O)c1ccccc1", [17.0, 14.0]);
     for (format, name) in [(Format::Cdxml, "cdxml"), (Format::Cdx, "cdx")] {
         let bytes = encode(format, &m, None).unwrap();
         let read = decode(format, &bytes).unwrap().molecule;
         assert_eq!(read.compounds().len(), 1);
+        assert_eq!(read.object_by_id(text), m.object_by_id(text));
         std::fs::write(dir.join(format!("check-in-chemdraw.{name}")), bytes).unwrap();
     }
 }

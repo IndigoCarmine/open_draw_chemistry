@@ -40,18 +40,19 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   or written, is the limiting reagent of a new table unless you choose it. A table already in a file is
   left as it was: insert it anew to have the text in it.
 - **Labels that stand for a structure**: Structure > Label structure… (also on right-click) writes the
-  next free number under the selected structure, to be kept or typed over ("2a"). A label of that name
-  put on the page by itself, by Structure > Place label or by typing the name into the label box
-  (`` ` ``), then is that structure everywhere: in the reaction table, the analysis, the IUPAC name,
-  SMILES, 3D and mechanisms. So is the name in the text at an arrow (`1 (1.2 eq), K2CO3`), ahead of a time
-  (`3h`) or a formula (`C1`), but not inside a longer name (`Pd/C`); a number is one apart from its amount
-  and what it is joined to (`1 and NaH`, `1 in THF`), and beside a condition (`1 reflux`) or another number (`1 2`)
-  it is shown as an unknown name. Edit the structure and all of them follow at once; change the name under
-  it and its labels, and the texts at arrows, change; a text that would read differently then is left as it
-  was, and the status bar says so. Values typed in the reaction table stay with the structure. Pointing at a label shows its structure. Delete the structure and its
-  labels go on standing for what it was last, with a small mark. `x` on a label, or Structure > Back to
-  structure, puts the structure in its place. A label cannot be bonded to anything. Files keep it all:
-  in CDX and CDXML a label has the whole structure inside it, as ChemDraw's contracted labels do.
+  next free number under the selected structure, to be kept or typed over ("2a"). A label of that name,
+  put on the page by Structure > Place label, then is that structure everywhere: in the reaction table,
+  the analysis, the IUPAC name, SMILES, 3D and mechanisms. In a text, such as the one at an arrow
+  (`1 (1.2 eq), K2CO3`), select the name and press the label button beside Symbol, or `Ctrl`+`L`: it is a
+  label then, put on and off like bold. With no name selected the button lists the names to put in. What is
+  only typed is never one: `3h` is a time and `S` sulfur. Typing beside a label is not part of it, and once
+  its own letters are changed it is text again. Edit the structure and all its labels follow at once; change
+  the name under it and they are called so. Values typed in the reaction table stay with the structure.
+  Pointing at a label, or at a text with some, shows the structures. Delete the structure and its labels go on
+  standing for what it was last, with a small mark. `x` on a label, or Structure > Back to structure, puts
+  the structure in its place. A label cannot be bonded to anything. Files keep it all: in CDX and CDXML a
+  label has the whole structure inside it, as ChemDraw's contracted labels do. If another program changed a
+  text with labels, those that cannot be told for certain are text, and the status bar says how many.
 - **SMILES export writes out abbreviations**: `Ph` was exported as `[*]`. A label with no known
   structure (`R`) still is.
 - **`Tab` goes from cell to cell in the reaction table**, along the rows and on to the products, and

@@ -32,6 +32,7 @@
 + Button "View"
 + CheckBox "Bold" = off
 + CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
 + CheckBox "Subscript" = off
 + CheckBox "Superscript" = off
 + CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
@@ -383,6 +384,7 @@
 - Button "View" / RadioButton "Assembly"
 - CheckBox "Bold"
 - CheckBox "Italic"
+- CheckBox "Label of a structure"
 - CheckBox "Subscript"
 - CheckBox "Superscript"
 - CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
@@ -499,6 +501,7 @@
 - Button "View" / RadioButton "Assembly"
 - CheckBox "Bold"
 - CheckBox "Italic"
+- CheckBox "Label of a structure"
 - CheckBox "Subscript"
 - CheckBox "Superscript"
 - CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
@@ -1982,6 +1985,7 @@
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
+- CheckBox "Label of a structure"
 - CheckBox "Subscript"
 - CheckBox "Superscript"
 - CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
@@ -2096,6 +2100,7 @@
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
+- CheckBox "Label of a structure"
 - CheckBox "Subscript"
 - CheckBox "Superscript"
 - CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
@@ -2204,6 +2209,7 @@
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
+- CheckBox "Label of a structure"
 - CheckBox "Subscript"
 - CheckBox "Superscript"
 - CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"
@@ -2313,6 +2319,7 @@
 - Button "Text color"
 - CheckBox "Bold"
 - CheckBox "Italic"
+- CheckBox "Label of a structure"
 - CheckBox "Subscript"
 - CheckBox "Superscript"
 - CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)"

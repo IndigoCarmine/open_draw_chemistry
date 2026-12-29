@@ -32,6 +32,7 @@
 + Button "View"
 + CheckBox "Bold" = off
 + CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
 + CheckBox "Subscript" = off
 + CheckBox "Superscript" = off
 + CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
@@ -520,6 +521,7 @@
 + Button "View"
 + CheckBox "Bold" = off
 + CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
 + CheckBox "Subscript" = off
 + CheckBox "Superscript" = off
 + CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off

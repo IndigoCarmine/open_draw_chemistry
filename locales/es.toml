@@ -452,6 +452,7 @@ turned_3d = "las estructuras giradas en 3D se pueden seguir girando con la herra
 extended_changed = ". El dibujo se modificó fuera de Open DrawChemistry (por ejemplo, en ChemDraw) después de guardarse aquí, así que no se usaron los datos adicionales guardados con él (ID de átomos, fuentes, transparencia)"
 extended_unreadable = ". Los datos adicionales que Open DrawChemistry guardó con el dibujo (ID de átomos, fuentes, transparencia) no se pueden leer, quizá porque los escribió una versión más reciente, así que no se usaron"
 names_left_out = { one = ". No se ha leído {n} estructura con nombre más (demasiadas): sus etiquetas son ahora texto", other = ". No se han leído {n} estructuras con nombre más (demasiadas): sus etiquetas son ahora texto" }
+labels_lost = { one = ". No se encontró {n} etiqueta en un texto modificado con otro programa: ahora es texto", other = ". No se encontraron {n} etiquetas en textos modificados con otro programa: ahora son texto" }
 
 [smiles.row]
 computing = "Calculando…"
@@ -1644,6 +1645,9 @@ subscript = "Subíndice"
 superscript = "Superíndice"
 symbol_tip = "Fuente Symbol (letras griegas): p → π, D → Δ, m → μ\nSe aplica a los caracteres seleccionados, si los hay; si no, a los que escribas a continuación (Ctrl+G)"
 not_for_labels = "Solo se aplica a textos: las etiquetas de átomos conservan los subíndices y superíndices de su fórmula"
+label = "Etiqueta de una estructura"
+label_needs = "Abra un texto y seleccione en él el nombre de una estructura"
+no_names = "Ninguna estructura de este dibujo tiene nombre todavía"
 
 [text_format.target]
 new_text = "Texto nuevo"
@@ -2115,14 +2119,13 @@ compared_tip = "En la comparación"
 
 [compound]
 label_is_whole = "«{name}» representa una estructura entera: no se le puede enlazar nada. x pone la estructura"
-in_itself = "La etiqueta «{name}» no puede estar dentro de su propia estructura"
 name_taken = "«{name}» es la etiqueta de otra estructura. No se ha cambiado nada"
 bad_name = "«{name}» no puede ser una etiqueta: hasta 32 caracteres en la primera línea, sin comas"
 not_one = "Seleccione una estructura para etiquetar"
 label_of_label = "«{name}» es una etiqueta. Dé nombre a la estructura que representa"
 kept_apart = "Este dibujo tiene otro «{name}». Lo pegado sigue representando su propia estructura"
 follows = "Lo pegado representa «{name}» de este dibujo, cuya estructura no es la copiada"
-not_in_text = "«{old}» es ahora «{new}», salvo en el texto junto a una flecha, donde no se leería como ese nombre. Cambie ese texto a mano"
+off_arrow = "Un texto es ahora tan largo que ya no está junto a su flecha, y lo que dice no figura en la tabla de reacción. Céntrelo en la flecha"
 joined = "La estructura unida es «{kept}». Las etiquetas «{lost}» representan lo que era"
 relinked = "Las etiquetas «{name}» ya colocadas representan ahora esta estructura"
 tip = "{name} = {formula}"

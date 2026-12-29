@@ -135,6 +135,7 @@ impl ViewMode {
             | Command::InsertIupacName
             | Command::NameStructure(_)
             | Command::PlaceLabel(..)
+            | Command::InsertLabel(_)
             | Command::LabelToStructure(_)
             | Command::RotateSelection
             | Command::FlipSelection
@@ -346,6 +347,8 @@ pub enum Command {
     NameStructure(Option<u32>),
     /// ラベルを置く: put a label of this named structure on the page, there or in view.
     PlaceLabel(u32, Option<[f32; 2]>),
+    /// Put a label of this named structure into the open text, over what is selected.
+    InsertLabel(u32),
     /// 構造に戻す: put the structures that the selected labels, else this one, stand for in their
     /// places.
     LabelToStructure(Option<u32>),

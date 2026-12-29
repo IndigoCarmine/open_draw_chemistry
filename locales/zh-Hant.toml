@@ -462,6 +462,7 @@ turned_3d = "3D 旋轉過的結構可用 3D 旋轉工具繼續旋轉"
 extended_changed = "。此圖在此儲存後已在 Open DrawChemistry 之外（例如 ChemDraw）被修改，因此未使用隨圖儲存的附加資料（原子 ID、字型、透明度）"
 extended_unreadable = "。無法讀取 Open DrawChemistry 隨圖儲存的附加資料（原子 ID、字型、透明度）（可能由較新版本寫入），因此未使用"
 names_left_out = "。已命名的結構過多，有 {n} 個未讀取（其標籤變為普通文字）"
+labels_lost = "。有 {n} 個標籤所在的文字被其他程式修改過，無法確認，已變為一般文字"
 
 [smiles.row]
 computing = "計算中…"
@@ -1666,6 +1667,9 @@ subscript = "下標"
 superscript = "上標"
 symbol_tip = "Symbol 字型（希臘字母）：p → π，D → Δ，m → μ\n若已選取字元則套用於所選字元，否則套用於接下來輸入的字元（Ctrl+G）"
 not_for_labels = "僅適用於文字：原子標籤保留其化學式的上下標"
+label = "結構的標籤"
+label_needs = "請開啟文字並選取其中的結構名稱"
+no_names = "此圖中還沒有已命名的結構"
 
 [text_format.target]
 new_text = "新文字"
@@ -2137,14 +2141,13 @@ compared_tip = "比較中"
 
 [compound]
 label_is_whole = "標籤「{name}」代表整個結構，不能成鍵或變更。按 x 可還原為結構"
-in_itself = "標籤「{name}」不能放在它自己的結構中"
 name_taken = "「{name}」是另一個結構的標籤，未做變更"
 bad_name = "「{name}」不能用作標籤：第一行最多 32 個字元，且不能有逗號"
 not_one = "請選取一個要加上標籤的結構"
 label_of_label = "「{name}」是標籤。請為它所代表的結構命名"
 kept_apart = "此圖中已有另一個「{name}」。貼上的標籤仍代表它原來的結構"
 follows = "貼上的標籤代表此圖中的「{name}」，其結構與複製時不同"
-not_in_text = "「{old}」已改名為「{new}」，但箭頭處的文字未改：在那裡它不會被讀作該名稱。請手動修改該文字"
+off_arrow = "文字過長，已不在箭頭處，其內容不會列入反應表。請將其置於箭頭中央"
 joined = "連接後的結構為「{kept}」。「{lost}」的標籤代表它原來的結構"
 relinked = "已放置的標籤「{name}」現在代表此結構"
 tip = "{name} = {formula}"

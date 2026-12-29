@@ -452,6 +452,7 @@ turned_3d = "le strutture ruotate in 3D si possono ancora ruotare con lo strumen
 extended_changed = ". Il disegno è stato modificato fuori da Open DrawChemistry (per esempio in ChemDraw) dopo essere stato salvato qui, quindi i dati aggiuntivi salvati con esso (ID degli atomi, font, trasparenza) non sono stati usati"
 extended_unreadable = ". I dati aggiuntivi che Open DrawChemistry ha salvato con il disegno (ID degli atomi, font, trasparenza) non si possono leggere, forse perché scritti da una versione più recente, quindi non sono stati usati"
 names_left_out = { one = ". {n} altra struttura con nome non è stata letta (troppe): le sue etichette sono ora testo", other = ". Altre {n} strutture con nome non sono state lette (troppe): le loro etichette sono ora testo" }
+labels_lost = { one = ". {n} etichetta in un testo modificato altrove non è stata ritrovata: ora è testo", other = ". {n} etichette in testi modificati altrove non sono state ritrovate: ora sono testo" }
 
 [smiles.row]
 computing = "Calcolo in corso…"
@@ -1645,6 +1646,9 @@ subscript = "Pedice"
 superscript = "Apice"
 symbol_tip = "Carattere Symbol (lettere greche): p → π, D → Δ, m → μ\nSi applica ai caratteri selezionati, se presenti; altrimenti ai caratteri digitati dopo (Ctrl+G)"
 not_for_labels = "Si applica solo ai testi: le etichette degli atomi mantengono pedici e apici della loro formula"
+label = "Etichetta di una struttura"
+label_needs = "Apri un testo e seleziona il nome di una struttura"
+no_names = "Nessuna struttura di questo disegno ha ancora un nome"
 
 [text_format.target]
 new_text = "Nuovo testo"
@@ -2116,14 +2120,13 @@ compared_tip = "Nel confronto"
 
 [compound]
 label_is_whole = "«{name}» rappresenta un’intera struttura: non le si può legare nulla. x mette la struttura"
-in_itself = "L’etichetta «{name}» non può stare nella propria struttura"
 name_taken = "«{name}» è l’etichetta di un’altra struttura. Nulla è stato cambiato"
 bad_name = "«{name}» non può essere un’etichetta: fino a 32 caratteri nella prima riga, senza virgole"
 not_one = "Selezionare una struttura da etichettare"
 label_of_label = "«{name}» è un’etichetta. Dare un nome alla struttura che rappresenta"
 kept_apart = "Questo disegno ha un altro «{name}». Ciò che è stato incollato rappresenta ancora la propria struttura"
 follows = "Ciò che è stato incollato rappresenta «{name}» di questo disegno, la cui struttura non è quella copiata"
-not_in_text = "«{old}» ora è «{new}», tranne nel testo presso una freccia, dove non verrebbe letto come quel nome. Modifica quel testo a mano"
+off_arrow = "Un testo è ora così lungo da non essere più sulla sua freccia, e ciò che dice non è nella tabella di reazione. Centralo sulla freccia"
 joined = "La struttura unita è «{kept}». Le etichette «{lost}» rappresentano ciò che era"
 relinked = "Le etichette «{name}» già posizionate rappresentano ora questa struttura"
 tip = "{name} = {formula}"

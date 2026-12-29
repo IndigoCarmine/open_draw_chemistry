@@ -459,6 +459,7 @@ turned_3d = "3D 旋转过的结构可用 3D 旋转工具继续旋转"
 extended_changed = "。此图在此保存后已在 Open DrawChemistry 之外（例如 ChemDraw）被修改，因此未使用随图保存的附加数据（原子 ID、字体、透明度）"
 extended_unreadable = "。无法读取 Open DrawChemistry 随图保存的附加数据（原子 ID、字体、透明度）（可能由更新版本写入），因此未使用"
 names_left_out = "。已命名的结构过多，有 {n} 个未读取（其标签变为普通文字）"
+labels_lost = "。有 {n} 个标签所在的文字被其他程序修改过，无法确认，已变为普通文字"
 
 [smiles.row]
 computing = "计算中…"
@@ -1663,6 +1664,9 @@ subscript = "下标"
 superscript = "上标"
 symbol_tip = "Symbol 字体（希腊字母）：p → π，D → Δ，m → μ\n若已选中字符则应用于所选字符，否则应用于接下来输入的字符（Ctrl+G）"
 not_for_labels = "仅适用于文本：原子标签保留其化学式的上下标"
+label = "结构的标签"
+label_needs = "请打开文字并选中其中的结构名称"
+no_names = "此图中还没有已命名的结构"
 
 [text_format.target]
 new_text = "新文本"
@@ -2134,14 +2138,13 @@ compared_tip = "比较中"
 
 [compound]
 label_is_whole = "标签“{name}”代表整个结构，不能成键或更改。按 x 可还原为结构"
-in_itself = "标签“{name}”不能放在它自己的结构中"
 name_taken = "“{name}”是另一个结构的标签，未做更改"
 bad_name = "“{name}”不能用作标签：第一行最多 32 个字符，且不能有逗号"
 not_one = "请选择一个要添加标签的结构"
 label_of_label = "“{name}”是标签。请为它所代表的结构命名"
 kept_apart = "此图中已有另一个“{name}”。粘贴的标签仍代表它原来的结构"
 follows = "粘贴的标签代表此图中的“{name}”，其结构与复制时不同"
-not_in_text = "“{old}”已改名为“{new}”，但箭头处的文字未改：在那里它不会被读作该名称。请手动修改该文字"
+off_arrow = "文字过长，已不在箭头处，其内容不会列入反应表。请将其置于箭头中央"
 joined = "连接后的结构为“{kept}”。“{lost}”的标签代表它原来的结构"
 relinked = "已放置的标签“{name}”现在代表此结构"
 tip = "{name} = {formula}"
