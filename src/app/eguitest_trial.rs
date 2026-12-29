@@ -22,6 +22,8 @@ use super::*;
 
 #[cfg(not(windows))]
 mod chlorophyll;
+#[cfg(not(windows))]
+mod cost;
 pub(super) mod coverage;
 #[cfg(not(windows))]
 mod gallate;
