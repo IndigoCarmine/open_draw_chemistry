@@ -972,6 +972,7 @@ const KEYS: [(&str, &str, Entry); 252] = [
         "2.6",
         "Reaction table cell",
         By(&[
+            ("keys_cell_box", "Tab from cell to cell"),
             ("keys_cell_box", "typed, and Enter"),
             ("keys_cell_box", "typed, and Escape"),
             ("keys_cell_box", "typed, and a click elsewhere"),

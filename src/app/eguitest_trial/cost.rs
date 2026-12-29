@@ -1209,8 +1209,8 @@ fn cost_of_cells() {
     for cells in [2_usize, 6] {
         for way in [
             "double click on each",
+            "Tab to the next",
             "idea: click on each",
-            "idea: Tab to the next",
         ] {
             let (mut app, _) = desk("ca1n_→→→→ca1o_→→→→→→→→ca1");
             Script::new()
@@ -1220,29 +1220,32 @@ fn cost_of_cells() {
                 .wait(60)
                 .run(&mut app);
             Script::new().click("Fit to window").wait(30).run(&mut app);
-            let rows = ["Equivalents", "Sample Mass", "Volume"];
-            let at: Vec<At> = (0..cells)
-                .filter_map(|n| {
-                    let row = rows[n / 2];
-                    REACTANT_ROWS
-                        .contains(&row)
-                        .then(|| reactant_cell(&app, n % 2, row))
-                })
+            // Those of the two reactants in rows that are one under the other, which is the way
+            // Tab goes.
+            let rows = ["Equivalents", "Sample Mass", "%Weight"];
+            let places = (0..cells).map(|n| (n % 2, rows[n / 2]));
+            let places: Vec<_> = places.collect();
+            let at: Vec<At> = places
+                .iter()
+                .map(|(column, row)| reactant_cell(&app, *column, row))
                 .collect();
+            // A value of its own in each, to tell that it is there and not next to it.
+            let value = |n: usize| format!("{}.5", n + 1);
             let mut p = place(&mut app);
             p.start = FREE;
             Script::new().move_to(FREE).run(&mut app);
-            let found = at.len();
             tell(
-                &format!("{found} cells of the table"),
+                &format!("{cells} cells of the table"),
                 way,
                 &mut app,
                 |_, mut w| {
                     for (n, cell) in at.into_iter().enumerate() {
-                        let typed = Script::new().type_text("1.0");
+                        let typed = Script::new().type_text(&value(n));
                         w = match way {
-                            "idea: Tab to the next" if n > 0 => {
-                                w.then(Script::new().key(Key::F9).then(typed))
+                            "Tab to the next" if n > 0 => {
+                                let last = n + 1 == cells;
+                                let typed = Script::new().key(Key::Tab).wait(2).then(typed);
+                                w.then(if last { typed.key(Key::Enter) } else { typed })
                             }
                             "double click on each" => w
                                 .step(
@@ -1251,6 +1254,13 @@ fn cost_of_cells() {
                                     0.0,
                                 )
                                 .then(typed.key(Key::Enter)),
+                            "Tab to the next" => w
+                                .step(
+                                    Kind::Canvas,
+                                    Script::new().click(cell.clone()).click(cell),
+                                    0.0,
+                                )
+                                .then(typed),
                             _ => w
                                 .step(Kind::Canvas, Script::new().click(cell), 0.0)
                                 .then(typed.key(Key::F9)),
@@ -1259,7 +1269,19 @@ fn cost_of_cells() {
                     w
                 },
                 p,
-                |a| table_rows(a).iter().any(|(_, v)| v.contains("1.0")),
+                |a| {
+                    let table = reaction_table(a).unwrap();
+                    let entered = |(n, (column, row)): (usize, &(usize, &str))| {
+                        let entry = &table.reactants[*column];
+                        let number = match *row {
+                            "Equivalents" => entry.equivalents,
+                            "Sample Mass" => entry.sample_mass,
+                            _ => entry.percent_weight,
+                        };
+                        number == value(n).parse().ok()
+                    };
+                    places.iter().enumerate().all(entered)
+                },
             );
         }
     }

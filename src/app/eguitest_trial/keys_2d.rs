@@ -1729,6 +1729,35 @@ fn the_cell_box() {
     assert!(open_box(editor(&app)).starts_with("cell"));
     assert_eq!(mass(&app), empty);
 
+    // Over the end of a row, past cells left alone, back, and out before the first.
+    let tab = |held| chord(held, Key::Tab).wait(2);
+    let next = || tab(Modifiers::NONE);
+    let app = ready();
+    let cell = reactant_cell(&app, 0, "Equivalents");
+    let steps = history(&app);
+    let script = Script::new().click(cell.clone()).click(cell).wait(2);
+    let script = script.type_text("2").then(next()).type_text("5.00g");
+    let script = script.then(next()).then(next()).then(tab(Modifiers::SHIFT));
+    let app = suite.play("Tab from cell to cell", app, script);
+    let value = |app: &App, name: &str| {
+        let rows = table_rows(app.state());
+        let row = rows
+            .iter()
+            .find(|(what, _)| *what == format!("Reactants {name}"));
+        row.expect("the row").1.clone()
+    };
+    assert!(value(&app, "Equivalents").starts_with('2'));
+    assert!(value(&app, "Sample Mass").starts_with("5.00"));
+    assert_eq!(history(&app), steps + 2, "a step for each value");
+    let edit = editor(&app).table_edit.as_ref().expect("a box is open");
+    assert_eq!(REACTANT_ROWS[edit.cell.row], "%Weight");
+    let back = tab(Modifiers::SHIFT)
+        .then(tab(Modifiers::SHIFT))
+        .then(tab(Modifiers::SHIFT));
+    let app = suite.play("Shift+Tab, out before the first", app, back);
+    assert_eq!(open_box(editor(&app)), "none");
+    assert_eq!(history(&app), steps + 2);
+
     let mut app = ready();
     let opened = open.type_text("4.00g").wait(90);
     opened.run(&mut app);
