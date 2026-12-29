@@ -38,6 +38,7 @@ pub struct MenuState<'a> {
     pub check_updates: bool,
     /// Curly arrows are suggested for the reactions drawn.
     pub suggest_mechanism: bool,
+    pub straighten: chembuider_rs::molecule::Straighten,
     pub view: ViewMode,
     pub recent: &'a [PathBuf],
     /// The 3D work running, whose button and menu item cancel it meanwhile.
@@ -354,6 +355,23 @@ pub fn menu_bar(
                 Command::ToggleCleanup,
                 out,
             );
+            ui.add_enabled_ui(state.view.is_drawing(), |ui| {
+                let menu = ui.menu_button(t!("menu.structure.straighten"), |ui| {
+                    use chembuider_rs::molecule::Straighten;
+                    for (way, label) in [
+                        (Straighten::Level, t!("menu.structure.straighten_level")),
+                        (Straighten::Upright, t!("menu.structure.straighten_upright")),
+                        (Straighten::Off, t!("menu.structure.straighten_off")),
+                    ] {
+                        if ui.radio(way == state.straighten, label).clicked() {
+                            out.push(Command::Straighten(way));
+                            ui.close();
+                        }
+                    }
+                });
+                menu.response
+                    .on_hover_text(t!("menu.structure.straighten_tip"));
+            });
             ui.separator();
             item(
                 ui,
@@ -1128,6 +1146,7 @@ pub(crate) mod tests {
         vec![
             Command::Paste,
             Command::ToggleCleanup,
+            Command::Straighten(chembuider_rs::molecule::Straighten::Upright),
             Command::CopyIupacName,
             Command::InsertIupacName,
             Command::RotateSelection,

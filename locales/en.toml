@@ -296,6 +296,12 @@ ui_reset = "UI at 100%"
 title = "Structure"
 cleanup = "Clean up"
 stop_cleanup = "Stop cleanup"
+# Submenu: which bond of a structure is exactly horizontal or vertical once it is cleaned up.
+straighten = "Straighten a bond when cleaning up"
+straighten_tip = "How a structure is turned after a clean-up. With one bond selected, that bond is made horizontal or vertical instead, whichever is nearer"
+straighten_level = "The most horizontal bond"
+straighten_upright = "The most vertical bond"
+straighten_off = "None"
 copy_iupac = "Copy IUPAC name"
 insert_iupac = "Insert IUPAC name as text"
 # Opens a small box by the selection to type an angle; the selection is turned by it.

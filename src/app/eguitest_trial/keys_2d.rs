@@ -1104,6 +1104,34 @@ fn cleaning_up() {
     assert_ne!(before[2], after_[2]);
     assert!((longest(&app) - BOND).abs() < 0.05, "{}", longest(&app));
 
+    // How a chain is turned: the bond nearest to level is level, or as chosen in the menu the one
+    // nearest to upright is upright; the one selected is one of both.
+    let chain = || paced("cZ_", 6);
+    let height = |app: &App, n: usize, side: usize| {
+        let bond = &editor(app).molecule.bonds[n];
+        let ends = [bond.begin, bond.end];
+        let [p, q] = ends.map(|id| editor(app).molecule.atom_by_id(id).unwrap().pos);
+        (p[side] - q[side]).abs()
+    };
+    let straight = |app: &App, side: usize| {
+        let bonds = 0..editor(app).molecule.bonds.len();
+        bonds.filter(|n| height(app, *n, side) < 1e-4).count()
+    };
+    let app = suite.play("Ctrl+K: a bond is level after", chain(), run());
+    assert!(straight(&app, 1) > 0 && straight(&app, 0) == 0);
+    let choose = menu("Structure", "Straighten a bond when cleaning up").wait(3);
+    let choose = choose.click("The most vertical bond").wait(5);
+    let app = suite.play(
+        "the most vertical bond, from the menu",
+        chain(),
+        choose.then(over(At::from(FREE))).then(run()),
+    );
+    assert!(straight(&app, 0) > 0 && straight(&app, 1) == 0);
+    let app = chain();
+    let select = Script::new().click("Select").click(bond_at(&app, 2));
+    let app = suite.play("Ctrl+K: a bond selected", app, select.wait(5).then(run()));
+    assert!(height(&app, 2, 1) < 1e-4 || height(&app, 2, 0) < 1e-4);
+
     let running = |typed: &str| {
         let mut app = paced(typed, FOR_EVER);
         ctrl(Key::K).run(&mut app);

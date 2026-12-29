@@ -76,6 +76,7 @@ commands! {
     Paste => Excluded("it pastes whatever is on the clipboard of whoever runs the tests"),
     FitView => By(&[("fit", "fit: button"), ("fit", "fit: menu")]),
     ToggleCleanup => By(&[("fit", "clean up: button"), ("fit", "clean up: menu")]),
+    Straighten => By(&[("keys_clean_up", "the most vertical bond, from the menu")]),
     SetStyle3d => Todo(3),
     SetLook3d => Todo(3),
     SetOutline => Todo(3),

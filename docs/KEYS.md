@@ -137,8 +137,8 @@ The "While typing" column says what happens while the cursor is in the label, te
 | `Ctrl`+`V` | Paste | Off (pastes into the field) |
 | `Ctrl`+`0` | Fit the whole drawing. The UI scale is left as it is | Off |
 | `Ctrl`+`1` / `2` / `3` / `4` | Switch to the Select tool / Bond tool / Eraser / 3D rotate tool | On |
-| `Ctrl`+`K` | Start or stop Clean Up. With atoms or bonds selected, only that part is cleaned up | On |
-| `Ctrl`+`Shift`+`K` | Clean up the reaction scheme (arrows stay, structures are tidied and re-spaced) | On |
+| `Ctrl`+`K` | Start or stop Clean Up. With part of a structure selected, only that part is cleaned up. Each structure cleaned up as a whole is then turned about its middle, so that the bond that was nearest to horizontal before is exactly horizontal (a zigzag chain or a ring drawn on its point turns by up to 30°); Structure → Straighten a bond when cleaning up has the most vertical bond and no turning as well. **With one bond selected** (or just its two atoms) the whole structure is cleaned up and that bond made horizontal or vertical, whichever is nearer. Stopped half way, the structure is turned too | On |
+| `Ctrl`+`Shift`+`K` | Clean up the reaction scheme (arrows stay, structures are tidied, turned as `Ctrl`+`K` does, and re-spaced) | On |
 | `Ctrl`+`Enter` | Draw the curly arrows suggested (shown faintly) for the selected reaction arrows, as the Apply button beside the arrow does. Only with reaction arrows selected and no structure | Off |
 | `Ctrl`+`R` | Open the angle box ([2.6](#26-input-boxes)). Only with two or more atoms selected | Off |
 | `Ctrl`+`Shift`+`F` | Flip the selection. Only with two or more atoms selected and exactly one bond joining the selection to the rest. Solid and hashed wedges are swapped so the configuration is kept | Off |

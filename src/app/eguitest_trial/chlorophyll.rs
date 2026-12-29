@@ -788,7 +788,10 @@ fn phytyl(desk: &mut Desk) {
         .then(chain(&at, &["P15", "P16"]));
     desk.play("the units joined, and the rest of the chain", script);
 
-    // "Clean up" puts the methyls upright and leaves the chain level.
+    // "Clean up" puts the methyls upright, and is told to leave the chain level: it would turn it by
+    // 30 degrees for one of its bonds to be.
+    let level = menu("Structure", "Straighten a bond when cleaning up").wait(3);
+    desk.play("no bond to be turned level", level.click("None").wait(20));
     let corner = [places["P1"][0] - 0.4, places["P1"][1] - 0.4];
     let opposite = [places["P16"][0] + 0.8, places["P16"][1] + 0.4];
     select_within(desk, "the phytyl selected", corner, opposite);

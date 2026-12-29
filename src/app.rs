@@ -127,6 +127,8 @@ pub struct OpenDrawApp {
     devices: crate::compute::Devices,
     /// Suggest the curly arrows of the reactions drawn (反応 > 巻き矢印を自動で提案).
     suggest_mechanism: bool,
+    /// Which bond of each structure a clean-up makes level or upright (構造 menu).
+    straighten: chembuider_rs::molecule::Straighten,
     /// The UI scale relative to the OS's scale factor (egui's zoom factor), as the user last
     /// left it.
     ui_zoom: f32,
@@ -225,6 +227,7 @@ impl Default for OpenDrawApp {
             check_updates: true,
             devices: Default::default(),
             suggest_mechanism: true,
+            straighten: Default::default(),
             ui_zoom: DEFAULT_UI_ZOOM,
             fonts_for: None,
             docs: Vec::new(),
@@ -1080,6 +1083,7 @@ impl OpenDrawApp {
                     self.status = t!("app.status.no_curly_arrow_selected").to_string();
                 }
             }
+            Command::Straighten(way) => self.straighten = way,
             Command::ToggleMechanism => self.suggest_mechanism = !self.suggest_mechanism,
             Command::ApplyMechanism => {
                 if let Some(doc) = self.active_doc_mut() {
@@ -1609,6 +1613,7 @@ impl OpenDrawApp {
             show_properties: self.show_properties,
             check_updates: self.check_updates,
             suggest_mechanism: self.suggest_mechanism,
+            straighten: self.straighten,
             view: self.view,
             recent: &self.recent,
             running_3d: job.and_then(|j| j.task()),
@@ -2718,6 +2723,7 @@ impl eframe::App for OpenDrawApp {
                 ),
                 Some(doc) => {
                     doc.suggest_mechanism = self.suggest_mechanism;
+                    doc.editor.straighten = self.straighten;
                     editor_canvas(
                         ui,
                         doc,
@@ -3819,6 +3825,26 @@ mod tests {
             eframe::set_value(&mut storage, eframe::APP_KEY, &app);
             app = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
             assert_eq!(app.suggest_mechanism, expected);
+        }
+    }
+
+    /// The most level bond is put straight unless the user chose otherwise in the 構造 menu; what a
+    /// later version may add reads as that.
+    #[test]
+    fn the_straighten_setting_round_trips() {
+        use chembuider_rs::molecule::Straighten;
+        for saved in ["(show_properties: false)", "(straighten: Slanted)"] {
+            let saved = SavedState(saved.to_owned());
+            let app: OpenDrawApp = eframe::get_value(&saved, eframe::APP_KEY).unwrap();
+            assert_eq!(app.straighten, Straighten::Level);
+        }
+        let mut app = OpenDrawApp::default();
+        for way in [Straighten::Upright, Straighten::Off, Straighten::Level] {
+            app.run(&egui::Context::default(), Command::Straighten(way));
+            let mut storage = SavedState(String::new());
+            eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+            app = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+            assert_eq!(app.straighten, way);
         }
     }
 

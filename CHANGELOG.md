@@ -16,6 +16,10 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   texts an arrow has already are opened for editing.
 - **`Tab` goes from cell to cell in the reaction table**, along the rows and on to the products, and
   `Shift`+`Tab` back. Computed values are passed over and stay computed.
+- **Clean up puts a structure straight**: the bond that was nearest to horizontal ends exactly
+  horizontal, the whole structure turned with it. Select one bond to have that one horizontal or
+  vertical, or choose the most vertical bond, or no turning, under Structure > Straighten a bond
+  when cleaning up. It used to clean up only the two atoms of a selected bond.
 - **Several atoms at once**: with two or more atoms selected, a key or a label used on one of them
   goes to all of them, as one undo step. A molecule selected whole is left as it is but for the one
   atom.

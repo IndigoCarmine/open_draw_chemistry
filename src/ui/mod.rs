@@ -130,6 +130,7 @@ impl ViewMode {
             Command::Paste
             | Command::Cut
             | Command::ToggleCleanup
+            | Command::Straighten(_)
             | Command::CopyIupacName
             | Command::InsertIupacName
             | Command::RotateSelection
@@ -227,6 +228,8 @@ pub enum Command {
     FitView,
     /// Start or stop the drawing's cleanup; only in the drawing (ignored in the other views).
     ToggleCleanup,
+    /// Which bond of each structure a clean-up makes level or upright.
+    Straighten(chembuider_rs::molecule::Straighten),
     /// Show the 3D model (in the 3D view) or the assembly (in the assembly view) in this style.
     SetStyle3d(viewport3d::Style3d),
     /// Draw the 3D model (in the 3D view) or the assembly (in the assembly view) in this look:
