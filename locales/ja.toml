@@ -430,6 +430,7 @@ kept = "表示されないオブジェクト {n} 個は保存時に保持され�
 turned_3d = "3D 回転された構造は 3D 回転ツールで続けて回せます"
 extended_changed = "。この図は Open DrawChemistry で保存した後に ChemDraw などで変更されているため、一緒に保存した追加データ（原子 ID・フォント・透明度）は使用しませんでした"
 extended_unreadable = "。Open DrawChemistry が図と一緒に保存した追加データ（原子 ID・フォント・透明度）を読み込めないため（新しい版で保存された可能性があります）、使用しませんでした"
+names_left_out = "。名前の付いた構造が多すぎるため、{n} 個は読み込みませんでした（そのラベルはただの文字になります）"
 
 [smiles.row]
 computing = "計算中…"

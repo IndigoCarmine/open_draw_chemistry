@@ -143,6 +143,8 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **The reaction table counts groups in brackets**: a structure with `[CH3]2` in brackets had the formula and
+  mass of one in its column. Masses computed from it change; what was typed stays.
 - The reaction clean-up (`Ctrl`+`Shift`+`K`) no longer draws a text or structure that is outside a frame
   over what is in it.
 - A click that closes a menu, a list or a text's box no longer draws an atom on the page too.

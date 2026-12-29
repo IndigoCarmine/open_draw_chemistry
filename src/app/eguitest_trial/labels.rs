@@ -158,11 +158,43 @@ fn story(mut app: App, mut play: impl FnMut(&str, App, Script) -> App) {
         .then(away());
     let app = play("its structure edited", app, edited);
     assert_eq!(row(&app, "Reactants Formula"), "C7H6ClNO2");
+    assert_eq!(app.state().status, "", "what was refused before is over");
     let weight = row(&app, "Reactants MW");
     assert!(weight.starts_with("171.5"), "{weight}");
     let undo = chord(scripts::CTRL, Key::Z).wait(3);
     let app = play("and undone", app, undo);
     assert_eq!(row(&app, "Reactants Formula"), ACID);
+
+    // Refused once more; an undo and an `x` are done then, and nothing is said of it any more.
+    let refused = |app: App, play: &mut dyn FnMut(&str, App, Script) -> App, what: &str| {
+        let bond = Script::new()
+            .click("Single bond")
+            .drag_to(place(&at, LABEL), place(&at, [LABEL[0], LABEL[1] - 2.0]), 6)
+            .wait(3)
+            .click("Select")
+            .then(away());
+        let app = play(what, app, bond);
+        assert!(app.state().status.starts_with("“1” stands for"));
+        app
+    };
+    let app = refused(app, &mut play, "refused again");
+    let expanded = Script::new()
+        .move_to(place(&at, LABEL))
+        .wait(3)
+        .key(Key::X)
+        .wait(3)
+        .then(away());
+    let app = play("x on the label", app, expanded);
+    assert_eq!(app.state().status, "");
+    let app = play("x undone", app, chord(scripts::CTRL, Key::Z).wait(3));
+    let app = refused(app, &mut play, "refused before an undo");
+    let app = play(
+        "an undo after it",
+        app,
+        chord(scripts::CTRL, Key::Z).wait(3),
+    );
+    assert_eq!(app.state().status, "");
+    let app = play("and redone", app, chord(scripts::CTRL, Key::Y).wait(3));
 
     // Deleted, it is what the label stands for still.
     let deleted = select_source(&at).key(Key::Delete).wait(3).then(away());

@@ -615,6 +615,8 @@ turned_3d = "structures turned in 3D can be turned further with the 3D rotate to
 extended_changed = ". The drawing was changed outside Open DrawChemistry (in ChemDraw, for example) after it was saved here, so the extra data saved with it (atom ids, fonts, transparency) was not used"
 # The same when that extra data cannot be read (written by a newer version, or damaged)
 extended_unreadable = ". The extra data Open DrawChemistry saved with the drawing (atom ids, fonts, transparency) cannot be read, perhaps because a newer version wrote it, so it was not used"
+# Appended to "Opened …" when the file names more structures than are read.
+names_left_out = { one = ". {n} more named structure was not read (too many): its labels are plain text now", other = ". {n} more named structures were not read (too many): their labels are plain text now" }
 
 [smiles.row]
 computing = "Computing…"

@@ -152,6 +152,10 @@ pub struct OpenDrawApp {
     custom_element: String,
     #[serde(skip)]
     status: String,
+    /// What was last said there of a structure's label: the document it was of, how that was then
+    /// ([`change_mark`](chembuider_rs::ChemStructEditor::change_mark)), and the text.
+    #[serde(skip)]
+    told_of_labels: Option<(usize, (u64, usize, usize), String)>,
     /// Numbers the next untitled document.
     #[serde(skip)]
     untitled: usize,
@@ -239,6 +243,7 @@ impl Default for OpenDrawApp {
             analysis: AnalysisPanel::default(),
             custom_element: String::new(),
             status: String::new(),
+            told_of_labels: None,
             untitled: 0,
             pending_close: None,
             quit_confirmed: false,
@@ -426,7 +431,7 @@ impl OpenDrawApp {
                     t!("app.status.opened_summary", name = name, summary = summary)
                 };
                 // Extended data the file had and that was not used: say what was lost.
-                self.status = opened + note;
+                self.status = opened + &note;
             }
             Err(e) => self.status = t!("app.status.open_failed", path = path.display(), error = e),
         }
@@ -443,7 +448,7 @@ impl OpenDrawApp {
             }
         };
         let summary = package.drawing.summary();
-        let unread: String = std::iter::once(package.drawing.note().to_owned())
+        let unread: String = std::iter::once(package.drawing.note())
             .chain(package.unread.iter().map(io::package::Unread::note))
             .collect();
         let doc = Document::from_package(&self.config, path, package);
@@ -1675,9 +1680,7 @@ impl OpenDrawApp {
             cleaning: editor.is_some_and(|e| e.is_cleaning()),
             can_rotate: editor.is_some_and(|e| e.can_rotate_selection()),
             can_flip: editor.is_some_and(|e| e.can_flip_selection()),
-            labels: editor
-                .map(|e| crate::compound::Items::of(e, None, None))
-                .unwrap_or_default(),
+            editor,
             show_properties: self.show_properties,
             check_updates: self.check_updates,
             suggest_mechanism: self.suggest_mechanism,
@@ -2854,6 +2857,20 @@ impl eframe::App for OpenDrawApp {
             let mut told: Vec<String> = notices.iter().map(crate::compound::message).collect();
             told.dedup();
             self.status = told.join(" ");
+            self.told_of_labels = Some((
+                self.active,
+                self.docs[self.active].editor.change_mark(),
+                self.status.clone(),
+            ));
+        } else if let Some((active, mark, told)) = &self.told_of_labels {
+            // It is over with the next thing that is done, be that an undo.
+            let same = |doc: &Document| doc.editor.change_mark() == *mark;
+            if *active != self.active || !self.docs.get(self.active).is_some_and(same) {
+                if self.status == *told {
+                    self.status.clear();
+                }
+                self.told_of_labels = None;
+            }
         }
         // After the commands: one may have just switched to the 3D view, or opened a document
         // in it.

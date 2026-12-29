@@ -226,4 +226,27 @@ fn what_a_label_holds_is_checked() {
     assert_eq!(elements(&read.structure_of(label)), ["C", "C", "O"]);
 }
 
+/// Names beyond what is read are said to be left out when the file is opened.
+#[test]
+fn names_that_were_not_read_are_told() {
+    let mut m = Molecule::default();
+    for k in 0..1003 {
+        let atom = m.add_atom("C".into(), [k as f32 * 4.0, 0.0], 0);
+        m.name_compound(atom, &format!("n{k}"), None).unwrap();
+    }
+    for format in [Format::Cdxml, Format::Package] {
+        let loaded = decode(format, &encode(format, &m, None).unwrap()).unwrap();
+        assert!(
+            loaded.note().contains('3'),
+            "{format:?}: {:?}",
+            loaded.note()
+        );
+    }
+    let few = decode(
+        Format::Cdxml,
+        &encode(Format::Cdxml, &m.part(&[1].into(), &HashSet::new()), None).unwrap(),
+    );
+    assert_eq!(few.unwrap().note(), "");
+}
+
 mod check_file;

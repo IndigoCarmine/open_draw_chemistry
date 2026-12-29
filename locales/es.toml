@@ -451,6 +451,7 @@ kept = { one = "{n} objeto oculto se conservará al guardar", other = "{n} objet
 turned_3d = "las estructuras giradas en 3D se pueden seguir girando con la herramienta Rotación 3D"
 extended_changed = ". El dibujo se modificó fuera de Open DrawChemistry (por ejemplo, en ChemDraw) después de guardarse aquí, así que no se usaron los datos adicionales guardados con él (ID de átomos, fuentes, transparencia)"
 extended_unreadable = ". Los datos adicionales que Open DrawChemistry guardó con el dibujo (ID de átomos, fuentes, transparencia) no se pueden leer, quizá porque los escribió una versión más reciente, así que no se usaron"
+names_left_out = { one = ". No se ha leído {n} estructura con nombre más (demasiadas): sus etiquetas son ahora texto", other = ". No se han leído {n} estructuras con nombre más (demasiadas): sus etiquetas son ahora texto" }
 
 [smiles.row]
 computing = "Calculando…"

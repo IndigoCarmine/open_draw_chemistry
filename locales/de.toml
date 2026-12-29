@@ -448,6 +448,7 @@ kept = { one = "{n} verborgenes Objekt bleibt beim Speichern erhalten", other = 
 turned_3d = "in 3D gedrehte Strukturen lassen sich mit dem Werkzeug 3D-Drehung weiterdrehen"
 extended_changed = ". Die Zeichnung wurde nach dem Speichern hier außerhalb von Open DrawChemistry geändert (z. B. in ChemDraw), daher wurden die mitgespeicherten Zusatzdaten (Atom-IDs, Schriften, Transparenz) nicht verwendet"
 extended_unreadable = ". Die Zusatzdaten, die Open DrawChemistry mit der Zeichnung gespeichert hat (Atom-IDs, Schriften, Transparenz), können nicht gelesen werden – womöglich stammen sie von einer neueren Version – und wurden daher nicht verwendet"
+names_left_out = { one = ". {n} weitere benannte Struktur wurde nicht gelesen (zu viele): Ihre Beschriftungen sind jetzt bloßer Text", other = ". {n} weitere benannte Strukturen wurden nicht gelesen (zu viele): Ihre Beschriftungen sind jetzt bloßer Text" }
 
 [smiles.row]
 computing = "Wird berechnet…"

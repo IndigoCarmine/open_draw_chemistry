@@ -32,8 +32,8 @@ pub struct MenuState<'a> {
     pub cleaning: bool,
     /// The drawing has a selection that can be turned (two atoms or more).
     pub can_rotate: bool,
-    /// What there is to do with the labels of structures.
-    pub labels: crate::compound::Items,
+    /// The drawing's editor, for what is worked out only once a menu is open.
+    pub editor: Option<&'a chembuider_rs::ChemStructEditor>,
     /// The drawing's selection can be flipped: exactly one bond leaves it.
     pub can_flip: bool,
     pub show_properties: bool,
@@ -401,7 +401,12 @@ pub fn menu_bar(
                 out,
             );
             ui.separator();
-            ui.add_enabled_ui(state.view.is_drawing(), |ui| state.labels.show(ui, out));
+            ui.add_enabled_ui(state.view.is_drawing(), |ui| {
+                let labels = state
+                    .editor
+                    .map(|e| crate::compound::Items::of(e, None, None));
+                labels.unwrap_or_default().show(ui, out);
+            });
             ui.separator();
             // The shortcut is the editor's own (chembuider-rs reads it on the canvas).
             item(

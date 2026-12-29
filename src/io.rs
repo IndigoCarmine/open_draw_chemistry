@@ -256,9 +256,15 @@ impl Loaded {
 
     /// What to add to the status bar's "Opened …" (after [`Loaded::summary`]) when the file
     /// had this app's extended data and it was not used, so the drawing lost what only that
-    /// held (see [`Extended::note`]); empty otherwise.
-    pub fn note(&self) -> &'static str {
-        self.extended.note()
+    /// held (see [`Extended::note`]), or when it has more named structures than are read; empty
+    /// otherwise.
+    pub fn note(&self) -> String {
+        let mut note = self.extended.note().to_owned();
+        let left_out = self.molecule.names_left_out();
+        if left_out > 0 {
+            note += &tn!("io.summary.names_left_out", left_out);
+        }
+        note
     }
 }
 
