@@ -369,7 +369,6 @@ fn a_chain_click_adds_a_carbon() {
     assert!(h.editor.selected_atoms.is_empty());
 }
 
-/// Choosing another tool any other way turns these off.
 /// The Bond tool's click makes an atom the chosen element; these tools draw on it as ever, with
 /// another element chosen than the one clicked.
 #[test]
@@ -398,6 +397,7 @@ fn a_click_replaces_no_element() {
     }
 }
 
+/// Choosing another tool any other way turns these off.
 #[test]
 fn another_tool_turns_them_off() {
     let mut h = Harness::new(CanvasTool::Chain);
