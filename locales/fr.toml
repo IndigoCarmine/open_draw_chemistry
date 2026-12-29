@@ -256,6 +256,8 @@ suggest_mechanism = "Suggérer automatiquement les flèches courbes"
 conditions_text = "Texte des conditions de réaction"
 arrange_scheme = "Disposer en schéma réactionnel"
 arrange_scheme_tip = "Place les structures sélectionnées (ou toutes) sur une ligne avec des + et une flèche, et un tableau de réaction dessous. La dernière dans l’ordre de lecture (en bas à droite) est le produit"
+align = "Aligner les structures sur le produit"
+align_tip = "Tourne le produit pour que la partie commune avec le premier réactif soit orientée comme dans celui-ci, puis les autres réactifs comme leurs parties dans le produit. Pour la flèche sélectionnée, ou toutes. Rien n’est redessiné"
 insert_table = "Insérer un tableau de réaction"
 
 [mechanism]
@@ -694,6 +696,10 @@ arranged = "Disposé en schéma réactionnel : réactifs : {n}, la dernière str
 too_few = "Dessinez au moins deux structures ou sélectionnez-en deux ou plus"
 has_arrow = "Il y a déjà une flèche ici. Pour un autre schéma, sélectionnez uniquement ses structures"
 in_layout = "Ces structures sont dans un cadre de disposition. Libérez d’abord le cadre"
+align_no_reaction = "Aucune flèche de réaction n’a de structures des deux côtés"
+align_too_little = "Les réactifs et le produit ont trop peu en commun pour être alignés"
+align_already = "Les structures sont déjà alignées"
+aligned = "Structures alignées : {n}"
 
 [palette.reaction_table]
 inserted = "Tableau de réaction inséré. Double-cliquez sur une cellule pour saisir équivalents, masses, etc. (Entrée valide le champ)"

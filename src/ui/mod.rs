@@ -153,6 +153,7 @@ impl ViewMode {
             | Command::ApplyMechanism
             | Command::ToggleMechanism
             | Command::ArrangeScheme
+            | Command::AlignReactions
             | Command::InsertReactionTable
             | Command::FillRing(_)
             | Command::ClearRingFill
@@ -332,6 +333,8 @@ pub enum Command {
     /// 反応式に組み立てる: put the selected structures (or all) in a row with "+" and an arrow, and
     /// a reaction table under them ([`crate::scheme`]).
     ArrangeScheme,
+    /// Turn the structures of the reactions drawn to lie alike.
+    AlignReactions,
     /// Put a reaction (stoichiometry) table under the active document's reaction.
     InsertReactionTable,
     /// 枠に並べる: put the selected structures in a row, a column or a grid.

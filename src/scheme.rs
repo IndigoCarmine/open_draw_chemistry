@@ -2,12 +2,13 @@
 //! row with the "+" and the arrow, and the reaction table under it.
 //!
 //! The product is the last structure in reading order, all the others are reactants. The
-//! structures are moved as they are drawn: neither redrawn nor turned.
+//! structures are not redrawn; the product and the reactants after the first are turned to lie as the
+//! first one does (see [`Molecule::align_reaction`]).
 
 use std::collections::HashSet;
 
 use chembuider_rs::config::StyleConfig;
-use chembuider_rs::molecule::reaction_cleanup::Bounds;
+use chembuider_rs::molecule::reaction_cleanup::{Bounds, Extents};
 use chembuider_rs::molecule::reaction_table::new_table;
 use chembuider_rs::molecule::{ArrowKind, PageObject};
 use chembuider_rs::widget::scene::{MoleculeScene, RenderTransform};
@@ -94,9 +95,22 @@ pub fn arrange(editor: &mut ChemStructEditor) -> Result<usize, Refused> {
     });
     let pluses: Vec<u32> = pluses.map(|t| t.id).take(structures.len() - 2).collect();
 
-    let parts = in_reading_order(parts);
+    let mut parts = in_reading_order(parts);
     let reactants = parts.len() - 1;
-    let (arranged, table) = in_a_row(mol, &editor.config.style, &page, parts, pluses);
+    // The product lies as the first reactant does and the others as their parts of it, before they
+    // are given their room.
+    let mut turned = mol.clone();
+    let mut sides: Vec<Vec<u32>> = parts
+        .iter()
+        .map(|p| p.atoms.iter().copied().collect())
+        .collect();
+    let product = sides.pop().into_iter().collect::<Vec<_>>();
+    turned.align_reaction(&sides, &product, &HashSet::new(), Some(&page.extents()));
+    let page = Page::measured(&turned, &editor.config.style);
+    for part in &mut parts {
+        page.measure_again(&turned, part);
+    }
+    let (arranged, table) = in_a_row(&turned, &editor.config.style, &page, parts, pluses);
     editor.cancel_cleanup();
     editor.push_undo();
     editor.molecule = arranged;
@@ -164,6 +178,23 @@ impl Page {
     fn object(&self, id: u32) -> Option<Bounds> {
         let mut objects = self.objects.iter();
         objects.find(|(object, _)| *object == id).map(|(_, b)| *b)
+    }
+
+    /// The same, as the editor's own functions take it.
+    fn extents(&self) -> Extents {
+        Extents {
+            atoms: self.labels.iter().copied().collect(),
+            objects: self.objects.iter().copied().collect(),
+        }
+    }
+
+    /// Give `part`, turned, the room it takes now, with the same things on it.
+    fn measure_again(&self, mol: &Molecule, part: &mut Part) {
+        let own = self.structure(mol, &part.atoms);
+        let objects = part.objects.iter().filter_map(|id| self.object(*id));
+        part.bounds = objects.fold(own, Bounds::union);
+        part.center = own.center();
+        part.height = own.max[1] - own.min[1];
     }
 
     fn part(&self, mol: &Molecule, structure: &[u32]) -> Part {
@@ -478,6 +509,30 @@ mod tests {
         }
     }
 
+    /// Where `p` is as seen from atom `a`, with atom `b` straight ahead.
+    fn seen_from(mol: &Molecule, a: u32, b: u32, p: [f32; 2]) -> [f32; 2] {
+        let [a, b] = [a, b].map(|id| mol.atom_by_id(id).unwrap().pos);
+        let ahead = [b[0] - a[0], b[1] - a[1]];
+        let length = ahead[0].hypot(ahead[1]);
+        let (x, y) = (p[0] - a[0], p[1] - a[1]);
+        let along = (x * ahead[0] + y * ahead[1]) / length;
+        [along, (y * ahead[0] - x * ahead[1]) / length]
+    }
+
+    /// Whether `after` has `atoms` as `before` has them, but for where they are and which way they
+    /// lie as a whole; not in a mirror.
+    fn assert_turned_whole(before: &Molecule, after: &Molecule, atoms: &[u32]) {
+        for &id in atoms {
+            let seen = |mol: &Molecule| {
+                let at = mol.atom_by_id(id).unwrap().pos;
+                seen_from(mol, atoms[0], atoms[1], at)
+            };
+            let (p, q) = (seen(before), seen(after));
+            let off = (p[0] - q[0]).hypot(p[1] - q[1]);
+            assert!(off < 1e-3, "atom {id}: {p:?}, {q:?}");
+        }
+    }
+
     /// No two of the structures and page objects over each other.
     fn assert_apart(mol: &Molecule) {
         let page = Page::measured(mol, &StyleConfig::default());
@@ -528,6 +583,40 @@ mod tests {
         assert_apart(mol);
     }
 
+    /// The product drawn at an angle lies as the acid does, whose ring and carbonyl it has, and the
+    /// urea as its carbonyl in the product: both are turned as a whole.
+    #[test]
+    fn the_structures_are_laid_alike() {
+        let mut editor = ChemStructEditor::default();
+        let mol = &mut editor.molecule;
+        let acid = acid(mol, [0.0, 0.0]);
+        let urea = urea(mol, [8.0, 0.0]);
+        let dione = dione(mol, [0.0, 0.0]);
+        let (sin, cos) = 40.0_f32.to_radians().sin_cos();
+        for id in &dione {
+            let atom = mol.atom_by_id_mut(*id).unwrap();
+            let [x, y] = atom.pos;
+            atom.pos = [16.0 + x * cos - y * sin, x * sin + y * cos];
+        }
+        let before = mol.clone();
+        assert_eq!(arrange(&mut editor), Ok(2));
+        let after = &editor.molecule;
+        let way = |mol: &Molecule, a: u32, b: u32| {
+            let [p, q] = [a, b].map(|id| mol.atom_by_id(id).unwrap().pos);
+            [q[0] - p[0], q[1] - p[1]]
+        };
+        let alike = |[a, b]: [u32; 2], [c, d]: [u32; 2]| {
+            let (p, q) = (way(after, a, b), way(after, c, d));
+            (p[0] - q[0]).hypot(p[1] - q[1])
+        };
+        // The nitrogen from the corner across the ring; the oxygens from their carbons.
+        assert!(alike([acid[4], acid[6]], [dione[4], dione[6]]) < 0.02);
+        assert!(alike([urea[0], urea[1]], [dione[7], dione[10]]) < 0.3);
+        assert_eq!(way(after, acid[0], acid[9]), way(&before, acid[0], acid[9]));
+        assert_scheme(after, &[acid, urea], &dione);
+        assert_eq!(editor.undo_stack.len(), 1);
+    }
+
     /// The molecular weights in the table, the reactants' and the products'.
     fn weights(mol: &Molecule) -> Vec<String> {
         let state = TableState::of(mol, table(mol));
@@ -561,9 +650,10 @@ mod tests {
             assert_eq!(arrange(&mut editor), Ok(2));
             let mol = &editor.molecule;
             assert_scheme(mol, &reactants, &product);
-            for s in reactants.iter().chain([&product]) {
-                assert_only_moved(&before, mol, s);
-            }
+            assert_only_moved(&before, mol, &reactants[0]);
+            // The dione is drawn as the acid is already; the urea is turned to lie as in it.
+            assert_only_moved(&before, mol, &product);
+            assert_turned_whole(&before, mol, &reactants[1]);
             assert_eq!(mol.bonds, before.bonds);
             assert_eq!(weights(mol), ["137.14", "60.06", "162.15"]);
             assert_eq!(editor.selected_objects, HashSet::from([table(mol).id]));
@@ -708,9 +798,14 @@ mod tests {
         let mol = &editor.molecule;
         assert!(mol.object_by_id(plus).is_some());
         assert_scheme_with_curly(mol, &reactants, &product, curly);
-        let (a, u) = (reactants[0][0], reactants[1][0]);
+        let a = reactants[0][0];
         near(from(mol, a, text(mol)), from(&before, a, text(&before)));
-        near(from(mol, u, end(mol)), from(&before, u, end(&before)));
+        // The urea is turned to lie as in the product, and the free end with it.
+        let [u, v] = [reactants[1][0], reactants[1][1]];
+        near(
+            seen_from(mol, u, v, end(mol)),
+            seen_from(&before, u, v, end(&before)),
+        );
     }
 
     /// [`assert_scheme`] of a drawing with a curly arrow, which lies over its structure.

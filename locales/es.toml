@@ -259,6 +259,8 @@ suggest_mechanism = "Sugerir flechas curvas automáticamente"
 conditions_text = "Texto de condiciones de reacción"
 arrange_scheme = "Organizar como esquema de reacción"
 arrange_scheme_tip = "Pone las estructuras seleccionadas (o todas) en una fila con + y una flecha, y una tabla de reacción debajo. La última en orden de lectura (abajo a la derecha) es el producto"
+align = "Alinear las estructuras con el producto"
+align_tip = "Gira el producto para que la parte común con el primer reactivo quede como en este, y luego los demás reactivos como sus partes en el producto. Para la flecha seleccionada, o para todas. No se redibuja nada"
 insert_table = "Insertar tabla de reacción"
 
 [mechanism]
@@ -697,6 +699,10 @@ arranged = "Organizado como esquema de reacción: reactivos: {n}; la última est
 too_few = "Dibuje al menos dos estructuras o seleccione dos o más"
 has_arrow = "Ya hay una flecha aquí. Para hacer otro esquema, seleccione solo sus estructuras"
 in_layout = "Estas estructuras están en un marco de disposición. Libere primero el marco"
+align_no_reaction = "No hay ninguna flecha de reacción con estructuras a ambos lados"
+align_too_little = "Los reactivos y el producto tienen muy poco en común para alinearlos"
+align_already = "Las estructuras ya están alineadas"
+aligned = "Estructuras alineadas: {n}"
 
 [palette.reaction_table]
 inserted = "Tabla de reacción insertada. Haz doble clic en una celda para introducir equivalentes, masas, etc. (Intro confirma el campo)"

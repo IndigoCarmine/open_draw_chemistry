@@ -550,14 +550,25 @@ pub fn menu_bar(
                 ui.close();
             }
             ui.separator();
-            let arrange = Command::ArrangeScheme;
-            let button = egui::Button::new(t!("menu.reaction.arrange_scheme"));
-            if ui
-                .add_enabled(state.has_document && state.view.applies(&arrange), button)
-                .on_hover_text(t!("menu.reaction.arrange_scheme_tip"))
-                .clicked()
-            {
-                out.push(arrange);
+            let of_scheme = [
+                (
+                    Command::ArrangeScheme,
+                    t!("menu.reaction.arrange_scheme"),
+                    t!("menu.reaction.arrange_scheme_tip"),
+                ),
+                (
+                    Command::AlignReactions,
+                    t!("menu.reaction.align"),
+                    t!("menu.reaction.align_tip"),
+                ),
+            ];
+            for (command, label, tip) in of_scheme {
+                let applies = state.has_document && state.view.applies(&command);
+                let button = ui.add_enabled(applies, egui::Button::new(label));
+                if !button.on_hover_text(tip).clicked() {
+                    continue;
+                }
+                out.push(command);
                 ui.close();
             }
             item(
@@ -1171,6 +1182,7 @@ pub(crate) mod tests {
             Command::ApplyMechanism,
             Command::ToggleMechanism,
             Command::ArrangeScheme,
+            Command::AlignReactions,
             Command::InsertReactionTable,
             Command::FillRing([1, 2, 3, 255]),
             Command::ClearRingFill,

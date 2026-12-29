@@ -267,6 +267,8 @@ suggest_mechanism = "自動建議彎箭頭"
 conditions_text = "反應條件文字"
 arrange_scheme = "排成反應式"
 arrange_scheme_tip = "將所選結構（未選則全部）用 + 和箭頭排成一列，並在下方插入反應表。按閱讀順序最後（右下）的結構為產物"
+align = "使各結構與產物方向一致"
+align_tip = "旋轉產物，使其與第一個反應物的共同部分方向相同，再把其他反應物轉到與其在產物中的部分相同的方向。作用於所選箭頭，未選則為全部。不會重新繪製"
 insert_table = "插入反應表"
 
 [mechanism]
@@ -712,6 +714,10 @@ arranged = "已排成反應式：{n} 個反應物，按閱讀順序最後的結�
 too_few = "請至少繪製兩個結構，或選取兩個以上"
 has_arrow = "這裡已有箭頭。要另作反應式，請只選取其結構"
 in_layout = "這些結構位於框中。請先解除框"
+align_no_reaction = "沒有兩側都有結構的反應箭頭"
+align_too_little = "反應物與產物的共同部分太少，無法對齊"
+align_already = "各結構的方向已經一致"
+aligned = "已對齊的結構：{n}"
 
 [palette.reaction_table]
 inserted = "已插入反應表。按兩下儲存格可輸入當量、質量等（按 Enter 確認欄位）"

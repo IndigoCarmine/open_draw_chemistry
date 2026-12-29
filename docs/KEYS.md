@@ -138,7 +138,7 @@ The "While typing" column says what happens while the cursor is in the label, te
 | `Ctrl`+`0` | Fit the whole drawing. The UI scale is left as it is | Off |
 | `Ctrl`+`1` / `2` / `3` / `4` | Switch to the Select tool / Bond tool / Eraser / 3D rotate tool | On |
 | `Ctrl`+`K` | Start or stop Clean Up. With part of a structure selected, only that part is cleaned up. Each structure cleaned up as a whole is then turned about its middle, so that the bond that was nearest to horizontal before is exactly horizontal (a zigzag chain or a ring drawn on its point turns by up to 30°); Structure → Straighten a bond when cleaning up has the most vertical bond and no turning as well. **With one bond selected** (or just its two atoms) the whole structure is cleaned up and that bond made horizontal or vertical, whichever is nearer. Stopped half way, the structure is turned too | On |
-| `Ctrl`+`Shift`+`K` | Clean up the reaction scheme (arrows stay, structures are tidied, turned as `Ctrl`+`K` does, and re-spaced) | On |
+| `Ctrl`+`Shift`+`K` | Clean up the reaction scheme: arrows stay; structures are tidied and re-spaced. The first reactant is turned as `Ctrl`+`K` does, the product to lie as the part it has in common with that, and the other reactants as their parts of the product. Reaction → Align structures with the product does only this turning, for the arrow selected or for all | On |
 | `Ctrl`+`Enter` | Draw the curly arrows suggested (shown faintly) for the selected reaction arrows, as the Apply button beside the arrow does. Only with reaction arrows selected and no structure | Off |
 | `Ctrl`+`R` | Open the angle box ([2.6](#26-input-boxes)). Only with two or more atoms selected | Off |
 | `Ctrl`+`Shift`+`F` | Flip the selection. Only with two or more atoms selected and exactly one bond joining the selection to the rest. Solid and hashed wedges are swapped so the configuration is kept | Off |
@@ -642,7 +642,7 @@ The keys, `Ctrl`+drag, `Alt`+drag, the rotation handle and the flip button work 
 - `Ctrl`+`1` / `2` / `3` (tool switching; only `Ctrl`+`4` is shown)
 - `Ctrl`+`Shift`+`Z` (redo; only `Ctrl`+`Y` is shown)
 - That `Ctrl`+`X` copies in the 3D and assembly views
-- The atom keys, the bond keys, `x`, `` ` ``, `Enter`, `g`, `Space`, `Tab` and the arrow keys (only the usage note in Manage Fragments mentions `x`)
+- The atom keys, the bond keys, `x`, `` ` ``, `Enter`, `g`, `Space`, `Tab` and the arrow keys (only the usage note in Manage Fragments mentions `x`, and the Reaction menu `` ` `` for conditions)
 - `Ctrl` / `Shift`+arrow, `Alt`+`←` / `→`, and `Shift`+drag / `Alt`+drag in 2D
 - The double-click on the rotation handle, and `Shift` dropping the steps
 - The right-drag and middle-drag pan, in every view

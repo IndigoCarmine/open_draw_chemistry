@@ -259,6 +259,8 @@ suggest_mechanism = "Suggerisci automaticamente le frecce curve"
 conditions_text = "Testo delle condizioni di reazione"
 arrange_scheme = "Disponi come schema di reazione"
 arrange_scheme_tip = "Mette le strutture selezionate (o tutte) in fila con + e una freccia, e sotto una tabella di reazione. L’ultima in ordine di lettura (in basso a destra) è il prodotto"
+align = "Allinea le strutture al prodotto"
+align_tip = "Ruota il prodotto in modo che la parte in comune con il primo reagente sia orientata come in questo, poi gli altri reagenti come le loro parti nel prodotto. Per la freccia selezionata, o per tutte. Nulla viene ridisegnato"
 insert_table = "Inserisci tabella di reazione"
 
 [mechanism]
@@ -697,6 +699,10 @@ arranged = "Disposto come schema di reazione: reagenti: {n}, l’ultima struttur
 too_few = "Disegna almeno due strutture o selezionane due o più"
 has_arrow = "C’è già una freccia qui. Per un altro schema, seleziona solo le sue strutture"
 in_layout = "Queste strutture sono in un riquadro di layout. Rimuovi prima il riquadro"
+align_no_reaction = "Non c’è nessuna freccia di reazione con strutture su entrambi i lati"
+align_too_little = "I reagenti e il prodotto hanno troppo poco in comune per essere allineati"
+align_already = "Le strutture sono già allineate"
+aligned = "Strutture allineate: {n}"
 
 [palette.reaction_table]
 inserted = "Tabella di reazione inserita. Fai doppio clic su una cella per inserire equivalenti, masse e così via (Invio conferma il campo)"

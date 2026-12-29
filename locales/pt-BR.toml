@@ -260,6 +260,8 @@ suggest_mechanism = "Sugerir setas curvas automaticamente"
 conditions_text = "Texto de condições de reação"
 arrange_scheme = "Organizar como esquema de reação"
 arrange_scheme_tip = "Coloca as estruturas selecionadas (ou todas) em uma linha com + e uma seta, e uma tabela de reação abaixo. A última na ordem de leitura (embaixo à direita) é o produto"
+align = "Alinhar as estruturas com o produto"
+align_tip = "Gira o produto para que a parte em comum com o primeiro reagente fique como nele, e depois os outros reagentes como suas partes no produto. Para a seta selecionada, ou todas. Nada é redesenhado"
 insert_table = "Inserir tabela de reação"
 
 [mechanism]
@@ -698,6 +700,10 @@ arranged = "Organizado como esquema de reação: reagentes: {n}; a última estru
 too_few = "Desenhe pelo menos duas estruturas ou selecione duas ou mais"
 has_arrow = "Já há uma seta aqui. Para fazer outro esquema, selecione apenas as estruturas dele"
 in_layout = "Estas estruturas estão em uma moldura. Remova a moldura primeiro"
+align_no_reaction = "Não há seta de reação com estruturas dos dois lados"
+align_too_little = "Os reagentes e o produto têm muito pouco em comum para serem alinhados"
+align_already = "As estruturas já estão alinhadas"
+aligned = "Estruturas alinhadas: {n}"
 
 [palette.reaction_table]
 inserted = "Tabela de reação inserida. Clique duas vezes em uma célula para inserir equivalentes, massas etc. (Enter confirma o campo)"

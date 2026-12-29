@@ -55,6 +55,7 @@ macro_rules! commands {
 
 commands! {
     ArrangeScheme => Todo(2),
+    AlignReactions => By(&[("keys_clean_up", "structures laid alike, from the menu")]),
     ShapeTool => Todo(2),
     Objects => Todo(2),
     New => By(&[("documents", "a second one")]),

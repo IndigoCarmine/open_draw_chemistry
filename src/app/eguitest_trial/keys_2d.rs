@@ -1221,6 +1221,47 @@ fn cleaning_up() {
         assert!((y - before.0[1]).abs() < 0.2, "{y} is not at the arrow");
     }
     assert_eq!(history(&app), steps + 1);
+
+    // Phenol, and anisole turned by 45 degrees; the menu turns that back, and only that.
+    let mut app = after("_←←←←←←←ca1O_→→→→→→→→→→→→→ca1q");
+    let ends = [0, 7].map(|n| on_screen(&app, places(&app)[n]));
+    let atoms: Vec<Pos2> = places(&app)[7..]
+        .iter()
+        .map(|place| on_screen(&app, *place))
+        .collect();
+    let product = egui::Rect::from_points(&atoms);
+    let product = product.expand(45.0);
+    let turn = |script: Script, _| script.then(chord(Modifiers::ALT, Key::ArrowRight)).wait(2);
+    let turned = Script::new()
+        .hold(scripts::CTRL)
+        .drag_to(product.left_top(), product.right_bottom(), 6)
+        .hold(Modifiers::NONE)
+        .wait(5);
+    let turned = (0..3).fold(turned, turn).key(Key::Escape).wait(2);
+    let line = pos2(0.0, ends[0].y);
+    let arrow = Script::new().click("Reaction arrow").drag_to(
+        pos2(ends[0].x + 260.0, line.y),
+        pos2(product.left() - 30.0, line.y),
+        6,
+    );
+    turned
+        .then(arrow.wait(20))
+        .click("Single bond")
+        .then(away())
+        .run(&mut app);
+    // From the first corner of the ring to the oxygen.
+    let way = |app: &App, first: usize| {
+        let [p, q] = [first, first + 6].map(|n| places(app)[n]);
+        (q[1] - p[1]).atan2(q[0] - p[0]).to_degrees()
+    };
+    let off = |app: &App| (way(app, 7) - way(app, 0) + 180.0).rem_euclid(360.0) - 180.0;
+    assert!((off(&app) - 45.0).abs() < 0.5, "{}", off(&app));
+    let (steps, first) = (history(&app), way(&app, 0));
+    let align = menu("Reaction", "Align structures with the product").wait(5);
+    let app = suite.play("structures laid alike, from the menu", app, align);
+    assert!(off(&app).abs() < 0.1, "{}", off(&app));
+    assert_eq!((history(&app), way(&app, 0)), (steps + 1, first));
+    assert_eq!(app.state().status, "Structures aligned: 1");
     suite.check();
 }
 

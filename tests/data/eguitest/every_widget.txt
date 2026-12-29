@@ -177,6 +177,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "

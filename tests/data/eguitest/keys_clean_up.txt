@@ -373,3 +373,35 @@
 ~ places = -0.9375 -1.0000 0.5625 -1.0000 9.9375 -1.0000 10.6875 0.2990 12.1875 0.2990 12.9375 -1.0000 12.1875 -2.2990 10.6875 -2.2990
 @end 5
 
+## structures laid alike, from the menu
+@0
++ atoms = C C C C C C C C C C C C C O O
++ bond target = none
++ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Double Single Single
++ box = none
++ documents = 1
++ history = 12 undo 0 redo
++ hotspot = #14
++ kinds = None None None None None None None None None None None None None None None
++ objects = 1 and 0 selected
++ pan = 0.0000 0.0000
++ places = -10.5000 0.0000 -9.7500 1.2990 -8.2500 1.2991 -7.5001 0.0000 -8.2501 -1.2990 -9.7500 -1.2990 -10.5000 -2.5981 8.7829 -1.0995 8.3946 0.3493 9.4553 1.4100 10.9041 1.0218 11.2923 -0.4271 10.2317 -1.4878 10.6200 -2.9367 12.0687 -3.3249
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to Button "Reaction"
+- ran
+@10 release Primary
+~ history = 13 undo 0 redo
+~ places = -10.5000 0.0000 -9.7500 1.2990 -8.2500 1.2991 -7.5001 0.0000 -8.2501 -1.2990 -9.7500 -1.2990 -10.5000 -2.5981 9.0000 0.0000 9.7500 1.2990 11.2500 1.2991 11.9999 0.0000 11.2499 -1.2990 9.7500 -1.2990 9.0000 -2.5981 9.7499 -3.8970
++ ran = AlignReactions
+~ status = Structures aligned: 1
+@11
+- ran
+@end 15
+

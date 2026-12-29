@@ -256,6 +256,8 @@ suggest_mechanism = "Gebogene Pfeile automatisch vorschlagen"
 conditions_text = "Text für Reaktionsbedingungen"
 arrange_scheme = "Als Reaktionsschema anordnen"
 arrange_scheme_tip = "Ordnet die ausgewählten Strukturen (oder alle) mit + und Pfeil in einer Reihe an, darunter eine Reaktionstabelle. Die in Leserichtung letzte (unten rechts) wird das Produkt"
+align = "Strukturen am Produkt ausrichten"
+align_tip = "Dreht das Produkt so, dass der mit dem ersten Edukt gemeinsame Teil wie dort liegt, und dann die übrigen Edukte wie ihre Teile im Produkt. Für den ausgewählten Pfeil oder alle. Neu gezeichnet wird nichts"
 insert_table = "Reaktionstabelle einfügen"
 
 [mechanism]
@@ -694,6 +696,10 @@ arranged = "Als Reaktionsschema angeordnet: Edukte: {n}, die in Leserichtung let
 too_few = "Zeichnen Sie mindestens zwei Strukturen oder wählen Sie zwei oder mehr aus"
 has_arrow = "Hier gibt es bereits einen Pfeil. Wählen Sie für ein weiteres Schema nur dessen Strukturen aus"
 in_layout = "Diese Strukturen liegen in einem Layoutrahmen. Lösen Sie zuerst den Rahmen auf"
+align_no_reaction = "Es gibt keinen Reaktionspfeil mit Strukturen auf beiden Seiten"
+align_too_little = "Edukte und Produkt haben zu wenig gemeinsam, um sie auszurichten"
+align_already = "Die Strukturen liegen bereits gleich"
+aligned = "Ausgerichtete Strukturen: {n}"
 
 [palette.reaction_table]
 inserted = "Reaktionstabelle eingefügt. Doppelklicken Sie auf eine Zelle, um Äquivalente, Massen usw. einzugeben (Enter bestätigt das Feld)"

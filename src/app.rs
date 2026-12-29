@@ -1175,6 +1175,16 @@ impl OpenDrawApp {
                     };
                 }
             }
+            Command::AlignReactions => {
+                if let Some(doc) = self.active_doc_mut() {
+                    self.status = match doc.editor.align_reactions() {
+                        None => t!("scheme.align_no_reaction").to_owned(),
+                        Some((0, _)) => t!("scheme.align_too_little").to_owned(),
+                        Some((_, false)) => t!("scheme.align_already").to_owned(),
+                        Some((n, true)) => t!("scheme.aligned", n = n),
+                    };
+                }
+            }
             Command::InsertReactionTable => {
                 if let Some(doc) = self.active_doc_mut() {
                     // They leave the Select tool on, to edit what they put in with a double-click.

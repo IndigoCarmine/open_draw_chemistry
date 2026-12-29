@@ -9,7 +9,7 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 - **Arrange as reaction scheme** (Reaction menu): puts the selected structures, or all on the page,
   in a row with "+" and an arrow, and the reaction table below. The last structure in reading order
-  is the product. Structures are only moved, and one Undo takes it all back.
+  is the product. Structures are not redrawn, and one Undo takes it all back.
 - **Reaction conditions without the Text tool**: with the pointer over an arrow, `` ` `` opens a box
   above it and `Tab` the one below; both texts are centred on the arrow. A double-click on the arrow
   does the same, and so does Reaction > Reaction conditions text while an arrow is selected. The
@@ -20,6 +20,10 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   horizontal, the whole structure turned with it. Select one bond to have that one horizontal or
   vertical, or choose the most vertical bond, or no turning, under Structure > Straighten a bond
   when cleaning up. It used to clean up only the two atoms of a selected bond.
+- **The structures of a reaction can be laid alike**: Reaction > Align structures with the product
+  turns the product until its part in common with the first reactant lies as in that, and then the
+  other reactants as their parts of the product. `Ctrl`+`Shift`+`K` and Arrange as reaction scheme do
+  it too. What is not in the product, or shares too little with it, is left as it is.
 - **Several atoms at once**: with two or more atoms selected, a key or a label used on one of them
   goes to all of them, as one undo step. A molecule selected whole is left as it is but for the one
   atom.
