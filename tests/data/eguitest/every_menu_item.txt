@@ -823,12 +823,15 @@
 + Button "Structure" / Button "3D rotate Ctrl+4"
 + Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Back to structure" = disabled
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
 + Button "Structure" / Button "Copy IUPAC name "
 + Button "Structure" / Button "Enclose in brackets (repeating unit) "
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Label structure…"
++ Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
 @11 release Primary
@@ -837,12 +840,15 @@
 - Button "Structure" / Button "3D rotate Ctrl+4"
 - Button "Structure" / Button "Add a symbol or shape"
 - Button "Structure" / Button "Arrange in a frame"
+- Button "Structure" / Button "Back to structure"
 - Button "Structure" / Button "Bracket type and shape"
 - Button "Structure" / Button "Clean up "
 - Button "Structure" / Button "Copy IUPAC name "
 - Button "Structure" / Button "Enclose in brackets (repeating unit) "
 - Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
 - Button "Structure" / Button "Insert IUPAC name as text "
+- Button "Structure" / Button "Label structure…"
+- Button "Structure" / Button "Place label"
 - Button "Structure" / Button "Rotate… Ctrl+R"
 - Button "Structure" / Button "Straighten a bond when cleaning up"
 @end 14
@@ -855,18 +861,70 @@
 + Button "Structure" / Button "3D rotate Ctrl+4"
 + Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Back to structure" = disabled
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
 + Button "Structure" / Button "Copy IUPAC name "
 + Button "Structure" / Button "Enclose in brackets (repeating unit) "
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Label structure…"
++ Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
 @9
 + Button "Structure" / Button "Straighten a bond when cleaning up" / RadioButton "None" = off
 + Button "Structure" / Button "Straighten a bond when cleaning up" / RadioButton "The most horizontal bond" = on
 + Button "Structure" / Button "Straighten a bond when cleaning up" / RadioButton "The most vertical bond" = off
+@end 14
+
+## Structure > click Button "Structure" / Button "Label structure…"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Back to structure" = disabled
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Label structure…"
++ Button "Structure" / Button "Place label" = disabled
++ Button "Structure" / Button "Rotate… Ctrl+R" = disabled
++ Button "Structure" / Button "Straighten a bond when cleaning up"
+@12
+- Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Add a symbol or shape"
+- Button "Structure" / Button "Arrange in a frame"
+- Button "Structure" / Button "Back to structure"
+- Button "Structure" / Button "Bracket type and shape"
+- Button "Structure" / Button "Clean up "
+- Button "Structure" / Button "Copy IUPAC name "
+- Button "Structure" / Button "Enclose in brackets (repeating unit) "
+- Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
+- Button "Structure" / Button "Insert IUPAC name as text "
+- Button "Structure" / Button "Label structure…"
+- Button "Structure" / Button "Place label"
+- Button "Structure" / Button "Rotate… Ctrl+R"
+- Button "Structure" / Button "Straighten a bond when cleaning up"
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
+- ComboBox "Text size (default 10 pt)\nApplies to: New text"
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Whole text" = "Default"
+@13 waited for "Stop cleanup" to be gone
++ MultilineTextInput = "1" focused
++ asked 1 = select "1"
+@14 waited for "Computing…" to be gone
+- ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text"
+- ComboBox "Text size (default 10 pt)\nApplies to: Whole text"
+- asked 1
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Selected characters" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: Selected characters" = "Default"
 @end 14
 
 ## Structure > click Button "Structure" / Button "3D rotate Ctrl+4"
@@ -877,12 +935,15 @@
 + Button "Structure" / Button "3D rotate Ctrl+4"
 + Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Back to structure" = disabled
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
 + Button "Structure" / Button "Copy IUPAC name "
 + Button "Structure" / Button "Enclose in brackets (repeating unit) "
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Label structure…"
++ Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
 @11 release Primary
@@ -891,12 +952,15 @@
 - Button "Structure" / Button "3D rotate Ctrl+4"
 - Button "Structure" / Button "Add a symbol or shape"
 - Button "Structure" / Button "Arrange in a frame"
+- Button "Structure" / Button "Back to structure"
 - Button "Structure" / Button "Bracket type and shape"
 - Button "Structure" / Button "Clean up "
 - Button "Structure" / Button "Copy IUPAC name "
 - Button "Structure" / Button "Enclose in brackets (repeating unit) "
 - Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
 - Button "Structure" / Button "Insert IUPAC name as text "
+- Button "Structure" / Button "Label structure…"
+- Button "Structure" / Button "Place label"
 - Button "Structure" / Button "Rotate… Ctrl+R"
 - Button "Structure" / Button "Straighten a bond when cleaning up"
 - Label "Tool: Single bond"
@@ -912,12 +976,15 @@
 + Button "Structure" / Button "3D rotate Ctrl+4"
 + Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Back to structure" = disabled
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
 + Button "Structure" / Button "Copy IUPAC name "
 + Button "Structure" / Button "Enclose in brackets (repeating unit) "
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Label structure…"
++ Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
 @11 release Primary
@@ -926,12 +993,15 @@
 - Button "Structure" / Button "3D rotate Ctrl+4"
 - Button "Structure" / Button "Add a symbol or shape"
 - Button "Structure" / Button "Arrange in a frame"
+- Button "Structure" / Button "Back to structure"
 - Button "Structure" / Button "Bracket type and shape"
 - Button "Structure" / Button "Clean up "
 - Button "Structure" / Button "Copy IUPAC name "
 - Button "Structure" / Button "Enclose in brackets (repeating unit) "
 - Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
 - Button "Structure" / Button "Insert IUPAC name as text "
+- Button "Structure" / Button "Label structure…"
+- Button "Structure" / Button "Place label"
 - Button "Structure" / Button "Rotate… Ctrl+R"
 - Button "Structure" / Button "Straighten a bond when cleaning up"
 - Label "Ready"
@@ -946,12 +1016,15 @@
 + Button "Structure" / Button "3D rotate Ctrl+4"
 + Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Back to structure" = disabled
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
 + Button "Structure" / Button "Copy IUPAC name "
 + Button "Structure" / Button "Enclose in brackets (repeating unit) "
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Label structure…"
++ Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
 @9
@@ -986,12 +1059,15 @@
 + Button "Structure" / Button "3D rotate Ctrl+4"
 + Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Back to structure" = disabled
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
 + Button "Structure" / Button "Copy IUPAC name "
 + Button "Structure" / Button "Enclose in brackets (repeating unit) "
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Label structure…"
++ Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
 @9
@@ -1008,12 +1084,15 @@
 + Button "Structure" / Button "3D rotate Ctrl+4"
 + Button "Structure" / Button "Add a symbol or shape"
 + Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Back to structure" = disabled
 + Button "Structure" / Button "Bracket type and shape"
 + Button "Structure" / Button "Clean up "
 + Button "Structure" / Button "Copy IUPAC name "
 + Button "Structure" / Button "Enclose in brackets (repeating unit) "
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Label structure…"
++ Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
 @9

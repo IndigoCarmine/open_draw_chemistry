@@ -1,0 +1,241 @@
+//! A structure given a name, and its label in its place in a reaction, as a person does it: anthranilic
+//! acid is called 1, and 1 loses its carbon dioxide to give aniline.
+
+use super::*;
+use chembuider_rs::Molecule;
+use chembuider_rs::reaction::MolecularFormula;
+
+const ACID: &str = "C7H7NO2";
+/// Off the canvas, where no key is meant for what is under the pointer.
+const AWAY: &str = "Fit to window";
+/// The middle of the acid's ring, where its label goes, and the arrow.
+const SOURCE: [f32; 2] = [-9.0, -5.0];
+const LABEL: [f32; 2] = [-9.0, 2.0];
+const ARROW: [[f32; 2]; 2] = [[-7.0, 2.0], [-1.0, 2.0]];
+
+fn molecule(app: &App) -> &Molecule {
+    &app.state().docs[0].editor.molecule
+}
+
+fn place(at: &impl Fn(f32, f32) -> Pos2, [x, y]: [f32; 2]) -> At {
+    At::from(at(x, y)).within([20.0, 20.0])
+}
+
+/// The label there is, and the formula of what it stands for.
+#[track_caller]
+fn label(app: &App) -> (u32, String) {
+    let mol = molecule(app);
+    let mut labels = mol.atoms.iter().filter(|a| a.compound.is_some());
+    let id = labels.next().expect("a label").id;
+    assert!(labels.next().is_none(), "one label");
+    let formula = MolecularFormula::of(&mol.structure_of(id)).plain();
+    (id, formula)
+}
+
+fn row(app: &App, what: &str) -> String {
+    let rows = table_rows(app.state());
+    let row = rows.into_iter().find(|(name, _)| name == what);
+    row.unwrap_or_else(|| panic!("{what}")).1
+}
+
+/// Over the structure's ring, everything that hangs on it.
+fn select_source(at: &impl Fn(f32, f32) -> Pos2) -> Script {
+    let atom = place(at, [SOURCE[0] + BOND / 2.0, SOURCE[1] + RING]);
+    Script::new()
+        .click("Select")
+        .move_to(AWAY)
+        .key(Key::Escape)
+        .wait(20)
+        .click(atom.clone())
+        .click(atom)
+        .wait(3)
+}
+
+fn away() -> Script {
+    Script::new().move_to(AWAY).key(Key::Escape).wait(3)
+}
+
+/// From an empty `app` on, `play` is given each step: what it is, the window before it and what is done.
+fn story(mut app: App, mut play: impl FnMut(&str, App, Script) -> App) {
+    // The canvas stays as wide as it is, whatever the panel would say.
+    Script::new().click("Collapse panel").wait(20).run(&mut app);
+    zoom_out(&mut app, 4);
+    let at = page(&mut app);
+    let app = play(
+        "the acid",
+        app,
+        aminobenzoic_acid(&at, SOURCE[0], SOURCE[1]),
+    );
+
+    // Named: the number is there to be kept.
+    let named = select_source(&at)
+        .then(menu("Structure", "Label structure…"))
+        .wait(5);
+    let app = play("named, from the menu", app, named);
+    assert_eq!(
+        app.state().docs[0].editor.text_edit.as_ref().unwrap().text,
+        "1"
+    );
+    let steps = app.state().docs[0].editor.undo_stack.len();
+    let app = play(
+        "the number is kept",
+        app,
+        Script::new().key(Key::Enter).wait(3).then(away()),
+    );
+    let mol = molecule(&app);
+    assert_eq!(mol.compounds()[0].name, "1");
+    assert_eq!(app.state().docs[0].editor.undo_stack.len(), steps + 1);
+
+    // The reaction: its label before an arrow, and aniline after it.
+    let arrow = Script::new()
+        .click("Reaction arrow")
+        .drag_to(place(&at, ARROW[0]), place(&at, ARROW[1]), 6)
+        .wait(20)
+        .click(At::role(Role::Button, "C"))
+        .click("Benzene ring")
+        .click(place(&at, [2.0, 2.0]))
+        .wait(20)
+        .click(At::role(Role::Button, "N"))
+        .click("Single bond")
+        .drag_to(
+            place(&at, [2.0 + BOND, 2.0]),
+            place(&at, [2.0 + 2.0 * BOND, 2.0]),
+            6,
+        )
+        .wait(20)
+        .then(away());
+    let app = play("the arrow and aniline", app, arrow);
+    let placed = menu("Structure", "Place label")
+        .wait(3)
+        .click(At::role(Role::Button, "1"))
+        .wait(3);
+    let app = play("placed, from the menu", app, placed);
+    let (id, formula) = label(&app);
+    assert_eq!(formula, ACID);
+    let [x, y] = molecule(&app).atom_by_id(id).unwrap().pos;
+    let there = Script::new()
+        .click("Select")
+        .drag_to(place(&at, [x, y]), place(&at, LABEL), 8)
+        .wait(3)
+        .then(away());
+    let app = play("dragged before the arrow", app, there);
+    let app = play(
+        "the reaction table",
+        app,
+        Script::new()
+            .click("Insert reaction table")
+            .wait(5)
+            .then(away()),
+    );
+    assert_eq!(row(&app, "Reactants Formula"), ACID);
+    let weight = row(&app, "Reactants MW");
+    assert!(weight.starts_with("137.1"), "{weight}");
+
+    // Nothing is bonded to it.
+    let before = molecule(&app).clone();
+    let bond = Script::new()
+        .click("Single bond")
+        .drag_to(place(&at, LABEL), place(&at, [LABEL[0], LABEL[1] - 2.0]), 6)
+        .wait(3)
+        .click("Select")
+        .then(away());
+    let app = play("a bond to it is refused", app, bond);
+    assert_eq!(molecule(&app), &before);
+    let status = &app.state().status;
+    assert!(status.starts_with("“1” stands for"), "{status}");
+
+    // The acid is made its chloride, and the reaction is of that.
+    let edited = Script::new()
+        .click(At::role(Role::Button, "Cl"))
+        .click("Single bond")
+        .drag_to(
+            place(&at, [SOURCE[0] - BOND, SOURCE[1]]),
+            place(&at, [SOURCE[0] - 2.0 * BOND, SOURCE[1]]),
+            6,
+        )
+        .wait(20)
+        .click("Select")
+        .then(away());
+    let app = play("its structure edited", app, edited);
+    assert_eq!(row(&app, "Reactants Formula"), "C7H6ClNO2");
+    let weight = row(&app, "Reactants MW");
+    assert!(weight.starts_with("171.5"), "{weight}");
+    let undo = chord(scripts::CTRL, Key::Z).wait(3);
+    let app = play("and undone", app, undo);
+    assert_eq!(row(&app, "Reactants Formula"), ACID);
+
+    // Deleted, it is what the label stands for still.
+    let deleted = select_source(&at).key(Key::Delete).wait(3).then(away());
+    let app = play("its structure deleted", app, deleted);
+    let mol = molecule(&app);
+    assert!(!mol.is_linked(&mol.compounds()[0]));
+    assert_eq!(row(&app, "Reactants Formula"), ACID);
+
+    let back = Script::new()
+        .click(place(&at, LABEL))
+        .wait(3)
+        .then(menu("Structure", "Back to structure"))
+        .wait(3)
+        .then(away());
+    let app = play("back to the structure, from the menu", app, back);
+    let mol = molecule(&app);
+    assert!(mol.compounds().is_empty() && mol.atoms.iter().all(|a| a.compound.is_none()));
+    assert_eq!(row(&app, "Reactants Formula"), ACID);
+    let app = play(
+        "and a label again",
+        app,
+        chord(scripts::CTRL, Key::Z).wait(3),
+    );
+    assert_eq!(label(&app).1, ACID);
+}
+
+#[test]
+fn a_label_in_a_reaction() {
+    let mut suite = suite("labels").observe(|app, seen| {
+        see(app, seen);
+        let mol = &app.docs[0].editor.molecule;
+        let names = mol.compounds().iter();
+        let names = names.map(|c| format!("{} {}", c.name, mol.is_linked(c)));
+        seen.set("compounds", names.collect::<Vec<_>>().join(", "));
+        for what in ["Reactants Formula", "Reactants MW"] {
+            let rows = table_rows(app);
+            if let Some((_, value)) = rows.into_iter().find(|(name, _)| name == what) {
+                seen.set(what, value);
+            }
+        }
+        seen.set("ran", coverage::take_ran().join(" "));
+    });
+    story(start(), |what, app, script| {
+        suite.play(what, app, settled(script))
+    });
+    table("labels", &suite);
+    suite.check();
+}
+
+/// A picture of the window after each step, in Japanese and at twice the size, in `target/compound-label`
+/// or where `LABEL_PICTURES` says. Not a test: see `ux`.
+#[cfg(feature = "ui-pictures")]
+#[test]
+#[ignore = "it writes pictures"]
+fn pictures_of_labels() {
+    let own = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("target/compound-label");
+    let dir = std::env::var_os("LABEL_PICTURES").map_or(own, Into::into);
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut n = 0;
+    story(start_at(2.0), |what, mut app, script| {
+        settled(script).run(&mut app);
+        app.run_steps(5);
+        app.state_mut().apply_language(Lang::Ja);
+        app.run_steps(6);
+        let name: String = what
+            .chars()
+            .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+            .collect();
+        let image = app.render().expect("drawn");
+        image.save(dir.join(format!("{n:02}-{name}.png"))).unwrap();
+        n += 1;
+        app.state_mut().apply_language(Lang::En);
+        app.run_steps(6);
+        app
+    });
+}

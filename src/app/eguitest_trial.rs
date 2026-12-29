@@ -28,6 +28,7 @@ pub(super) mod coverage;
 #[cfg(not(windows))]
 mod gallate;
 mod keys_2d;
+mod labels;
 mod over_arrow;
 #[cfg(feature = "ui-pictures")]
 mod ux;
@@ -85,8 +86,14 @@ fn valued(script: Script) -> Script {
 /// The app as it first starts, with an empty document, but for what is read from the user's
 /// directory.
 fn start() -> App {
+    start_at(1.0)
+}
+
+/// [`start`] on a screen of so many pixels to a point.
+fn start_at(scale: f32) -> App {
     let mut app = harness()
         .with_size([1280.0, 900.0])
+        .with_pixels_per_point(scale)
         .with_theme(egui::Theme::Light)
         .build_eframe(|cc| {
             theme::apply(&cc.egui_ctx);

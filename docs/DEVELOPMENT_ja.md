@@ -97,6 +97,21 @@ cargo run --release --features mace            # LIBTORCH が指す libtorch を
 加えるときは、この一覧と、隣の `reagents_masses.txt` にモル質量を書きます（テストが式と照合します）。以前の
 バージョンで保存した表には `written` がなく、テキストを読みません。表を挿入し直すと読みます。
 
+### 構造のラベル
+
+構造に名前（「1」「2a」）を付け、原子をそのラベルにできます。chembuider-rs の `Molecule::compounds` と
+`Atom::compound` です（`src/molecule/compound.rs`、エディタ側は `src/widget/compound.rs`）。構造から求めた
+値は保存しません。**図の化学を読むコードは、必ず `Molecule::resolve_compounds` を通してください**。
+ラベルをその構造に置き換えた図が返ります。`MolecularFormula::of`、命名、`to_smiles`、`analysis_target`、
+`three_d::part::scoped`、`mechanism::propose` は通しています。指す構造のないラベルは `Atom::compound` が
+残るので、文字を読まずに不明として扱います（`C1` は炭素ではありません）。クリーンアップはラベルのまま
+行います。メニュー項目とステータスバーの文は `src/compound.rs` にあります。
+
+CDX と CDXML（chembuider-rs の `cdx_compound.rs`）では、ラベルは構造全体を中に持つ `Fragment` 型の節で、
+`ChemBuilder/Compound` の印が付きます。元の構造も同じ key を持ち、`chemicalproperty` で名前の文字と
+結び付きます。中だけの編集は outline では分からないため、元の構造が図にないラベルについては
+`ODC/Molecule` の `inside` にハッシュを持たせています。
+
 ## アイコン
 
 アイコンはすべて [`scripts/icons.py`](../scripts/icons.py) で、20 × 20 の格子に、線の色（ink）と

@@ -24,14 +24,14 @@
 use std::fmt;
 use std::path::Path;
 
-use chembuider_rs::Molecule;
-use chembuider_rs::config::StyleConfig;
 use chembuider_rs::molecule::cdx::{
     cdxml_document, merge_into_cdx, molecule_to_cdx_document, read_cdx, read_cdxml,
 };
 use chembuider_rs::molecule::cdx_codec;
 use chembuider_rs::molecule::smiles::to_smiles;
+use chembuider_rs::{ChemStructEditor, Config, Molecule};
 
+use crate::three_d::molfile::MAX_NESTING;
 use crate::three_d::read::{self as read_3d, Format3d, Opened3d};
 
 mod cdx_ext;
@@ -447,10 +447,9 @@ pub fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
     Ok(())
 }
 
-/// The bytes of `mol` exported as `export`; a picture is drawn in `style` (the canvas's).
-/// Pictures are exported on Windows only, so elsewhere `style` goes unused.
-#[cfg_attr(not(windows), allow(unused_variables))]
-pub fn export(export: Export, mol: &Molecule, style: &StyleConfig) -> Result<Vec<u8>, Error> {
+/// The bytes of `mol` exported as `export`, with the abbreviations and the style (the canvas's) of
+/// `config`.
+pub fn export(export: Export, mol: &Molecule, config: &Config) -> Result<Vec<u8>, Error> {
     // A picture of arrows and text alone is still a picture; the chemical formats need atoms.
     let empty = match export {
         #[cfg(windows)]
@@ -460,15 +459,29 @@ pub fn export(export: Export, mol: &Molecule, style: &StyleConfig) -> Result<Vec
     if empty {
         return Err(Error::Empty);
     }
-    // SMILES would write the atoms as drawn: a repeat unit's open ends as methyls, a multiple
-    // group once. Wrong chemistry is worse than none.
-    if matches!(export, Export::Smiles) && mol.brackets().next().is_some() {
-        return Err(Error::Brackets(export));
-    }
     match export {
-        Export::Smiles => Ok(format!("{}\n", to_smiles(mol)).into_bytes()),
+        Export::Smiles => {
+            let mut whole = ChemStructEditor::default();
+            whole.config = config.clone();
+            whole.molecule = mol.resolve_compounds().molecule.into_owned();
+            // SMILES would write the atoms as drawn: a repeat unit's open ends as methyls, a
+            // multiple group once. Wrong chemistry is worse than none.
+            if whole.molecule.brackets().next().is_some() {
+                return Err(Error::Brackets(export));
+            }
+            // An abbreviation is written as what it stands for, those inside it too; what has no
+            // reading (R) as `[*]`.
+            for _ in 0..=MAX_NESTING {
+                let labels = whole.molecule.atoms.len();
+                whole.expand_all_labels();
+                if whole.molecule.atoms.len() == labels {
+                    break;
+                }
+            }
+            Ok(format!("{}\n", to_smiles(&whole.molecule)).into_bytes())
+        }
         #[cfg(windows)]
-        Export::Png => chembuider_rs::molecule::image::molecule_to_png_styled(mol, style)
+        Export::Png => chembuider_rs::molecule::image::molecule_to_png_styled(mol, &config.style)
             .ok_or(Error::ExportFailed(export)),
     }
 }
@@ -494,7 +507,7 @@ mod tests {
         let mut mol = ethanol();
         let middle = mol.atoms[1].id;
         mol.add_bracket(&[middle].into(), chembuider_rs::molecule::BracketUsage::Sru);
-        let err = super::export(Export::Smiles, &mol, &StyleConfig::default()).unwrap_err();
+        let err = super::export(Export::Smiles, &mol, &Config::default()).unwrap_err();
         assert!(matches!(err, Error::Brackets(Export::Smiles)));
         assert!(err.to_string().contains("bracket"));
         for format in [Format::Cdx, Format::Cdxml] {
@@ -646,7 +659,7 @@ mod tests {
         assert_eq!(loaded.summary(), "2 shapes and symbols can be edited");
         assert!(!loaded.molecule.draws_nothing());
         #[cfg(windows)]
-        assert!(export(Export::Png, &loaded.molecule, &StyleConfig::default()).is_ok());
+        assert!(export(Export::Png, &loaded.molecule, &Config::default()).is_ok());
 
         // With something drawn beside them, so the app's own form of the drawing is there too.
         let mut mol = loaded.molecule.clone();
@@ -767,15 +780,11 @@ mod tests {
     #[test]
     fn nothing_drawn_exports_nothing() {
         assert!(matches!(
-            export(
-                Export::Smiles,
-                &Molecule::default(),
-                &StyleConfig::default()
-            ),
+            export(Export::Smiles, &Molecule::default(), &Config::default()),
             Err(Error::Empty)
         ));
         let smiles =
-            String::from_utf8(export(Export::Smiles, &ethanol(), &StyleConfig::default()).unwrap())
+            String::from_utf8(export(Export::Smiles, &ethanol(), &Config::default()).unwrap())
                 .unwrap();
         assert_eq!(smiles.trim(), "CCO");
     }
@@ -784,12 +793,19 @@ mod tests {
     #[cfg(windows)]
     #[test]
     fn the_png_is_drawn_in_the_canvas_style() {
+        use chembuider_rs::config::StyleConfig;
         let wide = StyleConfig {
             bond_width: StyleConfig::default().bond_width * 3.0,
             ..StyleConfig::default()
         };
-        let png = |style: &StyleConfig| export(Export::Png, &ethanol(), style).unwrap();
-        assert_ne!(png(&wide), png(&StyleConfig::default()));
+        let png = |style: &StyleConfig| {
+            let config = Config {
+                style: style.clone(),
+                ..Config::default()
+            };
+            export(Export::Png, &ethanol(), &config).unwrap()
+        };
+        assert_ne!(png(&wide), png(&Config::default()));
     }
 
     #[test]

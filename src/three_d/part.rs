@@ -7,6 +7,10 @@
 //! of the current drawing again ([`structure`]), so editing another molecule of the drawing, or
 //! restyling its own, leaves the model current while growing, shrinking or changing its own
 //! molecule makes it stale.
+//!
+//! The label of a named structure (`chembuider_rs::molecule::compound`) is that structure in
+//! every part cut here ([`scoped`], [`structure`]), so its model is stale once the structure
+//! is edited, wherever on the page that is.
 
 use std::collections::{BTreeSet, HashMap};
 
@@ -87,13 +91,33 @@ pub fn extract(drawing: &Molecule, atoms: &BTreeSet<u32>) -> Molecule {
     part
 }
 
+/// The first id an atom or bond gets that is put in for a label: far past any a drawing gives,
+/// so that it is no other atom of the drawing's, and the same whatever else was drawn since.
+const PUT_IN: u32 = 1 << 31;
+
 /// The molecules of `drawing` holding the atoms of `scope`, as they are now (the whole drawing
-/// for no scope). Empty when none of them is left.
+/// for no scope), a label as the structure it stands for. Empty when none of them is left.
 pub fn scoped(drawing: &Molecule, scope: Option<&[u32]>) -> Molecule {
-    match scope {
-        None => drawing.clone(),
-        Some(seeds) => extract(drawing, &components(drawing, seeds)),
+    let part = match scope {
+        None => std::borrow::Cow::Borrowed(drawing),
+        Some(seeds) => {
+            let atoms = components(drawing, seeds);
+            let mut part = extract(drawing, &atoms);
+            if part.atoms.iter().any(|a| a.compound.is_some()) {
+                // With what its labels stand for.
+                let ids: Vec<u32> = atoms.into_iter().collect();
+                let mut whole = drawing.substructure(&ids);
+                (whole.name, whole.ring_fills, whole.objects) =
+                    (part.name, part.ring_fills, part.objects);
+                part = whole;
+            }
+            std::borrow::Cow::Owned(part)
+        }
+    };
+    if !part.has_labels() {
+        return part.into_owned();
     }
+    part.resolve_compounds_from(PUT_IN).molecule.into_owned()
 }
 
 /// What the model of `scope` of `drawing` is built from ([`scoped`]), as chemistry and
@@ -110,8 +134,8 @@ pub fn scoped(drawing: &Molecule, scope: Option<&[u32]>) -> Molecule {
 pub fn structure(drawing: &Molecule, scope: Option<&[u32]>) -> Molecule {
     let part;
     let part = match scope {
-        None => drawing,
-        Some(_) => {
+        None if !drawing.has_labels() => drawing,
+        _ => {
             part = scoped(drawing, scope);
             &part
         }
@@ -128,6 +152,8 @@ pub fn structure(drawing: &Molecule, scope: Option<&[u32]>) -> Molecule {
             z: a.z,
             charge: a.charge,
             group_h: a.group_h,
+            // A label that stands for nothing, which there is no model of.
+            compound: a.compound,
             // How it is drawn.
             color: None,
             shadow: None,

@@ -104,6 +104,22 @@ a name, add it to that list, and its molar mass to `reagents_masses.txt` beside 
 the formula against. A table saved by an earlier version has no `written` entries and does not read the
 texts; inserting the table anew does.
 
+### Labels of structures
+
+A structure can have a name ("1", "2a"), and an atom can be its label: `Molecule::compounds` and
+`Atom::compound` in chembuider-rs (`src/molecule/compound.rs`; in the editor `src/widget/compound.rs`).
+Nothing worked out from the structure is stored. **Whatever reads the chemistry of a drawing must go
+through `Molecule::resolve_compounds`**, which puts the structures in the places of their labels;
+`MolecularFormula::of`, the namer, `to_smiles`, `analysis_target`, `three_d::part::scoped` and
+`mechanism::propose` do. A label that stands for nothing keeps `Atom::compound` set and must be taken
+as unknown, never by its text (`C1` is no carbon). Clean-up works on the labels as they are drawn.
+`src/compound.rs` has the menu items and what the status bar says.
+
+In CDX and CDXML (`cdx_compound.rs` in chembuider-rs) a label is a node of type `Fragment` with the
+whole structure inside, tagged `ChemBuilder/Compound`; the named structure has the same key and is
+bound to its text by a `chemicalproperty`. The `ODC/Molecule` tag's `inside` holds a hash of each label
+whose structure is not on the page, since the outline does not tell of an edit in there.
+
 ## Icons
 
 Every icon is drawn once, in [`scripts/icons.py`](../scripts/icons.py), on a 20 × 20 grid in two

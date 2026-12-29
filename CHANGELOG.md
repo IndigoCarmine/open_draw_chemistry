@@ -34,6 +34,17 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   goes before what the text says and stays with its substance. Nothing over or under the arrow, drawn
   or written, is the limiting reagent of a new table unless you choose it. A table already in a file is
   left as it was: insert it anew to have the text in it.
+- **Labels that stand for a structure**: Structure > Label structure… (also on right-click) writes the
+  next free number under the selected structure, to be kept or typed over ("2a"). A label of that name
+  put on the page by itself, by Structure > Place label or by typing the name into the label box
+  (`` ` ``), then is that structure everywhere: in the reaction table, the analysis, the IUPAC name,
+  SMILES, 3D and mechanisms. Edit the structure and all of them follow at once; change the name under
+  it and its labels change. Pointing at a label shows its structure. Delete the structure and its
+  labels go on standing for what it was last, with a small mark. `x` on a label, or Structure > Back to
+  structure, puts the structure in its place. A label cannot be bonded to anything. Files keep it all:
+  in CDX and CDXML a label has the whole structure inside it, as ChemDraw's contracted labels do.
+- **SMILES export writes out abbreviations**: `Ph` was exported as `[*]`. A label with no known
+  structure (`R`) still is.
 - **`Tab` goes from cell to cell in the reaction table**, along the rows and on to the products, and
   `Shift`+`Tab` back. Computed values are passed over and stay computed.
 - **Clean up puts a structure straight**: the bond that was nearest to horizontal ends exactly

@@ -184,6 +184,8 @@ So over a bond, `w`, `h`, `b`, `B`, `d` and `9`, which are also element keys, ac
 
 **Keys one after the other.** After `1`, `z`, `Z`, `e` or a ring, the keys go on from what was just drawn, so with the pointer still on a ring atom `1` `q` is a methoxy group, `Z` `z` a chain of six, `1` `1` a chain of two (not two branches), and `1` `` ` `` writes a label on the new carbon. The atom the next key acts on is the one marked as hovered; `Enter`, `g`, `x`, `` ` `` and `Delete` take it too. A group with nothing in that column (`2`, `o`, `q`, `A`, …) leaves the target where it was: `2` `2` on a sulfur is still a sulfone. The pointer takes over again once it has moved 6 pixels from where it was at the key, or a mouse button is pressed; `Space`, `Tab`, `Esc` and the arrow keys let go of the atom as well, and undo goes back to where the key undone was aimed. A ring fused onto a hovered bond leaves the target on that bond.
 
+**Labels of structures.** A structure named with Structure > Label structure… can be used by its name: typed into the label box of an atom without bonds, the name ("1", "2a") is a label of that structure, ahead of anything else it could read as. `x` puts the structure in its place. Any other key that would bond such a label or write over it is refused, and the status bar says so.
+
 **Several atoms at once.** With two or more atoms selected, an atom key, `x` or a label used on one of them (hovered, or the hotspot) goes to all of them, as one undo step, and they stay selected: the next key goes to all of them again. It acts on the one atom only when its whole molecule is selected (after a paste, a double-click or `Ctrl`+`A`), or when the new parts would run into something.
 
 #### Atom keys

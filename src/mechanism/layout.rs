@@ -78,11 +78,20 @@ impl Proposal {
     }
 }
 
-pub fn lay_out(mol: &Molecule, arrow: u32, solved: &Solved) -> Result<Proposal, Refusal> {
+/// Lay out what was `solved` of the reaction of `arrow`: with `in_row`, in a row of its own also
+/// when it is one step.
+pub fn lay_out(
+    mol: &Molecule,
+    arrow: u32,
+    solved: &Solved,
+    in_row: bool,
+) -> Result<Proposal, Refusal> {
     let steps = solved.route.steps.len();
     let drawing = match solved.route.steps.as_slice() {
         [] => return Err(Refusal::NothingChanges),
-        [step] => Drawing::OnReactants(Box::new((solved.reactants.clone(), step.clone()))),
+        [step] if !in_row => {
+            Drawing::OnReactants(Box::new((solved.reactants.clone(), step.clone())))
+        }
         _ => Drawing::Row(Box::new(row(mol, solved))),
     };
     Ok(Proposal {

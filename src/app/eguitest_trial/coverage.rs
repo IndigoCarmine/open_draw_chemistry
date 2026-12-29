@@ -61,6 +61,9 @@ commands! {
         ("over_arrow", "below, from the menu"),
     ]),
     TakeOffArrow => By(&[("over_arrow", "taken off, from the menu")]),
+    NameStructure => By(&[("labels", "named, from the menu")]),
+    PlaceLabel => By(&[("labels", "placed, from the menu")]),
+    LabelToStructure => By(&[("labels", "back to the structure, from the menu")]),
     // Played in `over_arrow`, but noted as the `Live` that a control's change comes in.
     ArrowGap => Todo(2),
     ShapeTool => Todo(2),

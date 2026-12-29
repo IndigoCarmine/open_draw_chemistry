@@ -641,7 +641,7 @@ impl OpenDrawApp {
 
     fn export(&mut self, export: Export) {
         let Some(doc) = self.active_doc() else { return };
-        let bytes = match io::export(export, &doc.editor.molecule, &doc.editor.config.style) {
+        let bytes = match io::export(export, &doc.editor.molecule, &doc.editor.config) {
             Ok(bytes) => bytes,
             Err(e) => {
                 self.status = t!("app.status.export_failed", error = e);
@@ -1197,6 +1197,22 @@ impl OpenDrawApp {
                     };
                 }
             }
+            Command::NameStructure(atom) => {
+                if let Some(doc) = self.docs.get_mut(self.active) {
+                    doc.editor.name_structure(atom);
+                }
+            }
+            Command::PlaceLabel(id, at) => {
+                if let Some(doc) = self.active_doc_mut() {
+                    doc.editor.place_label(id, at);
+                }
+            }
+            Command::LabelToStructure(atom) => {
+                if let Some(doc) = self.active_doc_mut() {
+                    let labels = doc.editor.labels_meant(atom);
+                    doc.editor.labels_to_structures(&labels);
+                }
+            }
             Command::PlaceOnArrow(side) => {
                 use chembuider_rs::widget::on_arrow::NotPlaced;
                 if let Some(doc) = self.docs.get_mut(self.active) {
@@ -1659,6 +1675,9 @@ impl OpenDrawApp {
             cleaning: editor.is_some_and(|e| e.is_cleaning()),
             can_rotate: editor.is_some_and(|e| e.can_rotate_selection()),
             can_flip: editor.is_some_and(|e| e.can_flip_selection()),
+            labels: editor
+                .map(|e| crate::compound::Items::of(e, None, None))
+                .unwrap_or_default(),
             show_properties: self.show_properties,
             check_updates: self.check_updates,
             suggest_mechanism: self.suggest_mechanism,
@@ -2346,10 +2365,22 @@ fn editor_canvas(
     ui::eyedropper::canvas(ui, response.rect, editor, appearance, out);
     // The pointer is over the menu while it is open, so the atom under it is taken now, the
     // way the editor keeps the bond (see `context_bond`).
+    let clicked_at = egui::Id::unique("canvas_clicked_at");
     if response.secondary_clicked() {
         *context_atom = response
             .interact_pointer_pos()
             .and_then(|pos| editor.hit_test_atom(pos, response.rect.center()));
+        let at = response
+            .interact_pointer_pos()
+            .map(|pos| editor.screen_to_mol(pos, response.rect.center()));
+        ui.data_mut(|d| d.insert_temp(clicked_at, at));
+    }
+    if let Some(tip) = editor
+        .hovered_atom
+        .and_then(|a| crate::compound::tip(editor, a))
+        && !egui::Popup::is_any_open(ui.ctx())
+    {
+        response.clone().on_hover_text_at_pointer(tip);
     }
     // The choice is applied after the menu closure lets go of the editor.
     let mut chosen = None;
@@ -2380,6 +2411,11 @@ fn editor_canvas(
             make_3d = target;
             ui.close();
         }
+        ui.separator();
+        let at = ui
+            .data(|d| d.get_temp::<Option<[f32; 2]>>(clicked_at))
+            .flatten();
+        crate::compound::Items::of(editor, clicked, at).show(ui, out);
         ui.separator();
         ui::layout_panel::context_items(ui, editor, out);
         ui.separator();
@@ -2809,6 +2845,15 @@ impl eframe::App for OpenDrawApp {
         }
         for command in commands {
             self.run(&ctx, command);
+        }
+        // What became of a label, or why it was left as it is.
+        if let Some(doc) = self.docs.get_mut(self.active)
+            && !doc.editor.compound_notices.is_empty()
+        {
+            let notices = std::mem::take(&mut doc.editor.compound_notices);
+            let mut told: Vec<String> = notices.iter().map(crate::compound::message).collect();
+            told.dedup();
+            self.status = told.join(" ");
         }
         // After the commands: one may have just switched to the 3D view, or opened a document
         // in it.
