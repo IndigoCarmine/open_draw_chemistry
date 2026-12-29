@@ -1262,6 +1262,32 @@ fn cleaning_up() {
     assert!(off(&app).abs() < 0.1, "{}", off(&app));
     assert_eq!((history(&app), way(&app, 0)), (steps + 1, first));
     assert_eq!(app.state().status, "Structures aligned: 1");
+
+    // Of o-cresol and its mirror image it is said that no turn will do, and none is made.
+    let cresols = || {
+        let mut app = after("_←←←←←←←ca1O↓→1_→→→→→→→→→→→→→ca1O↓↓1");
+        let line = on_screen(&app, places(&app)[0]).y;
+        let script = Script::new().click("Reaction arrow").drag_to(
+            pos2(FREE.x - 60.0, line),
+            pos2(FREE.x + 60.0, line),
+            6,
+        );
+        script
+            .wait(20)
+            .click("Single bond")
+            .then(away())
+            .run(&mut app);
+        app
+    };
+    let align = || menu("Reaction", "Align structures with the product").wait(5);
+    let app = cresols();
+    let drawn = places(&app);
+    let app = suite.play("a mirror image is said to be one", app, align());
+    assert_eq!(
+        app.state().status,
+        "Cannot be aligned by turning (drawn mirrored or in another shape): 1"
+    );
+    assert_eq!(places(&app), drawn);
     suite.check();
 }
 

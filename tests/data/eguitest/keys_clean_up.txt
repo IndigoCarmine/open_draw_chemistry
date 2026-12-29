@@ -405,3 +405,33 @@
 - ran
 @end 15
 
+## a mirror image is said to be one
+@0
++ atoms = C C C C C C C C C C C C C C O O
++ bond target = none
++ bonds = Single Double Single Double Single Double Single Single Single Double Single Double Single Double Single Single
++ box = none
++ documents = 1
++ history = 11 undo 0 redo
++ hotspot = #15
++ kinds = None None None None None None None None None None None None None None None None
++ objects = 1 and 0 selected
++ pan = 0.0000 0.0000
++ places = -10.5000 0.0000 -9.7500 1.2990 -8.2500 1.2991 -7.5001 0.0000 -8.2501 -1.2990 -9.7500 -1.2990 -10.5000 -2.5981 -7.5001 -2.5980 9.0000 0.0000 9.7500 1.2990 11.2500 1.2991 11.9999 0.0000 11.2499 -1.2990 9.7500 -1.2990 9.0000 -2.5981 7.5000 0.0000
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to Button "Reaction"
+- ran
+@10 release Primary
++ ran = AlignReactions
+~ status = Cannot be aligned by turning (drawn mirrored or in another shape): 1
+@11
+- ran
+@end 15
+

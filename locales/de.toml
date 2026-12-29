@@ -700,6 +700,8 @@ align_no_reaction = "Es gibt keinen Reaktionspfeil mit Strukturen auf beiden Sei
 align_too_little = "Edukte und Produkt haben zu wenig gemeinsam, um sie auszurichten"
 align_already = "Die Strukturen liegen bereits gleich"
 aligned = "Ausgerichtete Strukturen: {n}"
+align_unlike = "Gespiegelt oder in anderer Form gezeichnet und durch Drehen nicht auszurichten: {n}"
+aligned_but_unlike = "Ausgerichtete Strukturen: {n}. Gespiegelt oder in anderer Form gezeichnet und durch Drehen nicht auszurichten: {unlike}"
 
 [palette.reaction_table]
 inserted = "Reaktionstabelle eingefügt. Doppelklicken Sie auf eine Zelle, um Äquivalente, Massen usw. einzugeben (Enter bestätigt das Feld)"

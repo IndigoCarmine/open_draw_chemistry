@@ -909,6 +909,9 @@ align_no_reaction = "There is no reaction arrow with structures on both sides"
 align_too_little = "The reactants and the product have too little in common to be aligned"
 align_already = "The structures lie alike already"
 aligned = "Structures aligned: {n}"
+align_unlike = "Cannot be aligned by turning (drawn mirrored or in another shape): {n}"
+# {n} and {unlike} are numbers of structures.
+aligned_but_unlike = "Structures aligned: {n}. Cannot be aligned by turning (drawn mirrored or in another shape): {unlike}"
 
 [palette.reaction_table]
 inserted = "Inserted a reaction table. Double-click a cell to enter equivalents, masses and so on (Enter confirms the field)"

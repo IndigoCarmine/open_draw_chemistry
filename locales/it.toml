@@ -703,6 +703,8 @@ align_no_reaction = "Non c’è nessuna freccia di reazione con strutture su ent
 align_too_little = "I reagenti e il prodotto hanno troppo poco in comune per essere allineati"
 align_already = "Le strutture sono già allineate"
 aligned = "Strutture allineate: {n}"
+align_unlike = "Disegnate specularmente o in un’altra forma, non allineabili ruotandole: {n}"
+aligned_but_unlike = "Strutture allineate: {n}. Disegnate specularmente o in un’altra forma, non allineabili ruotandole: {unlike}"
 
 [palette.reaction_table]
 inserted = "Tabella di reazione inserita. Fai doppio clic su una cella per inserire equivalenti, masse e così via (Invio conferma il campo)"

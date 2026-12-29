@@ -715,6 +715,8 @@ align_no_reaction = "没有两侧都有结构的反应箭头"
 align_too_little = "反应物与产物的共同部分太少，无法对齐"
 align_already = "各结构的方向已经一致"
 aligned = "已对齐的结构：{n}"
+align_unlike = "画成镜像或其他形状、无法通过旋转对齐的结构：{n}"
+aligned_but_unlike = "已对齐的结构：{n}。画成镜像或其他形状、无法通过旋转对齐的结构：{unlike}"
 
 [palette.reaction_table]
 inserted = "已插入反应表。双击单元格可输入当量、质量等（按 Enter 确认输入）"

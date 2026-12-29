@@ -1179,9 +1179,18 @@ impl OpenDrawApp {
                 if let Some(doc) = self.active_doc_mut() {
                     self.status = match doc.editor.align_reactions() {
                         None => t!("scheme.align_no_reaction").to_owned(),
-                        Some((0, _)) => t!("scheme.align_too_little").to_owned(),
-                        Some((_, false)) => t!("scheme.align_already").to_owned(),
-                        Some((n, true)) => t!("scheme.aligned", n = n),
+                        // No turn makes a mirror image the same, so they are not alike.
+                        Some(laid) if laid.unlike > 0 && laid.alike == 0 => {
+                            t!("scheme.align_unlike", n = laid.unlike)
+                        }
+                        Some(laid) if laid.unlike > 0 => t!(
+                            "scheme.aligned_but_unlike",
+                            n = laid.alike,
+                            unlike = laid.unlike
+                        ),
+                        Some(laid) if laid.alike == 0 => t!("scheme.align_too_little").to_owned(),
+                        Some(laid) if !laid.changed => t!("scheme.align_already").to_owned(),
+                        Some(laid) => t!("scheme.aligned", n = laid.alike),
                     };
                 }
             }

@@ -704,6 +704,8 @@ align_no_reaction = "Não há seta de reação com estruturas dos dois lados"
 align_too_little = "Os reagentes e o produto têm muito pouco em comum para serem alinhados"
 align_already = "As estruturas já estão alinhadas"
 aligned = "Estruturas alinhadas: {n}"
+align_unlike = "Desenhadas espelhadas ou com outra forma; não podem ser alinhadas girando: {n}"
+aligned_but_unlike = "Estruturas alinhadas: {n}. Desenhadas espelhadas ou com outra forma; não podem ser alinhadas girando: {unlike}"
 
 [palette.reaction_table]
 inserted = "Tabela de reação inserida. Clique duas vezes em uma célula para inserir equivalentes, massas etc. (Enter confirma o campo)"

@@ -700,6 +700,8 @@ align_no_reaction = "Aucune flèche de réaction n’a de structures des deux c�
 align_too_little = "Les réactifs et le produit ont trop peu en commun pour être alignés"
 align_already = "Les structures sont déjà alignées"
 aligned = "Structures alignées : {n}"
+align_unlike = "Dessinées en miroir ou sous une autre forme, impossibles à aligner par rotation : {n}"
+aligned_but_unlike = "Structures alignées : {n}. Dessinées en miroir ou sous une autre forme, impossibles à aligner par rotation : {unlike}"
 
 [palette.reaction_table]
 inserted = "Tableau de réaction inséré. Double-cliquez sur une cellule pour saisir équivalents, masses, etc. (Entrée valide le champ)"

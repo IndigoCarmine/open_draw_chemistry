@@ -718,6 +718,8 @@ align_no_reaction = "沒有兩側都有結構的反應箭頭"
 align_too_little = "反應物與產物的共同部分太少，無法對齊"
 align_already = "各結構的方向已經一致"
 aligned = "已對齊的結構：{n}"
+align_unlike = "畫成鏡像或其他形狀、無法以旋轉對齊的結構：{n}"
+aligned_but_unlike = "已對齊的結構：{n}。畫成鏡像或其他形狀、無法以旋轉對齊的結構：{unlike}"
 
 [palette.reaction_table]
 inserted = "已插入反應表。按兩下儲存格可輸入當量、質量等（按 Enter 確認欄位）"

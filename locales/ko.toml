@@ -718,6 +718,8 @@ align_no_reaction = "양쪽에 구조가 있는 반응 화살표가 없습니다
 align_too_little = "반응물과 생성물에 공통인 부분이 너무 적어 방향을 맞출 수 없습니다"
 align_already = "구조의 방향이 이미 맞춰져 있습니다"
 aligned = "방향을 맞춘 구조: {n}개"
+align_unlike = "거울상이나 다른 모양으로 그려져 있어 회전으로는 방향을 맞출 수 없는 구조: {n}개"
+aligned_but_unlike = "방향을 맞춘 구조: {n}개. 거울상이나 다른 모양으로 그려져 있어 회전으로는 맞출 수 없는 구조: {unlike}개"
 
 [palette.reaction_table]
 inserted = "반응표를 삽입했습니다. 셀을 더블클릭하면 당량, 질량 등을 입력할 수 있습니다(Enter로 입력 확정)"

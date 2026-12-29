@@ -23,7 +23,9 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **The structures of a reaction can be laid alike**: Reaction > Align structures with the product
   turns the product until its part in common with the first reactant lies as in that, and then the
   other reactants as their parts of the product. `Ctrl`+`Shift`+`K` and Arrange as reaction scheme do
-  it too. What is not in the product, or shares too little with it, is left as it is.
+  it too. What is not in the product, or shares too little with it, is left as it is, and a first
+  reactant that is not in it, such as a base, is passed over for the next. Nothing is mirrored: a
+  structure drawn as the mirror image is left, and the status bar says so.
 - **Several atoms at once**: with two or more atoms selected, a key or a label used on one of them
   goes to all of them, as one undo step. A molecule selected whole is left as it is but for the one
   atom.
@@ -83,8 +85,8 @@ arc arrow opens there as a file changed outside the app does.
 - **Keys typed one after the other build on what was just drawn**, with the pointer still: over a ring
   atom, `1` `q` is a methoxy group and `Z` `z` a chain of six, where the second key used to act on the
   ring atom again. `1` `1` is now a chain of two, not two branches. Chains, Et and rings have an atom
-  to go on from; other groups leave the target where it was, so `2` `2` on a sulfur is a sulfone as
-  before. A fragment of your own can have one: click the atom in Manage Fragments.
+  to go on from, which is marked; other groups leave the target where it was, so `2` `2` on a sulfur
+  is a sulfone as before. A fragment of your own can have one: click the atom in Manage Fragments.
 - **Dragging the Eraser erases everything it passes over**, as one undo step. It used to move the
   atom it began on, or lasso.
 - **The app's own texts are in Noto Sans**, built in, in every language and on every OS. A

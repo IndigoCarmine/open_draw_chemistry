@@ -693,6 +693,8 @@ align_no_reaction = "両側に構造がある反応矢印がありません"
 align_too_little = "原料と生成物に共通する部分が少なく、向きをそろえられません"
 align_already = "構造の向きはすでにそろっています"
 aligned = "{n} 個の構造の向きをそろえました"
+align_unlike = "{n} 個の構造は鏡像または別の形に描かれているため、回転では向きをそろえられません"
+aligned_but_unlike = "{n} 個の構造の向きをそろえました。{unlike} 個は鏡像または別の形に描かれているため、回転ではそろえられません"
 
 [palette.reaction_table]
 inserted = "反応表を挿入しました。セルをダブルクリックすると当量・質量などを入力できます（入力欄は Enter で確定）"
