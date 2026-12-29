@@ -99,7 +99,7 @@ cargo run --release --features mace            # LIBTORCH が指す libtorch を
 （テストが式と照合します）。配位子は `written_formula.rs` の表に加えます。`reagents_sweep.txt` は、構造から計算した
 698 物質のモル質量で、間違った式を出さないことをテストします（式が出ないのはよく、推測はいけません）。量は
 `src/reaction/written_amounts.rs` が決め、分からないものや別の物質のものかもしれない量は空にします。
-`conditions_amounts.txt` に 505 個の書き方とその読みがあり、物質と量をあらゆる順に並べるテストもあります。CDX・CDXML では、
+`conditions_amounts.txt` に 565 個の書き方とその読みがあり、物質と量をあらゆる順に並べるテストもあります。CDX・CDXML では、
 テキストの列に `objecttag`（`ChemBuilder/WrittenReagent`）が付きます。以前の
 バージョンで保存した表には `written` がなく、テキストを読みません。表を挿入し直すと読みます。
 
