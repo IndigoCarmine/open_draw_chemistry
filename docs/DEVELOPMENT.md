@@ -104,7 +104,10 @@ which is stricter than a label's reader: it has groups and ligands of its own (a
 but no fragments), and gives no formula where two readings differ. To add a name, add it to that list, and its
 molar mass to `reagents_masses.txt` beside it, which the tests check the formula against; a ligand goes into
 the table of `written_formula.rs`. `reagents_sweep.txt` holds the masses of 698 substances, computed from their
-structures, for the test that none is shown with a wrong formula: a name with none is well, a guess is not. In
+structures, for the test that none is shown with a wrong formula: a name with none is well, a guess is not. The amounts
+are made in `src/reaction/written_amounts.rs`, which leaves blank what is not understood or can be of
+another; `conditions_amounts.txt` has the reading of 505 strings, and two generators in the tests put
+substances and amounts together in every order. In
 CDX and CDXML an `objecttag` `ChemBuilder/WrittenReagent` marks the columns of the text. A table saved by an earlier version has no `written` entries and does not read the
 texts; inserting the table anew does.
 

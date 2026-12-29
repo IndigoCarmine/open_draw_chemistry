@@ -488,3 +488,38 @@ fn text_at_an_arrow_has_no_doubtful_formula() {
         assert_eq!(read(text), weights, "{text}");
     }
 }
+
+/// Of what is diluted by it is not said how much no mass is shown, and none as if it were pure.
+#[test]
+fn text_at_an_arrow_has_no_doubtful_amount() {
+    use chembuider_rs::reaction::conditions::read_conditions;
+    app_config();
+    for (text, equivalents, molarity, percent, unclear) in [
+        (
+            "nBuLi in hexanes (2.5 M, 1.1 eq)",
+            Some(1.1),
+            Some(2.5),
+            None,
+            false,
+        ),
+        (
+            "NaH in mineral oil (60%, 1.2 eq)",
+            Some(1.2),
+            None,
+            Some(60.0),
+            false,
+        ),
+        ("mCPBA (≤77%, 1.2 eq)", Some(1.2), None, None, true),
+        ("H2O2 (30% w/v, 5 eq)", Some(5.0), None, None, true),
+        ("PhCF3 (0.1 M)", None, None, None, false),
+        ("K2CO3 (1,125 eq)", None, None, None, false),
+    ] {
+        let read = &read_conditions(text)[0];
+        let a = read.amounts;
+        assert_eq!(
+            (a.equivalents, a.molarity, a.percent_weight, read.unclear),
+            (equivalents, molarity, percent, unclear),
+            "{text}"
+        );
+    }
+}
