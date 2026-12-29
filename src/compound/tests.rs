@@ -262,8 +262,8 @@ fn a_label_in_a_text_comes_back_from_every_format() {
         format!("{{#:{name}}} (1 eq), **{{#:{name}}}**, {name}"),
     );
     let says = |m: &Molecule| {
-        let texts = m.objects.iter().filter_map(|o| o.as_text());
-        texts.last().unwrap().text.clone()
+        let mut texts = m.objects.iter().filter_map(|o| o.as_text());
+        texts.next_back().unwrap().text.clone()
     };
     let want = m
         .object_by_id(text)

@@ -282,8 +282,8 @@ fn text_story(mut app: App, mut play: impl FnMut(&str, App, Script) -> App) {
     // A number that is only typed is no label.
     assert_eq!(row(&app, "Reactants Formula"), "CH4N2O | 1 | CK2O3");
     let text = |app: &App| {
-        let texts = molecule(app).objects.iter().filter_map(|o| o.as_text());
-        texts.last().unwrap().clone()
+        let mut texts = molecule(app).objects.iter().filter_map(|o| o.as_text());
+        texts.next_back().unwrap().clone()
     };
     let steps = app.state().docs[0].editor.undo_stack.len();
     let open = || {
