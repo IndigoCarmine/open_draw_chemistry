@@ -93,8 +93,12 @@ cargo run --release --features mace            # LIBTORCH が指す libtorch を
 
 反応表は、矢印の上下のテキストも読みます。処理は chembuider-rs にあり、`src/reaction/conditions.rs` が
 テキストを物質・量・条件に分け、`src/reaction/reagents.rs` がよく使う試薬と溶媒の名前の一覧です（`DMF` は
-ラベルの基ではなく溶媒として読みます）。一覧にない名前は、上の略号を使ってラベルと同じように読みます。名前を
-加えるときは、この一覧と、隣の `reagents_masses.txt` にモル質量を書きます（テストが式と照合します）。以前の
+ラベルの基ではなく溶媒として読みます）。一覧にない名前は `src/reaction/written_formula.rs` が式として読みます。
+ラベルの読み方より厳しく、基と配位子の表を別に持ち（上の `[[group]]` も使い、フラグメントは使いません）、2 通りに
+読める名前には式を付けません。名前を加えるときは、この一覧と、隣の `reagents_masses.txt` にモル質量を書きます
+（テストが式と照合します）。配位子は `written_formula.rs` の表に加えます。`reagents_sweep.txt` は、構造から計算した
+698 物質のモル質量で、間違った式を出さないことをテストします（式が出ないのはよく、推測はいけません）。CDX・CDXML では、
+テキストの列に `objecttag`（`ChemBuilder/WrittenReagent`）が付きます。以前の
 バージョンで保存した表には `written` がなく、テキストを読みません。表を挿入し直すと読みます。
 
 ## アイコン

@@ -462,3 +462,29 @@ fn the_reaction_table_uses_the_weight_of_a_complex_label() {
         grams(2)
     );
 }
+
+/// The text at an arrow is read more strictly than a label, whatever groups and fragments the app has: a
+/// ligand is whole there, and what can be read in two ways has no formula.
+#[test]
+fn text_at_an_arrow_has_no_doubtful_formula() {
+    use chembuider_rs::reaction::conditions::read_conditions;
+    app_config();
+    let read = |text: &str| -> Vec<String> {
+        let weight = |f: &MolecularFormula| f.weight().map(|w| format!("{w:.2}"));
+        let of = |r: &chembuider_rs::reaction::conditions::WrittenReagent| {
+            r.formula.as_ref().and_then(weight).unwrap_or_default()
+        };
+        read_conditions(text).iter().map(of).collect()
+    };
+    for (text, weights) in [
+        // The fragment THF is a hydrogen short.
+        ("ZnCl2(THF)2, CrCl3(THF)3", ["280.49", "374.67"]),
+        ("[Ir(COD)Cl]2, Pd(DPPF)Cl2", ["671.71", "731.71"]),
+        ("Pd(PtBu3)2, HPtBu3BF4", ["511.06", "290.13"]),
+        ("IPr·HCl, IPrCuCl", ["425.06", "487.59"]),
+        ("Fe(acac)3, Ca(OTf)2", ["353.17", "338.20"]),
+        ("PtBu2Me, Pd(II)", ["", ""]),
+    ] {
+        assert_eq!(read(text), weights, "{text}");
+    }
+}

@@ -30,7 +30,10 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   80 °C` gives four columns after the reactants, with their formulas, weights and equivalents.
   Commas, semicolons and line breaks part the substances, but not the numbers in a name
   (`1,2-dichloroethane`). Temperatures, times, reflux, rt, yields and inert gases get no column, and a
-  name that is not known gets one without a mass. The columns follow the text; what you type in the table
+  name that is not known gets one without a mass. So does a name that can be read in two ways
+  (`PtBu2Me`), and an amount is entered only where it is clear what it is of: not the yield in
+  `NaOH, rt, 95%`, a range, or `CuI/phen (10 mol%)`. `4 M HCl/dioxane` gives the acid its concentration,
+  and `2 (1.2 eq)` the compound's number a column. The columns follow the text; what you type in the table
   goes before what the text says and stays with its substance. Nothing over or under the arrow, drawn
   or written, is the limiting reagent of a new table unless you choose it. A table already in a file is
   left as it was: insert it anew to have the text in it.

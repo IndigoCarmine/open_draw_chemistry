@@ -99,9 +99,13 @@ status bar says which.
 The reaction table also reads the texts over and under its arrow, in chembuider-rs:
 `src/reaction/conditions.rs` parts them into substances, amounts and conditions, and
 `src/reaction/reagents.rs` lists the common reagents and solvents by name (`DMF` as the solvent, not as
-the group a label means). What is not in that list is read as a label is, with the groups above. To add
-a name, add it to that list, and its molar mass to `reagents_masses.txt` beside it, which the tests check
-the formula against. A table saved by an earlier version has no `written` entries and does not read the
+the group a label means). What is not in that list is read as a formula by `src/reaction/written_formula.rs`,
+which is stricter than a label's reader: it has groups and ligands of its own (and the `[[group]]`s above,
+but no fragments), and gives no formula where two readings differ. To add a name, add it to that list, and its
+molar mass to `reagents_masses.txt` beside it, which the tests check the formula against; a ligand goes into
+the table of `written_formula.rs`. `reagents_sweep.txt` holds the masses of 698 substances, computed from their
+structures, for the test that none is shown with a wrong formula: a name with none is well, a guess is not. In
+CDX and CDXML an `objecttag` `ChemBuilder/WrittenReagent` marks the columns of the text. A table saved by an earlier version has no `written` entries and does not read the
 texts; inserting the table anew does.
 
 ## Icons
