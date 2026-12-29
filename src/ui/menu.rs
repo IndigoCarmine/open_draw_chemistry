@@ -38,6 +38,7 @@ pub struct MenuState<'a> {
     pub check_updates: bool,
     /// Curly arrows are suggested for the reactions drawn.
     pub suggest_mechanism: bool,
+    pub straighten: chembuider_rs::molecule::Straighten,
     pub view: ViewMode,
     pub recent: &'a [PathBuf],
     /// The 3D work running, whose button and menu item cancel it meanwhile.
@@ -354,6 +355,23 @@ pub fn menu_bar(
                 Command::ToggleCleanup,
                 out,
             );
+            ui.add_enabled_ui(state.view.is_drawing(), |ui| {
+                let menu = ui.menu_button(t!("menu.structure.straighten"), |ui| {
+                    use chembuider_rs::molecule::Straighten;
+                    for (way, label) in [
+                        (Straighten::Level, t!("menu.structure.straighten_level")),
+                        (Straighten::Upright, t!("menu.structure.straighten_upright")),
+                        (Straighten::Off, t!("menu.structure.straighten_off")),
+                    ] {
+                        if ui.radio(way == state.straighten, label).clicked() {
+                            out.push(Command::Straighten(way));
+                            ui.close();
+                        }
+                    }
+                });
+                menu.response
+                    .on_hover_text(t!("menu.structure.straighten_tip"));
+            });
             ui.separator();
             item(
                 ui,
@@ -460,10 +478,20 @@ pub fn menu_bar(
                     t!("menu.reaction.add_equilibrium_arrow"),
                     Command::ArrowTool(ArrowKind::Equilibrium),
                 ),
-                (t!("menu.reaction.conditions_text"), Command::TextTool),
             ] {
                 item(ui, state.view, label, "", state.has_document, command, out);
             }
+            // With an arrow selected, just drawn or alone on the page, the box the key opens over one;
+            // else the Text tool.
+            item(
+                ui,
+                state.view,
+                t!("menu.reaction.conditions_text"),
+                "`",
+                state.has_document,
+                Command::TextTool,
+                out,
+            );
             ui.add_enabled_ui(state.has_document && state.view.is_drawing(), |ui| {
                 let arrows = super::page_objects::Group::Arrows;
                 ui.menu_button(arrows.name(), |ui| {
@@ -523,14 +551,25 @@ pub fn menu_bar(
                 ui.close();
             }
             ui.separator();
-            let arrange = Command::ArrangeScheme;
-            let button = egui::Button::new(t!("menu.reaction.arrange_scheme"));
-            if ui
-                .add_enabled(state.has_document && state.view.applies(&arrange), button)
-                .on_hover_text(t!("menu.reaction.arrange_scheme_tip"))
-                .clicked()
-            {
-                out.push(arrange);
+            let of_scheme = [
+                (
+                    Command::ArrangeScheme,
+                    t!("menu.reaction.arrange_scheme"),
+                    t!("menu.reaction.arrange_scheme_tip"),
+                ),
+                (
+                    Command::AlignReactions,
+                    t!("menu.reaction.align"),
+                    t!("menu.reaction.align_tip"),
+                ),
+            ];
+            for (command, label, tip) in of_scheme {
+                let applies = state.has_document && state.view.applies(&command);
+                let button = ui.add_enabled(applies, egui::Button::new(label));
+                if !button.on_hover_text(tip).clicked() {
+                    continue;
+                }
+                out.push(command);
                 ui.close();
             }
             item(
@@ -1119,6 +1158,7 @@ pub(crate) mod tests {
         vec![
             Command::Paste,
             Command::ToggleCleanup,
+            Command::Straighten(chembuider_rs::molecule::Straighten::Upright),
             Command::CopyIupacName,
             Command::InsertIupacName,
             Command::RotateSelection,
@@ -1143,6 +1183,7 @@ pub(crate) mod tests {
             Command::ApplyMechanism,
             Command::ToggleMechanism,
             Command::ArrangeScheme,
+            Command::AlignReactions,
             Command::InsertReactionTable,
             Command::FillRing([1, 2, 3, 255]),
             Command::ClearRingFill,

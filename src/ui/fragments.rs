@@ -25,6 +25,12 @@ pub enum FragmentAction {
         from: String,
         to: String,
     },
+    /// The atom of this user fragment where the next key goes on, by its place in the list, or
+    /// none.
+    SetNext {
+        name: String,
+        atom: Option<usize>,
+    },
     OpenFolder,
 }
 
@@ -195,8 +201,26 @@ impl FragmentManager {
         let name = &entry.def.name;
         ui.horizontal(|ui| {
             ui.set_height(THUMB.y);
-            let (rect, _) = ui.allocate_exact_size(THUMB, egui::Sense::hover());
-            thumbnail(ui, rect, &entry.def, style);
+            let editable = entry.source.is_user();
+            let sense = match editable {
+                true => egui::Sense::click(),
+                false => egui::Sense::hover(),
+            };
+            let (rect, response) = ui.allocate_exact_size(THUMB, sense);
+            let atoms = thumbnail(ui, rect, &entry.def, style);
+            if editable {
+                let response = response.on_hover_text(t!("fragments.manager.next_tip"));
+                let at = response
+                    .interact_pointer_pos()
+                    .filter(|_| response.clicked());
+                if let Some(atom) = at.and_then(|at| nearest(&atoms, at)) {
+                    let is_next = entry.def.next_attach_idx == Some(atom);
+                    action = Some(FragmentAction::SetNext {
+                        name: name.clone(),
+                        atom: (!is_next).then_some(atom),
+                    });
+                }
+            }
 
             ui.vertical(|ui| {
                 let mut cancel = false;
@@ -298,8 +322,9 @@ fn thumbnail_transform(
 /// A small drawing of `def` in `rect`, laid out by chembuider-rs's scene builder and painted
 /// from its display list by its egui backend, as the canvas paints a structure (the labels'
 /// cuts, the bonds' colours, the shadows, concave ring fills), with the attach atom ringed in
-/// orange.
-fn thumbnail(ui: &egui::Ui, rect: Rect, def: &FragmentDef, style: &StyleConfig) {
+/// orange, and outside of that the atom where the next key goes on in blue. Returns where the
+/// atoms are.
+fn thumbnail(ui: &egui::Ui, rect: Rect, def: &FragmentDef, style: &StyleConfig) -> Vec<egui::Pos2> {
     let painter = ui.painter_at(rect);
     painter.rect_filled(rect, 4.0, Color32::WHITE);
     painter.rect_stroke(
@@ -310,17 +335,26 @@ fn thumbnail(ui: &egui::Ui, rect: Rect, def: &FragmentDef, style: &StyleConfig) 
     );
     let mol = def.to_fragment().to_molecule();
     let Some((xf, scene)) = thumbnail_scene(&mol, rect, style, &painter) else {
-        return;
+        return Vec::new();
     };
     let list = DisplayList::from_scene(&scene, &RenderOpts::default());
     chembuider_rs::render::egui::paint(&painter, &list, |_| None);
-    if let Some(attach) = mol.atoms.get(def.attach_idx) {
-        painter.circle_stroke(
-            xf.apply(attach.pos),
-            5.0,
-            Stroke::new(1.5, Color32::from_rgb(255, 140, 0)),
-        );
-    }
+    let places: Vec<egui::Pos2> = mol.atoms.iter().map(|a| xf.apply(a.pos)).collect();
+    let ring = |atom: Option<usize>, radius: f32, color: Color32| {
+        if let Some(at) = atom.and_then(|n| places.get(n)) {
+            painter.circle_stroke(*at, radius, Stroke::new(1.5, color));
+        }
+    };
+    ring(Some(def.attach_idx), 5.0, Color32::from_rgb(255, 140, 0));
+    ring(def.next_attach_idx, 7.5, Color32::from_rgb(80, 130, 255));
+    places
+}
+
+/// Which of `atoms` a click at `at` is meant for: the nearest, unless all are far.
+fn nearest(atoms: &[egui::Pos2], at: egui::Pos2) -> Option<usize> {
+    let far = |n: &usize| atoms[*n].distance(at);
+    let nearest = (0..atoms.len()).min_by(|a, b| far(a).total_cmp(&far(b)))?;
+    (far(&nearest) <= 12.0).then_some(nearest)
 }
 
 /// `mol` laid out to fit `rect` ([`thumbnail_transform`]), its labels laid out by `painter`;

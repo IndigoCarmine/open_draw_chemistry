@@ -9,7 +9,24 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 - **Arrange as reaction scheme** (Reaction menu): puts the selected structures, or all on the page,
   in a row with "+" and an arrow, and the reaction table below. The last structure in reading order
-  is the product. Structures are only moved, and one Undo takes it all back.
+  is the product. Structures are not redrawn, and one Undo takes it all back.
+- **Reaction conditions without the Text tool**: with the pointer over an arrow, `` ` `` opens a box
+  above it and `Tab` the one below; both texts are centred on the arrow. A double-click on the arrow
+  does the same, and so does Reaction > Reaction conditions text for the arrow selected, just drawn,
+  or alone on the page. The texts an arrow has already are opened for editing, and a new one keeps
+  clear of a structure over the arrow where there is room.
+- **`Tab` goes from cell to cell in the reaction table**, along the rows and on to the products, and
+  `Shift`+`Tab` back. Computed values are passed over and stay computed.
+- **Clean up puts a structure straight**: the bond that was nearest to horizontal ends exactly
+  horizontal, the whole structure turned with it. Select one bond to have that one horizontal or
+  vertical, or choose the most vertical bond, or no turning, under Structure > Straighten a bond
+  when cleaning up. It used to clean up only the two atoms of a selected bond.
+- **The structures of a reaction can be laid alike**: Reaction > Align structures with the product
+  turns the product until its part in common with the first reactant lies as in that, and then the
+  other reactants as their parts of the product. `Ctrl`+`Shift`+`K` and Arrange as reaction scheme do
+  it too. What is not in the product, or shares too little with it, is left as it is, and a first
+  reactant that is not in it, such as a base, is passed over for the next. Nothing is mirrored: a
+  structure drawn as the mirror image is left, and the status bar says so.
 - **Several atoms at once**: with two or more atoms selected, a key or a label used on one of them
   goes to all of them, as one undo step. A molecule selected whole is left as it is but for the one
   atom.
@@ -62,6 +79,15 @@ arc arrow opens there as a file changed outside the app does.
 - **Shortcuts are written the Mac way on macOS** (⌘Z, ⇧⌘S) in menus, tooltips and hints.
 - `w`, `h`, `b`, `B`, `d` and `9` over a bond act on the bond, as the other bond keys do, instead
   of placing an atom on it. A wedge's narrow end is the atom nearer the pointer.
+- **A click with the Bond tool on an atom of another element makes it the chosen element**, whichever
+  bond button is chosen: pick N, click a ring atom. With C chosen, a click on an N or O makes it C. It
+  used to hang the chosen element on the atom, which is now done by a drag from the atom; a click
+  on an atom of the chosen element grows a bond as before.
+- **Keys typed one after the other build on what was just drawn**, with the pointer still: over a ring
+  atom, `1` `q` is a methoxy group and `Z` `z` a chain of six, where the second key used to act on the
+  ring atom again. `1` `1` is now a chain of two, not two branches. Chains, Et and rings have an atom
+  to go on from, which is marked; other groups leave the target where it was, so `2` `2` on a sulfur
+  is a sulfone as before. A fragment of your own can have one: click the atom in Manage Fragments.
 - **Dragging the Eraser erases everything it passes over**, as one undo step. It used to move the
   atom it began on, or lasso.
 - **The app's own texts are in Noto Sans**, built in, in every language and on every OS. A

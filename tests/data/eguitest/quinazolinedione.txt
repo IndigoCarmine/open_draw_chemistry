@@ -170,29 +170,29 @@
 + Label "Tool: Double bond"
 @81 press Primary
 + Unknown = focused
-@82 release Primary
+@88 release Primary
 ~ atoms = C C C C C C C C H H N N O
 ~ bonds = Single Double Single Double Single Double Single Single Single Single Single Single Single Double
 ~ history = 5 undo 0 redo
-~ places = -1.7500 1.7990 -0.2500 1.7990 0.5000 0.5000 -0.2500 -0.7990 -1.7500 -0.7990 -2.5000 0.5000 0.5000 -2.0980 1.9999 -2.0980 2.7499 -0.7990 2.0000 0.5000 2.7499 1.7989 2.7499 -3.3970 4.2499 -0.7991
-@83
+~ places = -1.7500 1.7990 -0.2500 1.7990 0.5000 0.5000 -0.2500 -0.7990 -1.7500 -0.7990 -2.5000 0.5000 0.5000 -2.0980 1.9999 -2.0980 2.7499 -0.7990 2.0000 0.5000 2.7499 1.7989 2.7499 -3.3970 4.2500 -0.7990
+@89
 - Label "Atoms 12 · Bonds 13"
 - Label "C8H10N2"
 + Label "Atoms 13 · Bonds 14"
 + Label "C8H8N2O"
-@106 release Primary
+@118 release Primary
 ~ atoms = C C C C C C C C H H N N O O
 ~ bonds = Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
 ~ history = 6 undo 0 redo
-~ places = -1.7500 1.7990 -0.2500 1.7990 0.5000 0.5000 -0.2500 -0.7990 -1.7500 -0.7990 -2.5000 0.5000 0.5000 -2.0980 1.9999 -2.0980 2.7499 -0.7990 2.0000 0.5000 2.7499 1.7989 2.7499 -3.3970 4.2499 -0.7991 -0.2500 -3.3970
-@107
+~ places = -1.7500 1.7990 -0.2500 1.7990 0.5000 0.5000 -0.2500 -0.7990 -1.7500 -0.7990 -2.5000 0.5000 0.5000 -2.0980 1.9999 -2.0980 2.7499 -0.7990 2.0000 0.5000 2.7499 1.7989 2.7499 -3.3970 4.2500 -0.7990 -0.2500 -3.3971
+@119
 - Label "Atoms 13 · Bonds 14"
 - Label "C8H8N2O"
 + Label "Atoms 14 · Bonds 15"
 + Label "C8H6N2O2"
-@130 release Primary
+@142 release Primary
 - Unknown
-@131
+@143
 + Button "3D" / Button "Conformer search… "
 + Button "3D" / Button "Create molecular assembly"
 + Button "3D" / Button "Export 3D" = disabled
@@ -201,9 +201,9 @@
 + Button "3D" / Button "Parameter scan… "
 + Button "3D" / Button "Soft-core optimization " = disabled
 + Button "3D" / Button "To 2D (keep conformation) " = disabled
-@137 release Primary
+@149 release Primary
 ~ view = ThreeD
-@138 waited for "Generated the 3D model (C8H6N2O2, 18 atoms)" to be there
+@150 waited for "Generated the 3D model (C8H6N2O2, 18 atoms)" to be there
 - Button "3D" / Button "Conformer search… "
 - Button "3D" / Button "Create molecular assembly"
 - Button "3D" / Button "Export 3D"
@@ -300,5 +300,5 @@
 + Tab "Push" = off
 + Tab "Scan" = off
 ~ status = Generated the 3D model (C8H6N2O2, 18 atoms)
-@end 141
+@end 153
 

@@ -369,6 +369,34 @@ fn a_chain_click_adds_a_carbon() {
     assert!(h.editor.selected_atoms.is_empty());
 }
 
+/// The Bond tool's click makes an atom the chosen element; these tools draw on it as ever, with
+/// another element chosen than the one clicked.
+#[test]
+fn a_click_replaces_no_element() {
+    for tool in [
+        CanvasTool::Ring(RingKind::Benzene),
+        CanvasTool::Ring(RingKind::Cyclohexane),
+        CanvasTool::Chain,
+    ] {
+        for chosen in ["O", "C"] {
+            let mut h = Harness::new(tool);
+            let (a, _, _) = two_carbons(&mut h);
+            let atom = h.editor.molecule.atom_by_id_mut(a).unwrap();
+            atom.element = "N".to_string();
+            h.editor.current_element = chosen.to_string();
+            h.click(h.at(h.editor.molecule.atom_by_id(a).unwrap().pos));
+            let atoms = &h.editor.molecule.atoms;
+            assert!(atoms.len() > 2, "{tool:?}, {chosen}: it draws");
+            let kept = h.editor.molecule.atom_by_id(a).unwrap();
+            assert_eq!(kept.element, "N", "{tool:?}, {chosen}");
+            assert!(
+                atoms.iter().all(|x| x.id == a || x.element == "C"),
+                "{tool:?}, {chosen}"
+            );
+        }
+    }
+}
+
 /// Choosing another tool any other way turns these off.
 #[test]
 fn another_tool_turns_them_off() {

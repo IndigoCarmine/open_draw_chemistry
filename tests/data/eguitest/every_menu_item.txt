@@ -830,6 +830,7 @@
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
++ Button "Structure" / Button "Straighten a bond when cleaning up"
 @11 release Primary
 ~ history = 3 undo 0 redo
 @12
@@ -843,6 +844,29 @@
 - Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
 - Button "Structure" / Button "Insert IUPAC name as text "
 - Button "Structure" / Button "Rotate… Ctrl+R"
+- Button "Structure" / Button "Straighten a bond when cleaning up"
+@end 14
+
+## Structure > click Button "Structure" / Button "Straighten a bond when cleaning up"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Rotate… Ctrl+R" = disabled
++ Button "Structure" / Button "Straighten a bond when cleaning up"
+@9
++ Button "Structure" / Button "Straighten a bond when cleaning up" / RadioButton "None" = off
++ Button "Structure" / Button "Straighten a bond when cleaning up" / RadioButton "The most horizontal bond" = on
++ Button "Structure" / Button "Straighten a bond when cleaning up" / RadioButton "The most vertical bond" = off
 @end 14
 
 ## Structure > click Button "Structure" / Button "3D rotate Ctrl+4"
@@ -860,6 +884,7 @@
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
++ Button "Structure" / Button "Straighten a bond when cleaning up"
 @11 release Primary
 ~ tool = Rotate3D C
 @12
@@ -873,6 +898,7 @@
 - Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
 - Button "Structure" / Button "Insert IUPAC name as text "
 - Button "Structure" / Button "Rotate… Ctrl+R"
+- Button "Structure" / Button "Straighten a bond when cleaning up"
 - Label "Tool: Single bond"
 + Label "Tool: 3D rotate"
 + cursor = AllScroll
@@ -893,6 +919,7 @@
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
++ Button "Structure" / Button "Straighten a bond when cleaning up"
 @11 release Primary
 ~ status = Select the atoms to enclose in brackets (drag a box with the select tool)
 @12
@@ -906,6 +933,7 @@
 - Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
 - Button "Structure" / Button "Insert IUPAC name as text "
 - Button "Structure" / Button "Rotate… Ctrl+R"
+- Button "Structure" / Button "Straighten a bond when cleaning up"
 - Label "Ready"
 + Label "Select the atoms to enclose in brackets (drag a box with the select tool)"
 @end 14
@@ -925,6 +953,7 @@
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
++ Button "Structure" / Button "Straighten a bond when cleaning up"
 @9
 + Button "Structure" / Button "Bracket type and shape" / Button "Alternating copolymer (alt)"
 + Button "Structure" / Button "Bracket type and shape" / Button "Block copolymer (blk)"
@@ -964,6 +993,7 @@
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
++ Button "Structure" / Button "Straighten a bond when cleaning up"
 @9
 + Button "Structure" / Button "Add a symbol or shape" / Button "Orbitals"
 + Button "Structure" / Button "Add a symbol or shape" / Button "Shapes"
@@ -985,6 +1015,7 @@
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
++ Button "Structure" / Button "Straighten a bond when cleaning up"
 @9
 + Button "Structure" / Button "Arrange in a frame" / Button "Column"
 + Button "Structure" / Button "Arrange in a frame" / Button "Grid"
@@ -1202,6 +1233,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1209,7 +1241,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = Arrow(Reaction) C
@@ -1218,6 +1250,7 @@
 - Button "Reaction" / Button "Add equilibrium arrow "
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 - Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
@@ -1225,7 +1258,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Reaction arrow"
@@ -1240,6 +1273,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1247,7 +1281,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = Arrow(Equilibrium) C
@@ -1256,6 +1290,7 @@
 - Button "Reaction" / Button "Add equilibrium arrow "
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 - Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
@@ -1263,13 +1298,13 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Equilibrium arrow"
 @end 14
 
-## Reaction > click Button "Reaction" / Button "Reaction conditions text "
+## Reaction > click Button "Reaction" / Button "Reaction conditions text `"
 @0 as File > click Button "File" / Button "New Ctrl+N"
 @4 release Primary
 - Unknown
@@ -1278,6 +1313,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1285,7 +1321,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = Text C
@@ -1294,6 +1330,7 @@
 - Button "Reaction" / Button "Add equilibrium arrow "
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 - Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
@@ -1301,7 +1338,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Text"
@@ -1316,6 +1353,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1323,7 +1361,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @9
 + Button "Reaction" / Button "Other arrows" / Button "Arc arrow" = off
@@ -1343,6 +1381,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1350,7 +1389,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = CurlyArrow(Pair) C
@@ -1359,6 +1398,7 @@
 - Button "Reaction" / Button "Add equilibrium arrow "
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 - Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
@@ -1366,7 +1406,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Curly arrow"
@@ -1381,6 +1421,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1388,7 +1429,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ tool = CurlyArrow(Single) C
@@ -1397,6 +1438,7 @@
 - Button "Reaction" / Button "Add equilibrium arrow "
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 - Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
@@ -1404,7 +1446,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Fish-hook arrow"
@@ -1419,6 +1461,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1426,7 +1469,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Select a curly arrow to flip
@@ -1435,6 +1478,7 @@
 - Button "Reaction" / Button "Add equilibrium arrow "
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 - Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
@@ -1442,7 +1486,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Select a curly arrow to flip"
@@ -1457,6 +1501,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1464,7 +1509,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Select a curly arrow shaped by hand
@@ -1473,6 +1518,7 @@
 - Button "Reaction" / Button "Add equilibrium arrow "
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 - Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
@@ -1480,7 +1526,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Select a curly arrow shaped by hand"
@@ -1495,6 +1541,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1502,7 +1549,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Select the reaction arrow between reactants and products
@@ -1511,6 +1558,7 @@
 - Button "Reaction" / Button "Add equilibrium arrow "
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 - Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
@@ -1518,7 +1566,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Select the reaction arrow between reactants and products"
@@ -1533,6 +1581,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1540,7 +1589,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = off
@@ -1549,6 +1598,7 @@
 - Button "Reaction" / Button "Add equilibrium arrow "
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 - Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
@@ -1556,7 +1606,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 @end 14
 
@@ -1569,6 +1619,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1576,7 +1627,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ status = Draw at least two structures to arrange, or select two or more
@@ -1585,6 +1636,7 @@
 - Button "Reaction" / Button "Add equilibrium arrow "
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 - Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
@@ -1592,10 +1644,50 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 + Label "Draw at least two structures to arrange, or select two or more"
+@end 14
+
+## Reaction > click Button "Reaction" / Button "Align structures with the product"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Reaction" / Button "Add curly arrow (electron pair) "
++ Button "Reaction" / Button "Add equilibrium arrow "
++ Button "Reaction" / Button "Add fish-hook arrow (one electron) "
++ Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
++ Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
++ Button "Reaction" / Button "Arrange as reaction scheme"
++ Button "Reaction" / Button "Back to automatic shape "
++ Button "Reaction" / Button "Curly arrow settings" = disabled
++ Button "Reaction" / Button "Flip curly arrow "
++ Button "Reaction" / Button "Insert reaction table "
++ Button "Reaction" / Button "Other arrows"
++ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
+@11 release Primary
+~ status = There is no reaction arrow with structures on both sides
+@12
+- Button "Reaction" / Button "Add curly arrow (electron pair) "
+- Button "Reaction" / Button "Add equilibrium arrow "
+- Button "Reaction" / Button "Add fish-hook arrow (one electron) "
+- Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
+- Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
+- Button "Reaction" / Button "Arrange as reaction scheme"
+- Button "Reaction" / Button "Back to automatic shape "
+- Button "Reaction" / Button "Curly arrow settings"
+- Button "Reaction" / Button "Flip curly arrow "
+- Button "Reaction" / Button "Insert reaction table "
+- Button "Reaction" / Button "Other arrows"
+- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / CheckBox "Suggest curly arrows automatically"
+- Label "Ready"
++ Label "There is no reaction arrow with structures on both sides"
 @end 14
 
 ## Reaction > click Button "Reaction" / Button "Insert reaction table "
@@ -1607,6 +1699,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -1614,7 +1707,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
 ~ history = 3 undo 0 redo
@@ -1625,6 +1718,7 @@
 - Button "Reaction" / Button "Add equilibrium arrow "
 - Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 - Button "Reaction" / Button "Add reaction arrow "
+- Button "Reaction" / Button "Align structures with the product"
 - Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 - Button "Reaction" / Button "Arrange as reaction scheme"
 - Button "Reaction" / Button "Back to automatic shape "
@@ -1632,7 +1726,7 @@
 - Button "Reaction" / Button "Flip curly arrow "
 - Button "Reaction" / Button "Insert reaction table "
 - Button "Reaction" / Button "Other arrows"
-- Button "Reaction" / Button "Reaction conditions text "
+- Button "Reaction" / Button "Reaction conditions text `"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
 - Label "Tool: Single bond"

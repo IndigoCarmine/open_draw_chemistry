@@ -718,3 +718,131 @@
 ~ places = 0.0000 0.0000 0.7500 1.2990 2.2172 0.9872 2.3740 -0.5046 1.0037 -1.1147 0.6918 -2.5819 -0.8000 -2.7387 -1.4101 -1.3684 -0.2953 -0.3647
 @end 10
 
+## 1q, the pointer still
+@0
++ atoms = C C C C C C
++ bond target = none
++ bonds = Single Double Single Double Single Double
++ box = none
++ documents = 1
++ history = 2 undo 0 redo
++ hotspot = #5
++ kinds = None None None None None None
++ objects = 0 and 0 selected
++ pan = 0.0000 0.0000
++ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990
++ ran = ToggleProperties
++ selected = 0 atoms 0 bonds
++ status
++ texts
++ tool = Bond C
++ unsaved = true
++ view = TwoD
++ zoom = 1.0000
+@1 pointer to 813.0748 491.00192
+- ran
+@5 key Num1 down, key Num1 up
+~ atoms = C C C C C C C
+~ bonds = Single Double Single Double Single Double Single
+~ history = 3 undo 0 redo
+~ hotspot = #6
+~ kinds = None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000
+@10 key Q down, key Q up
+~ atoms = C C C C C C C O
+~ bonds = Single Double Single Double Single Double Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #7
+~ kinds = None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2989
+@end 13
+
+## Zz, the pointer still
+@0 as 1q, the pointer still
+@1 pointer to 813.0748 491.00192
+- ran
+@5 key Z down, key Z up
+~ atoms = C C C C C C C C C C
+~ bonds = Single Double Single Double Single Double Single Single Single Single
+~ history = 3 undo 0 redo
+~ hotspot = #9
+~ kinds = None None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971
+@10 key Z down, key Z up
+~ atoms = C C C C C C C C C C C C
+~ bonds = Single Double Single Double Single Double Single Single Single Single Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #11
+~ kinds = None None None None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 4.4999 -2.5980 5.2499 -3.8971 4.4999 -5.1961 5.2499 -6.4952
+@end 13
+
+## 11, the pointer still
+@0 as 1q, the pointer still
+@1 pointer to 813.0748 491.00192
+- ran
+@5 key Num1 down, key Num1 up
+~ atoms = C C C C C C C
+~ bonds = Single Double Single Double Single Double Single
+~ history = 3 undo 0 redo
+~ hotspot = #6
+~ kinds = None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000
+@10 key Num1 down, key Num1 up
+~ atoms = C C C C C C C C
+~ bonds = Single Double Single Double Single Double Single Single
+~ history = 4 undo 0 redo
+~ hotspot = #7
+~ kinds = None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990
+@end 13
+
+## 1a, the pointer still
+@0 as 1q, the pointer still
+@1 pointer to 813.0748 491.00192
+- ran
+@5 key Num1 down, key Num1 up
+~ atoms = C C C C C C C
+~ bonds = Single Double Single Double Single Double Single
+~ history = 3 undo 0 redo
+~ hotspot = #6
+~ kinds = None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000
+@10 key A down, key A up
+~ atoms = C C C C C C C C C C C C
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Double
+~ history = 4 undo 0 redo
+~ hotspot = #11
+~ kinds = None None None None None None None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000 5.2499 -1.2990 6.7499 -1.2990 7.4999 0.0000 6.7499 1.2990 5.2499 1.2990
+@end 13
+
+## 1 and a label, the pointer still
+@0 as 1q, the pointer still
+@1 pointer to 813.0748 491.00192
+- ran
+@5 key Num1 down, key Num1 up
+~ atoms = C C C C C C C
+~ bonds = Single Double Single Double Single Double Single
+~ history = 3 undo 0 redo
+~ hotspot = #6
+~ kinds = None None None None None None None
+~ places = 0.0000 0.0000 0.7500 1.2990 2.2500 1.2991 2.9999 0.0000 2.2499 -1.2990 0.7500 -1.2990 4.4999 0.0000
+@9 key Backtick down, key Backtick up
+~ box = "label \"C\""
+@10
++ asked 1 = select "C"
+@11
+- asked 1
+@12 Text("N")
+~ box = "label \"N\""
+@13 Text("O")
+~ box = "label \"NO\""
+@14 Text("2")
+~ box = "label \"NO2\""
+@15 key Enter down, key Enter up
+~ atoms = C C C C C C NO_2
+~ box = none
+~ history = 4 undo 0 redo
+@end 18
+

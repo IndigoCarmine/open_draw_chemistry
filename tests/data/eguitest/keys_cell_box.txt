@@ -143,6 +143,97 @@
 ~ box = "cell \"abc\""
 @end 16
 
+## Tab from cell to cell
+@0 as typed, and Enter
+@1 pointer to 604 478
+- ran
+@4 release Primary
+~ objects = 2 and 0 selected
+@8 release Primary
+~ box = "cell \"\""
+@11 Text("2")
+~ box = "cell \"2\""
++ cursor = Text
+@13 key Tab down, key Tab up
+~ Reactants Equivalents = 2.00
+~ box = "cell \"\""
+~ history = 7 undo 0 redo
+@15
+- cursor
+@17 Text("5")
+~ box = "cell \"5\""
+@18 Text(".")
+~ box = "cell \"5.\""
+@19 Text("0")
+~ box = "cell \"5.0\""
+@20 Text("0")
+~ box = "cell \"5.00\""
+@21 Text("g")
+~ box = "cell \"5.00g\""
+@23 key Tab down, key Tab up
+~ Products Expected Mass = 5.00g
+~ Products Expected Moles = 166.28mmol
+~ Reactants Reactant Mass = 5.00g
+~ Reactants Reactant Moles = 166.28mmol
+~ Reactants Sample Mass = 5.00g
+~ box = "cell \"\""
+~ history = 8 undo 0 redo
+@end 36
+
+## Shift+Tab, out before the first
+@0
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass = 5.00g
++ Products Expected Moles = 166.28mmol
++ Products Formula = C2H6
++ Products MW = 30.07
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight
++ Reactants Density
++ Reactants Equivalents = 2.00
++ Reactants Formula = C2H6
++ Reactants Limiting? = Yes
++ Reactants MW = 30.07
++ Reactants Molarity
++ Reactants Reactant Mass = 5.00g
++ Reactants Reactant Moles = 166.28mmol
++ Reactants Sample Mass = 5.00g
++ Reactants Volume
++ atoms = C C C C
++ bond target = none
++ bonds = Single Single
++ box = "cell \"\""
++ documents = 1
++ history = 8 undo 0 redo
++ hotspot = #3
++ kinds = None None
++ objects = 2 and 0 selected
++ pan = -263.1019 -326.7426
++ places = -4.5000 0.0000 -3.7500 1.2990 3.0000 0.0000 3.7500 1.2990
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table. Double-click a cell to enter equivalents, masses and so on (Enter confirms the field)
++ texts
++ tool = Select C
++ unsaved = true
++ view = TwoD
++ zoom = 0.6375
+@2 key Tab down, key Tab up
+~ box = "cell \"5g\""
+@7 key Tab down, key Tab up
+~ box = "cell \"2\""
+@9
++ cursor = Text
+@12 key Tab down, key Tab up
+~ box = none
+@13 hold Modifiers::NONE
+- cursor
+@end 15
+
 ## Ctrl+Z undoes the typing
 @0
 + Products %Completion

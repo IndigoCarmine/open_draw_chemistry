@@ -130,6 +130,7 @@ impl ViewMode {
             Command::Paste
             | Command::Cut
             | Command::ToggleCleanup
+            | Command::Straighten(_)
             | Command::CopyIupacName
             | Command::InsertIupacName
             | Command::RotateSelection
@@ -152,6 +153,7 @@ impl ViewMode {
             | Command::ApplyMechanism
             | Command::ToggleMechanism
             | Command::ArrangeScheme
+            | Command::AlignReactions
             | Command::InsertReactionTable
             | Command::FillRing(_)
             | Command::ClearRingFill
@@ -227,6 +229,8 @@ pub enum Command {
     FitView,
     /// Start or stop the drawing's cleanup; only in the drawing (ignored in the other views).
     ToggleCleanup,
+    /// Which bond of each structure a clean-up makes level or upright.
+    Straighten(chembuider_rs::molecule::Straighten),
     /// Show the 3D model (in the 3D view) or the assembly (in the assembly view) in this style.
     SetStyle3d(viewport3d::Style3d),
     /// Draw the 3D model (in the 3D view) or the assembly (in the assembly view) in this look:
@@ -296,7 +300,8 @@ pub enum Command {
     ShapeTool(chembuider_rs::molecule::ShapeKind),
     /// Change the arrows, curly arrows, shapes or texts selected on the page.
     Objects(page_objects::Change),
-    /// Switch the active document's editor to the text tool (reaction conditions).
+    /// Open the box for the conditions of the arrow selected, just drawn, or alone on the page; where
+    /// none is meant, switch the active document's editor to the text tool.
     TextTool,
     /// 周期表: open the palette's periodic table, from which the element picked becomes the one
     /// the bond tool places, as when it is opened from the palette (see
@@ -328,6 +333,8 @@ pub enum Command {
     /// 反応式に組み立てる: put the selected structures (or all) in a row with "+" and an arrow, and
     /// a reaction table under them ([`crate::scheme`]).
     ArrangeScheme,
+    /// Turn the structures of the reactions drawn to lie alike.
+    AlignReactions,
     /// Put a reaction (stoichiometry) table under the active document's reaction.
     InsertReactionTable,
     /// 枠に並べる: put the selected structures in a row, a column or a grid.

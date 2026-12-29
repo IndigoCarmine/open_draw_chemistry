@@ -305,6 +305,7 @@
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
++ Button "Structure" / Button "Straighten a bond when cleaning up"
 @10 clean up: release Primary
 ~ history = 3 undo 0 redo
 @11 clean up:
@@ -318,6 +319,7 @@
 - Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
 - Button "Structure" / Button "Insert IUPAC name as text "
 - Button "Structure" / Button "Rotate… Ctrl+R"
+- Button "Structure" / Button "Straighten a bond when cleaning up"
 @end 13
 
 ## clean up what is tidy, then Ctrl+Z

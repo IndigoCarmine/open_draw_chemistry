@@ -147,6 +147,7 @@
 + Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
 + Button "Structure" / Button "Insert IUPAC name as text "
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
++ Button "Structure" / Button "Straighten a bond when cleaning up"
 @end 7
 
 ## click Button "Format"
@@ -176,6 +177,7 @@
 + Button "Reaction" / Button "Add equilibrium arrow "
 + Button "Reaction" / Button "Add fish-hook arrow (one electron) "
 + Button "Reaction" / Button "Add reaction arrow "
++ Button "Reaction" / Button "Align structures with the product"
 + Button "Reaction" / Button "Apply suggested curly arrows Ctrl+Enter"
 + Button "Reaction" / Button "Arrange as reaction scheme"
 + Button "Reaction" / Button "Back to automatic shape "
@@ -183,7 +185,7 @@
 + Button "Reaction" / Button "Flip curly arrow "
 + Button "Reaction" / Button "Insert reaction table "
 + Button "Reaction" / Button "Other arrows"
-+ Button "Reaction" / Button "Reaction conditions text "
++ Button "Reaction" / Button "Reaction conditions text `"
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @end 7
 

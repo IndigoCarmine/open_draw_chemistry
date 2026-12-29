@@ -364,6 +364,29 @@ fn atom_keys() {
         let (bonds, drawn) = (molecule.bonds.len(), molecule.atoms.len());
         assert_eq!(bonds + 1 - drawn, rings, "rings of {again}");
     }
+    // With the pointer at rest on an atom, the keys build on what the last one drew.
+    for (typed, meant) in [
+        ("1q", "C1=CC=CC=C1OC"),
+        ("Zz", "C1=CC=CC=C1CCCCCC"),
+        ("11", "C1=CC=CC=C1CC"),
+        ("1a", "C1=CC=CC=C1C1=CC=CC=C1"),
+    ] {
+        let app = after("ca");
+        let script = over(atom(&app, 3)).then(keys(typed));
+        let app = suite.play(format!("{typed}, the pointer still"), app, script);
+        assert_drawn(&editor(&app).molecule, &[meant]);
+        assert_eq!(history(&app), 4, "{typed}: a step for each");
+    }
+    let app = after("ca");
+    let script = over(atom(&app, 3))
+        .then(keys("1"))
+        .key(Key::Backtick)
+        .wait(2)
+        .type_text("NO2")
+        .key(Key::Enter)
+        .wait(3);
+    let app = suite.play("1 and a label, the pointer still", app, script);
+    assert_eq!(elements(&app), "C C C C C C NO_2");
     suite.check();
 }
 
@@ -1081,6 +1104,34 @@ fn cleaning_up() {
     assert_ne!(before[2], after_[2]);
     assert!((longest(&app) - BOND).abs() < 0.05, "{}", longest(&app));
 
+    // How a chain is turned: the bond nearest to level is level, or as chosen in the menu the one
+    // nearest to upright is upright; the one selected is one of both.
+    let chain = || paced("cZ_", 6);
+    let height = |app: &App, n: usize, side: usize| {
+        let bond = &editor(app).molecule.bonds[n];
+        let ends = [bond.begin, bond.end];
+        let [p, q] = ends.map(|id| editor(app).molecule.atom_by_id(id).unwrap().pos);
+        (p[side] - q[side]).abs()
+    };
+    let straight = |app: &App, side: usize| {
+        let bonds = 0..editor(app).molecule.bonds.len();
+        bonds.filter(|n| height(app, *n, side) < 1e-4).count()
+    };
+    let app = suite.play("Ctrl+K: a bond is level after", chain(), run());
+    assert!(straight(&app, 1) > 0 && straight(&app, 0) == 0);
+    let choose = menu("Structure", "Straighten a bond when cleaning up").wait(3);
+    let choose = choose.click("The most vertical bond").wait(5);
+    let app = suite.play(
+        "the most vertical bond, from the menu",
+        chain(),
+        choose.then(over(At::from(FREE))).then(run()),
+    );
+    assert!(straight(&app, 0) > 0 && straight(&app, 1) == 0);
+    let app = chain();
+    let select = Script::new().click("Select").click(bond_at(&app, 2));
+    let app = suite.play("Ctrl+K: a bond selected", app, select.wait(5).then(run()));
+    assert!(height(&app, 2, 1) < 1e-4 || height(&app, 2, 0) < 1e-4);
+
     let running = |typed: &str| {
         let mut app = paced(typed, FOR_EVER);
         ctrl(Key::K).run(&mut app);
@@ -1170,6 +1221,73 @@ fn cleaning_up() {
         assert!((y - before.0[1]).abs() < 0.2, "{y} is not at the arrow");
     }
     assert_eq!(history(&app), steps + 1);
+
+    // Phenol, and anisole turned by 45 degrees; the menu turns that back, and only that.
+    let mut app = after("_←←←←←←←ca1O_→→→→→→→→→→→→→ca1q");
+    let ends = [0, 7].map(|n| on_screen(&app, places(&app)[n]));
+    let atoms: Vec<Pos2> = places(&app)[7..]
+        .iter()
+        .map(|place| on_screen(&app, *place))
+        .collect();
+    let product = egui::Rect::from_points(&atoms);
+    let product = product.expand(45.0);
+    let turn = |script: Script, _| script.then(chord(Modifiers::ALT, Key::ArrowRight)).wait(2);
+    let turned = Script::new()
+        .hold(scripts::CTRL)
+        .drag_to(product.left_top(), product.right_bottom(), 6)
+        .hold(Modifiers::NONE)
+        .wait(5);
+    let turned = (0..3).fold(turned, turn).key(Key::Escape).wait(2);
+    let line = pos2(0.0, ends[0].y);
+    let arrow = Script::new().click("Reaction arrow").drag_to(
+        pos2(ends[0].x + 260.0, line.y),
+        pos2(product.left() - 30.0, line.y),
+        6,
+    );
+    turned
+        .then(arrow.wait(20))
+        .click("Single bond")
+        .then(away())
+        .run(&mut app);
+    // From the first corner of the ring to the oxygen.
+    let way = |app: &App, first: usize| {
+        let [p, q] = [first, first + 6].map(|n| places(app)[n]);
+        (q[1] - p[1]).atan2(q[0] - p[0]).to_degrees()
+    };
+    let off = |app: &App| (way(app, 7) - way(app, 0) + 180.0).rem_euclid(360.0) - 180.0;
+    assert!((off(&app) - 45.0).abs() < 0.5, "{}", off(&app));
+    let (steps, first) = (history(&app), way(&app, 0));
+    let align = menu("Reaction", "Align structures with the product").wait(5);
+    let app = suite.play("structures laid alike, from the menu", app, align);
+    assert!(off(&app).abs() < 0.1, "{}", off(&app));
+    assert_eq!((history(&app), way(&app, 0)), (steps + 1, first));
+    assert_eq!(app.state().status, "Structures aligned: 1");
+
+    // Of o-cresol and its mirror image it is said that no turn will do, and none is made.
+    let cresols = || {
+        let mut app = after("_←←←←←←←ca1O↓→1_→→→→→→→→→→→→→ca1O↓↓1");
+        let line = on_screen(&app, places(&app)[0]).y;
+        let script = Script::new().click("Reaction arrow").drag_to(
+            pos2(FREE.x - 60.0, line),
+            pos2(FREE.x + 60.0, line),
+            6,
+        );
+        script
+            .wait(20)
+            .click("Single bond")
+            .then(away())
+            .run(&mut app);
+        app
+    };
+    let align = || menu("Reaction", "Align structures with the product").wait(5);
+    let app = cresols();
+    let drawn = places(&app);
+    let app = suite.play("a mirror image is said to be one", app, align());
+    assert_eq!(
+        app.state().status,
+        "Cannot be aligned by turning (drawn mirrored or in another shape): 1"
+    );
+    assert_eq!(places(&app), drawn);
     suite.check();
 }
 
@@ -1505,6 +1623,103 @@ fn the_text_box() {
         [true, false]
     );
 
+    let arrow = || {
+        let mut app = start();
+        let from = FREE + vec2(-100.0, 0.0);
+        let script = Script::new().click("Reaction arrow");
+        let script = script.drag_to(from, FREE + vec2(100.0, 0.0), 6).wait(20);
+        script.then(away()).run(&mut app);
+        app
+    };
+    let both = || {
+        let above = Script::new().type_text("K_2CO_3").key(Key::Tab).wait(2);
+        above.type_text("dioxane").key(Key::Tab).wait(2)
+    };
+    let backtick = || Script::new().key(Key::Backtick).wait(2);
+    let single = || Script::new().click("Single bond").wait(2);
+    let select = || Script::new().click("Select").click(FREE).then(away());
+    for (what, open, steps) in [
+        (
+            "conditions over and under an arrow",
+            single().then(over(At::from(FREE))).then(backtick()),
+            3,
+        ),
+        (
+            "conditions by a double-click",
+            // Not so soon after the click on the button that it makes a triple click of them.
+            Script::new()
+                .click("Select")
+                .wait(40)
+                .click(FREE)
+                .click(FREE)
+                .wait(2),
+            3,
+        ),
+        (
+            "conditions from the menu",
+            select().then(menu("Reaction", "Reaction conditions text `").wait(3)),
+            3,
+        ),
+        (
+            "conditions from the menu, for the arrow just drawn",
+            menu("Reaction", "Reaction conditions text `").wait(3),
+            3,
+        ),
+    ] {
+        let app = suite.play(what, arrow(), open.then(both()));
+        assert_eq!(texts(&app), ["K_2CO_3", "dioxane"], "{what}");
+        assert_eq!(open_box(editor(&app)), "none", "{what}");
+        assert_eq!(history(&app), steps, "{what}: the arrow and each text");
+        let objects = editor(&app).molecule.objects.iter();
+        let arrow = the_arrow(&editor(&app).molecule);
+        let (middle, line) = ((arrow.tail[0] + arrow.head[0]) / 2.0, arrow.tail[1]);
+        let at: Vec<_> = objects.filter_map(|o| o.as_text()).map(|t| t.pos).collect();
+        assert!(close(at[0][0], middle) && close(at[1][0], middle), "{what}");
+        assert!(at[0][1] < line && line < at[1][1], "{what}: over and under");
+        assert_ne!(editor(&app).tool, chembuider_rs::Tool::Text, "{what}");
+    }
+
+    // Of two arrows the one just drawn; another thing done since, it is the Text tool.
+    let second = |then: Script| {
+        let down = vec2(0.0, 160.0);
+        let script = Script::new().drag_to(
+            FREE + vec2(-100.0, 0.0) + down,
+            FREE + vec2(100.0, 0.0) + down,
+            6,
+        );
+        let script = script.wait(20).then(away()).then(then);
+        script.then(menu("Reaction", "Reaction conditions text `").wait(3))
+    };
+    let app = suite.play(
+        "conditions from the menu, for the later of two arrows",
+        arrow(),
+        second(Script::new()).then(both()),
+    );
+    let arrows = editor(&app).molecule.objects.iter();
+    let lines: Vec<_> = arrows
+        .filter_map(|o| o.as_arrow())
+        .map(|a| a.tail[1])
+        .collect();
+    let texts_at = editor(&app).molecule.objects.iter();
+    let at: Vec<_> = texts_at
+        .filter_map(|o| o.as_text())
+        .map(|t| t.pos[1])
+        .collect();
+    assert_eq!((lines.len(), at.len()), (2, 2));
+    assert!(at[0] < lines[1] && lines[1] < at[1] && at[0] > lines[0] + 1.0);
+    let app = suite.play(
+        "of two arrows none is meant",
+        arrow(),
+        second(
+            Script::new()
+                .click("Single bond")
+                .click(FREE + vec2(0.0, 60.0))
+                .then(away()),
+        ),
+    );
+    assert_eq!(open_box(editor(&app)), "none");
+    assert_eq!(editor(&app).tool, chembuider_rs::Tool::Text);
+
     let script = open().type_text("wide").click(At::from("Bold")).wait(2);
     let app = suite.play("the format section is part of the typing", start(), script);
     assert_eq!(open_box(editor(&app)), "text \"**wide**\"");
@@ -1654,6 +1869,35 @@ fn the_cell_box() {
     );
     assert!(open_box(editor(&app)).starts_with("cell"));
     assert_eq!(mass(&app), empty);
+
+    // Over the end of a row, past cells left alone, back, and out before the first.
+    let tab = |held| chord(held, Key::Tab).wait(2);
+    let next = || tab(Modifiers::NONE);
+    let app = ready();
+    let cell = reactant_cell(&app, 0, "Equivalents");
+    let steps = history(&app);
+    let script = Script::new().click(cell.clone()).click(cell).wait(2);
+    let script = script.type_text("2").then(next()).type_text("5.00g");
+    let script = script.then(next()).then(next()).then(tab(Modifiers::SHIFT));
+    let app = suite.play("Tab from cell to cell", app, script);
+    let value = |app: &App, name: &str| {
+        let rows = table_rows(app.state());
+        let row = rows
+            .iter()
+            .find(|(what, _)| *what == format!("Reactants {name}"));
+        row.expect("the row").1.clone()
+    };
+    assert!(value(&app, "Equivalents").starts_with('2'));
+    assert!(value(&app, "Sample Mass").starts_with("5.00"));
+    assert_eq!(history(&app), steps + 2, "a step for each value");
+    let edit = editor(&app).table_edit.as_ref().expect("a box is open");
+    assert_eq!(REACTANT_ROWS[edit.cell.row], "%Weight");
+    let back = tab(Modifiers::SHIFT)
+        .then(tab(Modifiers::SHIFT))
+        .then(tab(Modifiers::SHIFT));
+    let app = suite.play("Shift+Tab, out before the first", app, back);
+    assert_eq!(open_box(editor(&app)), "none");
+    assert_eq!(history(&app), steps + 2);
 
     let mut app = ready();
     let opened = open.type_text("4.00g").wait(90);

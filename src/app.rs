@@ -127,6 +127,8 @@ pub struct OpenDrawApp {
     devices: crate::compute::Devices,
     /// Suggest the curly arrows of the reactions drawn (反応 > 巻き矢印を自動で提案).
     suggest_mechanism: bool,
+    /// Which bond of each structure a clean-up makes level or upright (構造 menu).
+    straighten: chembuider_rs::molecule::Straighten,
     /// The UI scale relative to the OS's scale factor (egui's zoom factor), as the user last
     /// left it.
     ui_zoom: f32,
@@ -225,6 +227,7 @@ impl Default for OpenDrawApp {
             check_updates: true,
             devices: Default::default(),
             suggest_mechanism: true,
+            straighten: Default::default(),
             ui_zoom: DEFAULT_UI_ZOOM,
             fonts_for: None,
             docs: Vec::new(),
@@ -1037,7 +1040,9 @@ impl OpenDrawApp {
                 }
             }
             Command::TextTool => {
-                if let Some(doc) = self.active_doc_mut() {
+                if let Some(doc) = self.active_doc_mut()
+                    && !doc.editor.edit_conditions_from_menu()
+                {
                     crate::ui::palette::select_text_tool(&mut doc.editor);
                 }
             }
@@ -1078,6 +1083,7 @@ impl OpenDrawApp {
                     self.status = t!("app.status.no_curly_arrow_selected").to_string();
                 }
             }
+            Command::Straighten(way) => self.straighten = way,
             Command::ToggleMechanism => self.suggest_mechanism = !self.suggest_mechanism,
             Command::ApplyMechanism => {
                 if let Some(doc) = self.active_doc_mut() {
@@ -1166,6 +1172,25 @@ impl OpenDrawApp {
                             t!("scheme.arranged", n = n)
                         }
                         Err(refused) => refused.message().to_owned(),
+                    };
+                }
+            }
+            Command::AlignReactions => {
+                if let Some(doc) = self.active_doc_mut() {
+                    self.status = match doc.editor.align_reactions() {
+                        None => t!("scheme.align_no_reaction").to_owned(),
+                        // No turn makes a mirror image the same, so they are not alike.
+                        Some(laid) if laid.unlike > 0 && laid.alike == 0 => {
+                            t!("scheme.align_unlike", n = laid.unlike)
+                        }
+                        Some(laid) if laid.unlike > 0 => t!(
+                            "scheme.aligned_but_unlike",
+                            n = laid.alike,
+                            unlike = laid.unlike
+                        ),
+                        Some(laid) if laid.alike == 0 => t!("scheme.align_too_little").to_owned(),
+                        Some(laid) if !laid.changed => t!("scheme.align_already").to_owned(),
+                        Some(laid) => t!("scheme.aligned", n = laid.alike),
                     };
                 }
             }
@@ -1607,6 +1632,7 @@ impl OpenDrawApp {
             show_properties: self.show_properties,
             check_updates: self.check_updates,
             suggest_mechanism: self.suggest_mechanism,
+            straighten: self.straighten,
             view: self.view,
             recent: &self.recent,
             running_3d: job.and_then(|j| j.task()),
@@ -2092,6 +2118,12 @@ impl OpenDrawApp {
             FragmentAction::Rename { from, to } => store
                 .rename(from, to)
                 .map(|()| t!("app.status.fragment_renamed", from = from, to = to)),
+            FragmentAction::SetNext { name, atom } => {
+                store.set_next(name, *atom).map(|()| match atom {
+                    Some(_) => t!("app.status.fragment_next_set", name = name),
+                    None => t!("app.status.fragment_next_cleared", name = name),
+                })
+            }
             FragmentAction::OpenFolder => match store.dir() {
                 Some(dir) => fragments::open_in_file_manager(dir).map(|()| String::new()),
                 None => Err(t!("app.status.settings_folder_missing").to_owned()),
@@ -2710,6 +2742,7 @@ impl eframe::App for OpenDrawApp {
                 ),
                 Some(doc) => {
                     doc.suggest_mechanism = self.suggest_mechanism;
+                    doc.editor.straighten = self.straighten;
                     editor_canvas(
                         ui,
                         doc,
@@ -3811,6 +3844,26 @@ mod tests {
             eframe::set_value(&mut storage, eframe::APP_KEY, &app);
             app = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
             assert_eq!(app.suggest_mechanism, expected);
+        }
+    }
+
+    /// The most level bond is put straight unless the user chose otherwise in the 構造 menu; what a
+    /// later version may add reads as that.
+    #[test]
+    fn the_straighten_setting_round_trips() {
+        use chembuider_rs::molecule::Straighten;
+        for saved in ["(show_properties: false)", "(straighten: Slanted)"] {
+            let saved = SavedState(saved.to_owned());
+            let app: OpenDrawApp = eframe::get_value(&saved, eframe::APP_KEY).unwrap();
+            assert_eq!(app.straighten, Straighten::Level);
+        }
+        let mut app = OpenDrawApp::default();
+        for way in [Straighten::Upright, Straighten::Off, Straighten::Level] {
+            app.run(&egui::Context::default(), Command::Straighten(way));
+            let mut storage = SavedState(String::new());
+            eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+            app = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+            assert_eq!(app.straighten, way);
         }
     }
 

@@ -372,6 +372,7 @@ fn a_user_fragment_overrides_the_app_one_in_the_editor() {
         }],
         bonds: Vec::new(),
         attach_idx: 0,
+        next_attach_idx: None,
     };
     FragmentStore::at(&dir).save(&mine).unwrap();
     let config = app_config(&dir);

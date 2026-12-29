@@ -868,6 +868,7 @@ mod tests {
                 })
                 .collect(),
             attach_idx: 0,
+            next_attach_idx: None,
         }
     }
 

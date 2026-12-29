@@ -55,6 +55,7 @@ macro_rules! commands {
 
 commands! {
     ArrangeScheme => Todo(2),
+    AlignReactions => By(&[("keys_clean_up", "structures laid alike, from the menu")]),
     ShapeTool => Todo(2),
     Objects => Todo(2),
     New => By(&[("documents", "a second one")]),
@@ -76,6 +77,7 @@ commands! {
     Paste => Excluded("it pastes whatever is on the clipboard of whoever runs the tests"),
     FitView => By(&[("fit", "fit: button"), ("fit", "fit: menu")]),
     ToggleCleanup => By(&[("fit", "clean up: button"), ("fit", "clean up: menu")]),
+    Straighten => By(&[("keys_clean_up", "the most vertical bond, from the menu")]),
     SetStyle3d => Todo(3),
     SetLook3d => Todo(3),
     SetOutline => Todo(3),
@@ -147,7 +149,7 @@ commands! {
 
 /// The rows of the documentation: how the heading over the table begins, and the row, as its
 /// first cell or that and how the next ones begin; without backticks.
-const KEYS: [(&str, &str, Entry); 248] = [
+const KEYS: [(&str, &str, Entry); 252] = [
     ("Mouse", "Wheel", By(&[("mouse", "Wheel one notch up")])),
     (
         "Mouse",
@@ -416,6 +418,11 @@ const KEYS: [(&str, &str, Entry); 248] = [
             ("keys_moving", "Alt+ArrowRight"),
             ("keys_moving", "Alt+ArrowLeft"),
         ]),
+    ),
+    (
+        "Canvas keys",
+        "(backtick) | Over a straight arrow",
+        By(&[("keys_text_box", "conditions over and under an arrow")]),
     ),
     (
         "Canvas keys",
@@ -809,7 +816,16 @@ const KEYS: [(&str, &str, Entry); 248] = [
         ]),
     ),
     ("2.3", "Click | Empty space", By(&[("drawing", "a bond")])),
-    ("2.3", "Click | On an atom", Todo(2)),
+    (
+        "2.3",
+        "Click | On an atom of another",
+        By(&[("drawing", "a bond, then its end made O")]),
+    ),
+    (
+        "2.3",
+        "Click | On an atom of the chosen",
+        By(&[("quinazolinedione_synthesis", "palette: the structures")]),
+    ),
     (
         "2.3",
         "Click | On a bond, with",
@@ -846,6 +862,11 @@ const KEYS: [(&str, &str, Entry); 248] = [
         "2.4",
         "Double-click | On a cell",
         By(&[("keys_cell_box", "typed, and Enter")]),
+    ),
+    (
+        "2.4",
+        "Double-click | On a straight",
+        By(&[("keys_text_box", "conditions by a double-click")]),
     ),
     ("2.4", "Double-click | Empty", Todo(2)),
     (
@@ -931,6 +952,14 @@ const KEYS: [(&str, &str, Entry); 248] = [
     ),
     (
         "2.6",
+        "Reaction conditions",
+        By(&[
+            ("keys_text_box", "conditions over and under an arrow"),
+            ("keys_text_box", "conditions from the menu"),
+        ]),
+    ),
+    (
+        "2.6",
         "Text",
         By(&[
             ("keys_text_box", "typed, and Enter"),
@@ -945,6 +974,7 @@ const KEYS: [(&str, &str, Entry); 248] = [
         "2.6",
         "Reaction table cell",
         By(&[
+            ("keys_cell_box", "Tab from cell to cell"),
             ("keys_cell_box", "typed, and Enter"),
             ("keys_cell_box", "typed, and Escape"),
             ("keys_cell_box", "typed, and a click elsewhere"),

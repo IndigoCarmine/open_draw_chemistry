@@ -22,6 +22,8 @@ use super::*;
 
 #[cfg(not(windows))]
 mod chlorophyll;
+#[cfg(not(windows))]
+mod cost;
 pub(super) mod coverage;
 #[cfg(not(windows))]
 mod gallate;
@@ -302,9 +304,9 @@ fn quinazolinedione(at: impl Fn(f32, f32) -> Pos2, x: f32, y: f32) -> Script {
         .wait(2)
         .click(At::role(Role::Button, "O"))
         .click("Double bond")
-        .click(c2)
+        .drag_to(c2, atom(3.5 * BOND, -RING), 6)
         .wait(20)
-        .click(c4)
+        .drag_to(c4, atom(BOND / 2.0, -3.0 * RING), 6)
         .wait(20)
 }
 
@@ -322,16 +324,16 @@ fn aminobenzoic_acid(at: impl Fn(f32, f32) -> Pos2, x: f32, y: f32) -> Script {
         .click(At::from(at(x, y)).within([60.0, 60.0]))
         .wait(20)
         .then(pick("N", "Single bond"))
-        .click(atom(BOND, 0.0))
+        .drag_to(atom(BOND, 0.0), atom(2.0 * BOND, 0.0), 6)
         .wait(20)
         .then(pick("C", "Single bond"))
         .click(atom(BOND / 2.0, -RING))
         .wait(20)
         .then(pick("O", "Double bond"))
-        .click(carboxyl.clone())
+        .drag_to(carboxyl.clone(), atom(BOND / 2.0, -3.0 * RING), 6)
         .wait(20)
         .then(pick("O", "Single bond"))
-        .click(carboxyl)
+        .drag_to(carboxyl, atom(2.0 * BOND, -2.0 * RING), 6)
         .wait(20)
 }
 
@@ -400,6 +402,13 @@ fn page(app: &mut App) -> impl Fn(f32, f32) -> Pos2 + use<> {
     let [x0, y0] = editor.last_mouse_mol;
     let scale = editor.zoom * chembuider_rs::widget::SCALE_FACTOR;
     move |x, y| FREE + vec2(x - x0, y - y0) * scale
+}
+
+/// The first arrow of a drawing.
+#[track_caller]
+fn the_arrow(molecule: &chembuider_rs::Molecule) -> &chembuider_rs::molecule::PageArrow {
+    let mut arrows = molecule.objects.iter().filter_map(|o| o.as_arrow());
+    arrows.next().expect("an arrow")
 }
 
 /// The reaction table of the drawing, if it has one.

@@ -71,7 +71,9 @@ To add an abbreviation to the app, add `assets/fragments/<name>.json` — nothin
 compiles every file there into the binary. The format is chembuider-rs's `FragmentDef` (what
 Manage Fragments saves): `atoms` (element, position with bonds 1.5 long, charge), `bonds`
 (indices into `atoms`, `Single`/`Double`/`Triple`) and `attach_idx`, the atom the label's own
-bonds go to. Hydrogens are implicit. `cargo test` checks that every file parses, is named like
+bonds go to. `next_attach_idx` is optional: the atom where the next key goes on once a key has drawn
+the fragment (the end of an alkyl chain); without it the keys stay where they were. In Manage
+Fragments it is the atom clicked in the user fragment's small drawing. Hydrogens are implicit. `cargo test` checks that every file parses, is named like
 its fragment and expands.
 
 A label can also be a formula that is never drawn — a salt (`K2CO3`) or a complex written with
