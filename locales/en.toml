@@ -96,6 +96,12 @@ label_is_formula = "“{label}” is a formula ({formula}, {weight} g/mol): it i
 # {group} is the part of the formula that is no element and no known abbreviation.
 label_unknown_group = "Unknown group “{group}” in the label “{label}”: it has no formula or weight, and was not expanded"
 label_unbalanced = "The brackets in the label “{label}” do not match: it has no formula or weight, and was not expanded"
+# Expand on a label that is known, but whose atom cannot have all the bonds drawn to it (Ph between two
+# carbons), or not together with the charge drawn on it.
+label_no_room = "“{label}” has no room for its bonds here: it was not expanded"
+label_no_place_for_charge = "“{label}” cannot carry its charge with these bonds: it was not expanded"
+# {message} is one of those above, for the label pointed at; {labels} are others of the selection.
+labels_also_left = "{message}. Also not expanded: {labels}"
 # {label} is the running 3D job's message, {note} a remark on how polymers are built.
 running_with_note = "{label} ({note})"
 assembly_shown = "Switched to the assembly view"

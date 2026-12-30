@@ -20,6 +20,7 @@ use std::path::{Path, PathBuf};
 
 use chembuider_rs::ChemStructEditor;
 use chembuider_rs::config::{Config, FragAtomDef, FragBondDef, FragmentDef};
+use chembuider_rs::label_chain::Unexpanded;
 use chembuider_rs::molecule::fragment::Fragment;
 use chembuider_rs::reaction::{FormulaGroup, LabelFormulaError, MolecularFormula};
 
@@ -145,6 +146,38 @@ pub fn not_expanded_message(label: &str) -> String {
         }
         Err(LabelFormulaError::NotAFormula) => t!("app.status.label_not_expanded", label = label),
     }
+}
+
+/// The most labels named beside the first in one message.
+const MOST_NAMED: usize = 4;
+
+/// What to tell the user of the labels an Expand left as they were, with the reasons (the editor's
+/// `unexpanded_labels`): why the first did, which is the one it was asked of, and which others did, all in one
+/// line. `None` for none.
+pub fn unexpanded_message(labels: &[(String, Unexpanded)]) -> Option<String> {
+    let (first, others) = labels.split_first()?;
+    let plain = crate::three_d::molfile::plain_text;
+    let label = plain(&first.0);
+    let message = match first.1 {
+        Unexpanded::Unknown => not_expanded_message(&first.0),
+        Unexpanded::NoRoom => t!("app.status.label_no_room", label = label),
+        Unexpanded::Charge => t!("app.status.label_no_place_for_charge", label = label),
+    };
+    let mut names: Vec<String> = others.iter().map(|(label, _)| plain(label)).collect();
+    names.retain(|name| *name != label);
+    names.dedup();
+    if names.is_empty() {
+        return Some(message);
+    }
+    if names.len() > MOST_NAMED {
+        names.truncate(MOST_NAMED);
+        names.push("…".to_owned());
+    }
+    Some(t!(
+        "app.status.labels_also_left",
+        message = message,
+        labels = names.join(", ")
+    ))
 }
 
 /// One fragment as the manager lists it.

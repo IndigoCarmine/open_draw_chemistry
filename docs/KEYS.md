@@ -170,7 +170,7 @@ These are the same in every tool. They are off while typing. Letter keys do noth
 | `Alt`+`→` / `Alt`+`←` | Atoms selected | Rotate the selected atoms 15° clockwise / anticlockwise |
 | `` ` `` (backtick) | Hovering an atom, a hotspot exists, or two or more atoms selected | Open the label box ([2.6](#26-input-boxes)) |
 | `` ` `` (backtick) | Over a straight arrow and no atom, or one such arrow and nothing else selected and no atom to act on | Open the box for the conditions above the arrow ([2.6](#26-input-boxes)) |
-| `x`, `X` | Hovering an atom, or a hotspot exists | If the label is a fragment name (`Boc`, `Ph`, …; chained names such as `MeOPh` too), expand it into the structure |
+| `x`, `X` | Hovering an atom, or a hotspot exists | If the label is a fragment name (`Boc`, `Ph`, …; chained names such as `MeOPh` too), expand it into the structure, its charge with it. The status bar says why a label stays |
 | Letter and digit keys | See "What a key acts on" below | [Atom keys](#atom-keys) or [bond keys](#bond-keys) |
 
 #### What a key acts on

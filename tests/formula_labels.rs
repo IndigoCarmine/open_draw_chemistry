@@ -627,7 +627,9 @@ fn every_fragment_and_abbreviation_counts_as_its_structure() {
         let label = shown(&doc, table);
         let expected = expected.unwrap_or_else(|| {
             press_x_on(&mut doc, x);
-            assert_eq!(doc.editor.unexpanded_label, None, "{name} expands");
+            let stays = SOLVENTS.contains(&name).then_some(name);
+            let left = doc.editor.unexpanded_label.as_deref();
+            assert_eq!(left, stays, "{name} expands");
             shown(&doc, table)
         });
         // A solvent is a whole molecule, with no bond to spare for a structure: `x` leaves it, and
@@ -741,5 +743,47 @@ fn a_label_between_two_atoms_counts_as_expanded_or_not_at_all() {
         assert!(read(&on(ligand, "C", &two[..1]).0).1, "{ligand}");
         assert!(!read(&on(ligand, "C", &two).0).1, "{ligand}");
         assert!(read(&on(ligand, "Pd", &two).0).1, "{ligand} on two metals");
+    }
+}
+
+/// Why labels stay is told in one line, in every language: the one asked of with its reason, and the
+/// others by name, a few of them.
+#[test]
+fn the_labels_an_expansion_leaves_are_told_in_one_line() {
+    use chembuider_rs::label_chain::Unexpanded::{Charge, NoRoom, Unknown};
+    use open_draw_chemistry::i18n::{Lang, ScopedLanguage};
+    app_config();
+    let message = |labels: &[(&str, _)]| {
+        let labels: Vec<_> = labels.iter().map(|(l, w)| (l.to_string(), *w)).collect();
+        fragments::unexpanded_message(&labels)
+    };
+    assert_eq!(message(&[]), None);
+    {
+        let _lang = ScopedLanguage::new(Lang::En);
+        let of = |labels: &[(&str, _)]| message(labels).unwrap();
+        assert_eq!(
+            of(&[("CH_3", NoRoom)]),
+            "“CH3” has no room for its bonds here: it was not expanded"
+        );
+        assert_eq!(
+            of(&[("Ph", Charge)]),
+            "“Ph” cannot carry its charge with these bonds: it was not expanded"
+        );
+        assert_eq!(
+            of(&[("Qq", Unknown)]),
+            fragments::not_expanded_message("Qq")
+        );
+        assert_eq!(
+            of(&[("Ph", NoRoom), ("Ph", Charge), ("Qq", Unknown)]),
+            "“Ph” has no room for its bonds here: it was not expanded. Also not expanded: Qq"
+        );
+        let many = ["Ph", "A1", "A2", "A3", "A4", "A5", "A6"].map(|l| (l, NoRoom));
+        assert!(of(&many).ends_with(": A1, A2, A3, A4, …"), "{}", of(&many));
+    }
+    for lang in Lang::ALL {
+        let _lang = ScopedLanguage::new(lang);
+        let reasons = [Unknown, NoRoom, Charge].map(|why| message(&[("Ph", why)]).unwrap());
+        assert!(reasons.iter().all(|m| m.contains("Ph")), "{reasons:?}");
+        assert!(reasons[0] != reasons[1] && reasons[1] != reasons[2]);
     }
 }

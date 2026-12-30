@@ -147,3 +147,82 @@ fn a_file_with_a_table_has_the_weight_of_a_fragment_when_it_is_opened() {
     store.save(&tdp[0]).unwrap();
     assert_eq!(shown(&opened(dir.path(), &file)), [formula, weight]);
 }
+
+/// `x` on a label in the middle of three carbons: a phenyl has no room there, and says so until the next
+/// thing is done; an amine with a plus is an ammonium, and keeps it.
+#[test]
+fn x_on_a_label_between_two_atoms() {
+    let mut suite = drawing_only("fragment_x").observe(|app, seen| {
+        see(app, seen);
+        let atoms = app.docs[0].editor.molecule.atoms.iter();
+        let charged = atoms.filter(|a| a.charge != 0);
+        let charges: Vec<_> = charged
+            .map(|a| format!("{}{:+}", a.element, a.charge))
+            .collect();
+        seen.set("charges", charges.join(" "));
+    });
+    let mut app = start();
+    let at = page(&mut app);
+    let to = |x: f32, y: f32| At::from(at(x, y)).within([20.0, 20.0]);
+    let [left, middle, right] = [
+        [-3.0, 0.0],
+        [-3.0 + RING, -BOND / 2.0],
+        [-3.0 + 2.0 * RING, 0.0],
+    ];
+    let chain = Script::new()
+        .click(At::role(Role::Button, "C"))
+        .click("Single bond")
+        .click(to(left[0], left[1]))
+        .wait(20)
+        .drag_to(to(left[0], left[1]), to(middle[0], middle[1]), 6)
+        .wait(20)
+        .drag_to(to(middle[0], middle[1]), to(right[0], right[1]), 6)
+        .wait(20)
+        .then(relabel(at(middle[0], middle[1]), "Ph"));
+    let app = suite.play("a phenyl between two carbons", app, chain);
+    let expand = || {
+        Script::new()
+            .move_to(to(middle[0], middle[1]))
+            .wait(3)
+            .key(Key::X)
+            .wait(3)
+            .move_to(AWAY)
+            .wait(3)
+    };
+    let steps = |app: &App| app.state().docs[0].editor.undo_stack.len();
+    let before = steps(&app);
+    let app = suite.play("x on it", app, expand());
+    assert_eq!(
+        app.state().status,
+        "“Ph” has no room for its bonds here: it was not expanded"
+    );
+    assert_eq!(steps(&app), before, "nothing to undo");
+
+    let ammonium = relabel(at(middle[0], middle[1]), "NMe2")
+        .move_to(to(middle[0], middle[1]))
+        .wait(3)
+        .key(Key::Plus)
+        .wait(3);
+    let app = suite.play("NMe2 there, with a plus", app, ammonium);
+    assert_eq!(app.state().status, "", "what was said is over");
+    let before = steps(&app);
+    let app = suite.play("x on that", app, expand());
+    let editor = &app.state().docs[0].editor;
+    let n = editor.molecule.atoms.iter().find(|a| a.element == "N");
+    let n = n.expect("a nitrogen");
+    assert_eq!(
+        (n.charge, editor.molecule.neighbor_atom_ids(n.id).len()),
+        (1, 4)
+    );
+    assert_eq!(steps(&app), before + 1);
+    assert_eq!(app.state().status, "");
+    let app = suite.play(
+        "undone in one step",
+        app,
+        chord(scripts::CTRL, Key::Z).wait(3),
+    );
+    let atoms = &app.state().docs[0].editor.molecule.atoms;
+    assert!(atoms.iter().any(|a| a.element == "NMe_2" && a.charge == 1));
+    table("fragment_x", &suite);
+    suite.check();
+}
