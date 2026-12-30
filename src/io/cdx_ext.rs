@@ -2,8 +2,8 @@
 //! app holds it, so reopening it here loses nothing.
 //!
 //! The ChemDraw object tree cannot say everything a [`Molecule`] holds (the ids of its atoms,
-//! bonds and objects, a group's hydrogens, label fonts, which arrow a reaction table belongs to,
-//! the stacking of objects, colour alpha, positions off the page, …). So beside it, directly in
+//! bonds and objects, a group's hydrogens, label fonts, the stacking of objects, colour alpha,
+//! positions off the page, …). So beside it, directly in
 //! the document object, goes one persistent object tag, [`TAG`], whose value is JSON:
 //!
 //! ```json
@@ -596,8 +596,10 @@ mod tests {
 
     use chembuider_rs::DoublePosition;
     use chembuider_rs::molecule::cdx::{
-        cdxml_document, merge_into_cdx, molecule_to_cdx_document, molecule_to_cdxml,
+        cdx_bytes_to_molecule, cdxml_document, merge_into_cdx, molecule_to_cdx_bytes,
+        molecule_to_cdx_document, molecule_to_cdxml,
     };
+    use chembuider_rs::molecule::reaction_table::{TableState, new_table};
     use chembuider_rs::molecule::{
         ArrowKind, Bracket, BracketUsage, PageText, ReactionTable, TableEntry, TextAlign,
     };
@@ -751,8 +753,15 @@ mod tests {
             assert_ne!(plain.name, mol.name, "{format:?}");
             assert!(!plain.atoms.iter().any(|a| a.group_h), "{format:?}");
             assert!(plain.atoms.iter().all(|a| !a.element.contains("Times")));
+            // But a table keeps its own arrow, though another is nearer.
+            let arrows = plain.objects.iter().filter_map(PageObject::as_arrow);
+            let far = arrows
+                .max_by(|a, b| a.tail[0].total_cmp(&b.tail[0]))
+                .unwrap()
+                .id;
             let tables = plain.objects.iter().filter_map(PageObject::as_table);
-            assert!(tables.into_iter().all(|t| t.arrow.is_none()), "{format:?}");
+            let named: Vec<_> = tables.map(|t| t.arrow).collect();
+            assert_eq!(named, [Some(far)], "{format:?}");
             assert_ne!(plain, mol, "{format:?}");
             let back = decode(format, &bytes).unwrap();
             assert_eq!(back.molecule, mol, "{format:?}");
@@ -946,6 +955,125 @@ mod tests {
                 assert!(!back.note().is_empty(), "{format:?}: {other:.60}");
             }
         }
+    }
+
+    /// Two reactions, one under the other, and under both the table of the upper one.
+    fn two_reactions() -> Molecule {
+        let mut mol = Molecule::default();
+        let mut chain = |at: [f32; 2], elements: &[&str]| {
+            let mut last = None;
+            for (i, e) in elements.iter().enumerate() {
+                let atom = mol.add_atom((*e).to_owned(), [at[0] + 1.3 * i as f32, at[1]], 0);
+                if let Some(last) = last.replace(atom) {
+                    mol.add_bond(last, atom, BondOrder::Single);
+                }
+            }
+        };
+        chain([8.0, 8.0], &["C", "C"]);
+        chain([20.0, 8.0], &["C", "C", "C"]);
+        chain([8.0, 20.0], &["C", "O"]);
+        chain([20.0, 20.0], &["C", "C", "O"]);
+        let upper = mol.add_arrow([12.0, 8.0], [18.0, 8.0], ArrowKind::Reaction);
+        mol.add_text([12.5, 7.0], "K2CO3 (2 eq)");
+        mol.add_arrow([12.0, 20.0], [18.0, 20.0], ArrowKind::Reaction);
+        let mut table = new_table(&mol, Some(upper)).unwrap();
+        table.pos = [8.0, 23.0];
+        table.reactants[0].sample_mass = Some(0.15);
+        mol.push_object(PageObject::Table(table));
+        mol
+    }
+
+    /// What the only table of `mol` shows: the formulas of its reactants and products, and the
+    /// mass typed for the first.
+    fn table_rows(mol: &Molecule) -> (Vec<String>, Vec<String>, Option<f64>) {
+        let mut tables = mol.objects.iter().filter_map(PageObject::as_table);
+        let state = TableState::of(mol, tables.next().unwrap());
+        let (reactants, products) = state.formulas();
+        (reactants, products, state.reactants[0].sample_mass)
+    }
+
+    fn upper_rows() -> (Vec<String>, Vec<String>, Option<f64>) {
+        let all = |v: &[&str]| v.iter().map(|&s| s.to_owned()).collect();
+        (all(&["C2H6", "CK2O3"]), all(&["C3H8"]), Some(0.15))
+    }
+
+    /// A table keeps its rows when another reaction is nearer to it and the tag is lost or out
+    /// of date: it showed those of the other.
+    #[test]
+    fn a_table_keeps_its_rows_without_the_tag() {
+        let mol = two_reactions();
+        assert_eq!(table_rows(&mol), upper_rows());
+        for format in Format::CHEMDRAW {
+            let bytes = encode(format, &mol, None).unwrap();
+            let mut doc = tree(format, &bytes);
+            remove_document_tag(&mut doc, TAG);
+            let lost = decode(format, &write(format, &doc)).unwrap();
+            assert_eq!(lost.extended, Extended::Absent, "{format:?}");
+            let stale = decode(format, &changed(format, &bytes, move_first_node)).unwrap();
+            assert_eq!(stale.extended, Extended::Changed, "{format:?}");
+            for read in [lost, stale] {
+                assert_eq!(table_rows(&read.molecule), upper_rows(), "{format:?}");
+                // And saved from there, in every format.
+                for out in Format::ALL {
+                    let again = encode(out, &read.molecule, Some(&read.original)).unwrap();
+                    let again = decode(out, &again).unwrap().molecule;
+                    assert_eq!(table_rows(&again), upper_rows(), "{format:?} → {out:?}");
+                }
+            }
+        }
+    }
+
+    /// Its arrow deleted elsewhere, a table is not given to the other reaction.
+    #[test]
+    fn a_table_whose_arrow_was_deleted_elsewhere_keeps_its_rows() {
+        const OBJ_ARROW: u16 = 0x8021;
+        const PROP_SUPERSEDED_BY: u16 = 0x0013;
+        for format in Format::CHEMDRAW {
+            let bytes = encode(format, &two_reactions(), None).unwrap();
+            let edited = changed(format, &bytes, |doc| {
+                let page = doc.children.iter_mut().find(|c| c.tag == OBJ_PAGE).unwrap();
+                let arrow = page
+                    .children
+                    .iter()
+                    .find(|c| c.tag == OBJ_ARROW)
+                    .unwrap()
+                    .id;
+                page.children.retain(|c| {
+                    c.id != arrow && c.prop_int(PROP_SUPERSEDED_BY) != Some(arrow as i32)
+                });
+            });
+            let read = decode(format, &edited).unwrap();
+            assert_eq!(read.extended, Extended::Changed, "{format:?}");
+            assert_eq!(
+                read.molecule
+                    .objects
+                    .iter()
+                    .filter_map(PageObject::as_arrow)
+                    .count(),
+                1
+            );
+            assert_eq!(table_rows(&read.molecule), upper_rows(), "{format:?}");
+            for out in Format::ALL {
+                let again = encode(out, &read.molecule, Some(&read.original)).unwrap();
+                let again = decode(out, &again).unwrap();
+                assert_eq!(again.molecule, read.molecule, "{format:?} → {out:?}");
+                assert_eq!(
+                    table_rows(&again.molecule),
+                    upper_rows(),
+                    "{format:?} → {out:?}"
+                );
+            }
+        }
+    }
+
+    /// The drawing on the clipboard and in Office is plain CDX, without the tag.
+    #[test]
+    fn a_copied_table_keeps_its_rows() {
+        let copied = molecule_to_cdx_bytes(&two_reactions()).unwrap();
+        let read = cdx_bytes_to_molecule(&copied).unwrap();
+        let mut editor = chembuider_rs::ChemStructEditor::default();
+        assert!(editor.paste_drawing(&read));
+        assert_eq!(table_rows(&editor.molecule), upper_rows());
     }
 
     /// Files from ChemDraw (no tag) open as they did before the tag existed.

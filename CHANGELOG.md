@@ -149,6 +149,11 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **A reaction table stays with its own arrow in a file**, also when another arrow is nearer and ChemDraw or another
+  program saved the file again: it could show the substances of the other reaction there, without a word. The file
+  says now which arrow it is. Deleted there, the arrow is not replaced by another: the table keeps the columns it
+  has, and to have them follow the drawing, insert it anew. Files that are already saved do not say it, and are read
+  as before; save them here once. In versions 0.14 to 0.16 such a file opens as one changed outside the app.
 - **3D models, the SMILES in the panel and the IUPAC name read a label as `x` expands it**, its charge with it:
   `NH2` with a plus between two carbons was a neutral amine there. A label that `x` leaves is not read there
   either, and they say so: `Ph` between two carbons gave a structure short of a carbon, and `CO` at the end of a
