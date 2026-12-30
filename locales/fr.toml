@@ -239,6 +239,13 @@ bracket_sru = "Mettre entre crochets (motif de répétition)"
 bracket_kind = "Type et forme des crochets"
 layout = "Disposer dans un cadre"
 add_shape = "Ajouter un symbole ou une forme"
+name_structure = "Étiqueter la structure…"
+name_structure_tip = "Place un nom sous la structure sélectionnée : le prochain numéro libre, que vous pouvez remplacer. Une étiquette de ce nom représente alors la structure. Pour une structure déjà nommée, change le nom"
+place_label = "Placer une étiquette"
+no_labels = "Aucune structure n’a encore d’étiquette"
+label_unlinked = "{name} (structure supprimée)"
+label_to_structure = "Revenir à la structure"
+label_to_structure_tip = "Met la structure à la place de l’étiquette, pour la modifier seule. Comme x sur l’étiquette"
 
 [menu.format]
 title = "Format"
@@ -441,6 +448,8 @@ kept = { one = "{n} objet masqué sera conservé à l'enregistrement", many = "{
 turned_3d = "les structures pivotées en 3D peuvent encore pivoter avec l’outil Rotation 3D"
 extended_changed = ". Le dessin a été modifié hors d’Open DrawChemistry (dans ChemDraw, par exemple) après son enregistrement ici : les données supplémentaires enregistrées avec lui (identifiants des atomes, polices, transparence) n’ont donc pas été utilisées"
 extended_unreadable = ". Les données supplémentaires qu’Open DrawChemistry a enregistrées avec le dessin (identifiants des atomes, polices, transparence) sont illisibles, peut-être parce qu’une version plus récente les a écrites : elles n’ont donc pas été utilisées"
+names_left_out = { one = ". {n} autre structure nommée n’a pas été lue (trop nombreuses) : ses étiquettes sont du simple texte", other = ". {n} autres structures nommées n’ont pas été lues (trop nombreuses) : leurs étiquettes sont du simple texte" }
+labels_lost = { one = ". {n} étiquette dans un texte modifié ailleurs n’a pas été retrouvée : c’est maintenant du simple texte", other = ". {n} étiquettes dans des textes modifiés ailleurs n’ont pas été retrouvées : c’est maintenant du simple texte" }
 
 [smiles.row]
 computing = "Calcul…"
@@ -1634,6 +1643,9 @@ subscript = "Indice"
 superscript = "Exposant"
 symbol_tip = "Police Symbol (lettres grecques) : p → π, D → Δ, m → μ\nS'applique aux caractères sélectionnés s'il y en a, sinon aux caractères saisis ensuite (Ctrl+G)"
 not_for_labels = "S'applique uniquement aux textes : les étiquettes d'atomes gardent les indices et exposants de leur formule"
+label = "Étiquette d’une structure"
+label_needs = "Ouvrez un texte et sélectionnez-y le nom d’une structure"
+no_names = "Aucune structure de ce dessin n’a encore de nom"
 
 [text_format.target]
 new_text = "Nouveau texte"
@@ -2102,3 +2114,17 @@ conformer = "#{rank} · ΔE {energy} {unit}"
 shift_tip = "Maj+clic, une fois la recherche terminée : comparer côte à côte dans la vue 3D (à nouveau : retirer)"
 hint = "Clic sur un numéro pour le placer dans le modèle 3D, Maj+clic pour le comparer côte à côte (jusqu'à {max})"
 compared_tip = "Dans la comparaison"
+
+[compound]
+label_is_whole = "« {name} » représente une structure entière : rien ne peut y être lié. x met la structure à sa place"
+name_taken = "« {name} » est l’étiquette d’une autre structure. Rien n’a été changé"
+bad_name = "« {name} » ne peut pas être une étiquette : 32 caractères au plus sur la première ligne, sans virgule"
+not_one = "Sélectionnez une structure à étiqueter"
+label_of_label = "« {name} » est une étiquette. Nommez plutôt la structure qu’elle représente"
+kept_apart = "Ce dessin a un autre « {name} ». Ce qui a été collé représente toujours sa propre structure"
+follows = "Ce qui a été collé représente « {name} » de ce dessin, dont la structure n’est pas celle copiée"
+off_arrow = "Un texte est maintenant si long qu’il n’est plus à sa flèche, et son contenu n’est pas dans le tableau de réaction. Centrez-le sur la flèche"
+joined = "La structure réunie est « {kept} ». Les étiquettes « {lost} » représentent ce qu’elle était"
+relinked = "Les étiquettes « {name} » déjà placées représentent maintenant cette structure"
+tip = "{name} = {formula}"
+tip_unlinked = "{name} = {formula}\nSa structure n’est pas sur la page : voici ce qu’elle était en dernier"

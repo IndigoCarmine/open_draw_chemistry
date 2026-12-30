@@ -61,6 +61,10 @@ commands! {
         ("over_arrow", "below, from the menu"),
     ]),
     TakeOffArrow => By(&[("over_arrow", "taken off, from the menu")]),
+    NameStructure => By(&[("labels", "named, from the menu")]),
+    PlaceLabel => By(&[("labels", "placed, from the menu")]),
+    InsertLabel => By(&[("labels_text", "text: 1 put in from the list")]),
+    LabelToStructure => By(&[("labels", "back to the structure, from the menu")]),
     // Played in `over_arrow`, but noted as the `Live` that a control's change comes in.
     ArrowGap => Todo(2),
     ShapeTool => Todo(2),
@@ -156,7 +160,7 @@ commands! {
 
 /// The rows of the documentation: how the heading over the table begins, and the row, as its
 /// first cell or that and how the next ones begin; without backticks.
-const KEYS: [(&str, &str, Entry); 256] = [
+const KEYS: [(&str, &str, Entry); 257] = [
     ("Mouse", "Wheel", By(&[("mouse", "Wheel one notch up")])),
     (
         "Mouse",
@@ -336,6 +340,17 @@ const KEYS: [(&str, &str, Entry); 256] = [
             ("keys_bold", "Ctrl+I: a text"),
             ("keys_bold", "Ctrl+B: the text box"),
             ("keys_typing", "label: what is off"),
+        ]),
+    ),
+    (
+        "Keys with Ctrl",
+        "Ctrl+L",
+        By(&[
+            ("labels_text", "text: Ctrl+L behind the label takes it off"),
+            (
+                "labels_text",
+                "text: Ctrl+L with no name selected lists them",
+            ),
         ]),
     ),
     (

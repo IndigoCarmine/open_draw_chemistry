@@ -69,6 +69,7 @@ Only the most used operations. The conditions are in the sections below.
 | `Ctrl`+`R` | Rotate the selection by a typed angle |
 | `Ctrl`+`Shift`+`F` | Flip the selection over the one bond that leaves it |
 | `Ctrl`+`B` / `Ctrl`+`I` | Bold / italic for the selected texts and atom labels, or in the text box |
+| `Ctrl`+`L` | In the text box: the selected name is the label of that structure, or text again |
 
 ### 3D view and assembly view
 
@@ -145,6 +146,7 @@ The "While typing" column says what happens while the cursor is in the label, te
 | `Ctrl`+`R` | Open the angle box ([2.6](#26-input-boxes)). Only with two or more atoms selected | Off |
 | `Ctrl`+`Shift`+`F` | Flip the selection. Only with two or more atoms selected and exactly one bond joining the selection to the rest. Solid and hashed wedges are swapped so the configuration is kept | Off |
 | `Ctrl`+`B` / `Ctrl`+`I` | Bold / italic, as the toolbar's B and I buttons: for the selected characters of the open text box (or its whole text), else for the selected texts and the whole labels of the selected atoms (OH, NH₂, Ph with their hydrogens and charge), and for new texts unless only atom labels are selected. Off when all of it already is, else on for all of it; off keeps an abbreviation's own partial style (the italic t of tBu). One undo step | In the text box: on. In the label box and other fields: off |
+| `Ctrl`+`L` | Label of a structure, as the toolbar's button (a tag with a bond): the selected text, if it is the name of a structure, becomes its label, or text again; behind a label with nothing selected it takes that one off. With anything else selected, or nothing, it lists the names there are and puts the one chosen there. With no box open, for selected texts that are nothing but a name. Text that is only typed is no label | In the text box: on. In the label box and other fields: off |
 
 There is no key for the Arrow, Curly arrow, Shape and Text tools (use the palette, or the Reaction and Structure menus).
 
@@ -183,6 +185,8 @@ When a letter or digit key is pressed, what it acts on is decided in this order.
 So over a bond, `w`, `h`, `b`, `B`, `d` and `9`, which are also element keys, act as bond keys. Over empty space they place an atom.
 
 **Keys one after the other.** After `1`, `z`, `Z`, `e` or a ring, the keys go on from what was just drawn, so with the pointer still on a ring atom `1` `q` is a methoxy group, `Z` `z` a chain of six, `1` `1` a chain of two (not two branches), and `1` `` ` `` writes a label on the new carbon. The atom the next key acts on is the one marked as hovered; `Enter`, `g`, `x`, `` ` `` and `Delete` take it too. A group with nothing in that column (`2`, `o`, `q`, `A`, …) leaves the target where it was: `2` `2` on a sulfur is still a sulfone. The pointer takes over again once it has moved 6 pixels from where it was at the key, or a mouse button is pressed; `Space`, `Tab`, `Esc` and the arrow keys let go of the atom as well, and undo goes back to where the key undone was aimed. A ring fused onto a hovered bond leaves the target on that bond.
+
+**Labels of structures.** A structure named with Structure > Label structure… can be used by its name: typed into the label box of an atom without bonds, the name ("1", "2a") is a label of that structure, ahead of anything else it could read as. `x` puts the structure in its place. Any other key that would bond such a label or write over it is refused, and the status bar says so.
 
 **Several atoms at once.** With two or more atoms selected, an atom key, `x` or a label used on one of them (hovered, or the hotspot) goes to all of them, as one undo step, and they stay selected: the next key goes to all of them again. It acts on the one atom only when its whole molecule is selected (after a paste, a double-click or `Ctrl`+`A`), or when the new parts would run into something.
 
@@ -359,7 +363,7 @@ While a box is open, the canvas tools' keys and mouse operations are off. The `E
 | Reaction table cell | A double-click on the cell (not with the Eraser, the Arrow or the Text tool) | `Enter`, or a click outside the box | `Esc` | `Tab` commits and goes to the next cell that can be typed into: along the row to the next structure or substance, then the next row, then from the reactants to the products; `Shift`+`Tab` goes back. Computed cells and `Limiting?` are passed over, a box left as it was writes nothing, and after the last cell (before the first) `Tab` closes. A value that cannot be read is not committed by `Enter` or `Tab`; the box stays. One undo step for each value |
 | Rotation angle | `Ctrl`+`R`, a double-click on the rotation handle, Structure → Rotate in the menu | `Enter` (rotates by the angle; positive is clockwise) | `Esc`, or a click outside the box | Something that is not a number keeps the box open on `Enter`. Decimals, negative values and full-width digits are accepted |
 
-Inside a label or a text, `_2` is a subscript, `^+` a superscript, `**…**` bold and `//…//` italic.
+Inside a label or a text, `_2` is a subscript, `^+` a superscript, `**…**` bold and `//…//` italic. In a text `{#:…}` is the label of a structure, which only the button and `Ctrl`+`L` make.
 
 ### 2.7 When operations are off
 

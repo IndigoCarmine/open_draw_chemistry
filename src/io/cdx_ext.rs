@@ -46,7 +46,7 @@
 //! byte for byte through CDXML (the order of style properties, text written twice, ids given to
 //! objects written without one); what the reader makes of it does.
 
-use std::collections::HashMap;
+use std::collections::{BTreeMap, HashMap};
 
 use chembuider_rs::molecule::cdx::{
     cdxml_of_document, document_tag, read_cdx, read_cdxml, remove_document_tag, set_document_tag,
@@ -89,20 +89,26 @@ pub(super) fn write_tagged(format: Format, doc: &mut CdxObject, mol: &Molecule) 
         let Some(read) = standard_read(format, &bytes) else {
             break;
         };
-        let (Some(fingerprint), Ok(outline), Some(shapes)) = (
+        let (Some(fingerprint), Ok(outline), Some(shapes), Some(inside)) = (
             fingerprint(&read),
             serde_json::to_string(&Outline::of(&read)),
             shapes_print(&read),
+            inside_prints(&read),
         ) else {
             break;
         };
-        let check = (fingerprint, outline, shapes);
+        // Said only of a drawing that has any.
+        let inside = match serde_json::to_string(&inside) {
+            Ok(json) if !inside.is_empty() => format!(r#""inside":{json},"#),
+            _ => String::new(),
+        };
+        let check = (fingerprint, outline, shapes, inside);
         if tagged.as_ref() == Some(&check) {
             return bytes;
         }
-        let (fingerprint, outline, shapes) = &check;
+        let (fingerprint, outline, shapes, inside) = &check;
         let value = format!(
-            r#"{{"v":{VERSION},"fingerprint":"{fingerprint}","outline":{outline},"shapes":"{shapes}","molecule":{molecule}}}"#
+            r#"{{"v":{VERSION},"fingerprint":"{fingerprint}","outline":{outline},"shapes":"{shapes}",{inside}"molecule":{molecule}}}"#
         );
         set_document_tag(doc, TAG, &value);
         bytes = write(format, doc);
@@ -193,12 +199,23 @@ fn parse(value: &str, standard: &Molecule) -> Result<(Molecule, bool), Extended>
     }
     let shapes = json.get("shapes").and_then(serde_json::Value::as_str);
     let shapes_hold = shapes.is_some_and(|s| Some(s) == shapes_print(standard).as_deref());
-    let mol: Molecule = serde_json::from_value(json["molecule"].take())
+    let mut mol: Molecule = serde_json::from_value(json["molecule"].take())
         .map_err(|_| Extended::Unreadable("not a molecule"))?;
     if !consistent(&mol) {
         return Err(Extended::Unreadable(
             "the molecule's references do not hold",
         ));
+    }
+    // What was changed inside a label alone, which the outline does not say.
+    let now = inside_prints(standard).unwrap_or_default();
+    for (key, print) in &now {
+        let written = json["inside"].get(key).and_then(serde_json::Value::as_str);
+        let there = standard.compounds().iter().find(|c| c.key == *key);
+        if written != Some(print)
+            && let Some(structure) = there.and_then(|c| c.snapshot.clone())
+        {
+            mol.set_last_structure(key, structure);
+        }
     }
     Ok((mol, shapes_hold))
 }
@@ -268,6 +285,22 @@ fn shapes_print(mol: &Molecule) -> Option<String> {
         })
         .collect::<Option<_>>()?;
     Some(hash(&serde_json::Value::Array(shapes)))
+}
+
+/// What the labels hold whose structures are not on the page (`chembuider_rs::molecule::compound`),
+/// by the key of each: the hash of the structure in [`Outline`]. It is the tag's `inside`, there only
+/// when there is such a label. The outline of the drawing has the label's text alone, so that this
+/// is how an edit inside one is told: its structure is then taken from the file. Of a label whose
+/// structure is on the page that is what counts, whatever it has inside.
+fn inside_prints(mol: &Molecule) -> Option<BTreeMap<String, String>> {
+    let unlinked = mol.compounds().iter().filter(|c| c.source.is_empty());
+    unlinked
+        .filter_map(|c| Some((c, c.snapshot.as_ref()?)))
+        .map(|(c, structure)| {
+            let json = serde_json::to_value(Outline::of(structure)).ok()?;
+            Some((c.key.clone(), hash(&json)))
+        })
+        .collect()
 }
 
 /// The SHA-256 of `json` written canonically ([`write_canonical`]), in lower-case hex.
@@ -527,6 +560,7 @@ fn consistent(mol: &Molecule) -> bool {
         .chain(mol.bonds.iter().map(|b| b.id))
         .chain(mol.objects.iter().map(PageObject::id))
         .chain(mol.layouts.iter().map(|f| f.id))
+        .chain(mol.compounds().iter().map(|c| c.id))
         .all(|id| ids.insert(id));
     let bonds_hold = mol
         .bonds
@@ -551,7 +585,9 @@ fn consistent(mol: &Molecule) -> bool {
     let layouts_hold = mol.layouts.iter().flat_map(|f| &f.cells).all(|c| {
         c.atoms.iter().all(|a| atoms.contains(a)) && c.objects.iter().all(|o| objects.contains(o))
     });
-    unique && bonds_hold && fills_hold && objects_hold && layouts_hold
+    let insides = mol.compounds().iter().filter_map(|c| c.snapshot.as_ref());
+    let insides_hold = insides.into_iter().all(|m| consistent(m));
+    unique && bonds_hold && fills_hold && objects_hold && layouts_hold && insides_hold
 }
 
 #[cfg(test)]

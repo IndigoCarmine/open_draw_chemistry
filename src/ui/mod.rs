@@ -133,6 +133,10 @@ impl ViewMode {
             | Command::Straighten(_)
             | Command::CopyIupacName
             | Command::InsertIupacName
+            | Command::NameStructure(_)
+            | Command::PlaceLabel(..)
+            | Command::InsertLabel(_)
+            | Command::LabelToStructure(_)
             | Command::RotateSelection
             | Command::FlipSelection
             | Command::Rotate3dTool
@@ -338,6 +342,16 @@ pub enum Command {
     ArrangeScheme,
     /// Turn the structures of the reactions drawn to lie alike.
     AlignReactions,
+    /// ラベルを付ける: open the text box for the name of the selected structure, else of that of
+    /// this atom (the one right-clicked on).
+    NameStructure(Option<u32>),
+    /// ラベルを置く: put a label of this named structure on the page, there or in view.
+    PlaceLabel(u32, Option<[f32; 2]>),
+    /// Put a label of this named structure into the open text, over what is selected.
+    InsertLabel(u32),
+    /// 構造に戻す: put the structures that the selected labels, else this one, stand for in their
+    /// places.
+    LabelToStructure(Option<u32>),
     /// Place the selection over or under an arrow, where it stays.
     PlaceOnArrow(chembuider_rs::molecule::ArrowSide),
     /// Have the selection, or all that is on the selected arrow, be on it no more.

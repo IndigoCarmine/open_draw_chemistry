@@ -39,6 +39,22 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   goes before what the text says and stays with its substance. Nothing over or under the arrow, drawn
   or written, is the limiting reagent of a new table unless you choose it. A table already in a file is
   left as it was: insert it anew to have the text in it.
+- **Labels that stand for a structure**: Structure > Label structure… (also on right-click) writes the
+  next free number under the selected structure, to be kept or typed over ("2a"). A label of that name,
+  put on the page by Structure > Place label, then is that structure everywhere: in the reaction table,
+  the analysis, the IUPAC name, SMILES, 3D and mechanisms. In a text, such as the one at an arrow
+  (`1 (1.2 eq), K2CO3`), select the name and press the label button beside Symbol, or `Ctrl`+`L`: it is a
+  label then, put on and off like bold. With no name selected the button lists the names to put in. What is
+  only typed is never one: `3h` is a time and `S` sulfur. Typing beside a label is not part of it, and once
+  its own letters are changed it is text again. Edit the structure and all its labels follow at once; change
+  the name under it and they are called so. Values typed in the reaction table stay with the structure.
+  Pointing at a label, or at a text with some, shows the structures. Delete the structure and its labels go on
+  standing for what it was last, with a small mark. `x` on a label, or Structure > Back to structure, puts
+  the structure in its place. A label cannot be bonded to anything. Files keep it all: in CDX and CDXML a
+  label has the whole structure inside it, as ChemDraw's contracted labels do. If another program changed a
+  text with labels, those that cannot be told for certain are text, and the status bar says how many.
+- **SMILES export writes out abbreviations**: `Ph` was exported as `[*]`. A label with no known
+  structure (`R`) still is.
 - **`Tab` goes from cell to cell in the reaction table**, along the rows and on to the products, and
   `Shift`+`Tab` back. Computed values are passed over and stay computed.
 - **Clean up puts a structure straight**: the bond that was nearest to horizontal ends exactly
@@ -133,6 +149,10 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **The reaction table counts groups in brackets**: a structure with `[CH3]2` in brackets had the formula and
+  mass of one in its column. Masses computed from it change; what was typed stays.
+- **An amount that begins a step is not that of the step before**: in `1) NaH; 2) 5 g` the 5 g were taken for
+  NaH's, in a drawing without labels as well. It is left blank now.
 - The reaction clean-up (`Ctrl`+`Shift`+`K`) no longer draws a text or structure that is outside a frame
   over what is in it.
 - A click that closes a menu, a list or a text's box no longer draws an atom on the page too.

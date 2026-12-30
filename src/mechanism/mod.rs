@@ -26,8 +26,14 @@ use state::{El, Species};
 
 /// The mechanism of the reaction of arrow `arrow` (an object's id) in `mol`, laid out.
 pub fn propose(mol: &Molecule, arrow: u32) -> Result<Proposal, Refusal> {
+    // A label is read as the structure it stands for. There is nothing to draw arrows on where it
+    // is, so they go on the structures of a row.
+    let resolved = mol.resolve_compounds();
+    let mol = &*resolved.molecule;
     let solved = solve(mol, arrow)?;
-    layout::lay_out(mol, arrow, &solved)
+    let of_label = |n: &state::Node| n.id.is_some_and(|id| resolved.owner.contains_key(&id));
+    let in_row = solved.reactants.nodes.iter().any(of_label);
+    layout::lay_out(mol, arrow, &solved, in_row)
 }
 
 /// A reaction and its mechanism, as electrons.

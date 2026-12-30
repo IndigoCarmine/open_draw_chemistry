@@ -242,6 +242,13 @@ bracket_sru = "Encerrar entre corchetes (unidad repetitiva)"
 bracket_kind = "Tipo y forma de corchetes"
 layout = "Disponer en un marco"
 add_shape = "Añadir un símbolo o una forma"
+name_structure = "Etiquetar la estructura…"
+name_structure_tip = "Pone un nombre bajo la estructura seleccionada: el siguiente número libre, que puede cambiar. Una etiqueta con ese nombre representa la estructura. En una estructura con nombre, lo cambia"
+place_label = "Colocar etiqueta"
+no_labels = "Ninguna estructura tiene etiqueta todavía"
+label_unlinked = "{name} (estructura eliminada)"
+label_to_structure = "Volver a la estructura"
+label_to_structure_tip = "Pone la estructura en el lugar de la etiqueta, para editarla por separado. Igual que x sobre la etiqueta"
 
 [menu.format]
 title = "Formato"
@@ -444,6 +451,8 @@ kept = { one = "{n} objeto oculto se conservará al guardar", other = "{n} objet
 turned_3d = "las estructuras giradas en 3D se pueden seguir girando con la herramienta Rotación 3D"
 extended_changed = ". El dibujo se modificó fuera de Open DrawChemistry (por ejemplo, en ChemDraw) después de guardarse aquí, así que no se usaron los datos adicionales guardados con él (ID de átomos, fuentes, transparencia)"
 extended_unreadable = ". Los datos adicionales que Open DrawChemistry guardó con el dibujo (ID de átomos, fuentes, transparencia) no se pueden leer, quizá porque los escribió una versión más reciente, así que no se usaron"
+names_left_out = { one = ". No se ha leído {n} estructura con nombre más (demasiadas): sus etiquetas son ahora texto", other = ". No se han leído {n} estructuras con nombre más (demasiadas): sus etiquetas son ahora texto" }
+labels_lost = { one = ". No se encontró {n} etiqueta en un texto modificado con otro programa: ahora es texto", other = ". No se encontraron {n} etiquetas en textos modificados con otro programa: ahora son texto" }
 
 [smiles.row]
 computing = "Calculando…"
@@ -1636,6 +1645,9 @@ subscript = "Subíndice"
 superscript = "Superíndice"
 symbol_tip = "Fuente Symbol (letras griegas): p → π, D → Δ, m → μ\nSe aplica a los caracteres seleccionados, si los hay; si no, a los que escribas a continuación (Ctrl+G)"
 not_for_labels = "Solo se aplica a textos: las etiquetas de átomos conservan los subíndices y superíndices de su fórmula"
+label = "Etiqueta de una estructura"
+label_needs = "Abra un texto y seleccione en él el nombre de una estructura"
+no_names = "Ninguna estructura de este dibujo tiene nombre todavía"
 
 [text_format.target]
 new_text = "Texto nuevo"
@@ -2104,3 +2116,17 @@ conformer = "#{rank} · ΔE {energy} {unit}"
 shift_tip = "Mayús+clic, cuando termine la búsqueda: comparar lado a lado en la vista 3D (otra vez: quitar)"
 hint = "Clic en un número para ponerlo en el modelo 3D, Mayús+clic para compararlo lado a lado (hasta {max})"
 compared_tip = "En la comparación"
+
+[compound]
+label_is_whole = "«{name}» representa una estructura entera: no se le puede enlazar nada. x pone la estructura"
+name_taken = "«{name}» es la etiqueta de otra estructura. No se ha cambiado nada"
+bad_name = "«{name}» no puede ser una etiqueta: hasta 32 caracteres en la primera línea, sin comas"
+not_one = "Seleccione una estructura para etiquetar"
+label_of_label = "«{name}» es una etiqueta. Dé nombre a la estructura que representa"
+kept_apart = "Este dibujo tiene otro «{name}». Lo pegado sigue representando su propia estructura"
+follows = "Lo pegado representa «{name}» de este dibujo, cuya estructura no es la copiada"
+off_arrow = "Un texto es ahora tan largo que ya no está junto a su flecha, y lo que dice no figura en la tabla de reacción. Céntrelo en la flecha"
+joined = "La estructura unida es «{kept}». Las etiquetas «{lost}» representan lo que era"
+relinked = "Las etiquetas «{name}» ya colocadas representan ahora esta estructura"
+tip = "{name} = {formula}"
+tip_unlinked = "{name} = {formula}\nSu estructura no está en la página: esto es lo último que fue"

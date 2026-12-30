@@ -17,14 +17,19 @@
 //! alike ([`toggle_bold`], [`toggle_italic`], [`shortcut`]): off when all of the text is in
 //! the style, else on for all of it. Off keeps the style an abbreviation's own markup gives
 //! part of it (the italic t of tBu), which then shows mixed again.
+//!
+//! The label button ([`label_button`]) and Ctrl+L are a toggle of the same kind, for the text box: the selected name
+//! of a structure is made its label. Text that is only typed never is.
 
 use chembuider_rs::widget::fonts::{self, FontName};
 use chembuider_rs::widget::text_format::{FormatChange, FormatTarget, text_range};
 use chembuider_rs::{ChemStructEditor, RichText, Script, SpanStyle};
 use serde::{Deserialize, Serialize};
 
+use super::Command;
 use super::format_bar::{GLYPH, Value};
 use super::icons::{self, Frame, Icon, State};
+use crate::compound::Names;
 
 /// Sizes offered, in points (ChemDraw's text is 10 pt).
 const SIZES: [f32; 10] = [8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 24.0, 36.0];
@@ -149,6 +154,14 @@ pub fn shortcut(ctx: &egui::Context, editor: &ChemStructEditor) -> Option<Format
     }
 }
 
+/// This frame's Ctrl+L, taken likewise: what the label button does.
+pub fn label_shortcut(ctx: &egui::Context, editor: &ChemStructEditor) -> Option<LabelPress> {
+    if editor.label_edit.is_some() || (editor.text_edit.is_none() && ctx.text_edit_focused()) {
+        return None;
+    }
+    crate::input::take_label_key(ctx).then(|| LabelState::of(editor).press())
+}
+
 /// What `styles` (one at least) share of `f`.
 fn over<T: PartialEq>(styles: &[SpanStyle], f: impl Fn(&SpanStyle) -> T) -> Value<T> {
     Value::of(styles.iter().map(f)).expect("one style at least")
@@ -187,7 +200,7 @@ fn styles(editor: &ChemStructEditor) -> Vec<SpanStyle> {
         .iter()
         .filter(|o| editor.selected_objects.contains(&o.id()))
         .filter_map(|o| o.as_text())
-        .flat_map(|t| t.lines())
+        .flat_map(|t| t.text.split('\n').map(RichText::parse_marked))
         .flat_map(|line| line.spans.into_iter().map(|s| s.style))
         .collect()
 }
@@ -340,10 +353,10 @@ fn toggle(
     name: &str,
     shortcut: Option<&str>,
     unavailable: Option<&str>,
-) -> bool {
+) -> egui::Response {
     // As high as the bar's other controls (a line of the "…" menu when there).
     let line = ui.text_style_height(&egui::TextStyle::Button) + 2.0 * ui.spacing().button_padding.y;
-    let size = egui::vec2(24.0, ui.spacing().interact_size.y.max(line));
+    let size = egui::vec2(22.0, ui.spacing().interact_size.y.max(line));
     let response = icons::button_cell(ui, size, unavailable.is_none());
     let enabled = response.enabled();
     let state = if unavailable.is_some() {
@@ -382,7 +395,6 @@ fn toggle(
         Some(reason) => response.on_disabled_hover_text(format!("{name}\n{reason}")),
         None => response,
     }
-    .clicked()
 }
 
 /// Bold, italic, sub- and superscript, and Symbol. The last three are greyed out with only
@@ -395,7 +407,9 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
         t!("text_format.bold"),
         Some("Ctrl+B"),
         None,
-    ) {
+    )
+    .clicked()
+    {
         changes.push(toggle_bold(summary));
     }
     if toggle(
@@ -405,7 +419,9 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
         t!("text_format.italic"),
         Some("Ctrl+I"),
         None,
-    ) {
+    )
+    .clicked()
+    {
         changes.push(toggle_italic(summary));
     }
     let unavailable = summary
@@ -425,7 +441,7 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
             t!("text_format.superscript"),
         ),
     ] {
-        if toggle(ui, value, icon, name, None, unavailable) {
+        if toggle(ui, value, icon, name, None, unavailable).clicked() {
             let on = value == Value::Same(true);
             changes.push(FormatChange::Script(if on {
                 Script::Normal
@@ -441,8 +457,119 @@ pub fn style_toggles(ui: &mut egui::Ui, summary: &TextSummary, changes: &mut Vec
         t!("text_format.symbol_tip"),
         None,
         unavailable,
-    ) {
+    )
+    .clicked()
+    {
         changes.push(FormatChange::Symbol(summary.symbol != Value::Same(true)));
+    }
+}
+
+/// The label button: whether the text is the label of a structure, and what can be done of it.
+#[derive(Debug, Clone, PartialEq)]
+pub struct LabelState {
+    pub value: Value<bool>,
+    /// What is selected is the name of a structure.
+    pub can_mark: bool,
+    /// A name can be put into the open text.
+    pub can_insert: bool,
+    pub names: Names,
+}
+
+/// What a press of the label button (or Ctrl+L) does.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum LabelPress {
+    Change(FormatChange),
+    /// The names to choose from are shown.
+    List,
+    /// Nothing, for this reason.
+    Not(&'static str),
+}
+
+impl LabelState {
+    pub fn of(editor: &ChemStructEditor) -> Self {
+        let mut styles = styles(editor);
+        if styles.is_empty() {
+            styles.push(editor.text_format().style);
+        }
+        Self {
+            value: over(&styles, |s| s.label.is_some()),
+            can_mark: editor.can_mark_label(),
+            can_insert: editor.can_insert_label(),
+            names: crate::compound::names(editor),
+        }
+    }
+
+    pub fn press(&self) -> LabelPress {
+        if self.value == Value::Same(true) {
+            LabelPress::Change(FormatChange::Label(false))
+        } else if self.can_mark {
+            LabelPress::Change(FormatChange::Label(true))
+        } else if self.names.is_empty() {
+            LabelPress::Not(t!("text_format.no_names"))
+        } else if self.can_insert {
+            LabelPress::List
+        } else {
+            LabelPress::Not(t!("text_format.label_needs"))
+        }
+    }
+}
+
+fn label_list_id() -> egui::Id {
+    egui::Id::unique("odc_text_label_names")
+}
+
+/// Show the names to choose from under the button, if that is in the toolbar.
+pub fn open_label_list(ctx: &egui::Context) -> bool {
+    let id = label_list_id();
+    let shown: Option<u64> = ctx.data(|d| d.get_temp(id));
+    let there = shown.is_some_and(|frame| frame + 2 >= ctx.cumulative_frame_nr());
+    if there {
+        egui::Popup::open_id(ctx, id);
+    }
+    there
+}
+
+/// The label button: the selected name is made the label of its structure, or text again. With another selection,
+/// or none, it lists the names there are, and puts the one chosen there.
+pub fn label_button(
+    ui: &mut egui::Ui,
+    in_menu: bool,
+    state: &LabelState,
+    changes: &mut Vec<FormatChange>,
+    out: &mut Vec<Command>,
+) {
+    let press = state.press();
+    let unavailable = match press {
+        LabelPress::Not(reason) => Some(reason),
+        _ => None,
+    };
+    let name = t!("text_format.label");
+    if in_menu && press == LabelPress::List {
+        super::appearance::submenu(ui, name, |ui| {
+            out.extend(crate::compound::name_items(ui, &state.names).map(Command::InsertLabel));
+        });
+        return;
+    }
+    let keys = Some("Ctrl+L");
+    let response = toggle(ui, state.value, Icon::TextLabel, name, keys, unavailable);
+    if let LabelPress::Change(change) = press
+        && response.clicked()
+    {
+        changes.push(change);
+    }
+    if !in_menu {
+        let id = label_list_id();
+        let frame = ui.ctx().cumulative_frame_nr();
+        ui.data_mut(|d| d.insert_temp(id, frame));
+        let toggled = press == LabelPress::List && response.clicked();
+        egui::Popup::from_response(&response)
+            .id(id)
+            .kind(egui::PopupKind::Menu)
+            .layout(egui::Layout::top_down_justified(egui::Align::Min))
+            .open_memory(toggled.then_some(egui::SetOpenCommand::Toggle))
+            .show(|ui| {
+                out.extend(crate::compound::name_items(ui, &state.names).map(Command::InsertLabel));
+            });
     }
 }
 
@@ -463,7 +590,7 @@ pub fn font_menu(
         return;
     }
     let combo = egui::ComboBox::from_id_salt("odc_text_font")
-        .width(136.0)
+        .width(122.0)
         .height(360.0)
         // Open while its search box is clicked into or its list scrolled; a font picked
         // closes it.

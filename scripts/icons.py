@@ -282,6 +282,12 @@ def draw_format():
     icon("subscript", "Subscript", line("M3 4.5L10.2 13.5M10.2 4.5L3 13.5"), accent(two(11.6)))
     icon("superscript", "Superscript", line("M3 7.5L10.2 16.5M10.2 7.5L3 16.5"), accent(two(2.6)))
     icon("symbol", "Symbol", line("M15 6V4H5L10.8 10L5 16H15V14"))
+    icon(
+        "text-label",
+        "TextLabel",
+        line("M3 5H12.5L17 10L12.5 15H3Z"),
+        line("M5.8 11.4L8.4 8.6L11 11.4"),
+    )
     icon("align-left", "AlignLeft", line("M3 4.5H17M3 11.5H17"), accent(line("M3 8H11M3 15H11")))
     icon(
         "align-center",

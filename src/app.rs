@@ -152,6 +152,10 @@ pub struct OpenDrawApp {
     custom_element: String,
     #[serde(skip)]
     status: String,
+    /// What was last said there of a structure's label: the document it was of, how that was then
+    /// ([`change_mark`](chembuider_rs::ChemStructEditor::change_mark)), and the text.
+    #[serde(skip)]
+    told_of_labels: Option<(usize, (u64, usize, usize), String)>,
     /// Numbers the next untitled document.
     #[serde(skip)]
     untitled: usize,
@@ -239,6 +243,7 @@ impl Default for OpenDrawApp {
             analysis: AnalysisPanel::default(),
             custom_element: String::new(),
             status: String::new(),
+            told_of_labels: None,
             untitled: 0,
             pending_close: None,
             quit_confirmed: false,
@@ -426,7 +431,7 @@ impl OpenDrawApp {
                     t!("app.status.opened_summary", name = name, summary = summary)
                 };
                 // Extended data the file had and that was not used: say what was lost.
-                self.status = opened + note;
+                self.status = opened + &note;
             }
             Err(e) => self.status = t!("app.status.open_failed", path = path.display(), error = e),
         }
@@ -443,7 +448,7 @@ impl OpenDrawApp {
             }
         };
         let summary = package.drawing.summary();
-        let unread: String = std::iter::once(package.drawing.note().to_owned())
+        let unread: String = std::iter::once(package.drawing.note())
             .chain(package.unread.iter().map(io::package::Unread::note))
             .collect();
         let doc = Document::from_package(&self.config, path, package);
@@ -641,7 +646,7 @@ impl OpenDrawApp {
 
     fn export(&mut self, export: Export) {
         let Some(doc) = self.active_doc() else { return };
-        let bytes = match io::export(export, &doc.editor.molecule, &doc.editor.config.style) {
+        let bytes = match io::export(export, &doc.editor.molecule, &doc.editor.config) {
             Ok(bytes) => bytes,
             Err(e) => {
                 self.status = t!("app.status.export_failed", error = e);
@@ -901,6 +906,7 @@ impl OpenDrawApp {
         let formats = matches!(
             command,
             Command::TextFormat(_)
+                | Command::InsertLabel(_)
                 | Command::FillRing(_)
                 | Command::ClearRingFill
                 | Command::LineColor(_)
@@ -1195,6 +1201,27 @@ impl OpenDrawApp {
                         Some(laid) if !laid.changed => t!("scheme.align_already").to_owned(),
                         Some(laid) => t!("scheme.aligned", n = laid.alike),
                     };
+                }
+            }
+            Command::NameStructure(atom) => {
+                if let Some(doc) = self.docs.get_mut(self.active) {
+                    doc.editor.name_structure(atom);
+                }
+            }
+            Command::PlaceLabel(id, at) => {
+                if let Some(doc) = self.active_doc_mut() {
+                    doc.editor.place_label(id, at);
+                }
+            }
+            Command::InsertLabel(id) => {
+                if let Some(doc) = self.docs.get_mut(self.active) {
+                    doc.editor.insert_label(id);
+                }
+            }
+            Command::LabelToStructure(atom) => {
+                if let Some(doc) = self.active_doc_mut() {
+                    let labels = doc.editor.labels_meant(atom);
+                    doc.editor.labels_to_structures(&labels);
                 }
             }
             Command::PlaceOnArrow(side) => {
@@ -1606,13 +1633,38 @@ impl OpenDrawApp {
 
     /// Ctrl+B and Ctrl+I in the drawing: what the bold and italic buttons do, for the same
     /// text and labels ([`ui::text_format::shortcut`]).
-    fn format_shortcuts(&self, ctx: &egui::Context, out: &mut Vec<Command>) {
+    fn format_shortcuts(&mut self, ctx: &egui::Context, out: &mut Vec<Command>) {
         if self.view.is_drawing()
             && let Some(doc) = self.active_doc()
             && let Some(change) = ui::text_format::shortcut(ctx, &doc.editor)
         {
             out.push(Command::TextFormat(change));
         }
+        // Ctrl+L: the label button.
+        let press = self
+            .active_doc()
+            .filter(|_| self.view.is_drawing())
+            .and_then(|doc| ui::text_format::label_shortcut(ctx, &doc.editor));
+        match press {
+            Some(ui::text_format::LabelPress::Change(change)) => {
+                out.push(Command::TextFormat(change))
+            }
+            Some(ui::text_format::LabelPress::List) => {
+                if !ui::text_format::open_label_list(ctx) {
+                    self.tell_of_labels(t!("text_format.label_needs").to_owned());
+                }
+            }
+            Some(ui::text_format::LabelPress::Not(why)) => self.tell_of_labels(why.to_owned()),
+            None => {}
+        }
+    }
+
+    /// Say `what` of the labels in the status bar, until the next thing is done in the drawing.
+    fn tell_of_labels(&mut self, what: String) {
+        if let Some(doc) = self.docs.get(self.active) {
+            self.told_of_labels = Some((self.active, doc.editor.change_mark(), what.clone()));
+        }
+        self.status = what;
     }
 
     fn menu_state(&self) -> MenuState<'_> {
@@ -1659,6 +1711,7 @@ impl OpenDrawApp {
             cleaning: editor.is_some_and(|e| e.is_cleaning()),
             can_rotate: editor.is_some_and(|e| e.can_rotate_selection()),
             can_flip: editor.is_some_and(|e| e.can_flip_selection()),
+            editor,
             show_properties: self.show_properties,
             check_updates: self.check_updates,
             suggest_mechanism: self.suggest_mechanism,
@@ -2346,10 +2399,23 @@ fn editor_canvas(
     ui::eyedropper::canvas(ui, response.rect, editor, appearance, out);
     // The pointer is over the menu while it is open, so the atom under it is taken now, the
     // way the editor keeps the bond (see `context_bond`).
+    let clicked_at = egui::Id::unique("canvas_clicked_at");
     if response.secondary_clicked() {
         *context_atom = response
             .interact_pointer_pos()
             .and_then(|pos| editor.hit_test_atom(pos, response.rect.center()));
+        let at = response
+            .interact_pointer_pos()
+            .map(|pos| editor.screen_to_mol(pos, response.rect.center()));
+        ui.data_mut(|d| d.insert_temp(clicked_at, at));
+    }
+    if let Some(tip) = editor
+        .hovered_atom
+        .and_then(|a| crate::compound::tip(editor, a))
+        .or_else(|| crate::compound::text_tip(editor, editor.hovered_object?))
+        && !egui::Popup::is_any_open(ui.ctx())
+    {
+        response.clone().on_hover_text_at_pointer(tip);
     }
     // The choice is applied after the menu closure lets go of the editor.
     let mut chosen = None;
@@ -2380,6 +2446,11 @@ fn editor_canvas(
             make_3d = target;
             ui.close();
         }
+        ui.separator();
+        let at = ui
+            .data(|d| d.get_temp::<Option<[f32; 2]>>(clicked_at))
+            .flatten();
+        crate::compound::Items::of(editor, clicked, at).show(ui, out);
         ui.separator();
         ui::layout_panel::context_items(ui, editor, out);
         ui.separator();
@@ -2809,6 +2880,24 @@ impl eframe::App for OpenDrawApp {
         }
         for command in commands {
             self.run(&ctx, command);
+        }
+        // What became of a label, or why it was left as it is.
+        if let Some(doc) = self.docs.get_mut(self.active)
+            && !doc.editor.compound_notices.is_empty()
+        {
+            let notices = std::mem::take(&mut doc.editor.compound_notices);
+            let mut told: Vec<String> = notices.iter().map(crate::compound::message).collect();
+            told.dedup();
+            self.tell_of_labels(told.join(" "));
+        } else if let Some((active, mark, told)) = &self.told_of_labels {
+            // It is over with the next thing that is done, be that an undo.
+            let same = |doc: &Document| doc.editor.change_mark() == *mark;
+            if *active != self.active || !self.docs.get(self.active).is_some_and(same) {
+                if self.status == *told {
+                    self.status.clear();
+                }
+                self.told_of_labels = None;
+            }
         }
         // After the commands: one may have just switched to the 3D view, or opened a document
         // in it.

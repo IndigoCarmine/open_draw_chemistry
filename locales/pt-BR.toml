@@ -243,6 +243,13 @@ bracket_sru = "Colocar entre colchetes (unidade repetitiva)"
 bracket_kind = "Tipo e forma dos colchetes"
 layout = "Dispor em uma moldura"
 add_shape = "Adicionar símbolo ou forma"
+name_structure = "Rotular a estrutura…"
+name_structure_tip = "Coloca um nome sob a estrutura selecionada: o próximo número livre, que você pode trocar. Um rótulo com esse nome passa a representar a estrutura. Em uma estrutura com nome, altera o nome"
+place_label = "Colocar rótulo"
+no_labels = "Nenhuma estrutura tem rótulo ainda"
+label_unlinked = "{name} (estrutura excluída)"
+label_to_structure = "Voltar à estrutura"
+label_to_structure_tip = "Coloca a estrutura no lugar do rótulo, para editá-la separadamente. Igual a x sobre o rótulo"
 
 [menu.format]
 title = "Formatar"
@@ -445,6 +452,8 @@ kept = { one = "{n} objeto oculto será mantido ao salvar", other = "{n} objetos
 turned_3d = "as estruturas giradas em 3D podem continuar a ser giradas com a ferramenta Rotação 3D"
 extended_changed = ". O desenho foi alterado fora do Open DrawChemistry (no ChemDraw, por exemplo) depois de salvo aqui, então os dados extras salvos com ele (IDs dos átomos, fontes, transparência) não foram usados"
 extended_unreadable = ". Os dados extras que o Open DrawChemistry salvou com o desenho (IDs dos átomos, fontes, transparência) não podem ser lidos, talvez por terem sido gravados por uma versão mais recente, então não foram usados"
+names_left_out = { one = ". Mais {n} estrutura com nome não foi lida (há demais): seus rótulos agora são texto", other = ". Mais {n} estruturas com nome não foram lidas (há demais): seus rótulos agora são texto" }
+labels_lost = { one = ". {n} rótulo em um texto alterado em outro programa não foi reencontrado: agora é texto", other = ". {n} rótulos em textos alterados em outro programa não foram reencontrados: agora são texto" }
 
 [smiles.row]
 computing = "Calculando…"
@@ -1637,6 +1646,9 @@ subscript = "Subscrito"
 superscript = "Sobrescrito"
 symbol_tip = "Fonte Symbol (letras gregas): p → π, D → Δ, m → μ\nAplica-se aos caracteres selecionados, se houver; caso contrário, aos próximos caracteres digitados (Ctrl+G)"
 not_for_labels = "Aplica-se apenas a textos: os rótulos de átomos mantêm os subscritos e sobrescritos da fórmula"
+label = "Rótulo de uma estrutura"
+label_needs = "Abra um texto e selecione nele o nome de uma estrutura"
+no_names = "Nenhuma estrutura deste desenho tem nome ainda"
 
 [text_format.target]
 new_text = "Novo texto"
@@ -2105,3 +2117,17 @@ conformer = "#{rank} · ΔE {energy} {unit}"
 shift_tip = "Shift+clique, quando a busca terminar: comparar lado a lado na vista 3D (de novo: tirar)"
 hint = "Clique em um número para colocá-lo no modelo 3D, Shift+clique para compará-lo lado a lado (até {max})"
 compared_tip = "Na comparação"
+
+[compound]
+label_is_whole = "“{name}” representa uma estrutura inteira: nada pode ser ligado a ele. x coloca a estrutura"
+name_taken = "“{name}” é o rótulo de outra estrutura. Nada foi alterado"
+bad_name = "“{name}” não pode ser um rótulo: até 32 caracteres na primeira linha, sem vírgulas"
+not_one = "Selecione uma estrutura para rotular"
+label_of_label = "“{name}” é um rótulo. Dê um nome à estrutura que ele representa"
+kept_apart = "Este desenho tem outro “{name}”. O que foi colado ainda representa a própria estrutura"
+follows = "O que foi colado representa “{name}” deste desenho, cuja estrutura não é a copiada"
+off_arrow = "Um texto agora é tão longo que não está mais junto à sua seta, e o que ele diz não está na tabela de reação. Centralize-o na seta"
+joined = "A estrutura unida é “{kept}”. Os rótulos “{lost}” representam o que ela era"
+relinked = "Os rótulos “{name}” já colocados agora representam esta estrutura"
+tip = "{name} = {formula}"
+tip_unlinked = "{name} = {formula}\nA estrutura não está na página: esta é a última"

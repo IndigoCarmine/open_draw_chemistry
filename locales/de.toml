@@ -239,6 +239,13 @@ bracket_sru = "In Klammern setzen (Wiederholeinheit)"
 bracket_kind = "Klammertyp und -form"
 layout = "In einem Rahmen anordnen"
 add_shape = "Symbol oder Form hinzufügen"
+name_structure = "Struktur beschriften…"
+name_structure_tip = "Setzt einen Namen unter die ausgewählte Struktur: die nächste freie Nummer, die Sie überschreiben können. Eine Beschriftung dieses Namens steht dann für die Struktur. Bei einer benannten Struktur wird der Name geändert"
+place_label = "Beschriftung einsetzen"
+no_labels = "Noch keine Struktur hat eine Beschriftung"
+label_unlinked = "{name} (Struktur gelöscht)"
+label_to_structure = "Zurück zur Struktur"
+label_to_structure_tip = "Setzt die Struktur an die Stelle der Beschriftung, um sie für sich zu bearbeiten. Wie x auf der Beschriftung"
 
 [menu.format]
 title = "Format"
@@ -441,6 +448,8 @@ kept = { one = "{n} verborgenes Objekt bleibt beim Speichern erhalten", other = 
 turned_3d = "in 3D gedrehte Strukturen lassen sich mit dem Werkzeug 3D-Drehung weiterdrehen"
 extended_changed = ". Die Zeichnung wurde nach dem Speichern hier außerhalb von Open DrawChemistry geändert (z. B. in ChemDraw), daher wurden die mitgespeicherten Zusatzdaten (Atom-IDs, Schriften, Transparenz) nicht verwendet"
 extended_unreadable = ". Die Zusatzdaten, die Open DrawChemistry mit der Zeichnung gespeichert hat (Atom-IDs, Schriften, Transparenz), können nicht gelesen werden – womöglich stammen sie von einer neueren Version – und wurden daher nicht verwendet"
+names_left_out = { one = ". {n} weitere benannte Struktur wurde nicht gelesen (zu viele): Ihre Beschriftungen sind jetzt bloßer Text", other = ". {n} weitere benannte Strukturen wurden nicht gelesen (zu viele): Ihre Beschriftungen sind jetzt bloßer Text" }
+labels_lost = { one = ". {n} Beschriftung in einem anderswo geänderten Text wurde nicht wiedergefunden: Sie ist jetzt bloßer Text", other = ". {n} Beschriftungen in anderswo geänderten Texten wurden nicht wiedergefunden: Sie sind jetzt bloßer Text" }
 
 [smiles.row]
 computing = "Wird berechnet…"
@@ -1634,6 +1643,9 @@ subscript = "Tiefgestellt"
 superscript = "Hochgestellt"
 symbol_tip = "Symbol-Schrift (griechische Buchstaben): p → π, D → Δ, m → μ\nGilt für die ausgewählten Zeichen, sonst für die als Nächstes getippten Zeichen (Ctrl+G)"
 not_for_labels = "Gilt nur für Texte: Atombeschriftungen behalten die Hoch- und Tiefstellung ihrer Formel"
+label = "Beschriftung einer Struktur"
+label_needs = "Öffnen Sie einen Text und wählen Sie darin den Namen einer Struktur"
+no_names = "Keine Struktur dieser Zeichnung hat bisher einen Namen"
 
 [text_format.target]
 new_text = "Neuer Text"
@@ -2102,3 +2114,17 @@ conformer = "#{rank} · ΔE {energy} {unit}"
 shift_tip = "Umschalt+Klick, sobald die Suche beendet ist: in der 3D-Ansicht nebeneinander vergleichen (erneut: herausnehmen)"
 hint = "Klick auf eine Nummer übernimmt ins 3D-Modell, Umschalt+Klick vergleicht nebeneinander (bis zu {max})"
 compared_tip = "Im Vergleich"
+
+[compound]
+label_is_whole = "„{name}“ steht für eine ganze Struktur: nichts kann daran gebunden werden. x setzt die Struktur ein"
+name_taken = "„{name}“ ist die Beschriftung einer anderen Struktur. Nichts wurde geändert"
+bad_name = "„{name}“ kann keine Beschriftung sein: höchstens 32 Zeichen in der ersten Zeile, keine Kommas"
+not_one = "Wählen Sie eine Struktur zum Beschriften aus"
+label_of_label = "„{name}“ ist eine Beschriftung. Benennen Sie die Struktur, für die sie steht"
+kept_apart = "Diese Zeichnung hat ein anderes „{name}“. Das Eingefügte steht weiter für seine eigene Struktur"
+follows = "Das Eingefügte steht für „{name}“ dieser Zeichnung, dessen Struktur nicht die kopierte ist"
+off_arrow = "Ein Text ist nun so lang, dass er nicht mehr am Pfeil steht: Sein Inhalt fehlt in der Reaktionstabelle. Zentrieren Sie ihn am Pfeil"
+joined = "Die verbundene Struktur ist „{kept}“. Beschriftungen „{lost}“ stehen für die frühere Struktur"
+relinked = "Die schon eingesetzten Beschriftungen „{name}“ stehen jetzt für diese Struktur"
+tip = "{name} = {formula}"
+tip_unlinked = "{name} = {formula}\nDie Struktur ist nicht auf der Seite: So war sie zuletzt"

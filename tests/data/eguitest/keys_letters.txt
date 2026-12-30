@@ -21,6 +21,8 @@
 + zoom = 1.0000
 @1 hold Modifiers { ctrl: true, command: true }
 - ran
+@5 key L down, key L up
+~ status = No structure in this drawing has a name yet: Structure > Label structure…
 @end 11
 
 ## letters and digits with Alt

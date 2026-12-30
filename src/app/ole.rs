@@ -122,7 +122,7 @@ impl OpenDrawApp {
             };
             // An object written here and edited since in ChemDraw lost what only this app's
             // extended data held: said after the status below.
-            let note = loaded.as_ref().map_or("", io::Loaded::note);
+            let note = loaded.as_ref().map_or_else(String::new, io::Loaded::note);
             let embedded = Embedded {
                 id,
                 container: host.short_app(),
@@ -136,7 +136,7 @@ impl OpenDrawApp {
                 self.docs.push(doc);
                 self.active = self.docs.len() - 1;
             }
-            self.status = t!("ole.embed.editing", app = host.short_app()) + note;
+            self.status = t!("ole.embed.editing", app = host.short_app()) + &note;
         }
         ctx.send_viewport_cmd(egui::ViewportCommand::Visible(true));
         ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));

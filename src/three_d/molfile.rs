@@ -84,6 +84,9 @@ fn expanded_traced(
     config: &Config,
     trace: bool,
 ) -> Result<(Molecule, HashMap<u32, u32>), Error> {
+    let resolved = mol.resolve_compounds();
+    let mol = &*resolved.molecule;
+    stand_for_something(mol)?;
     // A part cut from a drawing (`part::extract`) starts its id allocator afresh: through serde
     // it is set past the part's own ids (as a file read is), so the atoms the expansion adds
     // cannot take the id of one of the part's own, which would join the wrong atoms in the
@@ -459,7 +462,23 @@ fn labelled_atoms(mol: &Molecule, config: &Config) -> Vec<(u32, String)> {
         .collect()
 }
 
-/// A copy of `mol` with every abbreviation expanded into its atoms, as the editor's "expand
+/// [`Error::UnknownLabels`] for labels of named structures that have none: whatever they read, they
+/// are neither atoms nor abbreviations.
+fn stand_for_something(resolved: &Molecule) -> Result<(), Error> {
+    let mut nothing: Vec<String> = (resolved.atoms.iter())
+        .filter(|a| a.compound.is_some())
+        .map(|a| a.element.clone())
+        .collect();
+    if nothing.is_empty() {
+        return Ok(());
+    }
+    nothing.sort();
+    nothing.dedup();
+    Err(Error::UnknownLabels(nothing))
+}
+
+/// A copy of `mol` with the label of every named structure as that structure, and every
+/// abbreviation expanded into its atoms, as the editor's "expand
 /// label" would, and the abbreviations those bring in expanded in turn (a fragment holding a
 /// "Ph", say). [`Error::UnknownLabels`] lists the labels that are neither elements nor
 /// abbreviations; [`Error::NestedFragments`] those still unexpanded after [`MAX_NESTING`]
@@ -477,6 +496,10 @@ fn expand_labels_traced(
     trace: bool,
 ) -> Result<(Molecule, HashMap<u32, u32>), Error> {
     let mut owners: HashMap<u32, u32> = HashMap::new();
+    // The labels of named structures first: they are no abbreviations, whatever they read.
+    let resolved = mol.resolve_compounds();
+    let mol = &*resolved.molecule;
+    stand_for_something(mol)?;
     if labelled_atoms(mol, config).is_empty() {
         return Ok((mol.clone(), owners));
     }

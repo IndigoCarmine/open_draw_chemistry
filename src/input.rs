@@ -99,6 +99,11 @@ pub fn take_app_keys(ctx: &egui::Context, view: ViewMode, out: &mut Vec<Command>
     }
 }
 
+/// Take Ctrl+L: the selected text is to be the label of a structure, or text again.
+pub fn take_label_key(ctx: &egui::Context) -> bool {
+    ctx.input_mut(|i| take(i, Modifiers::COMMAND, Key::L))
+}
+
 /// Whether Ctrl+0 was pressed (read, not taken).
 pub fn fit_pressed(ctx: &egui::Context) -> bool {
     ctx.input(|i| {

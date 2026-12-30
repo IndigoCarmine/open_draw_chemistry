@@ -21,7 +21,7 @@ use super::Command;
 use super::appearance::{self, Appearance, Colors, Selection};
 use super::icons::{self, Frame, Icon, State};
 use super::page_objects;
-use super::text_format::{self, TextFormatBar, TextSummary};
+use super::text_format::{self, LabelState, TextFormatBar, TextSummary};
 
 /// One value over the selection: the same throughout it, or differing.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -54,9 +54,10 @@ impl<T: PartialEq> Value<T> {
 }
 
 /// What the section shows of the active editor.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct FormatState {
     pub text: TextSummary,
+    pub label: LabelState,
     pub colors: Colors,
     pub selection: Selection,
 }
@@ -65,6 +66,7 @@ impl FormatState {
     pub fn of(editor: &ChemStructEditor) -> Self {
         Self {
             text: TextSummary::of(editor),
+            label: LabelState::of(editor),
             colors: Colors::of(editor),
             selection: Selection::of(editor),
         }
@@ -95,9 +97,9 @@ impl Group {
     /// A width to go by until the group has been drawn.
     fn estimate(self) -> f32 {
         match self {
-            Group::Font => 190.0,
+            Group::Font => 176.0,
             Group::Size => 96.0,
-            Group::Style => 150.0,
+            Group::Style => 164.0,
             Group::Align => 34.0,
             Group::Colors => 126.0,
             Group::Structure => 84.0,
@@ -228,6 +230,7 @@ fn group_ui(
         Group::Style => {
             ui.spacing_mut().item_spacing.x = 2.0;
             text_format::style_toggles(ui, &state.text, changes);
+            text_format::label_button(ui, in_menu, &state.label, changes, out);
         }
         Group::Align => {
             let align = state.selection.objects.align;
