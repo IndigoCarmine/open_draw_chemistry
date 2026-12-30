@@ -200,7 +200,7 @@ fn styles(editor: &ChemStructEditor) -> Vec<SpanStyle> {
         .iter()
         .filter(|o| editor.selected_objects.contains(&o.id()))
         .filter_map(|o| o.as_text())
-        .flat_map(|t| t.lines())
+        .flat_map(|t| t.text.split('\n').map(RichText::parse_marked))
         .flat_map(|line| line.spans.into_iter().map(|s| s.style))
         .collect()
 }
@@ -492,7 +492,7 @@ impl LabelState {
             styles.push(editor.text_format().style);
         }
         Self {
-            value: over(&styles, |s| s.label),
+            value: over(&styles, |s| s.label.is_some()),
             can_mark: editor.can_mark_label(),
             can_insert: editor.can_insert_label(),
             names: crate::compound::names(editor),

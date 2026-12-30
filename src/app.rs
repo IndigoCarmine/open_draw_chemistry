@@ -1651,12 +1651,20 @@ impl OpenDrawApp {
             }
             Some(ui::text_format::LabelPress::List) => {
                 if !ui::text_format::open_label_list(ctx) {
-                    self.status = t!("text_format.label_needs").to_owned();
+                    self.tell_of_labels(t!("text_format.label_needs").to_owned());
                 }
             }
-            Some(ui::text_format::LabelPress::Not(why)) => self.status = why.to_owned(),
+            Some(ui::text_format::LabelPress::Not(why)) => self.tell_of_labels(why.to_owned()),
             None => {}
         }
+    }
+
+    /// Say `what` of the labels in the status bar, until the next thing is done in the drawing.
+    fn tell_of_labels(&mut self, what: String) {
+        if let Some(doc) = self.docs.get(self.active) {
+            self.told_of_labels = Some((self.active, doc.editor.change_mark(), what.clone()));
+        }
+        self.status = what;
     }
 
     fn menu_state(&self) -> MenuState<'_> {
@@ -2880,12 +2888,7 @@ impl eframe::App for OpenDrawApp {
             let notices = std::mem::take(&mut doc.editor.compound_notices);
             let mut told: Vec<String> = notices.iter().map(crate::compound::message).collect();
             told.dedup();
-            self.status = told.join(" ");
-            self.told_of_labels = Some((
-                self.active,
-                self.docs[self.active].editor.change_mark(),
-                self.status.clone(),
-            ));
+            self.tell_of_labels(told.join(" "));
         } else if let Some((active, mark, told)) = &self.told_of_labels {
             // It is over with the next thing that is done, be that an undo.
             let same = |doc: &Document| doc.editor.change_mark() == *mark;

@@ -395,6 +395,16 @@ fn text_story(mut app: App, mut play: impl FnMut(&str, App, Script) -> App) {
     assert_eq!(row(&app, "Reactants Formula"), "CH4N2O | C7H6ClNO2 | CK2O3");
     let mol = molecule(&app);
     assert!(!mol.is_linked(&mol.compounds()[0]));
+
+    // With no text to have one Ctrl+L says so, until the next thing is done.
+    let app = play(
+        "text: Ctrl+L with no text",
+        app,
+        chord(scripts::CTRL, Key::L).wait(5),
+    );
+    assert!(app.state().status.starts_with("Open a text"));
+    let app = play("text: undone", app, chord(scripts::CTRL, Key::Z).wait(3));
+    assert_eq!(app.state().status, "");
 }
 
 #[test]

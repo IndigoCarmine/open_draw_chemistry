@@ -2365,3 +2365,263 @@
 + Label "C9H10N4O3"
 @end 51
 
+## text: Ctrl+L with no text
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = on
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 18 · Bonds 18"
++ Label "C9H10N4O3"
++ Label "Draw"
++ Label "Element: Cl"
++ Label "Elements"
++ Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "ODCHEM"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | C7H6ClNO2 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 | 171.58 | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown = focused
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C H H N N N N O O O
++ bonds = Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
++ documents = 1
++ history = 23 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
++ selected = 0 atoms 0 bonds
++ status = Inserted a reaction table, with 1; K2CO3 from the text at the arrow
++ tool = Select Cl
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@2 key L down, key L up
+- Label "Inserted a reaction table, with 1; K2CO3 from the text at the arrow"
++ Label "Open a text and select the name of a structure in it"
+~ status = Open a text and select the name of a structure in it
+@end 11
+
+## text: undone
+@0
++ Button "+"
++ Button "2D"
++ Button "3D"
++ Button "3D" #2
++ Button "Assembly"
++ Button "Br" = off
++ Button "C" = off
++ Button "Cl" = on
++ Button "Edit"
++ Button "F" = off
++ Button "File"
++ Button "Fit to window"
++ Button "Format"
++ Button "H" = off
++ Button "Help"
++ Button "I" = off
++ Button "Line color" = disabled
++ Button "Line width" = disabled
++ Button "More formatting"
++ Button "N" = off
++ Button "O" = off
++ Button "P" = off
++ Button "Periodic table…"
++ Button "Reaction"
++ Button "S" = off
++ Button "Structure"
++ Button "Text alignment"
++ Button "Text color" = disabled
++ Button "Tools"
++ Button "View"
++ CheckBox "Bold" = off
++ CheckBox "Italic" = off
++ CheckBox "Label of a structure" = off disabled
++ CheckBox "Subscript" = off
++ CheckBox "Superscript" = off
++ CheckBox "Symbol font (Greek letters): p → π, D → Δ, m → μ\nApplies to the selected characters if any, otherwise to the characters typed next (Ctrl+G)" = off
++ ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text" = "Default font"
++ ComboBox "Text size (default 10 pt)\nApplies to: New text" = "Default"
++ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
++ Label "45%"
++ Label "Atoms 18 · Bonds 18"
++ Label "C9H10N4O3"
++ Label "Draw"
++ Label "Element: Cl"
++ Label "Elements"
++ Label "ODCHEM"
++ Label "Open a text and select the name of a structure in it"
++ Label "OpenDrawChemistry"
++ Label "Tool: Select"
++ Products %Completion
++ Products %Yield
++ Products Equivalents
++ Products Expected Mass
++ Products Expected Moles
++ Products Formula = C8H6N2O2
++ Products MW = 162.15
++ Products Measured Mass
++ Products Product Mass
++ Products Product Moles
++ Products Purity
++ Reactants %Weight = |  |
++ Reactants Density = |  |
++ Reactants Equivalents = 1.00 | 1.20 |
++ Reactants Formula = CH4N2O | C7H6ClNO2 | CK2O3
++ Reactants Limiting? = Yes | No | No
++ Reactants MW = 60.06 | 171.58 | 138.20
++ Reactants Molarity = |  |
++ Reactants Reactant Mass = |  |
++ Reactants Reactant Moles = |  |
++ Reactants Sample Mass = |  |
++ Reactants Volume = |  |
++ Unknown = focused
++ Unknown "3D rotate"
++ Unknown "Arrange in a frame"
++ Unknown "Benzene ring"
++ Unknown "Bracket"
++ Unknown "Chain"
++ Unknown "Close (unsaved changes)"
++ Unknown "Curly arrow"
++ Unknown "Cyclohexane"
++ Unknown "Cyclopentane"
++ Unknown "Dative bond"
++ Unknown "Double bond"
++ Unknown "Equilibrium arrow"
++ Unknown "Eraser"
++ Unknown "Fish-hook arrow"
++ Unknown "Hashed wedge"
++ Unknown "Insert reaction table"
++ Unknown "Language — English"
++ Unknown "New (Ctrl+N)"
++ Unknown "Open (Ctrl+O)"
++ Unknown "Open the 2D structure panel"
++ Unknown "Orbitals"
++ Unknown "Other arrows"
++ Unknown "Reaction arrow"
++ Unknown "Save (Ctrl+S)"
++ Unknown "Select"
++ Unknown "Shapes"
++ Unknown "Single bond"
++ Unknown "Symbols"
++ Unknown "Text"
++ Unknown "Triple bond"
++ Unknown "Undo (Ctrl+Z)"
++ Unknown "Wavy bond"
++ Unknown "Wedge bond"
++ atoms = C C C C C C C C C H H N N N N O O O
++ bonds = Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double
++ documents = 1
++ history = 23 undo 0 redo
++ pan = 20.3317 -105.1783
++ places = -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029
++ selected = 0 atoms 0 bonds
++ status = Open a text and select the name of a structure in it
++ tool = Select Cl
++ unsaved = true
++ view = TwoD
++ zoom = 0.4493
+@2 key Z down, key Z up
+~ atoms = C C C C C C C C C C C C C C C C Cl H H N N N N N O O O O O
+~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Single Single Double Single Double Single Double Single Single Single Single Single Single Single Double Double Single
+~ history = 22 undo 1 redo
+~ places = -9.7500 -3.7010 -8.2500 -3.7010 -7.5000 -5.0000 -8.2500 -6.2990 -9.7500 -6.2990 -10.5000 -5.0000 -6.0000 -5.0000 -7.5000 -7.5980 -8.2500 -8.8971 -6.0000 -7.5981 -9.0000 3.5000 -9.0000 2.0000 -10.2990 4.2500 -7.7010 4.2500 3.2500 5.7990 4.7500 5.7990 5.5000 4.5000 4.7500 3.2010 3.2500 3.2010 2.5000 4.5000 5.5000 1.9020 6.9999 1.9020 7.7499 3.2010 7.0000 4.5000 7.7499 5.7989 7.7499 0.6030 9.2500 3.2010 4.7500 0.6029 -12.0000 -5.0000
+~ status
+@3 hold Modifiers::NONE
+- Label "Atoms 18 · Bonds 18"
+- Label "C9H10N4O3"
+- Label "Open a text and select the name of a structure in it"
++ Label "Atoms 29 · Bonds 29"
++ Label "C16H16ClN5O5"
++ Label "Ready"
++ Unknown "Redo (Ctrl+Y)"
+@end 9
+

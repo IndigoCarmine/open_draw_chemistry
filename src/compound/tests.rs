@@ -294,3 +294,24 @@ fn a_label_in_a_text_comes_back_from_every_format() {
     let saved: Molecule = serde_json::from_str(&serde_json::to_string(&m).unwrap()).unwrap();
     assert_eq!(says(&saved), want);
 }
+
+/// The label button shows and does the same for a selected text as for one in the text box: on, and off again.
+#[test]
+fn the_label_button_goes_on_and_off_for_a_selected_text() {
+    use crate::ui::format_bar::Value;
+    use crate::ui::text_format::{LabelPress, LabelState};
+    let mut editor = chembuider_rs::ChemStructEditor::default();
+    labelled(&mut editor.molecule, "CCO");
+    let text = editor.molecule.add_text([0.0, 30.0], "1");
+    editor.selected_objects = [text].into();
+    for on in [true, false, true, false] {
+        let state = LabelState::of(&editor);
+        assert_eq!(state.value, Value::Same(!on));
+        let LabelPress::Change(change) = state.press() else {
+            panic!("{:?}", state.press());
+        };
+        assert!(editor.apply_text_format(change), "{on}");
+        let text = editor.molecule.object_by_id(text).unwrap();
+        assert_eq!(text.as_text().unwrap().labels().len(), usize::from(on));
+    }
+}
