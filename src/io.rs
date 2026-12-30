@@ -816,7 +816,7 @@ mod tests {
             };
             export(Export::Png, &ethanol(), &config).unwrap()
         };
-        assert_ne!(png(&wide), png(&Config::default()));
+        assert_ne!(png(&wide), png(&StyleConfig::default()));
     }
 
     #[test]
