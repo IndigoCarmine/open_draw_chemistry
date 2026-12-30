@@ -111,22 +111,12 @@ pub fn formula_only_groups() -> Vec<FormulaGroup> {
         .collect()
 }
 
-/// The groups a label's formula is read with: the formula-only ones, then `fragments` (the
-/// layered list, [`FragmentStore::fragments`]) as the substituents they expand into, with what
-/// their own labels stand for (the `OC12H25` arms of `TDP`; a ligand of the first kind in a
-/// user's catalyst) — so a fragment, the user's included, has a name both of them use.
-pub fn formula_groups(fragments: &[FragmentDef]) -> Vec<FormulaGroup> {
-    let mut groups = formula_only_groups();
-    groups.extend(chembuider_rs::reaction::fragment_groups_with(
-        fragments, &groups,
-    ));
-    groups
-}
-
-/// Make [`formula_groups`] of `fragments` the groups every formula and molecular weight in
-/// the process is read with (the status bar, the analysis window, the reaction table).
+/// Make `fragments` (the layered list, [`FragmentStore::fragments`]) and the
+/// [formula-only groups](formula_only_groups) what every formula and molecular weight in the process
+/// is read with (the status bar, the analysis window, the reaction table): a label counts as what
+/// it expands into with these fragments, or, where it has no structure, as its formula.
 pub fn install_formula_groups(fragments: &[FragmentDef]) {
-    chembuider_rs::reaction::set_formula_groups(formula_groups(fragments));
+    chembuider_rs::reaction::set_fragments(fragments, formula_only_groups());
 }
 
 /// What to tell the user when Expand left `label` as it was: that it is a formula, with its
