@@ -617,8 +617,10 @@ fn press_x_on(doc: &mut Document, atom: u32) {
 /// ligand that is never drawn, those of its formula), on either side.
 #[test]
 fn every_fragment_and_abbreviation_counts_as_its_structure() {
+    const SOLVENTS: [&str; 3] = ["DCM", "DMF", "THF"];
     let config = app_config();
-    let groups = fragments::formula_groups(&config.fragments);
+    let mut groups = fragments::formula_only_groups();
+    groups.extend(chembuider_rs::reaction::fragment_groups(&config.fragments));
     let mut wrong = Vec::new();
     let mut check = |name: &str, right: bool, expected: Option<[(String, String); 2]>| {
         let (mut doc, x, table) = phenoxymethyl(&config, name, right);
@@ -628,6 +630,15 @@ fn every_fragment_and_abbreviation_counts_as_its_structure() {
             assert_eq!(doc.editor.unexpanded_label, None, "{name} expands");
             shown(&doc, table)
         });
+        // A solvent is a whole molecule, with no bond to spare for a structure: `x` leaves it, and
+        // nothing is weighed.
+        if SOLVENTS.contains(&name) {
+            assert_eq!(label, expected, "{name}");
+            for (formula, weight) in label {
+                assert_eq!((formula, weight), (format!("C7H7O[{name}]"), String::new()));
+            }
+            return;
+        }
         let [(formula, weight), analysis] = &expected;
         assert!(!weight.is_empty(), "{name}: {formula}");
         assert_eq!(weight, &analysis.1, "{name}");
@@ -680,5 +691,55 @@ fn a_label_that_is_not_known_leaves_the_weight_blank() {
             assert_eq!(formula, format!("C7H7O{label}"));
             assert_eq!(weight, "", "{label}");
         }
+    }
+}
+
+/// With other bonds than one single one a fragment is what `x` makes of it, or not weighed: `Ph` between
+/// two carbons is not C6H5. A ligand that is only a formula is weighed on one bond, and on a metal
+/// with any.
+#[test]
+fn a_label_between_two_atoms_counts_as_expanded_or_not_at_all() {
+    use chembuider_rs::BondOrder;
+    let config = app_config();
+    let on = |label: &str, to: &str, orders: &[BondOrder]| {
+        let mut doc = Document::new(&config, 1);
+        let mol = &mut doc.editor.molecule;
+        let x = mol.add_atom(label.to_owned(), [0.0, 0.0], 0);
+        for (k, order) in orders.iter().enumerate() {
+            let c = mol.add_atom(to.to_owned(), [30.0 - 60.0 * k as f32, 0.0], 0);
+            mol.add_bond(x, c, order.clone());
+        }
+        (doc, x)
+    };
+    let read = |doc: &Document| {
+        let formula = MolecularFormula::of(&doc.editor.molecule);
+        (formula.plain(), formula.weight().is_some())
+    };
+    let two = [BondOrder::Single, BondOrder::Single];
+    let mut weighed = 0;
+    for def in &config.fragments {
+        for orders in [&two[..], &[BondOrder::Double]] {
+            // A lone atom is no label.
+            if def.atoms.len() == 1 && def.atoms[0].element == def.name {
+                continue;
+            }
+            let (mut doc, x) = on(&def.name, "C", orders);
+            let label = read(&doc);
+            press_x_on(&mut doc, x);
+            let atom = doc.editor.molecule.atom_by_id(x).unwrap();
+            let expands = atom.element != def.name;
+            assert_eq!(label.1, expands, "{}: {label:?}", def.name);
+            if expands {
+                assert_eq!(label, read(&doc), "{}", def.name);
+                weighed += 1;
+            }
+        }
+    }
+    assert!(weighed > 40, "{weighed}");
+    assert_eq!(read(&on("Ph", "C", &two).0), ("C2H6[Ph]".to_owned(), false));
+    for ligand in ["dppf", "bpy", "DMAP"] {
+        assert!(read(&on(ligand, "C", &two[..1]).0).1, "{ligand}");
+        assert!(!read(&on(ligand, "C", &two).0).1, "{ligand}");
+        assert!(read(&on(ligand, "Pd", &two).0).1, "{ligand} on two metals");
     }
 }

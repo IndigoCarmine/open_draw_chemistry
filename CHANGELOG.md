@@ -149,6 +149,10 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **The formula and weight of a label are those of the structure it expands into**, with the bonds it is drawn
+  with. `Bn` between two atoms is PhCH, and `EtPh` on one is CH₂CH₂Ph; both were counted with a hydrogen too
+  many. A label that has no room for its bonds, such as `Ph` between two carbons,
+  is in the formula as `[Ph]` and has no weight, where a wrong one was shown.
 - **A fragment with labels in it has a formula and a weight**: `TDP` and `TTP`, and your own fragments of that
   kind, left the MW of the reaction table and the analysis blank. A table that is already in a file shows them
   when it is opened. Your own fragments count as what they are whatever they are called, also when the name could

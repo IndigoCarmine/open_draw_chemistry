@@ -80,10 +80,13 @@ A label can also be a formula that is never drawn — a salt (`K2CO3`) or a comp
 ligand abbreviations (`PdCl2(amphos)2`, `[(TMEDA)Zn(OH)(OTf)]3`, `Pd(dppf)Cl2·CH2Cl2`). Expand
 keeps it as a label, but it has a formula and a molecular weight, which the status bar, the
 analysis window and the reaction table (equivalents, moles, masses) use. The groups such a
-formula may name are the fragments above (each as the substituent it expands into, with what the
+formula may name are the fragments above (each, on one bond, as the substituent it expands into, with what the
 labels in it stand for: the `OC12H25` arms of `TDP`) and the
 formula-only entries of [`assets/formula_groups.toml`](../assets/formula_groups.toml): name,
-other spellings, formula. A fragment with something unknown in it (`R`) has no weight. Where the
+other spellings, formula. A fragment with something unknown in it (`R`) has no weight.
+A label that Expand reads is counted from the structure Expand gives, with the bonds the label has, and
+one with no room for them (`Ph` between two carbons) is `[Ph]` with no weight. A ligand of that file is
+weighed on one single bond, and on metals with any. Where the
 bond comes from the right, a label is written the other way round but a name stays whole: `OTBS` is
 `TBSO`, and `TDP` stays `TDP`. To add a ligand, add a `[[group]]` there and its expected weight to
 `tests/formula_labels.rs`.
