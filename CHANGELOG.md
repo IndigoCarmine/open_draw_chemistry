@@ -149,6 +149,12 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **A fragment with labels in it has a formula and a weight**: `TDP` and `TTP`, and your own fragments of that
+  kind, left the MW of the reaction table and the analysis blank. A table that is already in a file shows them
+  when it is opened. Your own fragments count as what they are whatever they are called, also when the name could
+  be read as elements (`BOC`), which gave a wrong weight. `Ar` on a bond is no longer weighed as argon.
+- **A name is no longer written backwards** where its bond is on the right: `TDP` was drawn as `PDT`, and `TMS`,
+  `TBS`, `TIPS`, `TEG` or `PMB` likewise. `OTBS` is `TBSO` there. `OMe` is still `MeO`.
 - **The reaction table counts groups in brackets**: a structure with `[CH3]2` in brackets had the formula and
   mass of one in its column. Masses computed from it change; what was typed stays.
 - **An amount that begins a step is not that of the step before**: in `1) NaH; 2) 5 g` the 5 g were taken for

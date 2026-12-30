@@ -523,3 +523,162 @@ fn text_at_an_arrow_has_no_doubtful_amount() {
         );
     }
 }
+
+/// Phenyl–O–CH2–`label` before a reaction arrow and its table, as in the report that `TDP` had no
+/// weight: the label's bond comes from the left, or from the `right`. The document, its label and
+/// its table.
+fn phenoxymethyl(config: &Config, label: &str, right: bool) -> (Document, u32, u32) {
+    use chembuider_rs::BondOrder;
+    let mut doc = Document::new(config, 1);
+    let mol = &mut doc.editor.molecule;
+    let way = if right { -1.0 } else { 1.0 };
+    let ring: Vec<u32> = (0..6)
+        .map(|i| {
+            let (sin, cos) = (i as f32 * std::f32::consts::FRAC_PI_3).sin_cos();
+            mol.add_atom("C".to_owned(), [1.5 * cos, 1.5 * sin], 0)
+        })
+        .collect();
+    for i in 0..6 {
+        let order = if i % 2 == 0 {
+            BondOrder::Double
+        } else {
+            BondOrder::Single
+        };
+        mol.add_bond(ring[i], ring[(i + 1) % 6], order);
+    }
+    let from = ring[if right { 3 } else { 0 }];
+    let o = mol.add_atom("O".to_owned(), [3.0 * way, 0.0], 0);
+    let c = mol.add_atom("C".to_owned(), [3.75 * way, 1.3], 0);
+    let x = mol.add_atom(label.to_owned(), [5.25 * way, 1.3], 0);
+    for (a, b) in [(from, o), (o, c), (c, x)] {
+        mol.add_bond(a, b, BondOrder::Single);
+    }
+    mol.add_arrow([40.0, 0.0], [46.0, 0.0], ArrowKind::Reaction);
+    let table = doc.editor.insert_reaction_table().expect("a table");
+    (doc, x, table)
+}
+
+/// The formula and the weight that each place shows of the drawing of `doc`: the cells of its
+/// reaction table, and the analysis panel. (The status bar has the formula alone, the same
+/// [`MolecularFormula::of`].)
+fn shown(doc: &Document, table: u32) -> [(String, String); 2] {
+    let mol = &doc.editor.molecule;
+    let Some(PageObject::Table(table)) = mol.object_by_id(table) else {
+        panic!("the table is there");
+    };
+    let blocks = TableState::of(mol, table).blocks();
+    let cell = |row: &str| {
+        let at = blocks[0].row_labels.iter().position(|l| *l == row).unwrap();
+        blocks[0].columns[0][at].plain()
+    };
+    let mut panel = chembuider_rs::widget::analysis::AnalysisPanel::default();
+    let analysis = panel.analysis(mol, &Default::default()).unwrap();
+    let weight = |w: Option<f64>| w.map(|w| format!("{w:.2}")).unwrap_or_default();
+    assert_eq!(MolecularFormula::of(mol), analysis.formula);
+    [
+        (cell("Formula"), cell("MW")),
+        (analysis.formula.plain(), weight(analysis.molecular_weight)),
+    ]
+}
+
+/// `x` pressed on `atom` of `doc`.
+fn press_x_on(doc: &mut Document, atom: u32) {
+    doc.editor.hotspot_atom = Some(atom);
+    let ctx = egui::Context::default();
+    let key = |pressed| egui::Event::Key {
+        key: egui::Key::X,
+        physical_key: None,
+        pressed,
+        repeat: false,
+        modifiers: Default::default(),
+    };
+    for events in [
+        vec![],
+        vec![key(true), egui::Event::Text("x".to_owned()), key(false)],
+        vec![],
+    ] {
+        let raw = egui::RawInput {
+            screen_rect: Some(SCREEN),
+            events,
+            focused: true,
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(raw, |ui| {
+            egui::CentralPanel::default().show(ui, |ui| {
+                doc.show(ui);
+            });
+        });
+        output.textures_delta.clear();
+    }
+}
+
+/// Every fragment and abbreviation of the app, on a structure: as a label it has in the reaction
+/// table and in the analysis the formula and the weight of the structure it expands into (of a
+/// ligand that is never drawn, those of its formula), on either side.
+#[test]
+fn every_fragment_and_abbreviation_counts_as_its_structure() {
+    let config = app_config();
+    let groups = fragments::formula_groups(&config.fragments);
+    let mut wrong = Vec::new();
+    let mut check = |name: &str, right: bool, expected: Option<[(String, String); 2]>| {
+        let (mut doc, x, table) = phenoxymethyl(&config, name, right);
+        let label = shown(&doc, table);
+        let expected = expected.unwrap_or_else(|| {
+            press_x_on(&mut doc, x);
+            assert_eq!(doc.editor.unexpanded_label, None, "{name} expands");
+            shown(&doc, table)
+        });
+        let [(formula, weight), analysis] = &expected;
+        assert!(!weight.is_empty(), "{name}: {formula}");
+        assert_eq!(weight, &analysis.1, "{name}");
+        if label != expected {
+            wrong.push(format!("{name}: {label:?} for {expected:?}"));
+        }
+    };
+    let aliases = groups.iter().filter(|g| !g.written);
+    let aliases = aliases.flat_map(|g| g.aliases.iter());
+    let names: Vec<&String> = config
+        .fragments
+        .iter()
+        .map(|d| &d.name)
+        .chain(aliases)
+        .collect();
+    assert!(names.len() > 75, "{}", names.len());
+    for name in names {
+        for right in [false, true] {
+            check(name, right, None);
+        }
+    }
+    let rest = MolecularFormula::parse("C7H7O").unwrap();
+    for group in groups.iter().filter(|g| g.written) {
+        let counts = rest.counts.iter().chain(&group.formula.counts);
+        let mut sum = std::collections::BTreeMap::new();
+        for (el, n) in counts {
+            *sum.entry(el.clone()).or_insert(0) += n;
+        }
+        let sum = MolecularFormula::from_counts(sum);
+        let whole = (sum.plain(), format!("{:.2}", sum.weight().unwrap()));
+        for name in std::iter::once(&group.name).chain(&group.aliases) {
+            check(name, false, Some([whole.clone(), whole.clone()]));
+        }
+    }
+    assert!(wrong.is_empty(), "{wrong:#?}");
+
+    // As reported: C7H7O and C42H77O3.
+    let (doc, _, table) = phenoxymethyl(&config, "TDP", true);
+    let whole = ("C49H84O4".to_owned(), "737.21".to_owned());
+    assert_eq!(shown(&doc, table), [whole.clone(), whole]);
+}
+
+/// What stands for no one structure has no weight anywhere, and is in the formula by its name.
+#[test]
+fn a_label_that_is_not_known_leaves_the_weight_blank() {
+    let config = app_config();
+    for label in ["R", "X", "R_1", "Qq", "PDT", "TDPx", "tdp"] {
+        let (doc, _, table) = phenoxymethyl(&config, label, true);
+        for (formula, weight) in shown(&doc, table) {
+            assert_eq!(formula, format!("C7H7O{label}"));
+            assert_eq!(weight, "", "{label}");
+        }
+    }
+}

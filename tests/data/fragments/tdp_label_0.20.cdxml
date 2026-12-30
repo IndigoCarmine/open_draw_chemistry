@@ -1,0 +1,234 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!DOCTYPE CDXML SYSTEM "http://www.cambridgesoft.com/xml/cdxml.dtd" >
+<CDXML CreationProgram="ChemBuilder 0.5.0" BoundingBox="36.000015 36.000015 284.497025 267.83078" LabelFont="3" LabelFace="96" LabelSize="10" CaptionFont="3" CaptionSize="10" HashSpacing="2.494476" MarginWidth="1.587387" LineWidth="0.599991" BoldWidth="2.012589" BondLength="14.399994" BondSpacing="18" ChainAngle="120" PrintMargins="35.999985 35.999985 35.999985 35.999985" color="0" bgcolor="1">
+ <colortable>
+  <color r="1" g="1" b="1"/>
+  <color r="0" g="0" b="0"/>
+  <color r="1" g="0" b="0"/>
+  <color r="1" g="1" b="0"/>
+  <color r="0" g="1" b="0"/>
+  <color r="0" g="1" b="1"/>
+  <color r="0" g="0" b="1"/>
+  <color r="1" g="0" b="1"/>
+ </colortable>
+ <fonttable>
+  <font id="3" charset="iso-8859-1" name="Arial"/>
+ </fonttable>
+ <page id="1">
+  <fragment id="2" BoundingBox="36.000015 36.000015 86.400009 73.430771">
+   <n id="3" p="64.800003 60.960007"/>
+   <n id="4" p="57.600006 73.430771"/>
+   <n id="5" p="43.200012 73.430771"/>
+   <n id="6" p="36.000015 60.960007"/>
+   <n id="7" p="43.200012 48.489243"/>
+   <n id="8" p="57.600006 48.489243"/>
+   <n id="9" p="79.200012 60.960007" Element="8" NumHydrogens="0">
+    <t id="10" p="75.310013 64.860001" BoundingBox="75.310013 57.660004 83.090012 66.960007" LabelAlignment="Left"><s font="3" size="10" face="96" color="0">O</s></t>
+   </n>
+   <n id="11" p="86.400009 48.480011"/>
+   <n id="12" p="79.200012 36.000015" NodeType="Unspecified">
+    <t id="13" p="82.535004 39.900009" BoundingBox="61.975006 32.700012 82.535004 42.000015" LabelAlignment="Right"><s font="3" size="10" face="0" color="0">PDT</s></t>
+   </n>
+   <b id="14" B="3" E="4" Order="2"/>
+   <b id="15" B="4" E="5"/>
+   <b id="16" B="5" E="6" Order="2"/>
+   <b id="17" B="6" E="7"/>
+   <b id="18" B="7" E="8" Order="2"/>
+   <b id="19" B="8" E="3"/>
+   <b id="20" B="3" E="9"/>
+   <b id="21" B="9" E="11"/>
+   <b id="22" B="11" E="12"/>
+  </fragment>
+  <graphic id="23" SupersededBy="24" BoundingBox="194.400009 60.960007 136.800003 60.960007" GraphicType="Line" ArrowType="FullHead" HeadSize="2250"/>
+  <arrow id="24" BoundingBox="136.5 57.282013 194.700012 64.638" FillType="None" ArrowheadHead="Full" ArrowheadType="Solid" HeadSize="2250" ArrowheadCenterSize="1969" ArrowheadWidth="563" Head3D="194.400009 60.960007 0" Tail3D="136.800003 60.960007 0" Center3D="165.600006 60.960007 0" MajorAxisEnd3D="223.200012 60.960007 0" MinorAxisEnd3D="165.600006 118.560013 0"/>
+  <stoichiometrygrid id="25" p="36.000015 87.83078">
+   <sgcomponent id="1" Width="5609226" ComponentIsReactant="yes" ComponentIsHeader="yes">
+    <sgdatum id="65792" SGDataType="4" SGDataValue="Formula" SGPropertyType="1" IsReadOnly="yes">
+     <objecttag id="26" TagType="String" Name="65792">
+      <t id="0" p="43.500015 114.08078" BoundingBox="43.500015 105.130768 80.730011 116.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Formula</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="131328" SGDataType="4" SGDataValue="MW" SGPropertyType="2" IsReadOnly="yes">
+     <objecttag id="27" TagType="String" Name="131328">
+      <t id="0" p="43.500015 129.08078" BoundingBox="43.500015 120.130768 61.270004 131.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">MW</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="327936" SGDataType="4" SGDataValue="Limit Moles" SGPropertyType="5" IsReadOnly="yes" IsHidden="yes" Visible="no">
+     <objecttag id="28" TagType="String" Visible="no" Name="327936">
+      <t id="0" p="0 0" BoundingBox="0 -8.949997 52.229996 2.550003" Visible="no" IgnoreWarnings="yes" LineHeight="auto"><s font="3" size="10" face="96" color="0">Limit Moles</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="262400" SGDataType="4" SGDataValue="Limiting?" SGPropertyType="4" IsReadOnly="yes">
+     <objecttag id="29" TagType="String" Name="262400">
+      <t id="0" p="43.500015 144.08078" BoundingBox="43.500015 135.130768 84.62001 146.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Limiting?</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="393472" SGDataType="4" SGDataValue="Equivalents" SGPropertyType="6" IsReadOnly="yes">
+     <objecttag id="30" TagType="String" Name="393472">
+      <t id="0" p="43.500015 159.08078" BoundingBox="43.500015 150.130768 96.310013 161.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Equivalents</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="459008" SGDataType="4" SGDataValue="Sample Mass" SGPropertyType="7" IsReadOnly="yes">
+     <objecttag id="31" TagType="String" Name="459008">
+      <t id="0" p="43.500015 174.08078" BoundingBox="43.500015 165.130768 105.190002 176.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Sample Mass</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="524544" SGDataType="4" SGDataValue="%Weight" SGPropertyType="8" IsReadOnly="yes">
+     <objecttag id="32" TagType="String" Name="524544">
+      <t id="0" p="43.500015 189.08078" BoundingBox="43.500015 180.130768 83.51001 191.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">%Weight</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="655616" SGDataType="4" SGDataValue="Molarity" SGPropertyType="10" IsReadOnly="yes">
+     <objecttag id="33" TagType="String" Name="655616">
+      <t id="0" p="43.500015 204.08078" BoundingBox="43.500015 195.130768 79.060013 206.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Molarity</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="786688" SGDataType="4" SGDataValue="Density" SGPropertyType="12" IsReadOnly="yes">
+     <objecttag id="34" TagType="String" Name="786688">
+      <t id="0" p="43.500015 219.08078" BoundingBox="43.500015 210.130768 77.960007 221.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Density</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="590080" SGDataType="4" SGDataValue="Volume" SGPropertyType="9" IsReadOnly="yes">
+     <objecttag id="35" TagType="String" Name="590080">
+      <t id="0" p="43.500015 234.08078" BoundingBox="43.500015 225.130768 77.400009 236.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Volume</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="852224" SGDataType="4" SGDataValue="Reactant Moles" SGPropertyType="13" IsReadOnly="yes">
+     <objecttag id="36" TagType="String" Name="852224">
+      <t id="0" p="43.500015 249.08078" BoundingBox="43.500015 240.130768 114.090012 251.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Reactant Moles</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="917760" SGDataType="4" SGDataValue="Reactant Mass" SGPropertyType="14" IsReadOnly="yes">
+     <objecttag id="37" TagType="String" Name="917760">
+      <t id="0" p="43.500015 264.08078" BoundingBox="43.500015 255.130768 111.87001 266.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Reactant Mass</s></t>
+     </objecttag>
+    </sgdatum>
+   </sgcomponent>
+   <sgcomponent id="2" Width="5755372" ComponentIsHeader="yes">
+    <sgdatum id="66048" SGDataType="4" SGDataValue="Formula" SGPropertyType="1" IsReadOnly="yes">
+     <objecttag id="38" TagType="String" Name="66048">
+      <t id="0" p="204.177002 114.08078" BoundingBox="204.177002 105.130768 241.407013 116.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Formula</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="131584" SGDataType="4" SGDataValue="MW" SGPropertyType="2" IsReadOnly="yes">
+     <objecttag id="39" TagType="String" Name="131584">
+      <t id="0" p="204.177002 129.08078" BoundingBox="204.177002 120.130768 221.947006 131.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">MW</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="328192" SGDataType="4" SGDataValue="Limit Moles" SGPropertyType="5" IsReadOnly="yes" IsHidden="yes" Visible="no">
+     <objecttag id="40" TagType="String" Visible="no" Name="328192">
+      <t id="0" p="0 0" BoundingBox="0 -8.949997 52.229996 2.550003" Visible="no" IgnoreWarnings="yes" LineHeight="auto"><s font="3" size="10" face="96" color="0">Limit Moles</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="393728" SGDataType="4" SGDataValue="Equivalents" SGPropertyType="6" IsReadOnly="yes">
+     <objecttag id="41" TagType="String" Name="393728">
+      <t id="0" p="204.177002 144.08078" BoundingBox="204.177002 135.130768 256.987015 146.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Equivalents</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="1442304" SGDataType="4" SGDataValue="%Completion" SGPropertyType="22" IsReadOnly="yes">
+     <objecttag id="42" TagType="String" Name="1442304">
+      <t id="0" p="204.177002 159.08078" BoundingBox="204.177002 150.130768 263.637009 161.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">%Completion</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="983552" SGDataType="4" SGDataValue="Expected Mass" SGPropertyType="15" IsReadOnly="yes">
+     <objecttag id="43" TagType="String" Name="983552">
+      <t id="0" p="204.177002 174.08078" BoundingBox="204.177002 165.130768 274.777008 176.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Expected Mass</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="1049088" SGDataType="4" SGDataValue="Expected Moles" SGPropertyType="16" IsReadOnly="yes">
+     <objecttag id="44" TagType="String" Name="1049088">
+      <t id="0" p="204.177002 189.08078" BoundingBox="204.177002 180.130768 276.997009 191.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Expected Moles</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="1114624" SGDataType="4" SGDataValue="Measured Mass" SGPropertyType="17" IsReadOnly="yes">
+     <objecttag id="45" TagType="String" Name="1114624">
+      <t id="0" p="204.177002 204.08078" BoundingBox="204.177002 195.130768 276.987015 206.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Measured Mass</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="1180160" SGDataType="4" SGDataValue="Purity" SGPropertyType="18" IsReadOnly="yes">
+     <objecttag id="46" TagType="String" Name="1180160">
+      <t id="0" p="204.177002 219.08078" BoundingBox="204.177002 210.130768 230.297012 221.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Purity</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="1245696" SGDataType="4" SGDataValue="Product Mass" SGPropertyType="19" IsReadOnly="yes">
+     <objecttag id="47" TagType="String" Name="1245696">
+      <t id="0" p="204.177002 234.08078" BoundingBox="204.177002 225.130768 266.987015 236.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Product Mass</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="1311232" SGDataType="4" SGDataValue="Product Moles" SGPropertyType="20" IsReadOnly="yes">
+     <objecttag id="48" TagType="String" Name="1311232">
+      <t id="0" p="204.177002 249.08078" BoundingBox="204.177002 240.130768 269.207016 251.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">Product Moles</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="1376768" SGDataType="4" SGDataValue="%Yield" SGPropertyType="21" IsReadOnly="yes">
+     <objecttag id="49" TagType="String" Name="1376768">
+      <t id="0" p="204.177002 264.08078" BoundingBox="204.177002 255.130768 235.297012 266.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">%Yield</s></t>
+     </objecttag>
+    </sgdatum>
+   </sgcomponent>
+   <sgcomponent id="3" Width="4798022" ComponentReferenceID="2" ComponentIsReactant="yes">
+    <sgdatum id="66304" SGDataType="4" SGDataValue="" SGPropertyType="1" IsReadOnly="yes">
+     <objecttag id="50" TagType="String" Name="66304">
+      <t id="0" p="129.090012 114.08078" BoundingBox="129.090012 105.130768 187.302002 116.630768" LineHeight="auto"><s font="3" size="10" face="97" color="0">C7H7OTDP</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="131840" SGDataType="3" SGDataValue="0" SGPropertyType="2" IsReadOnly="yes">
+     <objecttag id="51" TagType="String" Visible="no" Name="131840">
+      <t id="0" p="129.090012 129.08078" BoundingBox="129.090012 120.130768 148.550003 131.630768" Visible="no" IgnoreWarnings="yes" LineHeight="auto"><s font="3" size="10" face="96" color="0">0.00</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="328448" SGDataType="3" SGDataValue="0" SGPropertyType="5" IsReadOnly="yes" IsHidden="yes" Visible="no">
+     <objecttag id="52" TagType="String" Visible="no" Name="328448">
+      <t id="0" p="0 0" BoundingBox="0 -8.949997 37.789993 2.550003" Visible="no" IgnoreWarnings="yes" LineHeight="auto"><s font="3" size="10" face="96" color="0">0.00</s><s font="3" size="7.5" face="96" color="0">mmol</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="262912" SGDataType="1" SGDataValue="1" SGPropertyType="4" IsReadOnly="yes" IsEdited="yes">
+     <objecttag id="53" TagType="String" Name="262912">
+      <t id="0" p="129.090012 144.08078" BoundingBox="129.090012 135.130768 148.303207 146.630768" LineHeight="auto"><s font="3" size="10" face="99" color="0">Yes</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="393984" SGDataType="3" SGDataValue="1" SGPropertyType="6">
+     <objecttag id="54" TagType="String" Name="393984">
+      <t id="0" p="129.090012 159.08078" BoundingBox="129.090012 150.130768 148.550003 161.630768" LineHeight="auto"><s font="3" size="10" face="96" color="0">1.00</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="459520" SGDataType="3" SGDataValue="0" SGPropertyType="7">
+     <objecttag id="55" TagType="String" Visible="no" Name="459520">
+      <t id="0" p="129.090012 174.08078" BoundingBox="129.090012 165.130768 148.550003 176.630768" Visible="no" IgnoreWarnings="yes" LineHeight="auto"><s font="3" size="10" face="96" color="0">0.00</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="525056" SGDataType="3" SGDataValue="1" SGPropertyType="8">
+     <objecttag id="56" TagType="String" Visible="no" Name="525056">
+      <t id="0" p="129.090012 189.08078" BoundingBox="129.090012 180.130768 166.337509 191.630768" Visible="no" IgnoreWarnings="yes" LineHeight="auto"><s font="3" size="10" face="96" color="0">100.00</s><s font="3" size="7.5" face="96" color="0">%</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="656128" SGDataType="3" SGDataValue="0" SGPropertyType="10">
+     <objecttag id="57" TagType="String" Visible="no" Name="656128">
+      <t id="0" p="129.090012 204.08078" BoundingBox="129.090012 195.130768 148.550003 206.630768" Visible="no" IgnoreWarnings="yes" LineHeight="auto"><s font="3" size="10" face="96" color="0">0.00</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="787200" SGDataType="3" SGDataValue="0" SGPropertyType="12">
+     <objecttag id="58" TagType="String" Visible="no" Name="787200">
+      <t id="0" p="129.090012 219.08078" BoundingBox="129.090012 210.130768 148.550003 221.630768" Visible="no" IgnoreWarnings="yes" LineHeight="auto"><s font="3" size="10" face="96" color="0">0.00</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="590592" SGDataType="3" SGDataValue="0" SGPropertyType="9">
+     <objecttag id="59" TagType="String" Visible="no" Name="590592">
+      <t id="0" p="129.090012 234.08078" BoundingBox="129.090012 225.130768 148.550003 236.630768" Visible="no" IgnoreWarnings="yes" LineHeight="auto"><s font="3" size="10" face="96" color="0">0.00</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="852736" SGDataType="3" SGDataValue="0" SGPropertyType="13" IsReadOnly="yes">
+     <objecttag id="60" TagType="String" Visible="no" Name="852736">
+      <t id="0" p="129.090012 249.08078" BoundingBox="129.090012 240.130768 148.550003 251.630768" Visible="no" IgnoreWarnings="yes" LineHeight="auto"><s font="3" size="10" face="96" color="0">0.00</s></t>
+     </objecttag>
+    </sgdatum>
+    <sgdatum id="918272" SGDataType="3" SGDataValue="0" SGPropertyType="14" IsReadOnly="yes">
+     <objecttag id="61" TagType="String" Visible="no" Name="918272">
+      <t id="0" p="129.090012 264.08078" BoundingBox="129.090012 255.130768 148.550003 266.630768" Visible="no" IgnoreWarnings="yes" LineHeight="auto"><s font="3" size="10" face="96" color="0">0.00</s></t>
+     </objecttag>
+    </sgdatum>
+   </sgcomponent>
+  </stoichiometrygrid>
+ </page>
+ <objecttag id="62" Name="ODC/Molecule" Persistent="yes" TagType="String" Value="{&quot;v&quot;:1,&quot;fingerprint&quot;:&quot;906bbd747f3bd42db11c4e8ae7ee6a472fdda9f7f5a655a45b6875885261669c&quot;,&quot;outline&quot;:{&quot;atoms&quot;:[[&quot;C&quot;,[6750,6350],0],[&quot;C&quot;,[6000,7649],0],[&quot;C&quot;,[4500,7649],0],[&quot;C&quot;,[3750,6350],0],[&quot;C&quot;,[4500,5051],0],[&quot;C&quot;,[6000,5051],0],[&quot;O&quot;,[8250,6350],0],[&quot;C&quot;,[9000,5050],0],[&quot;PDT&quot;,[8250,3750],0]],&quot;bonds&quot;:[[0,1,&quot;2&quot;,&quot;none&quot;],[1,2,&quot;1&quot;,&quot;none&quot;],[2,3,&quot;2&quot;,&quot;none&quot;],[3,4,&quot;1&quot;,&quot;none&quot;],[4,5,&quot;2&quot;,&quot;none&quot;],[5,0,&quot;1&quot;,&quot;none&quot;],[0,6,&quot;1&quot;,&quot;none&quot;],[6,7,&quot;1&quot;,&quot;none&quot;],[7,8,&quot;1&quot;,&quot;none&quot;]],&quot;ring_fills&quot;:0,&quot;objects&quot;:[{&quot;arrow&quot;:[[14250,6350],[20250,6350]]},{&quot;table&quot;:[3750,9149]}]},&quot;shapes&quot;:&quot;4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945&quot;,&quot;molecule&quot;:{&quot;name&quot;:&quot;MOL&quot;,&quot;atoms&quot;:[{&quot;id&quot;:1,&quot;element&quot;:&quot;C&quot;,&quot;pos&quot;:[1.5,0.0],&quot;charge&quot;:0,&quot;group_h&quot;:false},{&quot;id&quot;:2,&quot;element&quot;:&quot;C&quot;,&quot;pos&quot;:[0.74999994,1.2990382],&quot;charge&quot;:0,&quot;group_h&quot;:false},{&quot;id&quot;:3,&quot;element&quot;:&quot;C&quot;,&quot;pos&quot;:[-0.7500001,1.299038],&quot;charge&quot;:0,&quot;group_h&quot;:false},{&quot;id&quot;:4,&quot;element&quot;:&quot;C&quot;,&quot;pos&quot;:[-1.5,-1.3113416e-7],&quot;charge&quot;:0,&quot;group_h&quot;:false},{&quot;id&quot;:5,&quot;element&quot;:&quot;C&quot;,&quot;pos&quot;:[-0.7499999,-1.2990382],&quot;charge&quot;:0,&quot;group_h&quot;:false},{&quot;id&quot;:6,&quot;element&quot;:&quot;C&quot;,&quot;pos&quot;:[0.7499999,-1.2990382],&quot;charge&quot;:0,&quot;group_h&quot;:false},{&quot;id&quot;:13,&quot;element&quot;:&quot;O&quot;,&quot;pos&quot;:[3.0,0.0],&quot;charge&quot;:0,&quot;group_h&quot;:false},{&quot;id&quot;:14,&quot;element&quot;:&quot;C&quot;,&quot;pos&quot;:[3.75,-1.3],&quot;charge&quot;:0,&quot;group_h&quot;:false},{&quot;id&quot;:15,&quot;element&quot;:&quot;TDP&quot;,&quot;pos&quot;:[3.0,-2.6],&quot;charge&quot;:0,&quot;group_h&quot;:false}],&quot;bonds&quot;:[{&quot;id&quot;:7,&quot;begin&quot;:1,&quot;end&quot;:2,&quot;order&quot;:&quot;Double&quot;,&quot;stereo&quot;:&quot;None&quot;,&quot;double_position&quot;:&quot;Auto&quot;},{&quot;id&quot;:8,&quot;begin&quot;:2,&quot;end&quot;:3,&quot;order&quot;:&quot;Single&quot;,&quot;stereo&quot;:&quot;None&quot;,&quot;double_position&quot;:&quot;Auto&quot;},{&quot;id&quot;:9,&quot;begin&quot;:3,&quot;end&quot;:4,&quot;order&quot;:&quot;Double&quot;,&quot;stereo&quot;:&quot;None&quot;,&quot;double_position&quot;:&quot;Auto&quot;},{&quot;id&quot;:10,&quot;begin&quot;:4,&quot;end&quot;:5,&quot;order&quot;:&quot;Single&quot;,&quot;stereo&quot;:&quot;None&quot;,&quot;double_position&quot;:&quot;Auto&quot;},{&quot;id&quot;:11,&quot;begin&quot;:5,&quot;end&quot;:6,&quot;order&quot;:&quot;Double&quot;,&quot;stereo&quot;:&quot;None&quot;,&quot;double_position&quot;:&quot;Auto&quot;},{&quot;id&quot;:12,&quot;begin&quot;:6,&quot;end&quot;:1,&quot;order&quot;:&quot;Single&quot;,&quot;stereo&quot;:&quot;None&quot;,&quot;double_position&quot;:&quot;Auto&quot;},{&quot;id&quot;:16,&quot;begin&quot;:1,&quot;end&quot;:13,&quot;order&quot;:&quot;Single&quot;,&quot;stereo&quot;:&quot;None&quot;,&quot;double_position&quot;:&quot;Auto&quot;},{&quot;id&quot;:17,&quot;begin&quot;:13,&quot;end&quot;:14,&quot;order&quot;:&quot;Single&quot;,&quot;stereo&quot;:&quot;None&quot;,&quot;double_position&quot;:&quot;Auto&quot;},{&quot;id&quot;:18,&quot;begin&quot;:14,&quot;end&quot;:15,&quot;order&quot;:&quot;Single&quot;,&quot;stereo&quot;:&quot;None&quot;,&quot;double_position&quot;:&quot;Auto&quot;}],&quot;ring_fills&quot;:[],&quot;objects&quot;:[{&quot;Arrow&quot;:{&quot;id&quot;:19,&quot;tail&quot;:[9.0,0.0],&quot;head&quot;:[15.0,0.0],&quot;kind&quot;:&quot;Reaction&quot;,&quot;source&quot;:null}},{&quot;Table&quot;:{&quot;id&quot;:20,&quot;pos&quot;:[-1.5,2.7990382],&quot;arrow&quot;:19,&quot;reactants&quot;:[{&quot;atom&quot;:1,&quot;limiting&quot;:true,&quot;equivalents&quot;:null,&quot;sample_mass&quot;:null,&quot;percent_weight&quot;:null,&quot;molarity&quot;:null,&quot;density&quot;:null,&quot;volume&quot;:null,&quot;percent_completion&quot;:null,&quot;measured_mass&quot;:null,&quot;purity&quot;:null,&quot;fragment&quot;:null,&quot;formula&quot;:null}],&quot;products&quot;:[],&quot;written&quot;:[],&quot;source&quot;:null}}]}}"/>
+</CDXML>
