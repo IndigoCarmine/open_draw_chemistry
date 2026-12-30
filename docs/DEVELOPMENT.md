@@ -118,6 +118,15 @@ substances and amounts together in every order. In
 CDX and CDXML an `objecttag` `ChemBuilder/WrittenReagent` marks the columns of the text. A table saved by an earlier version has no `written` entries and does not read the
 texts; inserting the table anew does.
 
+### The arrow of a reaction table
+
+ChemDraw's grid does not say which arrow it is of, and a reader takes the nearest. Where that is another's, the
+standard part of a file has an `objecttag` `ChemBuilder/TableArrow` with the same key on the arrow and in the grid
+(`src/molecule/cdx_table_arrow.rs` in chembuider-rs, with the order in which it is read), so that the table keeps its
+rows when the `ODC/Molecule` tag is lost or out of date. An arrow that is gone gives
+`ReactionTable::ARROW_GONE`: the table then has the columns of its entries, and goes to no other arrow. A file whose
+tables are all nearest to their own arrow has no such tag.
+
 ### Labels of structures
 
 A structure can have a name ("1", "2a"), and an atom can be its label: `Molecule::compounds` and

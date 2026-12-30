@@ -108,6 +108,14 @@ cargo run --release --features mace            # LIBTORCH が指す libtorch を
 テキストの列に `objecttag`（`ChemBuilder/WrittenReagent`）が付きます。以前の
 バージョンで保存した表には `written` がなく、テキストを読みません。表を挿入し直すと読みます。
 
+### 反応表の矢印
+
+ChemDraw の表（グリッド）には、どの矢印のものかは書かれておらず、読むときは最も近い矢印のものとします。それが別の
+矢印になるときは、ファイルの標準の部分で、矢印とグリッドに同じ鍵の `objecttag`（`ChemBuilder/TableArrow`）を付けます
+（chembuider-rs の `src/molecule/cdx_table_arrow.rs`。読む順序もそこにあります）。`ODC/Molecule` タグが失われたり
+古くなったりしても、表の行は変わりません。矢印がなくなっていれば `ReactionTable::ARROW_GONE` となり、表は入力欄の
+ある列をそのまま持ち、ほかの矢印には付きません。どの表も自分の矢印が最も近いファイルには、このタグはありません。
+
 ### 構造のラベル
 
 構造に名前（「1」「2a」）を付け、原子をそのラベルにできます。chembuider-rs の `Molecule::compounds` と
