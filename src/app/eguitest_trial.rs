@@ -25,6 +25,7 @@ mod chlorophyll;
 #[cfg(not(windows))]
 mod cost;
 pub(super) mod coverage;
+mod fragment_names;
 #[cfg(not(windows))]
 mod gallate;
 mod keys_2d;
