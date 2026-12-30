@@ -24,14 +24,14 @@
 use std::fmt;
 use std::path::Path;
 
+use chembuider_rs::label_chain::expanded_drawing;
 use chembuider_rs::molecule::cdx::{
     cdxml_document, merge_into_cdx, molecule_to_cdx_document, read_cdx, read_cdxml,
 };
 use chembuider_rs::molecule::cdx_codec;
 use chembuider_rs::molecule::smiles::to_smiles;
-use chembuider_rs::{ChemStructEditor, Config, Molecule};
+use chembuider_rs::{Config, Molecule};
 
-use crate::three_d::molfile::MAX_NESTING;
 use crate::three_d::read::{self as read_3d, Format3d, Opened3d};
 
 mod cdx_ext;
@@ -472,24 +472,16 @@ pub fn export(export: Export, mol: &Molecule, config: &Config) -> Result<Vec<u8>
     }
     match export {
         Export::Smiles => {
-            let mut whole = ChemStructEditor::default();
-            whole.config = config.clone();
-            whole.molecule = mol.resolve_compounds().molecule.into_owned();
+            let whole = mol.resolve_compounds().molecule;
             // SMILES would write the atoms as drawn: a repeat unit's open ends as methyls, a
             // multiple group once. Wrong chemistry is worse than none.
-            if whole.molecule.brackets().next().is_some() {
+            if whole.brackets().next().is_some() {
                 return Err(Error::Brackets(export));
             }
             // An abbreviation is written as what it stands for, those inside it too; what has no
-            // reading (R) as `[*]`.
-            for _ in 0..=MAX_NESTING {
-                let labels = whole.molecule.atoms.len();
-                whole.expand_all_labels();
-                if whole.molecule.atoms.len() == labels {
-                    break;
-                }
-            }
-            Ok(format!("{}\n", to_smiles(&whole.molecule)).into_bytes())
+            // reading (R), or not where it is, as `[*]`.
+            let whole = expanded_drawing(&whole, config).molecule;
+            Ok(format!("{}\n", to_smiles(&whole)).into_bytes())
         }
         #[cfg(windows)]
         Export::Png => chembuider_rs::molecule::image::molecule_to_png_styled(mol, &config.style)

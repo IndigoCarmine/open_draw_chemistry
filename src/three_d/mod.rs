@@ -366,8 +366,7 @@ pub enum Error {
     Empty,
     /// Atom labels that are neither elements nor abbreviations the editor can expand.
     UnknownLabels(Vec<String>),
-    /// Fragment labels still unexpanded after [`molfile::MAX_NESTING`] levels of fragments in
-    /// fragments: fragments that hold themselves, directly or through others.
+    /// Labels of fragments that hold themselves, directly or through others.
     NestedFragments(Vec<String>),
     /// A quadruple bond, which a molfile cannot express.
     QuadrupleBond,
