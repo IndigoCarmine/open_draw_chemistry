@@ -727,7 +727,7 @@ dependencies = [
 [[package]]
 name = "chembuider-rs"
 version = "0.5.0"
-source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=76cf44998f8e25dd6d3fa09d267fc6e385b9ae94#76cf44998f8e25dd6d3fa09d267fc6e385b9ae94"
+source = "git+https://github.com/IndigoCarmine/chembuider-rs?rev=b0878ef53142cc936338bc96307deca7bf72d834#b0878ef53142cc936338bc96307deca7bf72d834"
 dependencies = [
  "cdx-file-rs",
  "cfb",

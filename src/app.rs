@@ -2870,13 +2870,13 @@ impl eframe::App for OpenDrawApp {
         });
         self.track_3d_look();
 
-        // `x` on a label that stands for no structure changes nothing; say so.
-        if let Some(label) = self
-            .docs
-            .get_mut(self.active)
-            .and_then(|doc| doc.editor.unexpanded_label.take())
-        {
-            self.status = fragments::not_expanded_message(&label);
+        // `x` leaves a label that stands for no structure, or not with its bonds or charge; say so.
+        if let Some(doc) = self.docs.get_mut(self.active) {
+            doc.editor.unexpanded_label = None;
+            let left = std::mem::take(&mut doc.editor.unexpanded_labels);
+            if let Some(message) = fragments::unexpanded_message(&left) {
+                self.tell_of_labels(message);
+            }
         }
         for command in commands {
             self.run(&ctx, command);

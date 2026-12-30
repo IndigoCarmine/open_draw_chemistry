@@ -149,6 +149,12 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **`x` keeps the charge of a label**: `NH2` with a plus between two carbons became a neutral NH, and `NMe3`
+  with a plus was not expanded at all. The atom that takes the bonds has the charge now, with the hydrogens the
+  label says. Where it cannot have it (`Ph` with a plus) the label stays, and a label with a charge and more
+  bonds than there is room for has no weight.
+- **`x` says why it leaves a known label**: that it has no room for its bonds, as `Ph` between two carbons, or
+  cannot carry its charge. It did nothing and said nothing. For a selection one line names the labels left.
 - **The formula and weight of a label are those of the structure it expands into**, with the bonds it is drawn
   with. `Bn` between two atoms is PhCH, and `EtPh` on one is CH₂CH₂Ph; both were counted with a hydrogen too
   many. A label that has no room for its bonds, such as `Ph` between two carbons,
