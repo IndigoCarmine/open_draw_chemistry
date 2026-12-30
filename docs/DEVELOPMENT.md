@@ -86,7 +86,8 @@ formula-only entries of [`assets/formula_groups.toml`](../assets/formula_groups.
 other spellings, formula. A fragment with something unknown in it (`R`) has no weight.
 A label that Expand reads is counted from the structure Expand gives, with the bonds the label has, and
 one with no room for them (`Ph` between two carbons) is `[Ph]` with no weight. A ligand of that file is
-weighed on one single bond, and on metals with any. Where the
+weighed on one single bond, and on metals with any. 3D models, SMILES, estimates and names read labels
+the same way (`expanded_drawing` in chembuider-rs), and refuse one that Expand leaves. Where the
 bond comes from the right, a label is written the other way round but a name stays whole: `OTBS` is
 `TBSO`, and `TDP` stays `TDP`. To add a ligand, add a `[[group]]` there and its expected weight to
 `tests/formula_labels.rs`.

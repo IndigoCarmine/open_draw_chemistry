@@ -149,6 +149,14 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **3D models, the SMILES in the panel and the IUPAC name read a label as `x` expands it**, its charge with it:
+  `NH2` with a plus between two carbons was a neutral amine there. A label that `x` leaves is not read there
+  either, and they say so: `Ph` between two carbons gave a structure short of a carbon, and `CO` at the end of a
+  chain an aldehyde. The estimated properties and the SMILES export go by it too.
+- **A large group beside a ring keeps its own atoms in 3D and SMILES**: `TBDPS`, `Tr`, `TES` or `CPh3` on a phenyl
+  ring was fused to it.
+- **`x` leaves `SH` and `PH2` between two atoms**, and a label that would lose a hydrogen to a metal (`OH` between
+  two palladiums), and says that there is no room.
 - **`x` keeps the charge of a label**: `NH2` with a plus between two carbons became a neutral NH, and `NMe3`
   with a plus was not expanded at all. The atom that takes the bonds has the charge now, with the hydrogens the
   label says. Where it cannot have it (`Ph` with a plus) the label stays, and a label with a charge and more

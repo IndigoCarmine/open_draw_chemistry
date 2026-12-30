@@ -2,10 +2,10 @@
 //!
 //! Hydrogens are left implicit: the reader fills each atom's valence, and [`super::generate`]
 //! makes them explicit. Abbreviations ("Ph", "OMe", "CO_2Et") are expanded
-//! into their atoms first, on a copy, with the editor's own label machinery — an abbreviation
-//! written into the file as an element would be read as a dummy atom and give a wrong model.
-//! A fragment may itself hold abbreviations (a user's fragment drawn with a "Ph" on it): they
-//! are expanded in turn, to [`MAX_NESTING`] levels.
+//! into their atoms first, on a copy, as the editor's `x` does it ([`expanded_drawing`]), with
+//! their charges — an abbreviation written into the file as an element would be read as a dummy
+//! atom and give a wrong model. A fragment may itself hold abbreviations (a user's fragment drawn
+//! with a "Ph" on it): they are expanded in turn. A label that `x` leaves is refused.
 //!
 //! Brackets with a number (`Me–[CH2–CH2–O]3–Me`, a multiple group `N–[CH3]3`) are written out
 //! first ([`expand`]), so the model is of the molecule they stand for. A repeat unit labelled
@@ -16,12 +16,12 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 
-use chembuider_rs::label_chain::resolve_label;
+use chembuider_rs::label_chain::{expanded_drawing, resolve_label};
 use chembuider_rs::molecule::BracketUsage;
 use chembuider_rs::molecule::bracket::expand;
 use chembuider_rs::molecule::elements::element_of_label;
 use chembuider_rs::widget::rich_text::RichText;
-use chembuider_rs::{BondOrder, BondStereo, ChemStructEditor, Config, Molecule};
+use chembuider_rs::{BondOrder, BondStereo, Config, Molecule};
 
 use super::Error;
 
@@ -29,10 +29,6 @@ use super::Error;
 /// drawn bond 1.5 Å — close to a real one, which gives the 2D stereo perception and the
 /// 3D builder sensible distances to start from.
 pub const ANGSTROM_PER_UNIT: f64 = 1.0;
-
-/// How many levels deep fragments may hold one another's labels: past it a fragment is taken to
-/// hold itself (directly or through others), which would expand for ever.
-pub const MAX_NESTING: usize = 16;
 
 /// A V2000 count field is three digits wide; beyond it the molfile is written as V3000.
 const MAX_COUNT: usize = 999;
@@ -74,15 +70,14 @@ pub fn polymer_note(mol: &Molecule) -> Option<&'static str> {
 /// out ([`built_structure`]) and its abbreviations expanded ([`expand_labels`]). The atoms of
 /// `mol` keep their ids; those the expansion adds get ids none of them has.
 fn expanded(mol: &Molecule, config: &Config) -> Result<Molecule, Error> {
-    expanded_traced(mol, config, false).map(|(m, _)| m)
+    expanded_traced(mol, config).map(|(m, _)| m)
 }
 
-/// [`expanded`], and with `trace` which label each atom the label expansion added came from
-/// (see [`expand_labels_traced`]).
+/// [`expanded`], and which label each atom the label expansion added came from (see
+/// [`expand_labels_traced`]).
 fn expanded_traced(
     mol: &Molecule,
     config: &Config,
-    trace: bool,
 ) -> Result<(Molecule, HashMap<u32, u32>), Error> {
     let resolved = mol.resolve_compounds();
     let mol = &*resolved.molecule;
@@ -94,7 +89,7 @@ fn expanded_traced(
     let fresh = serde_json::to_value(mol)
         .and_then(serde_json::from_value::<Molecule>)
         .unwrap_or_else(|_| mol.clone());
-    expand_labels_traced(&built_structure(&fresh)?, config, trace)
+    expand_labels_traced(&built_structure(&fresh)?, config)
 }
 
 /// The labelled atom of `mol` (an abbreviation, "Ph", "OMe", "OC_{12}H_{25}") each atom of
@@ -110,7 +105,7 @@ pub fn label_sources(mol: &Molecule, config: &Config) -> Result<Vec<Option<u32>>
         .into_iter()
         .map(|(id, _)| id)
         .collect();
-    let (expanded, owners) = expanded_traced(mol, config, true)?;
+    let (expanded, owners) = expanded_traced(mol, config)?;
     Ok(expanded
         .atoms
         .iter()
@@ -478,108 +473,39 @@ fn stand_for_something(resolved: &Molecule) -> Result<(), Error> {
 }
 
 /// A copy of `mol` with the label of every named structure as that structure, and every
-/// abbreviation expanded into its atoms, as the editor's "expand
-/// label" would, and the abbreviations those bring in expanded in turn (a fragment holding a
-/// "Ph", say). [`Error::UnknownLabels`] lists the labels that are neither elements nor
-/// abbreviations; [`Error::NestedFragments`] those still unexpanded after [`MAX_NESTING`]
-/// levels, fragments that hold themselves.
+/// abbreviation expanded into its atoms as `x` does it, with its charge, and the abbreviations
+/// those bring in expanded in turn (a fragment holding a "Ph", say).
+///
+/// [`Error::UnknownLabels`] lists the labels that `x` leaves: those that are neither elements nor
+/// abbreviations, and those with no room for their bonds or no place for their charge, which
+/// say no structure. [`Error::NestedFragments`] those of fragments that hold themselves.
 pub fn expand_labels(mol: &Molecule, config: &Config) -> Result<Molecule, Error> {
-    expand_labels_traced(mol, config, false).map(|(m, _)| m)
+    expand_labels_traced(mol, config).map(|(m, _)| m)
 }
 
-/// [`expand_labels`], and with `trace` the label each added atom came from: its id to the id
-/// of the labelled atom of `mol` whose expansion (or the expansion of a label that one brought
-/// in) added it. Empty without `trace`.
+/// [`expand_labels`], and the label each added atom came from: its id to the id of the labelled
+/// atom of `mol` whose expansion (or the expansion of a label that one brought in) added it.
 fn expand_labels_traced(
     mol: &Molecule,
     config: &Config,
-    trace: bool,
 ) -> Result<(Molecule, HashMap<u32, u32>), Error> {
-    let mut owners: HashMap<u32, u32> = HashMap::new();
     // The labels of named structures first: they are no abbreviations, whatever they read.
     let resolved = mol.resolve_compounds();
-    let mol = &*resolved.molecule;
-    stand_for_something(mol)?;
-    if labelled_atoms(mol, config).is_empty() {
-        return Ok((mol.clone(), owners));
-    }
-
-    // The placement logic lives on the editor widget, so a scratch editor holds the copy.
-    let mut editor = ChemStructEditor::default();
-    editor.config = config.clone();
-    editor.molecule = mol.clone();
-    // Each level expands the labels the last one brought in; an atom whose label has no
-    // reading is left for the check below.
-    let mut unread = std::collections::HashSet::new();
-    let left = |mol: &Molecule, unread: &std::collections::HashSet<u32>| -> Vec<(u32, String)> {
-        labelled_atoms(mol, config)
-            .into_iter()
-            .filter(|(id, _)| !unread.contains(id))
-            .collect()
+    stand_for_something(&resolved.molecule)?;
+    let expanded = expanded_drawing(&resolved.molecule, config);
+    let listed = |mut labels: Vec<String>| {
+        labels.sort();
+        labels.dedup();
+        labels
     };
-    for _ in 0..=MAX_NESTING {
-        let labels = left(&editor.molecule, &unread);
-        if labels.is_empty() {
-            break;
-        }
-        for (id, label) in labels {
-            let Some(frag) = resolve_label(config, &label).or_else(|| {
-                // A label from ChemDraw carries its formatting ("CO_2Et"): try the plain text.
-                let plain = plain_text(&label);
-                (plain != label)
-                    .then(|| resolve_label(config, &plain))
-                    .flatten()
-            }) else {
-                unread.insert(id);
-                continue;
-            };
-            let root = &frag.atoms[frag.attach_idx];
-            if let Some(atom) = editor.molecule.atom_by_id_mut(id) {
-                atom.element = root.element.clone();
-                atom.charge = root.charge;
-            }
-            let (angle, flip) = editor.best_fragment_placement(id, &frag);
-            let before: std::collections::HashSet<u32> = if trace {
-                editor.molecule.atoms.iter().map(|a| a.id).collect()
-            } else {
-                Default::default()
-            };
-            editor.molecule.insert_fragment(&frag, id, angle, flip);
-            if trace {
-                // A label brought in by another label's expansion belongs to that one.
-                let owner = owners.get(&id).copied().unwrap_or(id);
-                for atom in &editor.molecule.atoms {
-                    if !before.contains(&atom.id) {
-                        owners.insert(atom.id, owner);
-                    }
-                }
-            }
-        }
+    if !expanded.endless.is_empty() {
+        return Err(Error::NestedFragments(listed(expanded.endless)));
     }
-    let mut deep: Vec<String> = left(&editor.molecule, &unread)
-        .into_iter()
-        .map(|(_, label)| label)
-        .collect();
-    if !deep.is_empty() {
-        deep.sort();
-        deep.dedup();
-        return Err(Error::NestedFragments(deep));
+    if !expanded.left.is_empty() {
+        let left = expanded.left.iter().map(|(label, _)| plain_text(label));
+        return Err(Error::UnknownLabels(listed(left.collect())));
     }
-
-    // Whatever is still no element has no reading.
-    let mut unknown: Vec<String> = editor
-        .molecule
-        .atoms
-        .iter()
-        .filter(|a| !is_atom(&a.element, config))
-        .map(|a| a.element.clone())
-        .collect();
-    if !unknown.is_empty() {
-        unknown.sort();
-        unknown.dedup();
-        return Err(Error::UnknownLabels(unknown));
-    }
-    Ok((editor.molecule, owners))
+    Ok((expanded.molecule, expanded.of_label))
 }
 
 /// A label's text without its rich-text markup (sub/superscripts, bold, escapes).
@@ -1005,6 +931,196 @@ mod tests {
         config.fragments.push(fragment("T", &["C", "O"]));
         let expanded = expand_labels(&ethane_with("T"), &config).unwrap();
         assert_eq!(elements_of(&expanded), ["C", "C", "C", "O"]);
+    }
+
+    /// `label` with `charge` on carbons, a bond for each digit of `orders`; far enough apart that what
+    /// a label brings in lands on none, or `near` as they are drawn.
+    fn on_carbons(label: &str, charge: i8, orders: &str, near: bool) -> Molecule {
+        let mut mol = Molecule::default();
+        let x = mol.add_atom(label.to_owned(), [0.0, 0.0], charge);
+        let away = if near { 1.5 } else { 60.0 };
+        for (k, order) in orders.chars().enumerate() {
+            let (sin, cos) = (k as f32 * 2.094).sin_cos();
+            let c = mol.add_atom("C".to_owned(), [away * cos, away * sin], 0);
+            let order = match order {
+                '1' => BondOrder::Single,
+                _ => BondOrder::Double,
+            };
+            mol.add_bond(x, c, order);
+        }
+        mol
+    }
+
+    /// The SMILES, the molecule that 3D is made of and the name are those of the drawing after `x` was
+    /// used on it, with its formula and its charge; where `x` leaves the label, they refuse it.
+    #[test]
+    fn labels_are_read_everywhere_as_x_expands_them() {
+        use chembuider_rs::naming::{NameResult, iupac_name_with_config};
+        use chembuider_rs::reaction::MolecularFormula;
+        let config = Config {
+            fragments: crate::fragments::FragmentStore::at("/no-such-dir").fragments(),
+            ..Config::embedded()
+        };
+        let mut labels: Vec<String> = config.fragments.iter().map(|f| f.name.clone()).collect();
+        let more = "CH2 CH CH3 NH NHMe NMe NMe2 NMe3 NEt3 PPh3 SMe SMe2 SO2 SO CO CO2 SO3 COOH CN \
+                    CHO CONH2 NHBoc OAc OTf OTBS OEt OPh CPh3 SiMe3 BF3 BF4 NMe4 B(OH)2 CH_3 CO_2Et \
+                    MeOPh EtPh HOOC OC_{12}H_{25} boc R Qq";
+        labels.extend(more.split_whitespace().map(str::to_owned));
+        labels.retain(|l| !is_atom(l, &config));
+        let name = |mol: &Molecule| match iupac_name_with_config(mol, &config) {
+            NameResult::Ok(name) => Ok(name),
+            NameResult::Unsupported(why) => Err(why),
+        };
+        let net = |mol: &Molecule| mol.atoms.iter().map(|a| i32::from(a.charge)).sum::<i32>();
+        let (mut wrong, mut read, mut charged) = (Vec::new(), 0, 0);
+        for label in &labels {
+            for (orders, near) in [
+                ("1", false),
+                ("1", true),
+                ("11", false),
+                ("2", false),
+                ("", false),
+            ] {
+                for charge in [0, 1, -1] {
+                    let mol = on_carbons(label, charge, orders, near);
+                    let mut editor = chembuider_rs::ChemStructEditor::default();
+                    editor.config = config.clone();
+                    editor.molecule = mol.clone();
+                    // The labels in fragments too, until nothing more is done.
+                    let left = loop {
+                        let atoms = editor.molecule.atoms.len();
+                        let left = editor.expand_all_labels();
+                        if editor.molecule.atoms.len() == atoms {
+                            break left;
+                        }
+                    };
+                    let drawn = &editor.molecule;
+                    let mut is = |what: &str, right: bool| {
+                        if !right {
+                            wrong.push(format!("{label} {charge:+} {orders:?}: {what}"));
+                        }
+                    };
+                    let smiles = crate::smiles::compute(&mol, &config);
+                    let molfile = to_molfile(&mol, &config);
+                    if !left.is_empty() {
+                        let unknown = vec![plain_text(label)];
+                        is("3D", molfile == Err(Error::UnknownLabels(unknown)));
+                        is("SMILES", smiles.is_err());
+                        is(
+                            "name",
+                            name(&mol).is_err_and(|e| e.starts_with("unknown label")),
+                        );
+                        continue;
+                    }
+                    read += 1;
+                    charged += usize::from(net(drawn) != 0);
+                    is("charge", net(drawn) == i32::from(charge));
+                    let of = MolecularFormula::of(drawn).plain();
+                    let molfile = molfile.unwrap();
+                    // (An atom alone shows no hydrogens in the editor, nor does a metal: 3D gives
+                    // them theirs, labels or not.)
+                    if !(orders.is_empty() && charge == 0) && label != "MgBr" {
+                        is("3D formula", formula(&molfile) == of);
+                    }
+                    let chg = molfile.lines().filter(|l| l.starts_with("M  CHG"));
+                    let values = chg.flat_map(|l| l.split_whitespace().skip(4).step_by(2));
+                    let sum: i32 = values.map(|v| v.parse::<i32>().unwrap()).sum();
+                    is("3D charge", sum == i32::from(charge));
+                    is("SMILES", smiles == crate::smiles::compute(drawn, &config));
+                    is("name", name(&mol) == name(drawn));
+                }
+            }
+        }
+        assert!(
+            wrong.is_empty(),
+            "{} of them: {:#?}",
+            wrong.len(),
+            &wrong[..wrong.len().min(40)]
+        );
+        assert!(
+            read > 500 && charged > 60,
+            "{read} read, {charged} with a charge"
+        );
+    }
+
+    /// The examples of the report: they were neutral, or not read.
+    #[test]
+    fn the_charge_of_a_label_is_in_the_smiles_and_in_the_model() {
+        let config = Config::default();
+        for (label, charge, orders, smiles, formula) in [
+            ("NH2", 1, "11", "C[NH2+]C", "C2H8N"),
+            ("NMe2", 1, "11", "C[N+](C)(C)C", "C4H12N"),
+            ("OH", 1, "11", "C[OH+]C", "C2H7O"),
+            ("NMe3", 1, "1", "C[N+](C)(C)C", "C4H12N"),
+            ("BF3", -1, "1", "C[B-](F)(F)F", "CH3BF3"),
+            ("OAc", -1, "", "CC(=O)[O-]", "C2H3O2"),
+            ("NO2", 0, "1", "C[N+](=O)[O-]", "CH3NO2"),
+        ] {
+            let mol = on_carbons(label, charge, orders, true);
+            assert_eq!(
+                crate::smiles::compute(&mol, &config).as_deref(),
+                Ok(smiles),
+                "{label}"
+            );
+            let model = crate::three_d::generate(
+                &mol,
+                &config,
+                crate::three_d::ForceField::Mmff94,
+                Default::default(),
+            )
+            .unwrap();
+            assert_eq!(model.formula, formula, "{label}");
+            assert_eq!(
+                model.molfile.contains("M  CHG"),
+                label == "NO2" || charge != 0
+            );
+        }
+        // Not neutral without a word: they have no structure.
+        for (label, charge, orders) in [
+            ("CO2", -1, "1"),
+            ("SO3", -1, "1"),
+            ("Ph", 1, "1"),
+            ("Ph", 0, "11"),
+        ] {
+            let mol = on_carbons(label, charge, orders, true);
+            assert!(crate::smiles::compute(&mol, &config).is_err(), "{label}");
+            assert_eq!(
+                to_molfile(&mol, &config),
+                Err(Error::UnknownLabels(vec![label.to_owned()]))
+            );
+        }
+    }
+
+    /// The rings of a label are its own, though they come to lie on one that is drawn: triphenylmethyl
+    /// on a phenyl ring lost atoms to it.
+    #[test]
+    fn a_label_beside_a_ring_is_not_fused_to_it() {
+        for (label, meant) in [
+            ("Tr", "C25H20"),
+            ("TBDPS", "C22H24Si"),
+            ("TES", "C12H20Si"),
+            ("Ph", "C12H10"),
+        ] {
+            let mut mol = Molecule::default();
+            let ring: Vec<u32> = (0..6)
+                .map(|i| {
+                    let (sin, cos) = (i as f32 * std::f32::consts::FRAC_PI_3).sin_cos();
+                    mol.add_atom("C".to_owned(), [1.5 * cos, 1.5 * sin], 0)
+                })
+                .collect();
+            for i in 0..6 {
+                let order = if i % 2 == 0 {
+                    BondOrder::Double
+                } else {
+                    BondOrder::Single
+                };
+                mol.add_bond(ring[i], ring[(i + 1) % 6], order);
+            }
+            let x = mol.add_atom(label.to_owned(), [3.0, 0.0], 0);
+            mol.add_bond(ring[0], x, BondOrder::Single);
+            let text = to_molfile(&mol, &Config::default()).unwrap();
+            assert_eq!(formula(&text), meant, "{label}");
+        }
     }
 
     #[test]
