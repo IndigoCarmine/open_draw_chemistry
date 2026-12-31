@@ -64,14 +64,20 @@ def render(src: str, out: str) -> None:
 
 
 def fonts() -> str:
-    """The notice of the fonts built in from assets/fonts, which no crate brings."""
+    """The notices of the fonts built in: those in assets/fonts, and chembuider-rs's Arimo."""
     folder = Path(__file__).resolve().parent.parent / "assets" / "fonts"
     names = "".join(f"  {f.name}\n" for f in sorted(folder.glob("*.?tf")))
     text = (folder / "OFL.txt").read_text(encoding="utf-8").strip("\n")
+    arimo = (folder / "OFL-Arimo.txt").read_text(encoding="utf-8").strip("\n")
     return (
         "\n\n" + "=" * 78 + "\n"
         "SIL Open Font License 1.1: the fonts of the app's own texts, made from Noto Sans\n"
         f"by scripts/ui-fonts.py:\n{names}" + "-" * 78 + f"\n\n{text}\n"
+        "\n\n" + "=" * 78 + "\n"
+        "SIL Open Font License 1.1: the font of a picture's texts, made from Arimo by\n"
+        "chembuider-rs's scripts/drawing-fonts.py:\n"
+        "  Arimo-Regular.ttf\n  Arimo-Bold.ttf\n  Arimo-Italic.ttf\n  Arimo-BoldItalic.ttf\n"
+        + "-" * 78 + f"\n\n{arimo}\n"
     )
 
 

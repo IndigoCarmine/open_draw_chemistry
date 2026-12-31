@@ -77,6 +77,10 @@ fn run() -> eframe::Result<()> {
         return result;
     }
 
+    // Finder gives the app its files by an event, whatever it was started for.
+    #[cfg(target_os = "macos")]
+    open_draw_chemistry::opened::listen();
+
     // Started by AcaudaOffice for an embedded object (no COM: on every platform).
     match acauda::start(&args) {
         Ok(acauda::Launch::NotStarted) => {}

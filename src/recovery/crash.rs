@@ -13,11 +13,25 @@
 use std::fs::{self, OpenOptions};
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
 
 /// The list of reports the next start has not told the user about yet.
 const UNSEEN: &str = "unseen";
 /// How many reports are kept; older ones go when the next start takes the notice.
 const KEEP: usize = 20;
+
+static WINDOW_SHOWN: AtomicBool = AtomicBool::new(false);
+
+/// The window has been drawn once, and is on the screen: what ends the app from now on is told by
+/// the next start, which comes as far.
+pub fn note_window() {
+    WINDOW_SHOWN.store(true, Ordering::Relaxed);
+}
+
+/// Whether the window has been on the screen in this start.
+pub fn window_shown() -> bool {
+    WINDOW_SHOWN.load(Ordering::Relaxed)
+}
 
 /// The folder crash reports go to: `crash-reports` in the app's [`crate::user_dir`].
 pub fn default_dir() -> Option<PathBuf> {

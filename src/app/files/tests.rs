@@ -608,3 +608,31 @@ fn imports_go_into_the_document() {
     app.run(&ctx, Command::Undo);
     assert!(app.docs[0].assembly.is_empty());
 }
+
+/// Files another program hands over as the app runs open beside what is there: nothing unsaved
+/// is touched, and one that is open already is shown.
+#[test]
+fn files_handed_over_open_beside_unsaved_work() {
+    let ctx = egui::Context::default();
+    let dir = Dir::new("handed");
+    let (a, b) = (dir.file("a.odchem"), dir.file("b.odchem"));
+    for path in [&a, &b] {
+        let mut app = untitled();
+        draw(&mut app);
+        answers::give(path);
+        app.run(&ctx, Command::Save);
+    }
+    let mut app = untitled();
+    draw(&mut app);
+    let mine = app.docs[0].editor.molecule.clone();
+    app.open_handed_over(vec![a.clone(), b, a.clone()], &ctx);
+    assert_eq!((app.docs.len(), app.active), (3, 1));
+    assert_eq!(app.docs[1].path.as_deref(), Some(a.as_path()));
+    assert_eq!(app.docs[0].editor.molecule, mine);
+    assert!(app.docs[0].has_unsaved_work());
+
+    // An untouched untitled document makes room, as for any file.
+    let mut app = untitled();
+    app.open_handed_over(vec![a], &ctx);
+    assert_eq!(app.docs.len(), 1);
+}

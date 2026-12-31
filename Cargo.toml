@@ -28,7 +28,7 @@ serde = { version = "1.0.229", features = ["derive"] }
 
 # The 2D structure editor widget, reaction schemes and CDX/CDXML codecs. Pinned to a rev
 # because it is not on crates.io; it must share this app's egui version.
-chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "007e434e9834680d6263da4ca6ea12fb3e1d583f" }
+chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "31a39cb9316c829da46a7d9ad665142956aca8ee" }
 rfd = "0.18.0"
 # The per-user config directory, where the user's own fragments are kept.
 dirs = "7.0.0"
@@ -98,6 +98,12 @@ webbrowser = "1.2.6"
 # `deflate` only (flate2, already in the tree, and zopfli): no encryption or other compressors.
 zip = { version = "9.9.0", default-features = false, features = ["deflate"] }
 
+# The drawing as a PNG, to export and to copy (see `src/picture.rs`): its SVG rasterised by resvg,
+# the renderer chembuider-rs uses for its pictures for Office. `raster-images` draws the grain of
+# the hand-drawn looks (chalk, crayon), which is an image in the SVG.
+resvg = { version = "0.47.0", default-features = false, features = ["text", "raster-images"] }
+crc32fast = "1.5.0"
+
 # HTTPS for the update check through the OS's own TLS: SChannel on Windows, Security.framework
 # on macOS. `-no-default` because the plain feature adds Mozilla's root certificates, under
 # CDLA-Permissive-2.0, when the OS's are the ones wanted. Not on Linux, where native-tls is the
@@ -138,18 +144,24 @@ windows-core = "0.62.2"
 # `src/app/window_size.rs`). Same version eframe/winit already pull in.
 raw-window-handle = "0.6.2"
 
-# The drawing as a PNG, to export and to copy (see `src/picture.rs`): its SVG rasterised by resvg,
-# the renderer chembuider-rs uses for its Windows PNG.
-[target.'cfg(not(windows))'.dependencies]
-resvg = { version = "0.47.0", default-features = false, features = ["text"] }
-crc32fast = "1.5.0"
-
 # macOS: Copy puts a picture of the structure on the general pasteboard (PNG and TIFF) beside
 # our own text, so Word, PowerPoint, Pages and Keynote paste it as an image (see
-# `src/ole/mac.rs`); the AppKit bindings are the ones arboard already pulls in.
+# `src/ole/mac.rs`), and the files Finder opens arrive as an Apple event (see `src/opened.rs`).
+# The bindings are the ones arboard already pulls in.
 [target.'cfg(target_os = "macos")'.dependencies]
-objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSData", "NSString"] }
-objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSPasteboard", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphics"] }
+objc2 = "0.6.5"
+# The alert of a start that crashes (see `src/fatal.rs`), as rfd's.
+objc2-core-foundation = { version = "0.3.2", default-features = false, features = ["std", "CFUserNotification", "CFDate", "CFURL"] }
+objc2-foundation = { version = "0.3.2", default-features = false, features = ["std", "NSAppleEventDescriptor", "NSAppleEventManager", "NSData", "NSNotification", "NSString", "NSURL"] }
+objc2-app-kit = { version = "0.3.2", default-features = false, features = ["std", "NSApplication", "NSPasteboard", "NSImage", "NSImageRep", "NSBitmapImageRep", "NSGraphics"] }
+
+# Linux: Copy offers our own text and a picture of the structure at once, which arboard (egui's
+# clipboard) cannot, and Edit > Paste reads the text (see `src/ole/linux.rs`). All three are
+# arboard's own, with its features: nothing is added to the binary.
+[target.'cfg(target_os = "linux")'.dependencies]
+arboard = { version = "3.7.0", default-features = false, features = ["wayland-data-control"] }
+wl-clipboard-rs = "0.9.5"
+x11rb = "0.13.2"
 
 # Upstream winit/egui-winit do not implement native drag-and-drop on Wayland.
 # These forks do; without them DnD silently does nothing under a Wayland session.
@@ -176,7 +188,7 @@ eguitest = { git = "https://github.com/IndigoCarmine/eguitest", rev = "7de0d248"
 acauda-embed = { git = "https://github.com/IndigoCarmine/acauda-embed", rev = "9b78881a2d703fe97483f64f0c99cb851226df80" }
 # `feel`: the recorded traces of how the controls feel (see "How the controls feel" in
 # docs/DEVELOPMENT.md). Same rev as above.
-chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "007e434e9834680d6263da4ca6ea12fb3e1d583f", features = ["feel"] }
+chembuider-rs = { git = "https://github.com/IndigoCarmine/chembuider-rs", rev = "31a39cb9316c829da46a7d9ad665142956aca8ee", features = ["feel"] }
 
 # The window-size test makes a window of its own (see `src/app/window_size.rs`).
 [target.'cfg(windows)'.dev-dependencies]
@@ -190,6 +202,8 @@ name = "Open DrawChemistry"
 identifier = "io.github.indigocarmine.open-draw-chemistry"
 icon = ["resources/icon.icns"]
 category = "Education"
+# The .odchem type, for Finder: a double-click, "Open With" and the Dock icon (see `src/opened.rs`).
+osx_info_plist_exts = ["installer/macos/document-types.plist"]
 short_description = "Chemical structure and reaction drawing"
 long_description = """
 Draw chemical structures and reaction schemes, and read and write ChemDraw

@@ -1,35 +1,35 @@
 //! The drawing as a picture: an SVG of the scene that the canvas draws, and a PNG made from it.
-//! The export writes the PNG, on macOS a copy has it, and AcaudaOffice gets either.
+//! The export writes the PNG, on macOS and Linux a copy has it, and AcaudaOffice gets the SVG.
 //!
-//! On Windows the PNG is the library's own, which the OLE objects have too. Elsewhere the SVG is
-//! rasterised here by resvg, the renderer behind that one as well.
-
-#[cfg(not(windows))]
-use std::sync::{Arc, OnceLock};
+//! The PNG is the SVG rasterised by resvg, the same on every OS: its text is in the font
+//! chembuider-rs brings, which has Arial's metrics, unless the drawing names another, and what
+//! that lacks (Japanese, say) in the app's own Noto Sans. The pictures in an OLE object or on the
+//! clipboard for Office are the library's own (see `ole::clipboard`), in Arial.
 
 use chembuider_rs::Molecule;
 use chembuider_rs::config::StyleConfig;
-use chembuider_rs::molecule::svg::{SvgFont, SvgOptions, molecule_to_svg_with};
+use chembuider_rs::molecule::svg::{SvgFont, SvgOptions, font_database, molecule_to_svg_with};
 use chembuider_rs::widget::SCALE_FACTOR;
-#[cfg(not(windows))]
-use resvg::usvg::fontdb;
 
 /// Points per pixel of the drawing: its 1.5-unit bond is ChemDraw's 14.4 pt one.
 pub(crate) const PT_PER_PX: f32 = 14.4 / (1.5 * SCALE_FACTOR);
 /// The SVG of a drawing with nothing in it, in pixels (an inch by half an inch).
 pub(crate) const BLANK_PX: [f32; 2] = [72.0 / PT_PER_PX, 36.0 / PT_PER_PX];
 /// The PNG's resolution: pixels per inch at the drawing's size in points.
-#[cfg(not(windows))]
 const DPI: f32 = 300.0;
 /// No side of the PNG is larger, whatever the drawing's size.
-#[cfg(not(windows))]
 const MAX_SIDE_PX: f32 = 8000.0;
 
 /// `mol` as an SVG in `style`, and its size in pixels: the picture `chembuider_rs::molecule::svg`
 /// draws from the shared scene at ChemDraw's scale.
 pub(crate) fn svg_styled(mol: &Molecule, style: &StyleConfig) -> (String, [f32; 2]) {
+    svg_in(mol, style, SvgFont::HostSansSerif)
+}
+
+fn svg_in(mol: &Molecule, style: &StyleConfig, font: SvgFont) -> (String, [f32; 2]) {
+    crate::i18n::fonts::for_pictures();
     let options = SvgOptions {
-        font: SvgFont::HostSansSerif,
+        font,
         shadows: true,
     };
     let picture = molecule_to_svg_with(mol, style, &options);
@@ -57,22 +57,14 @@ fn svg_size(svg: &str) -> Option<[f32; 2]> {
     Some([attribute("width")?, attribute("height")?])
 }
 
-/// A transparent PNG of `mol`, or `None` when nothing is drawn.
-#[cfg(windows)]
-pub fn png(mol: &Molecule, style: &StyleConfig) -> Option<Vec<u8>> {
-    chembuider_rs::molecule::image::molecule_to_png_styled(mol, style)
-}
-
 /// A transparent PNG of `mol` at [`DPI`], tagged with it, or `None` when nothing is drawn.
-#[cfg(not(windows))]
 pub fn png(mol: &Molecule, style: &StyleConfig) -> Option<Vec<u8>> {
     if mol.is_blank() {
         return None;
     }
-    let (svg, _) = svg_styled(mol, style);
+    let (svg, _) = svg_in(mol, style, SvgFont::BuiltIn);
     let options = resvg::usvg::Options {
-        fontdb: fonts(),
-        font_family: egui_family().to_owned(),
+        fontdb: font_database(),
         ..Default::default()
     };
     let tree = resvg::usvg::Tree::from_str(&svg, &options).ok()?;
@@ -93,50 +85,7 @@ pub fn png(mol: &Molecule, style: &StyleConfig) -> Option<Vec<u8>> {
     Some(with_resolution(png, dpi))
 }
 
-/// The system fonts and egui's own proportional font (the labels were laid out with it, so
-/// they are drawn with the same glyphs), loaded once.
-#[cfg(not(windows))]
-fn fonts() -> Arc<fontdb::Database> {
-    font_setup().0.clone()
-}
-
-/// The family name of egui's proportional font in [`fonts`], or `sans-serif` without it.
-#[cfg(not(windows))]
-fn egui_family() -> &'static str {
-    &font_setup().1
-}
-
-#[cfg(not(windows))]
-fn font_setup() -> &'static (Arc<fontdb::Database>, String) {
-    static FONTS: OnceLock<(Arc<fontdb::Database>, String)> = OnceLock::new();
-    FONTS.get_or_init(|| {
-        let mut db = chembuider_rs::widget::fonts::system_database().clone();
-        let mut family = String::from("sans-serif");
-        let defs = egui::FontDefinitions::default();
-        let first = defs
-            .families
-            .get(&egui::FontFamily::Proportional)
-            .and_then(|names| names.first())
-            .and_then(|name| defs.font_data.get(name));
-        if let Some(data) = first {
-            let before: Vec<fontdb::ID> = db.faces().map(|f| f.id).collect();
-            db.load_font_data((*data.font).as_ref().to_vec());
-            if let Some((name, _)) = db
-                .faces()
-                .find(|f| !before.contains(&f.id))
-                .and_then(|f| f.families.first())
-            {
-                family = name.clone();
-            }
-        }
-        // The SVG names `sans-serif` for unnamed text: that is egui's font.
-        db.set_sans_serif_family(family.clone());
-        (Arc::new(db), family)
-    })
-}
-
 /// `png` with a `pHYs` chunk saying it is `dpi` pixels per inch, right after its header.
-#[cfg(not(windows))]
 fn with_resolution(png: Vec<u8>, dpi: f32) -> Vec<u8> {
     // The 8-byte signature, then IHDR: length, type, 13 bytes of data and the CRC.
     const AFTER_IHDR: usize = 8 + 4 + 4 + 13 + 4;
@@ -177,7 +126,6 @@ mod tests {
         mol
     }
 
-    #[cfg(not(windows))]
     #[test]
     fn the_picture_is_a_png_tagged_with_its_resolution() {
         let png = png(&benzene(), &StyleConfig::default()).expect("a picture");
@@ -206,7 +154,6 @@ mod tests {
                 .to_rgba8()
         };
         let ring = pixels(&benzene());
-        #[cfg(not(windows))]
         {
             let (_, px) = svg_styled(&benzene(), &style);
             let side = |px: f32| (px * PT_PER_PX * DPI / 72.0).ceil() as u32;
