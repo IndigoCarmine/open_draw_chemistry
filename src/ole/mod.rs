@@ -5,10 +5,9 @@
 //! The editor widget (chembuider-rs) has its own copy, which writes the formats straight to the
 //! Win32 clipboard. Word pastes that as a picture (it prefers the "PNG" among them to the
 //! object), so the app routes Edit > Copy, the toolbar and Ctrl+C on the canvas through [`copy`],
-//! which publishes the formats the way ChemDraw does (see `clipboard`). On macOS the widget's
-//! copy is text only, which Word pastes as JSON, so [`copy`] adds a picture there (see `mac`).
-//! Other platforms keep the widget's copy.
-
+//! which publishes the formats the way ChemDraw does (see `clipboard`). On macOS and Linux the
+//! widget's copy is text only, which Word pastes as JSON, so [`copy`] adds a picture there (see
+//! `mac` and `linux`).
 //!
 //! Paste goes the other way through [`paste`]: besides what the widget reads (our own JSON, the
 //! CDX), it takes an embedded ChemDraw object copied in Word or PowerPoint, which reaches the
@@ -19,8 +18,12 @@
 pub(crate) mod clipboard;
 #[cfg(any(windows, test))]
 mod insert;
+#[cfg(target_os = "linux")]
+mod linux;
 #[cfg(target_os = "macos")]
 mod mac;
+#[cfg(any(target_os = "linux", test))]
+mod offer;
 #[cfg(windows)]
 pub mod paste;
 
@@ -36,6 +39,7 @@ pub fn copied_message() -> &'static str {
         t!("ole.clipboard.copied")
     }
 }
+
 /// Copy the selection (or the whole drawing when nothing is selected) to the system clipboard:
 /// every format holds that and no more. `original` is the ChemDraw document the drawing was read
 /// from; it goes along with the whole drawing ([`document_to_copy`]). Returns false when there is nothing to copy.
@@ -64,7 +68,25 @@ pub fn copy(editor: &ChemStructEditor, original: Option<&[u8]>, ctx: &egui::Cont
             Err(e) => eprintln!("warn: the copy has no picture: {e}"),
         }
     }
+    #[cfg(target_os = "linux")]
+    {
+        let (Some(part), Some(text)) = (editor.copied_part(), editor.copy_to_string()) else {
+            return false;
+        };
+        let picture = crate::picture::png(&part, &editor.config.style);
+        match linux::set(text, picture) {
+            Ok(()) => return true,
+            Err(e) => eprintln!("warn: the copy has no picture: {e}"),
+        }
+    }
+    // The text alone, which still pastes back here.
     editor.copy(ctx)
+}
+
+/// The app is closing. What it copied goes with it on Linux, unless the desktop keeps it.
+pub fn closing() {
+    #[cfg(target_os = "linux")]
+    linux::closing();
 }
 
 /// The document a copy takes along of `original`, the one the drawing was read from: all of it when
@@ -206,8 +228,7 @@ impl Pasted {
 /// Interchange Format" CDX, an embedded object's `CONTENTS` ("Embed Source", which is all a
 /// copy of a ChemDraw object in Word or PowerPoint carries), whatever else the widget's paste
 /// reads (text in our format), and last a SMILES. A CDX keeps its arrows, text and tables.
-/// Elsewhere there is only text: our format, or a SMILES ([`paste_text`]). On Linux it comes
-/// with the key only; Edit > Paste asks for that ([`text_comes_by_key`]).
+/// Elsewhere there is only text: our format, or a SMILES ([`paste_text`]).
 ///
 /// What is on the clipboard comes from any program, so every reading of it is
 /// [`crate::io::guarded`]: a parser's panic is a paste that failed, not the app ending.
@@ -261,11 +282,17 @@ pub fn paste(
             (smiles, _) => Ok(smiles),
         };
     }
-    // The widget reads the clipboard itself on Windows only; on macOS its text is read here, as
-    // egui gives it only to Cmd+V. The tests leave the real one alone.
-    #[cfg(all(target_os = "macos", not(test)))]
-    if let Some(text) = mac::text() {
-        return paste_text(editor, &text);
+    // The widget reads the clipboard itself on Windows only; elsewhere its text is read here, as
+    // egui gives it only to the key. The tests leave the real one alone.
+    #[cfg(all(any(target_os = "macos", target_os = "linux"), not(test)))]
+    {
+        #[cfg(target_os = "linux")]
+        use linux::text;
+        #[cfg(target_os = "macos")]
+        use mac::text;
+        if let Some(text) = text() {
+            return paste_text(editor, &text);
+        }
     }
     Ok(guarded(&mut || editor.paste_clipboard())?.then_some(Pasted::Drawing))
 }
@@ -292,12 +319,6 @@ fn paste_smiles(editor: &mut ChemStructEditor, text: &str) -> Option<Pasted> {
     editor
         .paste_drawing(&drawn.mol)
         .then_some(Pasted::Smiles(drawn.not_drawn))
-}
-
-/// Whether the clipboard's text is only had by asking egui for it, which brings it as Ctrl+V
-/// does (Linux: [`paste`] cannot read it there).
-pub fn text_comes_by_key() -> bool {
-    !cfg!(any(windows, target_os = "macos"))
 }
 
 /// The clipboard's text in the tests, which must not touch the system's.
