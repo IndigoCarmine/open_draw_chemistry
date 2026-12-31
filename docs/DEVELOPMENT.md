@@ -359,9 +359,8 @@ copy update to a release without `.sig` files: those users see the Release page.
 ### Online lookup
 
 `src/online.rs` asks the NCI/CADD Chemical Identifier Resolver (`cactus.nci.nih.gov`) for the IUPAC
-name and CAS numbers of a structure, and Wikidata (`query.wikidata.org`, SPARQL) which of the numbers it has for
-the same InChIKey; `src/ui/online_row.rs` shows them. Looking the numbers up at NCI again tells nothing: each leads back
-to the structure it came from. It uses the same `Transport` as the update check, restricted to those two hosts. In tests the network is a fake one.
+name of a structure; `src/ui/online_row.rs` shows them. It uses the same `Transport` as the
+update check, restricted to that one host. In tests the network is a fake one.
 `cargo test real_nci -- --ignored` asks the real one.
 
 - **Consent**: NCI [logs the structures](https://cactus.nci.nih.gov/ncicadd/privacy.html) it is sent. Nothing is
@@ -369,11 +368,6 @@ to the structure it came from. It uses the same `Transport` as the update check,
 - **Terms** (read in December 2026): the site states no terms of use, licence or rate limit for the URL API. Its
   [disclaimer](https://cactus.nci.nih.gov/ncicadd/disclaimer.html) gives no warranty, nor that using the data does
   not infringe on the rights of others.
-- **Wikidata**: its structured data is [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing). It refuses too many requests
-  (429); the numbers are then shown as not checked.
-- **CAS Registry Numbers**: CAS says a licence is needed to use them in features of a publicly
-  available platform. Whether that covers a user's own query to NCI is not settled. No number is bundled
-  or saved by the app; do not add either without asking CAS.
 
 ### HTTPS
 

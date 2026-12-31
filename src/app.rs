@@ -123,7 +123,7 @@ pub struct OpenDrawApp {
     language: Option<Lang>,
     /// Look for a newer release at startup.
     check_updates: bool,
-    /// Send the structures analysed to NCI for their names and CAS numbers ([`crate::online`]):
+    /// Send the structures analysed to NCI for their names ([`crate::online`]):
     /// `None` until the user has answered.
     online_lookup: Option<bool>,
     /// What long calculations may use, as [`crate::compute::devices`] has it.

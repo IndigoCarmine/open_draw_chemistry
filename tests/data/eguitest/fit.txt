@@ -310,7 +310,7 @@
 + Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
-+ Button "Structure" / CheckBox "Look up names and CAS numbers online (NCI, Wikidata)" = off
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @10 clean up: release Primary
 ~ history = 3 undo 0 redo
 @11 clean up:
@@ -328,7 +328,7 @@
 - Button "Structure" / Button "Place label"
 - Button "Structure" / Button "Rotate… Ctrl+R"
 - Button "Structure" / Button "Straighten a bond when cleaning up"
-- Button "Structure" / CheckBox "Look up names and CAS numbers online (NCI, Wikidata)"
+- Button "Structure" / CheckBox "Look up IUPAC names online (NCI)"
 @end 13
 
 ## clean up what is tidy, then Ctrl+Z
