@@ -204,8 +204,8 @@ fn numbers_are_sane(bracket: &str) -> bool {
 }
 
 /// Take out the hydrogens stated in brackets (`[C@H]`, `[nH]`) that the drawing implies anyway:
-/// they would write "CH" at every stereocentre. A lone atom's stay, as its label shows no
-/// others. Returns whether any atom has another number of hydrogens in the drawing.
+/// they would write "CH" at every stereocentre. A lone atom's stay, as a neutral
+/// one's label shows no others. Returns whether any atom has another number of hydrogens in the drawing.
 fn fold_hydrogens(parsed: &mut Parsed) -> bool {
     let mol = &parsed.mol;
     let atoms: HashMap<u32, &chembuider_rs::Atom> = mol.atoms.iter().map(|a| (a.id, a)).collect();
@@ -610,7 +610,7 @@ mod tests {
             assert_eq!(of(text).not_drawn, told, "{text}");
         }
         assert_eq!(count(&of("[2H]C").mol, "D"), 1);
-        // A lone ion's label has no hydrogens but those it is given.
+        // A lone ion's stay atoms.
         assert_eq!(count(&of("[NH4+]").mol, "H"), 4);
     }
 

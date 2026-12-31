@@ -194,7 +194,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @end 7

@@ -311,7 +311,7 @@ fn condition_texts(app: &OpenDrawApp) -> Vec<(String, [f32; 2])> {
 /// What is over an arrow and what under it, typed with the pointer over the arrow.
 fn conditions(above: &str, below: &str) -> Script {
     Script::new()
-        .key(Key::Backtick)
+        .key(Key::T)
         .wait(2)
         .type_text(above)
         .key(Key::Tab)
@@ -451,7 +451,7 @@ fn cost_of_atoms() {
         |p, w| {
             w.over(p.atoms[3], ATOM).then(
                 Script::new()
-                    .key(Key::Backtick)
+                    .key(Key::T)
                     .wait(2)
                     .type_text("N")
                     .key(Key::Enter),
@@ -538,7 +538,7 @@ fn cost_of_atoms() {
         |p, w| {
             w.over(p.atoms[3], ATOM).keys("1").over(next(p), ATOM).then(
                 Script::new()
-                    .key(Key::Backtick)
+                    .key(Key::T)
                     .wait(2)
                     .type_text("NO2")
                     .key(Key::Enter),
@@ -553,7 +553,7 @@ fn cost_of_atoms() {
         |p, w| {
             w.over(p.atoms[3], ATOM).keys("1").then(
                 Script::new()
-                    .key(Key::Backtick)
+                    .key(Key::T)
                     .wait(2)
                     .type_text("NO2")
                     .key(Key::Enter),
@@ -621,7 +621,7 @@ fn cost_of_atoms() {
         |p, w| {
             w.over(p.atoms[6], ATOM).then(
                 Script::new()
-                    .key(Key::Backtick)
+                    .key(Key::T)
                     .wait(2)
                     .type_text("Pd")
                     .key(Key::Enter),
@@ -1499,7 +1499,7 @@ fn suzuki(hand: Hand) {
     let element = |e: &str| At::role(Role::Button, e);
     let label = |t: &str| {
         Script::new()
-            .key(Key::Backtick)
+            .key(Key::T)
             .wait(2)
             .type_text(t)
             .key(Key::Enter)
@@ -1573,7 +1573,7 @@ fn suzuki(hand: Hand) {
                 .over(m, [120.0, 16.0])
                 .then(
                     Script::new()
-                        .type_text("`")
+                        .type_text("t")
                         .type_text(above)
                         .key(Key::F9)
                         .type_text(below)

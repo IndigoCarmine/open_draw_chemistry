@@ -269,7 +269,7 @@ fn text_story(mut app: App, mut play: impl FnMut(&str, App, Script) -> App) {
     let typed = Script::new()
         .move_to(place(&at, [-2.5, line]))
         .wait(3)
-        .key(Key::Backtick)
+        .key(Key::T)
         .wait(3)
         .type_text("1 (1.2 eq), K2CO3")
         .key(Key::Enter)
@@ -290,7 +290,7 @@ fn text_story(mut app: App, mut play: impl FnMut(&str, App, Script) -> App) {
         Script::new()
             .move_to(place(&at, [-2.5, line]))
             .wait(3)
-            .key(Key::Backtick)
+            .key(Key::T)
             .wait(3)
     };
     let first = open()

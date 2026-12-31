@@ -212,7 +212,7 @@ fn what_cannot_be_exported_says_why() {
 fn the_shortcut_exports_what_the_view_shows() {
     let mut app = with_everything();
     for (view, first) in [
-        (ViewMode::TwoD, "smi"),
+        (ViewMode::TwoD, "png"),
         (ViewMode::ThreeD, "mol"),
         (ViewMode::Assembly, "pdb"),
     ] {
@@ -329,7 +329,7 @@ fn each_export_is_written_in_its_formats() {
     let mut app = with_everything();
     // (Pictures of the 3D views are drawn on the GPU: see below.)
     for (subject, formats) in [
-        (Subject::Figure, &["smi", "png"][..]),
+        (Subject::Figure, &["png", "smi"][..]),
         (Subject::Model, &["mol", "sdf", "xyz", "pdb", "mol2", "png"]),
         (Subject::Assembly, &["pdb", "xyz", "mol2", "png", "odasm"]),
         (Subject::Conformers, &["sdf"]),
@@ -405,7 +405,7 @@ fn the_suggested_names_are_the_document_s() {
     assert_eq!(
         names,
         [
-            "butane.smi",
+            "butane.png",
             "butane.mol",
             "butane_assembly.pdb",
             "butane_conformers.sdf",

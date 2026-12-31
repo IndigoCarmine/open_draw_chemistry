@@ -856,7 +856,7 @@ mod tests {
         };
         let mut labels: Vec<String> = config.fragments.iter().map(|f| f.name.clone()).collect();
         let more = "CH2 CH CH3 NH NHMe NMe NMe2 NMe3 NEt3 PPh3 SMe SMe2 SO2 SO CO CO2 SO3 COOH CN \
-                    CHO CONH2 NHBoc OAc OTf OTBS OEt OPh CPh3 SiMe3 BF3 BF4 NMe4 B(OH)2 CH_3 CO_2Et \
+                    CHO CONH2 NHBoc OAc OTf OTBS OEt OPh CPh3 SiMe3 BF3 BF4 NMe4 NH4 B(OH)2 CH_3 CO_2Et \
                     MeOPh EtPh HOOC OC_{12}H_{25} boc R Qq";
         labels.extend(more.split_whitespace().map(str::to_owned));
         labels.retain(|l| !is_atom(l, &config));
@@ -910,8 +910,8 @@ mod tests {
                     is("charge", net(drawn) == i32::from(charge));
                     let of = MolecularFormula::of(drawn).plain();
                     let molfile = molfile.unwrap();
-                    // (An atom alone shows no hydrogens in the editor, nor does a metal: 3D gives
-                    // them theirs, labels or not.)
+                    // (A neutral atom alone shows no hydrogens in the editor, nor does a metal: 3D
+                    // gives them theirs, labels or not.)
                     if !(orders.is_empty() && charge == 0) && label != "MgBr" {
                         is("3D formula", formula(&molfile) == of);
                     }

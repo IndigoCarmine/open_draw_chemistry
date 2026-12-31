@@ -1384,7 +1384,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1405,7 +1405,7 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
@@ -1432,7 +1432,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1453,14 +1453,14 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
 + Label "Tool: Equilibrium arrow"
 @end 14
 
-## Reaction > click Button "Reaction" / Button "Reaction conditions text `"
+## Reaction > click Button "Reaction" / Button "Reaction conditions text t"
 @0 as File > click Button "File" / Button "New Ctrl+N"
 @4 release Primary
 - Unknown
@@ -1480,7 +1480,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1501,7 +1501,7 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
@@ -1528,7 +1528,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @9
@@ -1560,7 +1560,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @9
@@ -1587,7 +1587,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1608,7 +1608,7 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
@@ -1635,7 +1635,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1656,7 +1656,7 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Tool: Single bond"
@@ -1683,7 +1683,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1704,7 +1704,7 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
@@ -1731,7 +1731,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1752,7 +1752,7 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
@@ -1779,7 +1779,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1800,7 +1800,7 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
@@ -1827,7 +1827,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1848,7 +1848,7 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 @end 14
@@ -1873,7 +1873,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1894,7 +1894,7 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
@@ -1921,7 +1921,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1942,7 +1942,7 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"
@@ -1969,7 +1969,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @11 release Primary
@@ -1992,7 +1992,7 @@
 - Button "Reaction" / Button "Other arrows"
 - Button "Reaction" / Button "Place above the arrow"
 - Button "Reaction" / Button "Place below the arrow"
-- Button "Reaction" / Button "Reaction conditions text `"
+- Button "Reaction" / Button "Reaction conditions text t"
 - Button "Reaction" / Button "Take off the arrow"
 - Button "Reaction" / CheckBox "Suggest curly arrows automatically"
 - Label "Ready"

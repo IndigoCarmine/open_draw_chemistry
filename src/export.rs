@@ -64,7 +64,7 @@ impl Subject {
     pub fn formats(self) -> &'static [Format] {
         use StructureFormat::{Cif, Mol, Mol2, Pdb, Sdf, Xyz};
         match self {
-            Self::Figure => &[Format::Smiles, Format::Png],
+            Self::Figure => &[Format::Png, Format::Smiles],
             Self::Model => &[
                 Format::Structure(Mol),
                 Format::Structure(Sdf),
@@ -215,7 +215,7 @@ mod tests {
     #[test]
     fn each_thing_has_its_formats() {
         let expected: [(Subject, &[&str]); 6] = [
-            (Subject::Figure, &["smi", "png"]),
+            (Subject::Figure, &["png", "smi"]),
             (Subject::Model, &["mol", "sdf", "xyz", "pdb", "mol2", "png"]),
             (
                 Subject::Assembly,

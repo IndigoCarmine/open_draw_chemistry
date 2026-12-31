@@ -11,7 +11,7 @@ fn relabel(at: Pos2, label: &str) -> Script {
     Script::new()
         .move_to(At::from(at).within([20.0, 20.0]))
         .wait(2)
-        .key(Key::Backtick)
+        .key(Key::T)
         .wait(2)
         .type_text(label)
         .key(Key::Enter)

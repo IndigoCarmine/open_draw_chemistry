@@ -245,7 +245,7 @@ fn ux_keys() {
     let a = u.atom(1);
     u.go("hover atom", hover(a));
     u.go("n on it", keys("n"));
-    u.go("backtick", Script::new().key(Key::Backtick).wait(3));
+    u.go("backtick", Script::new().key(Key::T).wait(3));
     u.go("typed", Script::new().type_text("OMe"));
     u.go("click outside", click(pos2(300.0, 700.0)));
     u.end();
@@ -676,7 +676,7 @@ fn ux_badlabel() {
     u.go(
         "label",
         Script::new()
-            .key(Key::Backtick)
+            .key(Key::T)
             .wait(3)
             .type_text("Foo")
             .key(Key::Enter),
@@ -771,7 +771,7 @@ fn ux_popups() {
             Script::new()
                 .move_to(a)
                 .wait(2)
-                .key(Key::Backtick)
+                .key(Key::T)
                 .wait(3)
                 .type_text(l)
                 .wait(5),

@@ -449,12 +449,12 @@ const KEYS: [(&str, &str, Entry); 258] = [
     ),
     (
         "Canvas keys",
-        "(backtick) | Over a straight arrow",
+        "t (or the backtick) | Over a straight arrow",
         By(&[("keys_text_box", "conditions over and under an arrow")]),
     ),
     (
         "Canvas keys",
-        "(backtick)",
+        "t (or the backtick)",
         By(&[
             ("keys_label_box", "on the hotspot"),
             ("keys_label_box", "on the atom under the pointer"),

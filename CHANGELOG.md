@@ -7,6 +7,8 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Added
 
+- **`t` opens the label box** of the atom under the pointer, and over an arrow the box of its conditions. The key was
+  the backtick, which is `Shift`+`@` on a Japanese keyboard; it still does the same.
 - **IUPAC names of fused rings**: naphthalene, anthracene, phenanthrene, pyrene, fluorene, indole,
   quinoline, carbazole, purine, 1-benzofuran and about 90 more, with their substituents, partly or
   wholly hydrogenated (`1,2,3,4-tetrahydronaphthalene`) and as ketones (`anthracene-9,10-dione`,
@@ -20,7 +22,7 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **Arrange as reaction scheme** (Reaction menu): puts the selected structures, or all on the page,
   in a row with "+" and an arrow, and the reaction table below. The last structure in reading order
   is the product. Structures are not redrawn, and one Undo takes it all back.
-- **Reaction conditions without the Text tool**: with the pointer over an arrow, `` ` `` opens a box
+- **Reaction conditions without the Text tool**: with the pointer over an arrow, `t` opens a box
   above it and `Tab` the one below; both texts are centred on the arrow. A double-click on the arrow
   does the same, and so does Reaction > Reaction conditions text for the arrow selected, just drawn,
   or alone on the page. The texts an arrow has already are opened for editing, and a new one keeps
@@ -173,6 +175,11 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **An ion of one atom has its hydrogens in the drawing too**: N with a plus is NH₄⁺ and O with a minus OH⁻, in the
+  label, the formula, the mass and the CDX and CDXML files, as they already were in 3D and SMILES. They were drawn
+  N⁺ and O⁻ and counted without hydrogens. An atom alone with no charge is still its bare symbol, and Na⁺ or Cl⁻
+  gain none. Such ions in earlier drawings show their hydrogens now. `x` expands the labels `NH4` and `Me`, too,
+  where they stand alone with their charge, so that they have a SMILES and a 3D model.
 - Opening a file no longer replaces an untitled document that holds only an assembly or a 3D model.
 - Save as… on a drawing opened from Word or PowerPoint writes a copy, and the changes still go back
   into the document. They were taken as saved, and closing the tab then dropped them.

@@ -534,7 +534,7 @@ pub fn menu_bar(
                 ui,
                 state.view,
                 t!("menu.reaction.conditions_text"),
-                "`",
+                "t",
                 state.has_document,
                 Command::TextTool,
                 out,
