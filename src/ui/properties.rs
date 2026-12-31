@@ -47,7 +47,8 @@ pub fn analysed_selection(selection: &HashSet<u32>) -> Option<&HashSet<u32>> {
 }
 
 /// Draws the 解析 panel's contents for the structures of `mol` with a selected atom: the
-/// library's analysis, the SMILES row and the physical-property estimates. With nothing
+/// library's analysis, the SMILES row, what is found online (once the user agreed) and the
+/// physical-property estimates. With nothing
 /// selected only the heading and a hint are drawn, and nothing is computed.
 pub fn analysis(
     ui: &mut egui::Ui,
@@ -55,6 +56,7 @@ pub fn analysis(
     mol: &Molecule,
     selection: &HashSet<u32>,
     config: &Config,
+    online_lookup: &mut Option<bool>,
 ) {
     let Some(selection) = analysed_selection(selection) else {
         ui.weak(t!("properties.select_hint"));
@@ -63,6 +65,7 @@ pub fn analysis(
     // The panel reports a click on its copy button; the status bar is not told here.
     let _ = panel.ui(ui, mol, selection);
     crate::ui::smiles_row::show(ui, mol, selection, config);
+    crate::ui::online_row::show(ui, mol, selection, config, online_lookup);
     crate::ui::thermo_row::show(ui, mol, selection, config);
 }
 
@@ -76,7 +79,7 @@ mod tests {
         let mut panel = AnalysisPanel::default();
         let config = Config::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            analysis(ui, &mut panel, mol, selection, &config);
+            analysis(ui, &mut panel, mol, selection, &config, &mut None);
         });
         // The font atlas is not uploaded anywhere.
         output.textures_delta.clear();
@@ -142,7 +145,7 @@ mod tests {
         let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
         loop {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                analysis(ui, &mut panel, mol, selection, &config);
+                analysis(ui, &mut panel, mol, selection, &config, &mut None);
             });
             output.textures_delta.clear();
             let mut texts = Vec::new();

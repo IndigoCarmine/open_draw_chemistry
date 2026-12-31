@@ -356,6 +356,22 @@ copy update to a release without `.sig` files: those users see the Release page.
 
 `cargo test real_ -- --ignored` checks the real API and download path over the network.
 
+### Online lookup
+
+`src/online.rs` asks the NCI/CADD Chemical Identifier Resolver (`cactus.nci.nih.gov`) for the IUPAC
+name and CAS numbers of a structure; `src/ui/online_row.rs` shows them. It uses the same `Transport` as the
+update check, restricted to that one host. In tests the network is a fake one.
+`cargo test real_nci -- --ignored` asks the real one.
+
+- **Consent**: NCI [logs the structures](https://cactus.nci.nih.gov/ncicadd/privacy.html) it is sent. Nothing is
+  sent until the user agrees, and only structures left alone for 1.5 s, each once per run.
+- **Terms** (read in December 2026): the site states no terms of use, licence or rate limit for the URL API. Its
+  [disclaimer](https://cactus.nci.nih.gov/ncicadd/disclaimer.html) gives no warranty, nor that using the data does
+  not infringe on the rights of others.
+- **CAS Registry Numbers**: CAS says a licence is needed to use them in features of a publicly
+  available platform. Whether that covers a user's own query to NCI is not settled. No number is bundled
+  or saved by the app; do not add either without asking CAS.
+
 ### HTTPS
 
 The app is **AGPL-3.0-or-later**, which takes code under Apache-2.0, MIT, BSD and the like. HTTPS

@@ -152,6 +152,7 @@
 + Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up names and CAS numbers online (NCI)" = off
 @end 7
 
 ## click Button "Format"

@@ -310,6 +310,7 @@ straighten_upright = "The most vertical bond"
 straighten_off = "None"
 copy_iupac = "Copy IUPAC name"
 insert_iupac = "Insert IUPAC name as text"
+online_lookup = "Look up names and CAS numbers online (NCI)"
 # Opens a small box by the selection to type an angle; the selection is turned by it.
 rotate = "Rotate…"
 # Mirrors the selected part of a structure in the line of the one bond that joins it to
@@ -640,6 +641,27 @@ quadruple_bond = "Quadruple bonds are not supported in SMILES"
 unknown_labels = "Some labels cannot be written as SMILES: {labels}"
 # Between labels in unknown_labels (note the trailing space)
 label_separator = ", "
+
+[online.row]
+# The section of the analysis panel with what the NCI resolver (a public web service) knows.
+heading = "Online (NCI)"
+# Asked once, before anything is sent. Also the tip of the menu item.
+ask = "Look up IUPAC names and CAS numbers online? The structures you select are sent to the US National Cancer Institute (NCI), which logs them. Do not use it for structures that must stay secret."
+yes = "Look up online"
+no = "No"
+waiting = "Looking up…"
+name = "IUPAC name"
+# The CAS numbers NCI gives, of which one at most is right. Keep "CAS RN®", CAS's own spelling.
+cas = "CAS RN® candidates"
+copy_tip = "Copy"
+none = "NCI does not know this structure"
+# Under the answers
+note = "Not verified. NCI often lists the numbers of other substances too. Stereochemistry is not sent."
+# {error}: why, such as "network error: …"
+failed = "Could not look it up: {error}"
+retry = "Try again"
+# One of the errors in failed
+too_large = "the structure is too large"
 
 [thermo.row]
 heading = "Physical properties"

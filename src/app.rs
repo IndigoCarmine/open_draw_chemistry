@@ -123,6 +123,9 @@ pub struct OpenDrawApp {
     language: Option<Lang>,
     /// Look for a newer release at startup.
     check_updates: bool,
+    /// Send the structures analysed to NCI for their names and CAS numbers ([`crate::online`]):
+    /// `None` until the user has answered.
+    online_lookup: Option<bool>,
     /// What long calculations may use, as [`crate::compute::devices`] has it.
     devices: crate::compute::Devices,
     /// Suggest the curly arrows of the reactions drawn (反応 > 巻き矢印を自動で提案).
@@ -231,6 +234,7 @@ impl Default for OpenDrawApp {
             appearance: Default::default(),
             language: None,
             check_updates: true,
+            online_lookup: None,
             devices: Default::default(),
             suggest_mechanism: true,
             straighten: Default::default(),
@@ -969,6 +973,9 @@ impl OpenDrawApp {
             Command::Quit => self.request_quit(ctx),
             Command::ToggleProperties => self.show_properties = !self.show_properties,
             Command::ToggleUpdateCheck => self.check_updates = !self.check_updates,
+            Command::ToggleOnlineLookup => {
+                self.online_lookup = Some(self.online_lookup != Some(true));
+            }
             Command::UiZoom(change) => set_ui_zoom(ctx, change),
             Command::SetView(view) => self.view = view,
             Command::SetLanguage(lang) => {
@@ -1714,6 +1721,7 @@ impl OpenDrawApp {
             editor,
             show_properties: self.show_properties,
             check_updates: self.check_updates,
+            online_lookup: self.online_lookup == Some(true),
             suggest_mechanism: self.suggest_mechanism,
             straighten: self.straighten,
             can_place_on_arrow: editor.is_some_and(|e| {
@@ -2560,6 +2568,7 @@ impl OpenDrawApp {
                         &doc.editor.molecule,
                         &doc.editor.selected_atoms,
                         &self.config,
+                        &mut self.online_lookup,
                     ),
                     ui::properties::Tab::Design => {
                         ui::design_panel::panel(ui, &doc.editor, &mut self.appearance, commands);
@@ -3961,6 +3970,21 @@ mod tests {
             eframe::set_value(&mut storage, eframe::APP_KEY, &app);
             let back: OpenDrawApp = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
             assert_eq!(back.check_updates, check_updates);
+        }
+    }
+
+    /// Nothing is sent to NCI unless the user said yes, in the panel or in the 構造 menu.
+    #[test]
+    fn the_online_lookup_is_undecided_until_the_user_says_so() {
+        let older = SavedState("(show_properties: false)".to_owned());
+        let mut app: OpenDrawApp = eframe::get_value(&older, eframe::APP_KEY).unwrap();
+        assert_eq!(app.online_lookup, None);
+        for expected in [true, false] {
+            app.run(&egui::Context::default(), Command::ToggleOnlineLookup);
+            let mut storage = SavedState(String::new());
+            eframe::set_value(&mut storage, eframe::APP_KEY, &app);
+            app = eframe::get_value(&storage, eframe::APP_KEY).unwrap();
+            assert_eq!(app.online_lookup, Some(expected));
         }
     }
 

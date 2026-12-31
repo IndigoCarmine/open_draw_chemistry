@@ -97,6 +97,7 @@ commands! {
     InsertIupacName => Todo(2),
     ToggleProperties => By(&[("views", "the right panel")]),
     ToggleUpdateCheck => Todo(4),
+    ToggleOnlineLookup => Todo(4),
     UiZoom => Todo(4),
     SetView => By(&[("views", "2D, assembly and back"), ("views", "empty: 3D and back")]),
     SetLanguage => Todo(4),

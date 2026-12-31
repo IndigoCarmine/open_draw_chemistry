@@ -12,6 +12,11 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
   wholly hydrogenated (`1,2,3,4-tetrahydronaphthalene`) and as ketones (`anthracene-9,10-dione`,
   `3,4-dihydronaphthalen-1(2H)-one`). A fused ring whose name has to be built from parts, such as
   benzo[a]pyrene, is still not named, and the status bar says so.
+- **Names and CAS numbers from the internet**: the analysis panel can look a structure up in the NCI/CADD
+  Chemical Identifier Resolver of the US National Cancer Institute (NCI). It asks once before anything is
+  sent, since NCI logs the structures it is sent; Structure > Look up names and CAS numbers online turns
+  it on or off later. NCI gives numbers of other substances too, so all are shown as candidates, the
+  lowest first, and are not verified. Stereochemistry is not sent. Nothing is kept in your files.
 - **Arrange as reaction scheme** (Reaction menu): puts the selected structures, or all on the page,
   in a row with "+" and an arrow, and the reaction table below. The last structure in reading order
   is the product. Structures are not redrawn, and one Undo takes it all back.
