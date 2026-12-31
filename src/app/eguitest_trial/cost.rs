@@ -1660,3 +1660,112 @@ fn cost_of_a_scheme_by_keys() {
 fn cost_of_a_scheme_by_ideas() {
     suzuki(Hand::Idea);
 }
+
+/// A document that has something of every kind to write to a file: toluene drawn, a 3D model with
+/// its conformers and a scan, and an assembly; shown in `view`.
+fn files(view: ViewMode, tab: ui::view3d::Tab3d) -> (App, Place) {
+    let mut app = start();
+    keys(TOLUENE).wait(20).run(&mut app);
+    let ctx = app.ctx.clone();
+    let state = app.state_mut();
+    let done = crate::document::tests::with_results();
+    let doc = &mut state.docs[0];
+    doc.three_d = done.three_d;
+    doc.conformers = done.conformers;
+    doc.scan = done.scan;
+    state.run(&ctx, Command::CreateAssembly);
+    state.view = view;
+    state.view3d.tab = tab;
+    app.run_steps(20);
+    let place = place(&mut app);
+    (app, place)
+}
+
+/// What it costs to write each thing to a file, up to where the dialog opens ([`dialogs`] opens
+/// none in a test, and notes what it was to ask).
+#[test]
+#[ignore]
+fn cost_of_files() {
+    use ui::view3d::Tab3d::{Conformers, Edit, Scan};
+    let ask = |what: &str, way: &str, view, tab, name: &str, does: &dyn Fn(Way) -> Way| {
+        let (mut app, place) = files(view, tab);
+        dialogs::answers::asked();
+        tell(
+            what,
+            way,
+            &mut app,
+            |_, w| does(w),
+            place,
+            |_| {
+                let asked = dialogs::answers::asked();
+                asked.len() == 1 && asked[0].name.ends_with(name)
+            },
+        );
+    };
+    fn export(w: Way, row: &'static str) -> Way {
+        let button = |name: &'static str| At::role(Role::Button, name);
+        w.ui(button("File")).ui(button("Export")).ui(row)
+    }
+    let shortcut = |w: Way| w.key(CTRL | Modifiers::SHIFT, Key::E);
+    use ViewMode::{Assembly, ThreeD, TwoD};
+    let menu = "mouse: menu";
+    let keys = "keys: Ctrl+Shift+E";
+    for (what, view, tab, name, row) in [
+        ("export the 3D model", ThreeD, Edit, ".mol", "3D model…"),
+        ("export the assembly", Assembly, Edit, ".pdb", "Assembly…"),
+        ("save the assembly", Assembly, Edit, ".pdb", "Assembly…"),
+        (
+            "export the conformers",
+            ThreeD,
+            Conformers,
+            ".sdf",
+            "Conformer search results…",
+        ),
+        ("export the scan", ThreeD, Scan, ".csv", "Scan results…"),
+        ("export the 2D figure", TwoD, Edit, ".smi", "2D figure…"),
+    ] {
+        ask(what, menu, view, tab, name, &|w| export(w, row));
+    }
+    ask("export the 3D model", keys, ThreeD, Edit, ".mol", &shortcut);
+    ask(
+        "export the assembly",
+        keys,
+        Assembly,
+        Edit,
+        ".pdb",
+        &shortcut,
+    );
+    ask("save the assembly", keys, Assembly, Edit, ".pdb", &shortcut);
+    ask("export the 2D figure", keys, TwoD, Edit, ".smi", &shortcut);
+    let tab = "mouse: tab, button";
+    ask(
+        "export the conformers",
+        "mouse: button",
+        ThreeD,
+        Conformers,
+        ".sdf",
+        &|w| w.ui("Save SDF…"),
+    );
+    ask("export the conformers", tab, ThreeD, Edit, ".sdf", &|w| {
+        w.ui("Conformers").ui("Save SDF…")
+    });
+    ask(
+        "export the scan",
+        "mouse: button",
+        ThreeD,
+        Scan,
+        ".csv",
+        &|w| w.ui("Export CSV…"),
+    );
+    ask("export the scan", tab, ThreeD, Edit, ".csv", &|w| {
+        w.ui("Scan").ui("Export CSV…")
+    });
+    ask(
+        "save the 3D picture",
+        "mouse: toolbar",
+        ThreeD,
+        Edit,
+        ".png",
+        &|w| w.ui("Save image"),
+    );
+}

@@ -7,7 +7,7 @@
 //! ```
 //!
 //! The pictures and what the steps cost go to `target/ux-review`. A red cross is the pointer.
-//! `ux_langs`, `ux_windows` and `ux_menus_en` show the window as it is; the others are the tasks
+//! `ux_langs`, `ux_windows`, `ux_menus_en` and `ux_file_menu` show the window as it is; the others are the tasks
 //! of one review, some of which aim at bare points of the page.
 use super::*;
 use eguitest::egui_kittest::kittest::NodeT as _;
@@ -279,6 +279,34 @@ fn ux_menus_en() {
             "Help",
         ],
     );
+}
+/// The ファイル menu and its submenus in every language: with nothing but a drawing, where a row
+/// that cannot be used says why, and with everything there is to export.
+#[test]
+fn ux_file_menu() {
+    let button = |name: &'static str| At::role(Role::Button, name);
+    for lang in Lang::ALL {
+        for all in [false, true] {
+            let mut app = start_with([1000.0, 650.0], lang, egui::Theme::Light);
+            if all {
+                keys("ca").run(&mut app);
+                let done = crate::document::tests::with_results();
+                let doc = &mut app.state_mut().docs[0];
+                doc.three_d = done.three_d;
+                doc.conformers = done.conformers;
+                doc.scan = done.scan;
+                app.run_steps(3);
+            }
+            let name = format!("file_{}_{}", lang.code(), if all { "all" } else { "none" });
+            let mut u = U::with(&name, app);
+            u.go("file", click(button(t!("menu.file.title"))));
+            u.go("import", click(button(t!("menu.file.import"))));
+            u.go("export", click(button(t!("menu.file.export"))));
+            // A disabled row is found by what it says, as any other.
+            u.go("why", hover(button(t!("menu.file.export_model"))).wait(60));
+            u.end();
+        }
+    }
 }
 #[test]
 fn ux_windows() {
