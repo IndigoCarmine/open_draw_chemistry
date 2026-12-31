@@ -674,7 +674,7 @@ pub fn edit_panel(
                 .as_deref()
                 .map(|d| view.compare.conformer_ranks(d))
                 .unwrap_or_default();
-            message = super::conformer::panel(ui, conformers, dimers, doc);
+            message = super::conformer::panel(ui, conformers, dimers, doc, out);
             // A comparison asked for in either list.
             let asked = [dimers.compare.take(), conformers.compare.take()];
             for request in asked.into_iter().flatten() {

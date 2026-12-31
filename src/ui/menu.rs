@@ -10,11 +10,11 @@ use super::hover_slider::HoverSlider;
 use super::text_format::TextFormatBar;
 use super::viewport3d::{Style3d, ViewLook};
 use super::{Command, UiZoom, ViewMode};
+use crate::export::Subject;
 use crate::i18n::{Lang, keys};
-use crate::io::Export;
 use crate::theme;
+use crate::three_d::Task;
 use crate::three_d::to_2d::Refusal;
-use crate::three_d::{StructureFormat, Task};
 use crate::widgets::button::{Button, Press, RunButton};
 use crate::widgets::icons::{self, Frame, Icon};
 
@@ -56,14 +56,19 @@ pub struct MenuState<'a> {
     pub running_3d: Option<Task>,
     /// A 3D model can be generated now: there is a document and no 3D work is running.
     pub can_generate_3d: bool,
-    /// There is a 3D model to optimise or export (optimising also needs no work running).
+    /// There is a 3D model to optimise, and no work running.
     pub can_optimize_3d: bool,
     /// The constraints 構造最適化 would keep (its tip says so when there are any).
     pub optimize_constraints: usize,
     /// The 3D model can be built by soft-core λ-continuation now: two molecules or more, and
     /// nothing running.
     pub can_softcore_3d: bool,
-    pub can_export_3d: bool,
+    pub has_model_3d: bool,
+    /// Why each of [`Subject::ALL`] cannot be exported now and what to do first, or `None` when
+    /// it can.
+    pub export_refusals: [Option<&'static str>; Subject::ALL.len()],
+    /// The assembly has no crystal, so a CIF file is not among its formats.
+    pub no_crystal: bool,
     /// Why the 3D model cannot be written into the drawing now (配座を保ったまま2Dへ), or `None`
     /// when it can: it was generated from the drawing, which has not changed since.
     pub to_2d_refusal: Option<Refusal>,
@@ -78,9 +83,6 @@ pub struct MenuState<'a> {
     /// The 輪郭線 checkbox of the look the 3D view (or, in the assembly view, the assembly) is
     /// drawn in.
     pub outline_3d: bool,
-    /// 保存 has a document to save. (In the 3D and assembly views it also offers what the view
-    /// shows as a 3D structure file.)
-    pub can_save: bool,
     /// There is a document whose assembly can be started or shown.
     pub can_create_assembly: bool,
     /// The UI language, ticked in the language menu.
@@ -92,6 +94,11 @@ pub struct MenuState<'a> {
 }
 
 impl MenuState<'_> {
+    fn export_refusal(&self, subject: Subject) -> Option<&'static str> {
+        let row = Subject::ALL.iter().position(|&s| s == subject);
+        row.and_then(|row| self.export_refusals[row])
+    }
+
     /// The 3D model can be written into the drawing now (see [`MenuState::to_2d_refusal`]).
     pub fn can_conformation_to_2d(&self) -> bool {
         self.to_2d_refusal.is_none()
@@ -174,7 +181,7 @@ pub fn menu_bar(
                 Command::Open,
                 out,
             );
-            ui.add_enabled_ui(!state.recent.is_empty(), |ui| {
+            let recent = ui.add_enabled_ui(!state.recent.is_empty(), |ui| {
                 ui.menu_button(t!("menu.file.open_recent"), |ui| {
                     for path in state.recent {
                         if ui.button(path.display().to_string()).clicked() {
@@ -184,45 +191,58 @@ pub fn menu_bar(
                     }
                 });
             });
-            ui.separator();
-            // In the assembly view of a CDX/CDXML document it is 集合体を保存, as the toolbar's
-            // Save and Ctrl+S are there.
-            item(
-                ui,
-                state.view,
-                t!("menu.file.save"),
-                "Ctrl+S",
-                state.can_save,
-                Command::Save,
-                out,
-            );
-            item(
-                ui,
-                state.view,
-                t!("menu.file.save_as"),
-                "Ctrl+Shift+S",
-                state.has_document,
-                Command::SaveAs,
-                out,
-            );
-            ui.add_enabled_ui(state.has_document, |ui| {
-                ui.menu_button(t!("menu.file.export"), |ui| {
-                    for &export in Export::all() {
-                        let label = format!("{} (.{})…", export.description(), export.extension());
-                        if ui.button(label).clicked() {
-                            out.push(Command::Export(export));
-                            ui.close();
-                        }
-                    }
-                });
+            recent
+                .response
+                .on_disabled_hover_text(t!("menu.file.needs.recent"));
+            let no_document = (!state.has_document).then_some(t!("menu.file.needs.document"));
+            ui.menu_button(t!("menu.file.import"), |ui| {
+                for (label, tip, command) in [
+                    (
+                        t!("menu.file.import_monomer"),
+                        t!("assembly.view.add_file_tip"),
+                        Command::AssemblyAddFile,
+                    ),
+                    (
+                        t!("menu.file.import_assembly"),
+                        t!("menu.file.import_assembly_tip"),
+                        Command::AssemblyOpen,
+                    ),
+                ] {
+                    file_row(ui, label, "", no_document, command, out).on_hover_text(tip);
+                }
             });
             ui.separator();
-            item(
+            for (label, shortcut, command) in [
+                (t!("menu.file.save"), "Ctrl+S", Command::Save),
+                (t!("menu.file.save_as"), "Ctrl+Shift+S", Command::SaveAs),
+            ] {
+                file_row(ui, label, shortcut, no_document, command, out);
+            }
+            ui.menu_button(t!("menu.file.export"), |ui| {
+                file_row(
+                    ui,
+                    t!("menu.file.export_shown"),
+                    "Ctrl+Shift+E",
+                    state.export_refusal(Subject::shown_in(state.view)),
+                    Command::ExportShown,
+                    out,
+                );
+                ui.separator();
+                for subject in Subject::ALL {
+                    let refusal = state.export_refusal(subject);
+                    let command = Command::Export(subject);
+                    let row = file_row(ui, subject.label(), "", refusal, command, out);
+                    if subject == Subject::Assembly && state.no_crystal {
+                        row.on_hover_text(t!("assembly.export.needs_crystal"));
+                    }
+                }
+            });
+            ui.separator();
+            file_row(
                 ui,
-                state.view,
                 t!("menu.file.close"),
                 "Ctrl+W",
-                state.has_document,
+                no_document,
                 Command::CloseActive,
                 out,
             );
@@ -660,23 +680,6 @@ pub fn menu_bar(
                 Command::ConformationTo2d,
                 out,
             );
-            ui.add_enabled_ui(state.can_export_3d, |ui| {
-                ui.menu_button(t!("menu.three_d.export"), |ui| {
-                    for export in StructureFormat::MODEL {
-                        let label = format!("{} (.{})…", export.description(), export.extension());
-                        if ui.button(label).clicked() {
-                            out.push(Command::Export3d(export));
-                            ui.close();
-                        }
-                    }
-                    ui.separator();
-                    let label = format!("{} (.png)…", t!("io.export.png"));
-                    if ui.button(label).clicked() {
-                        out.push(Command::Export3dImage);
-                        ui.close();
-                    }
-                });
-            });
             item(
                 ui,
                 state.view,
@@ -854,7 +857,7 @@ fn labelled(item: ToolItem, state: &MenuState<'_>) -> Option<RunButton<'static>>
         ToolItem::Conformers => (
             Icon::Conformers,
             t!("three_d.view.conformer_search"),
-            state.can_export_3d,
+            state.has_model_3d,
         ),
         ToolItem::ToTwoD => (
             Icon::To2D,
@@ -928,8 +931,13 @@ fn left_tools(
             .then_some(Command::Open),
             ToolItem::Save => {
                 let label = t!("toolbar.save");
-                tool(ui, Icon::Save, state.can_save, &with_keys(label, "Ctrl+S"))
-                    .then_some(Command::Save)
+                tool(
+                    ui,
+                    Icon::Save,
+                    state.has_document,
+                    &with_keys(label, "Ctrl+S"),
+                )
+                .then_some(Command::Save)
             }
             ToolItem::Undo => {
                 let tip = state
@@ -994,10 +1002,7 @@ fn left_tools(
                 .0
                 .on_hover_text(t!("three_d.view.export_image_tip"))
                 .clicked()
-                .then_some(match state.view {
-                    ViewMode::Assembly => Command::AssemblyImage,
-                    _ => Command::Export3dImage,
-                }),
+                .then_some(Command::SaveImage),
             ToolItem::Format => {
                 format = Some(format_bar::show(
                     ui,
@@ -1128,6 +1133,30 @@ fn item(
         out.push(command);
         ui.close();
     }
+}
+
+/// A row of the ファイル menu, which acts in every view: greyed out when there is a `refusal`,
+/// which its tip then says.
+fn file_row(
+    ui: &mut egui::Ui,
+    label: &str,
+    shortcut: &str,
+    refusal: Option<&str>,
+    command: Command,
+    out: &mut Vec<Command>,
+) -> egui::Response {
+    let mut button = egui::Button::new(label);
+    if !shortcut.is_empty() {
+        button = button.shortcut_text(keys::shortcut(shortcut));
+    }
+    let row = ui
+        .add_enabled(refusal.is_none(), button)
+        .on_disabled_hover_text(refusal.unwrap_or_default());
+    if row.clicked() {
+        out.push(command);
+        ui.close();
+    }
+    row
 }
 
 /// What places the selection over or under an arrow and takes it off, for the 反応 menu and the
@@ -1313,11 +1342,11 @@ pub(crate) mod tests {
                 Command::Undo,
                 Command::Save,
                 Command::SaveAs,
-                Command::Export(Export::all()[0]),
+                Command::Export(Subject::Figure),
+                Command::ExportShown,
                 Command::Generate3d,
                 Command::ConformationTo2d,
-                Command::Export3dImage,
-                Command::AssemblySave,
+                Command::SaveImage,
                 Command::OpenScan,
             ] {
                 assert!(view.applies(&shared), "{shared:?} in {view:?}");

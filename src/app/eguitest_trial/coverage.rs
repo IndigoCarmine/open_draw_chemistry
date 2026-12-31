@@ -75,6 +75,8 @@ commands! {
     Save => Todo(4),
     SaveAs => Excluded(DIALOG),
     Export => Excluded(DIALOG),
+    ExportShown => Excluded(DIALOG),
+    SaveImage => Excluded(DIALOG),
     CloseTab => By(&[("documents", "close: tab, discarded")]),
     CloseActive => By(&[("documents", "close: keys, discarded")]),
     SelectTab => By(&[("documents", "a second one")]),
@@ -107,8 +109,6 @@ commands! {
     Make3d => Todo(2),
     Optimize3d => Todo(3),
     Cancel3d => Todo(3),
-    Export3d => Excluded(DIALOG),
-    Export3dImage => Excluded(DIALOG),
     Copy3d => Excluded(CLIPBOARD),
     SetForceField => Todo(3),
     SetSolvation => Todo(3),
@@ -127,9 +127,6 @@ commands! {
     ToggleMechanism => Todo(2),
     CreateAssembly => Todo(4),
     AssemblyAddFile => Excluded(DIALOG),
-    AssemblyExport => Excluded(DIALOG),
-    AssemblyImage => Excluded(DIALOG),
-    AssemblySave => Excluded(DIALOG),
     AssemblyOpen => Excluded(DIALOG),
     InsertReactionTable => By(&[("quinazolinedione_synthesis", "palette: the equation and its table")]),
     AddLayout => Todo(2),
@@ -161,7 +158,7 @@ commands! {
 
 /// The rows of the documentation: how the heading over the table begins, and the row, as its
 /// first cell or that and how the next ones begin; without backticks.
-const KEYS: [(&str, &str, Entry); 257] = [
+const KEYS: [(&str, &str, Entry); 258] = [
     ("Mouse", "Wheel", By(&[("mouse", "Wheel one notch up")])),
     (
         "Mouse",
@@ -1185,6 +1182,7 @@ const KEYS: [(&str, &str, Entry); 257] = [
     ("6.1", "Ctrl+O", Excluded(DIALOG)),
     ("6.1", "Ctrl+S", Todo(4)),
     ("6.1", "Ctrl+Shift+S", Excluded(DIALOG)),
+    ("6.1", "Ctrl+Shift+E", Excluded(DIALOG)),
     (
         "6.1",
         "Ctrl+W",

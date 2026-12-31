@@ -1,6 +1,5 @@
 //! One open document: an editor tab and where it is saved.
 
-use crate::three_d::StructureFormat;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
@@ -52,9 +51,9 @@ pub struct Document {
     /// Show the model from [`Document::camera3d`] when the 3D view first shows it, rather
     /// than framing it: set when a package with a camera is opened, cleared once shown.
     pub open_with_camera: bool,
-    /// Set when [`Document::path`] is a 3D structure file the document was read from. That
-    /// file is never written: saving asks for a new file instead.
-    pub imported_3d: Option<StructureFormat>,
+    /// [`Document::path`] is a 3D structure file or an assembly file (`.odasm`) the document was
+    /// read from. That file is never written: saving asks for a new file instead.
+    pub imported: bool,
     /// The molecular assembly built from the document's monomers (the 集合体 view). Saved with
     /// the drawing in a package ([`Format::Package`]); beside a CDX/CDXML drawing, to its own
     /// `.odasm` file.
@@ -236,7 +235,7 @@ impl Document {
             three_d: Job::default(),
             camera3d: None,
             open_with_camera: false,
-            imported_3d: None,
+            imported: false,
             assembly: AssemblyState::default(),
             view: ViewMode::TwoD,
             embedded: None,
@@ -315,23 +314,20 @@ impl Document {
 
     /// The document a crash left in the recovery folder, as `package` holds it (see
     /// [`crate::recovery`]). It is shown as an unsaved change of the file it had, `path` in
-    /// `format` (`imported_3d` when that is the 3D file it was read from, which is never
-    /// written), or as untitled document `untitled_number` when it had none: saving writes
+    /// `format` (`imported` when that is the 3D or assembly file it was read from, which is
+    /// never written), or as untitled document `untitled_number` when it had none: saving writes
     /// it where saving the lost document would have.
     pub fn recovered(
         config: &Config,
         package: Package,
         path: Option<PathBuf>,
         format: Format,
-        imported_3d: bool,
+        imported: bool,
         untitled_number: usize,
     ) -> Self {
         // Read as the package it is, then given back the file it stands for.
         let mut doc = Self::from_package(config, Path::new(""), package);
-        doc.imported_3d = path
-            .as_deref()
-            .filter(|_| imported_3d)
-            .and_then(StructureFormat::from_path);
+        doc.imported = imported && path.is_some();
         doc.path = path;
         doc.format = format;
         doc.untitled_number = untitled_number;
@@ -442,16 +438,23 @@ impl Document {
     /// A document holding the structure read from the 3D file at `path`: the file's model as
     /// the 3D state and its 2D depiction in the editor. Saving goes to a new file, a package
     /// unless the user picks another format.
-    pub fn from_structure_3d(
-        config: &Config,
-        path: &Path,
-        format: StructureFormat,
-        opened: Opened3d,
-    ) -> Self {
+    pub fn from_structure_3d(config: &Config, path: &Path, opened: Opened3d) -> Self {
         let mut doc = Self::new(config, 0);
         doc.path = Some(path.to_owned());
-        doc.imported_3d = Some(format);
+        doc.imported = true;
         doc.take_structure_3d(opened);
+        doc
+    }
+
+    /// A document with nothing drawn and the assembly `design`, read from the `.odasm` file at
+    /// `path`. Saving goes to a new file, as for a 3D file.
+    pub fn from_assembly(config: &Config, path: &Path, design: Design) -> Self {
+        let mut doc = Self::new(config, 0);
+        doc.path = Some(path.to_owned());
+        doc.imported = true;
+        doc.saved.assembly = design.clone();
+        doc.assembly = AssemblyState::with_design(design);
+        doc.view = ViewMode::Assembly;
         doc
     }
 
@@ -864,9 +867,14 @@ impl Document {
         Some(t!("three_d.push.status.stopped").to_owned())
     }
 
-    /// An untitled document nobody has drawn in: opening a file replaces it.
+    /// An untitled document nobody has drawn in or made anything else in: opening a file
+    /// replaces it.
     pub fn is_pristine(&self) -> bool {
         self.path.is_none()
+            && self.embedded.is_none()
+            && self.assembly.is_empty()
+            && self.three_d.shown_model().is_none()
+            && !self.has_running_work()
             && self.editor.molecule.draws_nothing()
             && self.editor.undo_stack.is_empty()
     }
@@ -915,7 +923,7 @@ impl Document {
         }
         self.path = Some(path.to_owned());
         self.format = format;
-        self.imported_3d = None;
+        self.imported = false;
         self.recovery.restored = false;
         self.saved.drawing = self.editor.molecule.clone();
         if format == Format::Package {
@@ -924,10 +932,22 @@ impl Document {
         Ok(done)
     }
 
-    /// Save to the document's own path; `Ok(None)` when it has none yet, or only the 3D file
-    /// it was read from (ask for one).
+    /// Write the document to `path` in `format`, as [`Document::save_as`] does, and leave it as it
+    /// is: its file and its unsaved changes are still what they were.
+    pub fn save_copy(&self, path: &Path, format: Format) -> Result<Saved, io::Error> {
+        if format == Format::Package {
+            let (saving, running) = self.to_package();
+            package::save(path, &saving)?;
+            return Ok(running);
+        }
+        io::save(path, format, &self.editor.molecule, self.original())?;
+        Ok(Saved::default())
+    }
+
+    /// Save to the document's own path; `Ok(None)` when it has none yet, or only the 3D or
+    /// assembly file it was read from (ask for one).
     pub fn save(&mut self) -> Result<Option<Saved>, io::Error> {
-        let Some(path) = self.path.clone().filter(|_| self.imported_3d.is_none()) else {
+        let Some(path) = self.path.clone().filter(|_| !self.imported) else {
             return Ok(None);
         };
         self.save_as(&path, self.format).map(Some)
@@ -1411,8 +1431,7 @@ pub(crate) mod tests {
     fn a_3d_file_saves_to_a_new_package() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/ethanol.xyz");
         let opened = io::load_3d(&path).unwrap();
-        let mut doc =
-            Document::from_structure_3d(&Config::default(), &path, StructureFormat::Xyz, opened);
+        let mut doc = Document::from_structure_3d(&Config::default(), &path, opened);
         assert_eq!(doc.format, Format::Package);
         assert!(doc.save().unwrap().is_none(), "asks for a file");
     }

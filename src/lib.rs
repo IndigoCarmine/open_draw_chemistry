@@ -19,6 +19,7 @@ pub mod compute;
 pub mod conformer;
 pub mod dimer;
 pub mod document;
+pub mod export;
 pub mod fragments;
 pub mod fs_util;
 pub mod geometry;

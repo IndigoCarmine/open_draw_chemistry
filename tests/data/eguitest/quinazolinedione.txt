@@ -196,7 +196,6 @@
 @143
 + Button "3D" / Button "Conformer search… "
 + Button "3D" / Button "Create molecular assembly"
-+ Button "3D" / Button "Export 3D" = disabled
 + Button "3D" / Button "Generate 3D from 2D "
 + Button "3D" / Button "Optimize structure " = disabled
 + Button "3D" / Button "Parameter scan… "
@@ -207,7 +206,6 @@
 @150 waited for "Generated the 3D model (C8H6N2O2, 18 atoms)" to be there
 - Button "3D" / Button "Conformer search… "
 - Button "3D" / Button "Create molecular assembly"
-- Button "3D" / Button "Export 3D"
 - Button "3D" / Button "Generate 3D from 2D "
 - Button "3D" / Button "Optimize structure "
 - Button "3D" / Button "Parameter scan… "

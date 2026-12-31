@@ -9,25 +9,27 @@ use chembuider_rs::widget::analysis::AnalysisPanel;
 use chembuider_rs::{Config, bond_menu};
 use serde::{Deserialize, Serialize};
 
-use crate::assembly::{self, Component};
+use crate::assembly::Component;
 use crate::document::Document;
+use crate::export::{LastFormats, Subject};
 use crate::fragments::{self, FragmentStore};
 use crate::i18n::Lang;
-use crate::io::{self, Export, Format, Kind};
+use crate::io::{self, Format, Kind};
 use crate::softcore;
 use crate::theme;
-use crate::three_d::{self, StructureFormat};
+use crate::three_d;
 use crate::ui::fragments::{FragmentAction, FragmentManager, ManagerContext};
 use crate::ui::{self, Command, ViewMode, menu::MenuState};
 use crate::update::flow::{Event, UpdateFlow};
 use crate::update::{self, http, install, signature::PublicKey};
 use crate::widgets::button::Button;
 
+mod dialogs;
 #[cfg(test)]
 mod eguitest_trial;
+mod files;
 mod ole;
 mod recovery;
-mod view_save;
 #[cfg(windows)]
 mod window_size;
 
@@ -144,6 +146,8 @@ pub struct OpenDrawApp {
     straighten: chembuider_rs::molecule::Straighten,
     /// How far from an arrow what is placed over or under it is, in points (反応 menu).
     arrow_gap: f32,
+    /// The format last used for each thing exported, offered first the next time.
+    last_formats: LastFormats,
     /// The UI scale relative to the OS's scale factor (egui's zoom factor), as the user last
     /// left it.
     ui_zoom: f32,
@@ -249,6 +253,7 @@ impl Default for OpenDrawApp {
             suggest_mechanism: true,
             straighten: Default::default(),
             arrow_gap: chembuider_rs::molecule::on_arrow::DEFAULT_ARROW_GAP,
+            last_formats: LastFormats::default(),
             ui_zoom: DEFAULT_UI_ZOOM,
             fonts_for: None,
             docs: Vec::new(),
@@ -419,7 +424,8 @@ impl OpenDrawApp {
         let format = match Kind::from_path(path) {
             Some(Kind::Document(Format::Package)) => return self.open_package(path),
             Some(Kind::Document(format)) => format,
-            Some(Kind::Structure3d(format)) => return self.open_3d(path, format),
+            Some(Kind::Structure3d(_)) => return self.open_3d(path),
+            Some(Kind::Assembly) => return self.open_assembly_document(path),
             None => {
                 self.status = t!(
                     "app.status.open_failed",
@@ -484,7 +490,7 @@ impl OpenDrawApp {
 
     /// Open the 3D structure file at `path`: its coordinates become the document's 3D model
     /// and a 2D depiction goes into the editor. The 3D view is shown when there is a model.
-    fn open_3d(&mut self, path: &Path, format: StructureFormat) {
+    fn open_3d(&mut self, path: &Path) {
         let opened = match io::guarded(|| io::load_3d(path)) {
             Ok(opened) => opened,
             Err(e) => {
@@ -495,7 +501,7 @@ impl OpenDrawApp {
         let records = opened.records;
         let projected = opened.projected;
         let has_model = opened.model.is_some();
-        let doc = Document::from_structure_3d(&self.config, path, format, opened);
+        let doc = Document::from_structure_3d(&self.config, path, opened);
         let name = doc.title();
         self.add_opened(doc, path);
         if has_model {
@@ -532,123 +538,6 @@ impl OpenDrawApp {
         self.recent.truncate(MAX_RECENT);
     }
 
-    fn open_dialog(&mut self) {
-        let chemdraw = Format::CHEMDRAW.map(Format::extension);
-        let all: Vec<&str> = Format::ALL
-            .map(Format::extension)
-            .iter()
-            .chain(StructureFormat::READ_EXTENSIONS.iter())
-            .copied()
-            .collect();
-        let mut dialog = rfd::FileDialog::new()
-            .add_filter(t!("dialog.filter.all_supported"), &all)
-            .add_filter(
-                Format::Package.description(),
-                &[Format::Package.extension()],
-            )
-            .add_filter("ChemDraw", &chemdraw)
-            .add_filter(
-                t!("dialog.filter.structure_3d"),
-                &StructureFormat::READ_EXTENSIONS,
-            );
-        if let Some(dir) = self.recent.first().and_then(|p| p.parent()) {
-            dialog = dialog.set_directory(dir);
-        }
-        for path in dialog.pick_files().unwrap_or_default() {
-            self.open_path(&path);
-        }
-    }
-
-    /// Save the document at `index` to its own file, asking for one when it has none. Returns
-    /// whether it was saved.
-    fn save_doc(&mut self, index: usize) -> bool {
-        if self.docs[index].embedded.is_some() {
-            return self.save_embedded(index);
-        }
-        self.note_view(index);
-        match self.docs[index].save() {
-            Ok(Some(saved)) => {
-                let doc = &self.docs[index];
-                let path = doc.path.clone().expect("a saved document has a path");
-                self.status = saved_status(doc, doc.format) + &saved.note();
-                self.remember(&path);
-                self.forget_saved_recovery(index);
-                true
-            }
-            Ok(None) => self.save_doc_as(index),
-            Err(e) => {
-                self.status = t!("app.status.save_failed", error = e);
-                false
-            }
-        }
-    }
-
-    /// Ask where to save the document at `index`, then save it there. Returns whether it was
-    /// saved.
-    fn save_doc_as(&mut self, index: usize) -> bool {
-        // The document's own format first, so the dialog offers it by default.
-        let own = self.docs[index].format;
-        let mut formats = vec![own];
-        formats.extend(Format::ALL.into_iter().filter(|&f| f != own));
-        self.save_doc_as_one_of(index, &formats)
-    }
-
-    /// Ask where to save the document at `index` as a package, which holds everything it has
-    /// (see [`Document::unheld_work`]), then save it there. Returns whether it was saved.
-    fn save_doc_as_package(&mut self, index: usize) -> bool {
-        self.save_doc_as_one_of(index, &[Format::Package])
-    }
-
-    /// Ask where to save the document at `index` in one of `formats` (the first offered by
-    /// default, and given to a file named with none of them), then save it there. Returns
-    /// whether it was saved.
-    fn save_doc_as_one_of(&mut self, index: usize, formats: &[Format]) -> bool {
-        self.note_view(index);
-        let doc = &self.docs[index];
-        let stem = doc
-            .path
-            .as_deref()
-            .and_then(Path::file_stem)
-            .map_or_else(|| doc.title(), |s| s.to_string_lossy().into_owned());
-        let first = formats[0];
-        let mut dialog =
-            rfd::FileDialog::new().set_file_name(format!("{stem}.{}", first.extension()));
-        for format in formats {
-            dialog = dialog.add_filter(format.description(), &[format.extension()]);
-        }
-        if let Some(dir) = doc.path.as_deref().and_then(Path::parent) {
-            dialog = dialog.set_directory(dir);
-        }
-        let Some(mut path) = dialog.save_file() else {
-            return false;
-        };
-        let format = Format::from_path(&path)
-            .filter(|f| formats.contains(f))
-            .unwrap_or_else(|| {
-                path.set_extension(first.extension());
-                first
-            });
-        self.save_doc_to(index, &path, format)
-    }
-
-    /// Save the document at `index` to `path` as `format`, and say so. Returns whether it was
-    /// saved.
-    fn save_doc_to(&mut self, index: usize, path: &Path, format: Format) -> bool {
-        self.note_view(index);
-        match self.docs[index].save_as(path, format) {
-            Ok(saved) => {
-                self.status = saved_status(&self.docs[index], format) + &saved.note();
-                self.remember(path);
-                self.forget_saved_recovery(index);
-                true
-            }
-            Err(e) => {
-                self.status = t!("app.status.save_failed", error = e);
-                false
-            }
-        }
-    }
-
     /// Note in the document at `index`, when it is the active one, the view it is shown in,
     /// which a package saves.
     fn note_view(&mut self, index: usize) {
@@ -657,55 +546,6 @@ impl OpenDrawApp {
         {
             doc.view = self.view;
         }
-    }
-
-    fn export(&mut self, export: Export) {
-        let Some(doc) = self.active_doc() else { return };
-        let bytes = match io::export(export, &doc.editor.molecule, &doc.editor.config) {
-            Ok(bytes) => bytes,
-            Err(e) => {
-                self.status = t!("app.status.export_failed", error = e);
-                return;
-            }
-        };
-        let stem = doc
-            .path
-            .as_deref()
-            .and_then(Path::file_stem)
-            .map_or_else(|| doc.title(), |s| s.to_string_lossy().into_owned());
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(export.description(), &[export.extension()])
-            .set_file_name(format!("{stem}.{}", export.extension()))
-            .save_file()
-        else {
-            return;
-        };
-        self.status = match crate::fs_util::write_atomically(&path, &bytes) {
-            Ok(()) => t!("app.status.exported", path = path.display()),
-            Err(e) => t!("app.status.export_failed", error = e),
-        };
-    }
-
-    /// Write the active document's 3D model to a file the user picks.
-    fn export_3d(&mut self, export: StructureFormat) {
-        let Some(doc) = self.active_doc() else { return };
-        if doc.three_d.model().is_none() {
-            self.status = t!("app.status.no_3d_model_to_export").to_owned();
-            return;
-        }
-        let stem = doc
-            .path
-            .as_deref()
-            .and_then(Path::file_stem)
-            .map_or_else(|| doc.title(), |s| s.to_string_lossy().into_owned());
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(export.description(), &[export.extension()])
-            .set_file_name(format!("{stem}.{}", export.extension()))
-            .save_file()
-        else {
-            return;
-        };
-        self.status = self.write_3d(export, &path).unwrap_or_else(|e| e);
     }
 
     /// Copy the 3D view as it is shown: the model, its style and camera, and its picture with a
@@ -740,7 +580,7 @@ impl OpenDrawApp {
             .active_doc_mut()
             .is_some_and(|doc| doc.assembly.built().is_ok_and(|b| !b.is_empty()));
         if !shown {
-            self.status = t!("assembly.export.nothing").to_owned();
+            self.status = t!("app.status.no_assembly_to_export").to_owned();
             return;
         }
         let Some(render_state) = &self.render_state else {
@@ -797,79 +637,6 @@ impl OpenDrawApp {
         self.view3d.display().screen_background()
     }
 
-    /// Ask where to save `view` (the 3D view or the assembly) as a transparent PNG. The
-    /// picture is taken after that view is next drawn ([`OpenDrawApp::write_view_image`]), so
-    /// it is switched to.
-    fn export_view_image(&mut self, view: ViewMode) {
-        let Some(doc) = self.active_doc_mut() else {
-            return;
-        };
-        let (shown, suffix) = match view {
-            ViewMode::ThreeD => (doc.three_d.shown_model().is_some(), "3d"),
-            ViewMode::Assembly => (
-                doc.assembly.built().is_ok_and(|b| !b.is_empty()),
-                "assembly",
-            ),
-            ViewMode::TwoD => return,
-        };
-        if !shown {
-            self.status = match view {
-                ViewMode::ThreeD => t!("app.status.no_3d_model_to_export"),
-                _ => t!("assembly.export.nothing"),
-            }
-            .to_owned();
-            return;
-        }
-        let stem = doc
-            .path
-            .as_deref()
-            .and_then(Path::file_stem)
-            .map_or_else(|| doc.title(), |s| s.to_string_lossy().into_owned());
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(t!("io.export.png"), &["png"])
-            .set_file_name(format!("{stem}_{suffix}.png"))
-            .save_file()
-        else {
-            return;
-        };
-        self.pending_image = Some((view, path));
-        self.view = view;
-    }
-
-    /// Write the picture [`OpenDrawApp::export_view_image`] asked for, if its view was the one
-    /// drawn this frame (`shown`).
-    fn write_view_image(
-        &mut self,
-        shown: Option<ViewMode>,
-        render_state: Option<&eframe::egui_wgpu::RenderState>,
-    ) {
-        if shown.is_none() || self.pending_image.as_ref().map(|p| p.0) != shown {
-            return;
-        }
-        let Some((view, path)) = self.pending_image.take() else {
-            return;
-        };
-        let Some(render_state) = render_state else {
-            self.status = t!(
-                "app.status.export_failed",
-                error = t!("three_d.error.no_gpu")
-            );
-            return;
-        };
-        let png = match view {
-            ViewMode::Assembly => self.assembly_view.render_png(render_state),
-            _ => self.view3d.render_png(render_state),
-        };
-        let written = png.and_then(|png| {
-            crate::fs_util::write_atomically(&path, &png).map_err(|e| e.to_string())
-        });
-        self.status = match written {
-            Ok(()) => t!("app.status.exported", path = path.display()),
-            Err(e) => t!("app.status.export_failed", error = e),
-        };
-    }
-
-    /// Close the tab at `index`, first asking about unsaved changes.
     fn close_tab(&mut self, index: usize) {
         if index >= self.docs.len() {
             return;
@@ -960,11 +727,6 @@ impl OpenDrawApp {
             Command::New => self.new_document(),
             Command::Open => self.open_dialog(),
             Command::OpenPath(path) => self.open_path(&path),
-            // In the 3D and assembly views, Save also offers what the view shows as a 3D
-            // structure file (see `view_save`).
-            Command::Save | Command::SaveAs if !self.view.is_drawing() => {
-                self.save_in_view(command == Command::SaveAs);
-            }
             Command::Save => {
                 if !self.docs.is_empty() {
                     self.save_doc(self.active);
@@ -975,7 +737,9 @@ impl OpenDrawApp {
                     self.save_doc_as(self.active);
                 }
             }
-            Command::Export(export) => self.export(export),
+            Command::Export(subject) => self.export(subject),
+            Command::ExportShown => self.export(Subject::shown_in(self.view)),
+            Command::SaveImage => self.export_picture(),
             Command::CloseTab(index) => self.close_tab(index),
             Command::CloseActive => self.close_tab(self.active),
             Command::SelectTab(index) => {
@@ -1031,13 +795,10 @@ impl OpenDrawApp {
                     self.status = t!("three_d.job.cancelled").to_owned();
                 }
             }
-            Command::Export3d(export) => self.export_3d(export),
-            Command::Export3dImage => self.export_view_image(ViewMode::ThreeD),
             Command::Copy3d => self.copy_3d(ctx),
             // In the 3D and assembly views, Copy (Edit > Copy, Ctrl+C) copies the view shown.
             Command::Copy if self.view.is_3d() => self.copy_3d(ctx),
             Command::Copy if self.view.is_assembly() => self.copy_assembly(ctx),
-            Command::AssemblyImage => self.export_view_image(ViewMode::Assembly),
             Command::SoftCore3d => self.start_softcore(softcore::Target::Model),
             Command::StartPush => self.start_push(),
             // Done above.
@@ -1145,9 +906,7 @@ impl OpenDrawApp {
             }
             Command::CreateAssembly => self.create_assembly(),
             Command::AssemblyAddFile => self.assembly_add_file(),
-            Command::AssemblyExport(export) => self.export_assembly(export),
-            Command::AssemblySave => self.save_assembly(),
-            Command::AssemblyOpen => self.open_assembly(),
+            Command::AssemblyOpen => self.import_assembly(),
             Command::Undo | Command::Redo if self.view.is_assembly() => {
                 let Some(doc) = self.active_doc_mut() else {
                     return;
@@ -1495,107 +1254,6 @@ impl OpenDrawApp {
         }
     }
 
-    /// The file name (without extension) suggested when saving the active document's
-    /// assembly or its exports.
-    fn assembly_stem(doc: &Document) -> String {
-        let stem = doc
-            .path
-            .as_deref()
-            .and_then(Path::file_stem)
-            .map_or_else(|| doc.title(), |s| s.to_string_lossy().into_owned());
-        format!("{stem}_assembly")
-    }
-
-    fn assembly_add_file(&mut self) {
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(
-                t!("dialog.filter.structure_3d"),
-                &StructureFormat::READ_EXTENSIONS,
-            )
-            .pick_file()
-        else {
-            return;
-        };
-        match read_component(&path) {
-            Ok(component) => {
-                let Some(doc) = self.active_doc_mut() else {
-                    return;
-                };
-                let message = tn!(
-                    "app.status.monomer_added",
-                    component.atoms.len(),
-                    name = component.name
-                );
-                doc.assembly.edit(|d| d.components.push(component));
-                self.status = message;
-            }
-            Err(e) => self.status = t!("app.status.load_failed", path = path.display(), error = e),
-        }
-    }
-
-    fn export_assembly(&mut self, export: StructureFormat) {
-        self.follow_3d_model_now();
-        let Some(doc) = self.docs.get_mut(self.active) else {
-            return;
-        };
-        let stem = Self::assembly_stem(doc);
-        match doc.assembly.built() {
-            Ok(built) if !built.is_empty() => {}
-            Ok(_) => {
-                self.status = t!("app.status.no_assembly_to_export").to_owned();
-                return;
-            }
-            Err(e) => {
-                self.status = t!("app.status.write_failed", error = e);
-                return;
-            }
-        }
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(export.description(), &[export.extension()])
-            .set_file_name(format!("{stem}.{}", export.extension()))
-            .save_file()
-        else {
-            return;
-        };
-        self.status = self.write_assembly(export, &path).unwrap_or_else(|e| e);
-    }
-
-    /// 集合体を保存: ask where to save the active document's assembly, then save it there.
-    fn save_assembly(&mut self) {
-        self.follow_3d_model_now();
-        let Some(doc) = self.active_doc() else { return };
-        if doc.assembly.is_empty() {
-            self.status = t!("app.status.no_assembly_to_save").to_owned();
-            return;
-        }
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(t!("dialog.filter.assembly"), &[assembly::file::EXTENSION])
-            .set_file_name(format!(
-                "{}.{}",
-                Self::assembly_stem(doc),
-                assembly::file::EXTENSION
-            ))
-            .save_file()
-        else {
-            return;
-        };
-        self.save_assembly_to(&path);
-    }
-
-    /// Save the active document's assembly as the `.odasm` file at `path`.
-    fn save_assembly_to(&mut self, path: &Path) {
-        let Some(doc) = self.docs.get_mut(self.active) else {
-            return;
-        };
-        self.status = match assembly::file::save(path, &doc.assembly.design) {
-            Ok(()) => {
-                doc.assembly_in_own_file();
-                t!("app.status.assembly_saved", path = path.display())
-            }
-            Err(e) => t!("app.status.assembly_save_failed", error = e),
-        };
-    }
-
     /// 配座を保ったまま2Dへ: the active document's 3D model, as the 3D view shows it, added to
     /// its drawing as a new structure beside the original (one undo step), and the drawing shown
     /// with it selected; or why not, in the status bar.
@@ -1610,37 +1268,6 @@ impl OpenDrawApp {
                 self.status = t!("three_d.to_2d.done", atoms = atoms);
             }
             Err(why) => self.status = why.to_string(),
-        }
-    }
-
-    fn open_assembly(&mut self) {
-        let Some(path) = rfd::FileDialog::new()
-            .add_filter(t!("dialog.filter.assembly"), &[assembly::file::EXTENSION])
-            .pick_file()
-        else {
-            return;
-        };
-        self.open_assembly_path(&path);
-    }
-
-    /// Open the `.odasm` file at `path` into the active document's assembly (as one undo step)
-    /// and show it.
-    fn open_assembly_path(&mut self, path: &Path) {
-        let Some(doc) = self.docs.get_mut(self.active) else {
-            return;
-        };
-        match assembly::file::open(path) {
-            Ok(mut design) => {
-                // Its monomers are this file's: none follows this document's 3D model.
-                for c in &mut design.components {
-                    c.from_document_model = false;
-                }
-                doc.assembly.replace(design);
-                doc.assembly_in_own_file();
-                self.view = ViewMode::Assembly;
-                self.status = t!("app.status.assembly_opened", path = path.display());
-            }
-            Err(e) => self.status = t!("app.status.open_failed", path = path.display(), error = e),
         }
     }
 
@@ -1766,7 +1393,9 @@ impl OpenDrawApp {
                             softcore::refusal(softcore::molecule_count(m)).is_none()
                         })
                 }),
-            can_export_3d: has_model,
+            has_model_3d: has_model,
+            export_refusals: Subject::ALL.map(|s| files::refusal(self.active_doc(), s)),
+            no_crystal: self.active_doc().is_some_and(|d| !files::has_crystal(d)),
             // Without a document there is no model, as the right panel says.
             to_2d_refusal: match self.active_doc() {
                 Some(d) => three_d::to_2d::availability(&d.three_d, &d.editor.molecule).err(),
@@ -1777,7 +1406,6 @@ impl OpenDrawApp {
             style_3d: self.view3d.style,
             look_3d: self.view3d.look,
             outline_3d: self.view3d.display().outline(),
-            can_save: self.active_doc().is_some(),
             can_create_assembly: editor.is_some(),
             language: crate::i18n::language(),
             selection: editor.map(ui::appearance::Selection::of),
@@ -2929,6 +2557,13 @@ impl eframe::App for OpenDrawApp {
         // After the commands: one may have just asked for the picture of the view drawn above.
         let shown = (!view.is_drawing() && self.docs.get(self.active).is_some()).then_some(view);
         self.write_view_image(shown, frame.wgpu_render_state());
+        match &self.pending_image {
+            // Its view is switched to, and drawn in the next frame.
+            Some((view, _)) if *view == self.view && self.view_has_content() => {
+                ctx.request_repaint();
+            }
+            _ => self.pending_image = None,
+        }
         self.unsaved_changes_dialog(&ctx);
         self.about_window(&ctx);
         self.recovery_dialog(&ctx);
@@ -2968,6 +2603,7 @@ fn apply_softcore_model(doc: &mut Document, model: three_d::Model3d) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::assembly;
     use crate::ui::viewport3d::{LookKind, OutlineMode, Outlines, ViewLook};
 
     /// eframe's storage holding one saved state, as `app.ron` would.
@@ -4468,7 +4104,7 @@ mod tests {
         let o = mol.add_atom("O".to_owned(), [1.5, 0.0], 0);
         mol.add_bond(c, o, chembuider_rs::BondOrder::Single);
         assert!(app.menu_state().can_generate_3d);
-        assert!(!app.menu_state().can_export_3d);
+        assert!(!app.menu_state().has_model_3d);
 
         let finish = |app: &mut OpenDrawApp| {
             while app.docs[0].three_d.is_running() {
@@ -4482,7 +4118,7 @@ mod tests {
         let model = app.docs[0].three_d.model().expect(&app.status);
         assert_eq!(model.force_field, three_d::ForceField::Uff);
         assert!(app.status.contains("生成しました"), "{}", app.status);
-        assert!(app.menu_state().can_optimize_3d && app.menu_state().can_export_3d);
+        assert!(app.menu_state().can_optimize_3d && app.menu_state().has_model_3d);
 
         app.run(&ctx, Command::Optimize3d);
         finish(&mut app);
@@ -4870,14 +4506,14 @@ mod tests {
         assembly::file::save(&path, &design).unwrap();
 
         let mut app = app_with_one_untitled();
-        app.open_assembly_path(&path);
+        app.import_assembly_path(&path);
         assert_eq!(app.view, ViewMode::Assembly);
         assert_eq!(app.docs[0].assembly.design, design);
         assert_eq!(app.docs[0].assembly.built().unwrap().molecule_count(), 60);
         app.run(&ctx, Command::Undo);
         assert!(app.docs[0].assembly.is_empty());
 
-        app.open_assembly_path(&dir.join("missing.odasm"));
+        app.import_assembly_path(&dir.join("missing.odasm"));
         assert!(app.status.contains("Could not open"), "{}", app.status);
         std::fs::remove_dir_all(&dir).ok();
     }
@@ -4986,7 +4622,7 @@ mod tests {
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("a.odasm");
         assembly::file::save(&path, &app.docs[0].assembly.design).unwrap();
-        app.open_assembly_path(&path);
+        app.import_assembly_path(&path);
         assert!(
             app.docs[0]
                 .assembly
@@ -6560,64 +6196,6 @@ mod tests {
         h.enabled(full)
     }
 
-    /// In the 3D and assembly views, Save writes what it is given by the file's extension: what
-    /// the view shows (the 3D model, the built assembly) as MOL2, XYZ or PDB, which leaves the
-    /// document's own file alone; or the document as a package, which becomes its file. Save is
-    /// Save in every view, offered with a document.
-    #[test]
-    fn save_in_the_3d_and_assembly_views_writes_a_structure_file_or_the_package() {
-        let ctx = egui::Context::default();
-        let mut app = app_with_one_untitled();
-        draw_two_molecules(&mut app);
-        let dir = std::env::temp_dir().join(format!("odc-view-save-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        let drawing_file = dir.join("drawing.cdxml");
-        app.docs[0].path = Some(drawing_file.clone());
-        app.docs[0].format = Format::Cdxml;
-        let drawing = app.docs[0].editor.molecule.clone();
-        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
-
-        // 3D: the model in each structure format; the document keeps its file, unsaved.
-        app.view = ViewMode::ThreeD;
-        for (name, head) in [
-            ("w.mol2", "@<TRIPOS>MOLECULE"),
-            ("w.xyz", "3"),
-            ("w.pdb", ""),
-        ] {
-            let path = dir.join(name);
-            assert!(app.save_in_view_to(path.clone()), "{name}: {}", app.status);
-            let text = std::fs::read_to_string(&path).unwrap();
-            assert!(text.trim_start().starts_with(head), "{name}: {text}");
-            assert!(text.contains('O'), "{name}: the water's oxygen");
-            assert_eq!(app.status, t!("app.status.exported", path = path.display()));
-        }
-        assert_eq!(app.docs[0].path.as_deref(), Some(drawing_file.as_path()));
-        assert!(!drawing_file.exists(), "the drawing is not saved");
-
-        // The assembly view: the built assembly.
-        app.run(&ctx, Command::CreateAssembly);
-        assert_eq!(app.view, ViewMode::Assembly);
-        let pdb = dir.join("a.pdb");
-        assert!(app.save_in_view_to(pdb.clone()), "{}", app.status);
-        assert!(std::fs::read_to_string(&pdb).unwrap().contains("HETATM"));
-        assert!(
-            app.status.contains(&pdb.display().to_string()),
-            "{}",
-            app.status
-        );
-
-        // Any other name: the document as a package, which is now its file.
-        let state = app.menu_state();
-        assert!(state.can_save);
-        assert!(app.save_in_view_to(dir.join("saved")));
-        let package = dir.join("saved.odchem");
-        assert!(package.exists());
-        assert_eq!(app.docs[0].path.as_deref(), Some(package.as_path()));
-        assert_eq!(app.docs[0].format, Format::Package);
-        assert!(!drawing_file.exists(), "the drawing is not saved");
-        std::fs::remove_dir_all(&dir).ok();
-    }
-
     /// A package document's Save saves the whole document in every view, the assembly view
     /// too (the package holds the assembly): under the document's own label, and its assembly
     /// edits count as unsaved changes.
@@ -6636,7 +6214,7 @@ mod tests {
         app.run(&ctx, Command::CreateAssembly);
         assert_eq!(app.view, ViewMode::Assembly);
         let state = app.menu_state();
-        assert!(state.can_save);
+        assert!(state.has_document);
         let mut h = ui::appearance::tests::Harness::new();
         let mut bars = Bars::default();
         let bar_save = format!("{} (Ctrl+S)", t!("toolbar.save"));

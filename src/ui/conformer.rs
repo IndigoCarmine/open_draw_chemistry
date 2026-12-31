@@ -9,10 +9,12 @@ use std::time::Duration;
 
 use egui::{Color32, RichText};
 
+use super::Command;
 use super::compare::{self, CompareItem, CompareRequest};
 use crate::compute::{self, Devices, Status};
 use crate::conformer::{Method, Run, Settings, hopping};
 use crate::document::Document;
+use crate::export::Subject;
 use crate::scan::run::format_duration;
 use crate::theme;
 use crate::three_d::ENERGY_UNIT;
@@ -86,6 +88,7 @@ pub fn panel(
     win: &mut ConformerPanel,
     dimers: &mut super::dimer::DimerPanel,
     doc: Option<&mut Document>,
+    out: &mut Vec<Command>,
 ) -> Option<String> {
     ui.spacing_mut().item_spacing.y = 6.0;
     let Some(doc) = doc else {
@@ -100,7 +103,7 @@ pub fn panel(
             .is_some_and(crate::dimer::Run::is_running);
     method_row(ui, win, molecules, running);
     if searches_dimers(win, molecules) {
-        return super::dimer::panel(ui, dimers, Some(doc));
+        return super::dimer::panel(ui, dimers, Some(doc), out);
     }
     if !win.force_field_chosen {
         win.settings.force_field = doc.three_d.force_field;
@@ -118,7 +121,7 @@ pub fn panel(
         });
     }
     ui.separator();
-    results(ui, win, doc)
+    results(ui, win, doc, out)
 }
 
 /// The 手法 row: the conformer search's methods and the ２量体 search, not changed while either
@@ -392,7 +395,12 @@ fn start(win: &mut ConformerPanel, doc: &mut Document) {
 }
 
 /// The progress, the conformers found, and saving them.
-fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> Option<String> {
+fn results(
+    ui: &mut egui::Ui,
+    win: &mut ConformerPanel,
+    doc: &mut Document,
+    out: &mut Vec<Command>,
+) -> Option<String> {
     let Some(run) = &doc.conformers else {
         ui.label(muted(ui, t!("conformer.window.not_run")));
         return None;
@@ -515,7 +523,7 @@ fn results(ui: &mut egui::Ui, win: &mut ConformerPanel, doc: &mut Document) -> O
                 .on_hover_text(t!("conformer.window.save_sdf_tip"))
                 .clicked()
             {
-                win.message = Some(save_sdf(run));
+                out.push(Command::Export(Subject::Conformers));
             }
         });
     });
@@ -613,20 +621,6 @@ pub(crate) fn apply(doc: &mut Document, rank: usize) -> String {
     )
 }
 
-fn save_sdf(run: &Run) -> (String, bool) {
-    let Some(path) = rfd::FileDialog::new()
-        .add_filter("SD File", &["sdf"])
-        .set_file_name("conformers.sdf")
-        .save_file()
-    else {
-        return (t!("conformer.export.cancelled").into(), false);
-    };
-    match crate::fs_util::write_atomically(&path, run.to_sdf().as_bytes()) {
-        Ok(()) => (t!("conformer.export.done", path = path.display()), false),
-        Err(e) => (t!("conformer.export.failed", error = e), true),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -642,7 +636,7 @@ mod tests {
     ) -> String {
         let ctx = egui::Context::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            panel(ui, win, dimers, Some(doc));
+            panel(ui, win, dimers, Some(doc), &mut Vec::new());
         });
         output.textures_delta.clear();
         let mut texts = String::new();
@@ -791,7 +785,7 @@ mod tests {
         let ctx = egui::Context::default();
         let draw = |doc: &mut Document, win: &mut ConformerPanel| {
             let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-                panel(ui, win, &mut Default::default(), Some(doc));
+                panel(ui, win, &mut Default::default(), Some(doc), &mut Vec::new());
             });
             output.textures_delta.clear();
         };
@@ -839,7 +833,13 @@ mod tests {
         let mut win = ConformerPanel::default();
         let ctx = egui::Context::default();
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            panel(ui, &mut win, &mut Default::default(), Some(&mut opened));
+            panel(
+                ui,
+                &mut win,
+                &mut Default::default(),
+                Some(&mut opened),
+                &mut Vec::new(),
+            );
         });
         output.textures_delta.clear();
         let rank = doc.conformers.as_ref().unwrap().conformers.len() - 1;

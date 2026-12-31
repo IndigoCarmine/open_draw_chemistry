@@ -84,11 +84,13 @@ impl Format {
 }
 
 /// What kind of file a path is, by its extension: a document to open and save, or a 3D
-/// structure that is only read.
+/// structure or an assembly, of which opening makes a new document.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Document(Format),
     Structure3d(StructureFormat),
+    /// `.odasm`.
+    Assembly,
 }
 
 impl Kind {
@@ -96,6 +98,12 @@ impl Kind {
         Format::from_path(path)
             .map(Kind::Document)
             .or_else(|| StructureFormat::from_path(path).map(Kind::Structure3d))
+            .or_else(|| {
+                let assembly = path
+                    .extension()?
+                    .eq_ignore_ascii_case(crate::assembly::file::EXTENSION);
+                assembly.then_some(Kind::Assembly)
+            })
     }
 }
 
@@ -107,10 +115,6 @@ pub enum Export {
 }
 
 impl Export {
-    pub fn all() -> &'static [Export] {
-        &[Export::Smiles, Export::Png]
-    }
-
     pub fn extension(self) -> &'static str {
         match self {
             Export::Smiles => "smi",

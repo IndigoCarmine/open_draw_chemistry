@@ -12,6 +12,7 @@ use egui_plot::{Heatmap, Line, MarkerShape, Plot, PlotPoint, PlotPoints, Points,
 
 use super::{Command, ViewMode};
 use crate::document::Document;
+use crate::export::Subject;
 use crate::scan::param::design_params;
 use crate::scan::run::Relax;
 use crate::scan::run::format_duration;
@@ -843,7 +844,7 @@ fn results(
             )
             .clicked()
         {
-            win.message = Some(save_csv(&run.scan));
+            out.push(Command::Export(Subject::Scan));
         }
     });
     let energies = Energies::of(&run.scan, win.relative);
@@ -946,22 +947,6 @@ fn format_value(v: f64, unit: &str) -> String {
         format!("{v:.1}°")
     } else {
         format!("{v:.3} Å")
-    }
-}
-
-fn save_csv(scan: &Scan) -> (String, bool) {
-    let Some(path) = rfd::FileDialog::new()
-        .add_filter("CSV", &["csv"])
-        .set_file_name("scan.csv")
-        .save_file()
-    else {
-        return (t!("scan.export.cancelled").into(), false);
-    };
-    // A BOM so that Excel reads the Japanese header as UTF-8.
-    let text = format!("\u{feff}{}", scan.to_csv());
-    match crate::fs_util::write_atomically(&path, text.as_bytes()) {
-        Ok(()) => (t!("scan.export.done", path = path.display()), false),
-        Err(e) => (t!("scan.export.failed", error = e), true),
     }
 }
 

@@ -242,8 +242,7 @@ fn bad_files_are_reported() {
 fn an_opened_3d_file_is_a_document_with_a_current_model_saved_elsewhere() {
     let path = data("ethanol.xyz");
     let opened = io::load_3d(&path).unwrap();
-    let mut doc =
-        Document::from_structure_3d(&Config::default(), &path, StructureFormat::Xyz, opened);
+    let mut doc = Document::from_structure_3d(&Config::default(), &path, opened);
     assert_eq!(doc.title(), "ethanol.xyz");
     assert!(!doc.is_dirty());
     let model = doc.three_d.model().expect("the file's model");

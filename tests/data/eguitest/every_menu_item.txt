@@ -105,6 +105,7 @@
 @5
 + Button "File" / Button "Close Ctrl+W"
 + Button "File" / Button "Export"
++ Button "File" / Button "Import"
 + Button "File" / Button "New Ctrl+N"
 + Button "File" / Button "Open recent" = disabled
 + Button "File" / Button "Open… Ctrl+O"
@@ -122,6 +123,7 @@
 @12
 - Button "File" / Button "Close Ctrl+W"
 - Button "File" / Button "Export"
+- Button "File" / Button "Import"
 - Button "File" / Button "New Ctrl+N"
 - Button "File" / Button "Open recent"
 - Button "File" / Button "Open… Ctrl+O"
@@ -143,6 +145,7 @@
 @5
 + Button "File" / Button "Close Ctrl+W"
 + Button "File" / Button "Export"
++ Button "File" / Button "Import"
 + Button "File" / Button "New Ctrl+N"
 + Button "File" / Button "Open recent" = disabled
 + Button "File" / Button "Open… Ctrl+O"
@@ -152,6 +155,7 @@
 @12
 - Button "File" / Button "Close Ctrl+W"
 - Button "File" / Button "Export"
+- Button "File" / Button "Import"
 - Button "File" / Button "New Ctrl+N"
 - Button "File" / Button "Open recent"
 - Button "File" / Button "Open… Ctrl+O"
@@ -172,6 +176,7 @@
 @5
 + Button "File" / Button "Close Ctrl+W"
 + Button "File" / Button "Export"
++ Button "File" / Button "Import"
 + Button "File" / Button "New Ctrl+N"
 + Button "File" / Button "Open recent" = disabled
 + Button "File" / Button "Open… Ctrl+O"
@@ -181,6 +186,7 @@
 @12
 - Button "File" / Button "Close Ctrl+W"
 - Button "File" / Button "Export"
+- Button "File" / Button "Import"
 - Button "File" / Button "New Ctrl+N"
 - Button "File" / Button "Open recent"
 - Button "File" / Button "Open… Ctrl+O"
@@ -2002,7 +2008,6 @@
 @5
 + Button "3D" / Button "Conformer search… "
 + Button "3D" / Button "Create molecular assembly"
-+ Button "3D" / Button "Export 3D" = disabled
 + Button "3D" / Button "Generate 3D from 2D "
 + Button "3D" / Button "Optimize structure " = disabled
 + Button "3D" / Button "Parameter scan… "
@@ -2013,7 +2018,6 @@
 @12 waited for "Generated the 3D model (C2H6, 8 atoms)" to be there
 - Button "3D" / Button "Conformer search… "
 - Button "3D" / Button "Create molecular assembly"
-- Button "3D" / Button "Export 3D"
 - Button "3D" / Button "Generate 3D from 2D "
 - Button "3D" / Button "Optimize structure "
 - Button "3D" / Button "Parameter scan… "
@@ -2117,7 +2121,6 @@
 @5
 + Button "3D" / Button "Conformer search… "
 + Button "3D" / Button "Create molecular assembly"
-+ Button "3D" / Button "Export 3D" = disabled
 + Button "3D" / Button "Generate 3D from 2D "
 + Button "3D" / Button "Optimize structure " = disabled
 + Button "3D" / Button "Parameter scan… "
@@ -2128,7 +2131,6 @@
 @12
 - Button "3D" / Button "Conformer search… "
 - Button "3D" / Button "Create molecular assembly"
-- Button "3D" / Button "Export 3D"
 - Button "3D" / Button "Generate 3D from 2D "
 - Button "3D" / Button "Optimize structure "
 - Button "3D" / Button "Parameter scan… "
@@ -2226,7 +2228,6 @@
 @5
 + Button "3D" / Button "Conformer search… "
 + Button "3D" / Button "Create molecular assembly"
-+ Button "3D" / Button "Export 3D" = disabled
 + Button "3D" / Button "Generate 3D from 2D "
 + Button "3D" / Button "Optimize structure " = disabled
 + Button "3D" / Button "Parameter scan… "
@@ -2237,7 +2238,6 @@
 @12
 - Button "3D" / Button "Conformer search… "
 - Button "3D" / Button "Create molecular assembly"
-- Button "3D" / Button "Export 3D"
 - Button "3D" / Button "Generate 3D from 2D "
 - Button "3D" / Button "Optimize structure "
 - Button "3D" / Button "Parameter scan… "
@@ -2335,7 +2335,6 @@
 @5
 + Button "3D" / Button "Conformer search… "
 + Button "3D" / Button "Create molecular assembly"
-+ Button "3D" / Button "Export 3D" = disabled
 + Button "3D" / Button "Generate 3D from 2D "
 + Button "3D" / Button "Optimize structure " = disabled
 + Button "3D" / Button "Parameter scan… "
@@ -2347,7 +2346,6 @@
 @12
 - Button "3D" / Button "Conformer search… "
 - Button "3D" / Button "Create molecular assembly"
-- Button "3D" / Button "Export 3D"
 - Button "3D" / Button "Generate 3D from 2D "
 - Button "3D" / Button "Optimize structure "
 - Button "3D" / Button "Parameter scan… "

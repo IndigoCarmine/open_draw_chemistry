@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-const ORDER: [&str; 38] = [
+const ORDER: [&str; 39] = [
     // What anything may use.
     "i18n",
     "serde_compat",
@@ -37,6 +37,7 @@ const ORDER: [&str; 38] = [
     "view_state",
     "picture",
     "io",
+    "export",
     "fatal",
     // The canvas.
     "glide",

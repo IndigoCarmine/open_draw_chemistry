@@ -12,6 +12,8 @@
 0: [] scale 1.0000
 ## S in TwoD
 0: [] scale 1.0000
+## E in TwoD
+0: [] scale 1.0000
 ## N in TwoD
 0: [] scale 1.0000
 ## O in TwoD
@@ -40,6 +42,8 @@
 0: [] scale 1.0000
 ## shift S in TwoD
 0: [] scale 1.0000
+## shift E in TwoD
+0: [] scale 1.0000
 ## shift N in TwoD
 0: [] scale 1.0000
 ## shift O in TwoD
@@ -67,6 +71,8 @@
 ## alt M in TwoD
 0: [] scale 1.0000
 ## alt S in TwoD
+0: [] scale 1.0000
+## alt E in TwoD
 0: [] scale 1.0000
 ## alt N in TwoD
 0: [] scale 1.0000
@@ -98,6 +104,8 @@
 0: [] scale 1.0000
 3: [Save] scale 1.0000
 4: [] scale 1.0000
+## ctrl E in TwoD
+0: [] scale 1.0000
 ## ctrl N in TwoD
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -136,6 +144,10 @@
 ## ctrl shift S in TwoD
 0: [] scale 1.0000
 3: [SaveAs] scale 1.0000
+4: [] scale 1.0000
+## ctrl shift E in TwoD
+0: [] scale 1.0000
+3: [ExportShown] scale 1.0000
 4: [] scale 1.0000
 ## ctrl shift N in TwoD
 0: [] scale 1.0000
@@ -176,6 +188,8 @@
 0: [] scale 1.0000
 3: [Save] scale 1.0000
 4: [] scale 1.0000
+## ctrl alt E in TwoD
+0: [] scale 1.0000
 ## ctrl alt N in TwoD
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -215,6 +229,8 @@
 0: [] scale 1.0000
 3: [Save] scale 1.0000
 4: [] scale 1.0000
+## cmd E in TwoD
+0: [] scale 1.0000
 ## cmd N in TwoD
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -254,6 +270,10 @@
 0: [] scale 1.0000
 3: [SaveAs] scale 1.0000
 4: [] scale 1.0000
+## cmd shift E in TwoD
+0: [] scale 1.0000
+3: [ExportShown] scale 1.0000
+4: [] scale 1.0000
 ## cmd shift N in TwoD
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -291,6 +311,8 @@
 0: [] scale 1.0000
 ## mac ctrl S in TwoD
 0: [] scale 1.0000
+## mac ctrl E in TwoD
+0: [] scale 1.0000
 ## mac ctrl N in TwoD
 0: [] scale 1.0000
 ## mac ctrl O in TwoD
@@ -318,6 +340,8 @@
 ## M in ThreeD
 0: [] scale 1.0000
 ## S in ThreeD
+0: [] scale 1.0000
+## E in ThreeD
 0: [] scale 1.0000
 ## N in ThreeD
 0: [] scale 1.0000
@@ -347,6 +371,8 @@
 0: [] scale 1.0000
 ## shift S in ThreeD
 0: [] scale 1.0000
+## shift E in ThreeD
+0: [] scale 1.0000
 ## shift N in ThreeD
 0: [] scale 1.0000
 ## shift O in ThreeD
@@ -374,6 +400,8 @@
 ## alt M in ThreeD
 0: [] scale 1.0000
 ## alt S in ThreeD
+0: [] scale 1.0000
+## alt E in ThreeD
 0: [] scale 1.0000
 ## alt N in ThreeD
 0: [] scale 1.0000
@@ -405,6 +433,8 @@
 0: [] scale 1.0000
 3: [Save] scale 1.0000
 4: [] scale 1.0000
+## ctrl E in ThreeD
+0: [] scale 1.0000
 ## ctrl N in ThreeD
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -446,6 +476,10 @@
 0: [] scale 1.0000
 3: [SaveAs] scale 1.0000
 4: [] scale 1.0000
+## ctrl shift E in ThreeD
+0: [] scale 1.0000
+3: [ExportShown] scale 1.0000
+4: [] scale 1.0000
 ## ctrl shift N in ThreeD
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -485,6 +519,8 @@
 0: [] scale 1.0000
 3: [Save] scale 1.0000
 4: [] scale 1.0000
+## ctrl alt E in ThreeD
+0: [] scale 1.0000
 ## ctrl alt N in ThreeD
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -524,6 +560,8 @@
 0: [] scale 1.0000
 3: [Save] scale 1.0000
 4: [] scale 1.0000
+## cmd E in ThreeD
+0: [] scale 1.0000
 ## cmd N in ThreeD
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -565,6 +603,10 @@
 0: [] scale 1.0000
 3: [SaveAs] scale 1.0000
 4: [] scale 1.0000
+## cmd shift E in ThreeD
+0: [] scale 1.0000
+3: [ExportShown] scale 1.0000
+4: [] scale 1.0000
 ## cmd shift N in ThreeD
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -602,6 +644,8 @@
 0: [] scale 1.0000
 ## mac ctrl S in ThreeD
 0: [] scale 1.0000
+## mac ctrl E in ThreeD
+0: [] scale 1.0000
 ## mac ctrl N in ThreeD
 0: [] scale 1.0000
 ## mac ctrl O in ThreeD
@@ -629,6 +673,8 @@
 ## M in Assembly
 0: [] scale 1.0000
 ## S in Assembly
+0: [] scale 1.0000
+## E in Assembly
 0: [] scale 1.0000
 ## N in Assembly
 0: [] scale 1.0000
@@ -658,6 +704,8 @@
 0: [] scale 1.0000
 ## shift S in Assembly
 0: [] scale 1.0000
+## shift E in Assembly
+0: [] scale 1.0000
 ## shift N in Assembly
 0: [] scale 1.0000
 ## shift O in Assembly
@@ -685,6 +733,8 @@
 ## alt M in Assembly
 0: [] scale 1.0000
 ## alt S in Assembly
+0: [] scale 1.0000
+## alt E in Assembly
 0: [] scale 1.0000
 ## alt N in Assembly
 0: [] scale 1.0000
@@ -716,6 +766,8 @@
 0: [] scale 1.0000
 3: [Save] scale 1.0000
 4: [] scale 1.0000
+## ctrl E in Assembly
+0: [] scale 1.0000
 ## ctrl N in Assembly
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -757,6 +809,10 @@
 0: [] scale 1.0000
 3: [SaveAs] scale 1.0000
 4: [] scale 1.0000
+## ctrl shift E in Assembly
+0: [] scale 1.0000
+3: [ExportShown] scale 1.0000
+4: [] scale 1.0000
 ## ctrl shift N in Assembly
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -796,6 +852,8 @@
 0: [] scale 1.0000
 3: [Save] scale 1.0000
 4: [] scale 1.0000
+## ctrl alt E in Assembly
+0: [] scale 1.0000
 ## ctrl alt N in Assembly
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -835,6 +893,8 @@
 0: [] scale 1.0000
 3: [Save] scale 1.0000
 4: [] scale 1.0000
+## cmd E in Assembly
+0: [] scale 1.0000
 ## cmd N in Assembly
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -876,6 +936,10 @@
 0: [] scale 1.0000
 3: [SaveAs] scale 1.0000
 4: [] scale 1.0000
+## cmd shift E in Assembly
+0: [] scale 1.0000
+3: [ExportShown] scale 1.0000
+4: [] scale 1.0000
 ## cmd shift N in Assembly
 0: [] scale 1.0000
 3: [New] scale 1.0000
@@ -912,6 +976,8 @@
 ## mac ctrl M in Assembly
 0: [] scale 1.0000
 ## mac ctrl S in Assembly
+0: [] scale 1.0000
+## mac ctrl E in Assembly
 0: [] scale 1.0000
 ## mac ctrl N in Assembly
 0: [] scale 1.0000

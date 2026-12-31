@@ -123,6 +123,7 @@
 @5 close:
 + Button "File" / Button "Close Ctrl+W"
 + Button "File" / Button "Export"
++ Button "File" / Button "Import"
 + Button "File" / Button "New Ctrl+N"
 + Button "File" / Button "Open recent" = disabled
 + Button "File" / Button "Open… Ctrl+O"
@@ -132,6 +133,7 @@
 @11 wait for "Don't save" to be there
 - Button "File" / Button "Close Ctrl+W"
 - Button "File" / Button "Export"
+- Button "File" / Button "Import"
 - Button "File" / Button "New Ctrl+N"
 - Button "File" / Button "Open recent"
 - Button "File" / Button "Open… Ctrl+O"
@@ -276,6 +278,7 @@
 @5 close:
 + Button "File" / Button "Close Ctrl+W"
 + Button "File" / Button "Export"
++ Button "File" / Button "Import"
 + Button "File" / Button "New Ctrl+N"
 + Button "File" / Button "Open recent" = disabled
 + Button "File" / Button "Open… Ctrl+O"
@@ -285,6 +288,7 @@
 @11 wait for "Don't save" to be there
 - Button "File" / Button "Close Ctrl+W"
 - Button "File" / Button "Export"
+- Button "File" / Button "Import"
 - Button "File" / Button "New Ctrl+N"
 - Button "File" / Button "Open recent"
 - Button "File" / Button "Open… Ctrl+O"

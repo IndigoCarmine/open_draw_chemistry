@@ -198,7 +198,7 @@ impl Autosave {
                 title: doc.title(),
                 path: doc.path.clone(),
                 format: doc.format,
-                imported_3d: doc.imported_3d.is_some(),
+                imported_3d: doc.imported,
                 saved_at: now,
                 app_version: crate::APP_VERSION.to_owned(),
             };

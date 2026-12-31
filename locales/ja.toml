@@ -69,7 +69,6 @@ assembly_created = "「{name}」（{n} 原子）を単量体にして集合体�
 monomer_added = "単量体「{name}」（{n} 原子）を追加しました"
 load_failed = "{path} を読み込めませんでした: {error}"
 no_assembly_to_export = "書き出す集合体がありません"
-no_assembly_to_save = "保存する集合体がありません"
 write_failed = "書き出せませんでした: {error}"
 assembly_exported = "{path} に書き出しました（{molecules} 分子、{atoms} 原子）"
 assembly_saved = "集合体を {path} に保存しました"
@@ -96,6 +95,9 @@ make_3d_drawing_tip = "描画全体の 3D モデルを作り、3D 画面に表�
 new = "新規作成"
 open = "ファイルを開く…"
 drop_hint = "CDX / CDXML や 3D 構造（MOL2・PDB・XYZ・MOL・SDF）のファイルをここにドロップして開くこともできます"
+
+[dialog]
+save_format = "形式:"
 
 [dialog.filter]
 all_supported = "対応するすべての形式"
@@ -185,11 +187,33 @@ title = "ファイル"
 new = "新規"
 open = "開く…"
 open_recent = "最近使ったファイル"
+import = "取り込む"
+import_monomer = "単量体として追加…"
+import_assembly = "集合体を読み込む…"
+import_assembly_tip = ".odasm ファイルを開いて、この文書の集合体と置き換えます（元に戻せます）"
 save = "保存"
 save_as = "名前を付けて保存…"
-export = "エクスポート"
+export = "書き出す"
+export_shown = "表示中のもの…"
+export_figure = "2D の図…"
+export_model = "3D モデル…"
+export_assembly = "集合体…"
+export_conformers = "配座探索の結果…"
+export_dimers = "２量体探索の結果…"
+export_scan = "スキャンの結果…"
 close = "閉じる"
 quit = "終了"
+
+[menu.file.needs]
+document = "文書が開かれていません。先に新規作成するか、ファイルを開いてください"
+recent = "まだファイルを開いていません"
+figure = "何も描かれていません。先に構造を描いてください"
+model = "3D モデルがありません。先に 3D メニューの「2D から 3D を生成」で作ってください"
+assembly = "集合体がありません。先に 3D メニューの「分子集合体を作成」で作るか、「取り込む」から読み込んでください"
+conformers = "配座探索の結果がありません。先に 3D メニューの「配座探索…」を実行してください"
+dimers = "２量体探索の結果がありません。先に 3D メニューの「配座探索…」で方法を「２量体」にして実行してください"
+scan = "スキャンの結果がありません。先に 3D メニューの「パラメータスキャン…」を実行してください"
+idle = "計算中です。終わるのを待つか、中止してください"
 
 [menu.edit]
 title = "編集"
@@ -275,7 +299,6 @@ not_found = "この反応物から生成物に至る機構が見つかりませ�
 [menu.three_d]
 generate = "2D から 3D を生成"
 optimize = "構造最適化"
-export = "3D をエクスポート"
 parameter_scan = "パラメータスキャン…"
 conformer_search = "配座探索…"
 softcore = "ソフトコア最適化"
@@ -1223,7 +1246,6 @@ section_placement = "配置"
 section_appearance = "見た目"
 section_interactions = "相互作用"
 section_info = "情報"
-section_export = "書き出し"
 style = "スタイル"
 color = "色"
 color_element = "元素"
@@ -1299,14 +1321,7 @@ selected = "選択：分子 {n}（{name}、原子 {first}〜{last}）"
 select_hint = "原子をクリックすると、その分子を選択します"
 
 [assembly.export]
-to_format = "{format} に書き出す"
-to_format_crystal = "{format} に書き出す（格子定数・対称操作・非対称単位の分率座標）"
-nothing = "書き出す集合体がありません"
 needs_crystal = "CIF には結晶の手順が必要です（手順の「結晶」を追加してください）"
-save = "集合体を保存…"
-save_tip = "単量体と手順を .odasm ファイルに保存します（開くと同じ集合体になります）"
-open = "集合体を開く…"
-open_tip = ".odasm ファイルを開いて、この文書の集合体と置き換えます（元に戻せます）"
 
 [assembly.contacts]
 intramolecular = "分子内も含める"
@@ -1596,11 +1611,6 @@ cancelled = " ・ キャンセルしました"
 done = " ・ 完了"
 failed_points = "{n} 点で計算できませんでした（グラフでは空白になります）"
 
-[scan.export]
-cancelled = "書き出しを取り消しました"
-done = "{path} に書き出しました"
-failed = "書き出せませんでした: {error}"
-
 [scan.apply]
 done = "スキャンの点を適用しました: {values}"
 failed = "適用できませんでした: {error}"
@@ -1872,11 +1882,6 @@ no_model = "3D モデルがありません"
 model_changed = "適用できません: 探索後に 3D モデルが変わっています"
 undo_label = "配座を適用"
 
-[conformer.export]
-cancelled = "保存を取り消しました"
-done = "{path} に保存しました"
-failed = "保存できませんでした: {error}"
-
 [dimer.mode]
 rigid = "剛体"
 rigid_tip = "分子はモデルの形のまま、B の位置と向きだけを最適化します。速く、スタッキングの探索に向きます"
@@ -1958,11 +1963,6 @@ done = "２量体 {rank} を適用しました（ΔE 結合 = {energy} {unit}）
 no_model = "3D モデルがありません"
 model_changed = "適用できません: 探索後に 3D モデルが変わっています"
 undo_label = "２量体を適用"
-
-[dimer.export]
-cancelled = "保存を取り消しました"
-done = "{path} に保存しました"
-failed = "保存できませんでした: {error}"
 
 [softcore]
 one_molecule = "ソフトコア最適化には 2 つ以上の分子が必要です（分子間の相互作用を弱めるため）"

@@ -20,7 +20,6 @@ mod pipeline;
 mod place;
 mod style;
 
-use crate::three_d::StructureFormat;
 use eframe::egui_wgpu::RenderState;
 use egui::{Color32, DragValue, Pos2, RichText, Stroke, vec2};
 use serde::{Deserialize, Serialize};
@@ -1276,62 +1275,6 @@ fn display_tab(
         info_section(ui, state, ink);
         place::clash_info(ui, state, view, ink);
         contacts::info(ui, state, view, ink);
-    });
-
-    panel::caption(ui, t!("assembly.view.section_export"));
-    style::card(ui, look, false, 0.0, |ui| {
-        let can_export = state.built().is_ok_and(|b| !b.is_empty());
-        ui.horizontal_wrapped(|ui| {
-            for export in StructureFormat::ASSEMBLY
-                .into_iter()
-                .chain(StructureFormat::CRYSTAL)
-            {
-                let enabled = can_export && (!export.needs_crystal() || has_crystal);
-                if ui
-                    .add_enabled(enabled, Button::new(format!(".{}", export.extension())))
-                    .on_hover_text(if export.needs_crystal() {
-                        t!(
-                            "assembly.export.to_format_crystal",
-                            format = export.description()
-                        )
-                    } else {
-                        t!("assembly.export.to_format", format = export.description())
-                    })
-                    .on_disabled_hover_text(if !can_export {
-                        t!("assembly.export.nothing")
-                    } else {
-                        t!("assembly.export.needs_crystal")
-                    })
-                    .clicked()
-                {
-                    out.push(Command::AssemblyExport(export));
-                }
-            }
-            if ui
-                .add_enabled(can_export, Button::new(".png"))
-                .on_hover_text(t!("three_d.view.export_image_tip"))
-                .on_disabled_hover_text(t!("assembly.export.nothing"))
-                .clicked()
-            {
-                out.push(Command::AssemblyImage);
-            }
-        });
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .add_enabled(!state.is_empty(), Button::new(t!("assembly.export.save")))
-                .on_hover_text(t!("assembly.export.save_tip"))
-                .clicked()
-            {
-                out.push(Command::AssemblySave);
-            }
-            if ui
-                .add(Button::new(t!("assembly.export.open")))
-                .on_hover_text(t!("assembly.export.open_tip"))
-                .clicked()
-            {
-                out.push(Command::AssemblyOpen);
-            }
-        });
     });
 }
 

@@ -33,6 +33,7 @@ Only the most used operations. The conditions are in the sections below.
 | Operation | Effect |
 | --- | --- |
 | `Ctrl`+`N` / `Ctrl`+`O` / `Ctrl`+`S` / `Ctrl`+`Shift`+`S` / `Ctrl`+`W` | New / Open / Save / Save As / Close tab |
+| `Ctrl`+`Shift`+`E` | Export what is shown |
 | `Ctrl`+`Z` / `Ctrl`+`Y` (or `Ctrl`+`Shift`+`Z`) | Undo / Redo the edits of the view shown (Undo and Redo in the menu and on the toolbar too) |
 | `Ctrl`+`+` / `Ctrl`+`-` | Make the whole UI larger / smaller (View ▸ UI at 100% puts it back) |
 
@@ -537,8 +538,9 @@ Every view's right panel is laid out the same way, from the top: the title, what
 | --- | --- | --- |
 | `Ctrl`+`N` | New | Every screen, even with the cursor in a text field |
 | `Ctrl`+`O` | Open | Same |
-| `Ctrl`+`S` | Save. A document saved as `.odchem` is saved to its file. Otherwise, in the 3D and assembly views, the dialog offers `.odchem` (the document) and MOL2, XYZ and PDB (the 3D model, or the built assembly; this exports it and the document stays unsaved) | Same |
-| `Ctrl`+`Shift`+`S` | Save As. In the 3D and assembly views, the same choice of `.odchem`, MOL2, XYZ and PDB | Same |
+| `Ctrl`+`S` | Save the document, in every view | Same |
+| `Ctrl`+`Shift`+`S` | Save As: the document as `.odchem`, `.cdxml` or `.cdx`, in every view | Same |
+| `Ctrl`+`Shift`+`E` | Export what is shown (File > Export): the 2D figure, the 3D model or the assembly, in the format chosen in the dialog. The document stays as it is | Same |
 | `Ctrl`+`W` | Close tab | Same |
 | `Ctrl`+`Z` / `Ctrl`+`Y` / `Ctrl`+`Shift`+`Z` | Undo / Redo | Each view has its own history ([2.2](#22-operations-that-work-in-every-tool), [3.4](#34-keys), [4.2](#42-keys)) |
 | `Ctrl`+`C` | Copy | Every view: the view shown ([2.2](#22-operations-that-work-in-every-tool), [3.4](#34-keys), [4.2](#42-keys)). In a text field it acts on its text |
@@ -577,7 +579,7 @@ In the code, which key stands for `Ctrl` depends on the operation. The app's men
 
 | Operation | Key on macOS |
 | --- | --- |
-| New, Open, Save, Save As, Close tab | `Cmd` |
+| New, Open, Save, Save As, Export what is shown, Close tab | `Cmd` |
 | UI scale (`+`, `-`) | `Cmd` |
 | Fit (`0`) in the 3D view and the assembly view | `Cmd` |
 | Undo / Redo in every view (in the 2D editor `Control` works too) | `Cmd` |
