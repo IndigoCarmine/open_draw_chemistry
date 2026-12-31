@@ -3233,6 +3233,7 @@ name = "open_draw_chemistry"
 version = "0.20.0"
 dependencies = [
  "acauda-embed",
+ "arboard",
  "chembuider-rs",
  "crc32fast",
  "dirs",
@@ -3247,7 +3248,9 @@ dependencies = [
  "lin_alg",
  "molecule_optimizer_rs",
  "moleucle_3dview_rs",
+ "objc2 0.6.5",
  "objc2-app-kit 0.3.2",
+ "objc2-core-foundation",
  "objc2-foundation 0.3.2",
  "quantity",
  "raw-window-handle",
@@ -3268,6 +3271,8 @@ dependencies = [
  "windows",
  "windows-core",
  "winresource",
+ "wl-clipboard-rs",
+ "x11rb",
  "zip",
 ]
 

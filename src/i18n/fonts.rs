@@ -11,9 +11,10 @@
 //! locale for the same reason. Those have lines of their own: Hiragino's gap is half an em, which
 //! put it three points above the letters beside it. [`OnBaseline`] shifts each by the difference.
 //!
-//! A drawing's texts are not the app's: they are set in the drawing's fonts, by chembuider-rs.
+//! A drawing's texts are not the app's: they are set in the drawing's fonts, by chembuider-rs. What
+//! those lack is drawn as in the app's own, on the canvas and in the pictures ([`for_drawings`]).
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use egui::epaint::text::{FallbackRequest, FontInsert, FontProvider};
 use egui::{FontData, FontDefinitions, FontFamily};
@@ -33,9 +34,9 @@ impl Lang {
     }
 }
 
-/// The fonts built in, for the texts in `lang`: Noto Sans, and for CJK characters the font of
+/// The files built in, for the texts in `lang`: Noto Sans, and for CJK characters the font of
 /// `lang` before the others.
-fn definitions(lang: Lang) -> FontDefinitions {
+fn noto(lang: Lang) -> Vec<(&'static str, &'static [u8])> {
     macro_rules! font {
         ($file:literal) => {
             (
@@ -52,10 +53,14 @@ fn definitions(lang: Lang) -> FontDefinitions {
         (Lang::Ko, font!("NotoSansKR.otf")),
     ];
     cjk.sort_by_key(|(of, _)| *of != lang);
-    let noto: Vec<_> = std::iter::once(latin)
+    std::iter::once(latin)
         .chain(cjk.map(|(_, font)| font))
-        .collect();
+        .collect()
+}
 
+/// egui's fonts with those built in, for the texts in `lang`.
+fn definitions(lang: Lang) -> FontDefinitions {
+    let noto = noto(lang);
     let mut fonts = FontDefinitions::default();
     for &(name, data) in &noto {
         fonts
@@ -83,16 +88,43 @@ fn definitions(lang: Lang) -> FontDefinitions {
 ///
 /// The fonts are rebuilt at the start of the next pass, so this is cheap to call on a switch.
 pub fn install(ctx: &egui::Context, lang: Lang) {
-    let system = egui_system_font_provider::SystemFontProvider::new();
-    let system = match lang.font_locale() {
-        Some(locale) => system.with_locale(Some(locale)),
-        None => system,
-    };
+    let system = for_drawings(lang);
     ctx.set_fonts(definitions(lang));
     ctx.set_font_providers(vec![
-        Arc::new(OnBaseline(system)),
+        system,
         Arc::new(chembuider_rs::widget::fonts::SystemFontProvider),
     ]);
+}
+
+/// The language the drawings' fonts were last given for.
+static FOR_DRAWINGS: Mutex<Option<Lang>> = Mutex::new(None);
+
+/// Have what a drawing's font lacks drawn in the app's fonts, on the canvas and in the pictures,
+/// and what those lack in the system's, by the provider returned.
+fn for_drawings(lang: Lang) -> Arc<dyn FontProvider> {
+    use chembuider_rs::widget::fonts::{add_fallback_font, set_fallback_provider};
+    let system = egui_system_font_provider::SystemFontProvider::new();
+    let system: Arc<dyn FontProvider> = Arc::new(OnBaseline(match lang.font_locale() {
+        Some(locale) => system.with_locale(Some(locale)),
+        None => system,
+    }));
+    let mut given = FOR_DRAWINGS.lock().unwrap_or_else(|e| e.into_inner());
+    if given.replace(lang) != Some(lang) {
+        // Each goes behind those there, so the order is this one.
+        for (name, data) in noto(lang) {
+            add_fallback_font(name, FontData::from_static(data));
+        }
+        set_fallback_provider(system.clone());
+    }
+    system
+}
+
+/// The same for a picture made before there is a window, which has the fonts of its language.
+pub fn for_pictures() {
+    let given = *FOR_DRAWINGS.lock().unwrap_or_else(|e| e.into_inner());
+    if given.is_none() {
+        for_drawings(super::language());
+    }
 }
 
 /// The fonts `P` finds for characters the installed ones lack, set on the baseline of the font
@@ -269,5 +301,63 @@ mod tests {
                 ["NotoSans.ttf", font]
             );
         }
+    }
+
+    /// Each script the app has a font for is drawn in a picture in the font it was laid out in, as
+    /// wide as its place: Han and kana one font size, Hangul 0.92 of it.
+    #[test]
+    fn every_script_is_set_in_a_picture_as_wide_as_it_is_drawn() {
+        for (text, wide) in [
+            ("日本語、加熱", 1.0),
+            ("简体中文搅拌", 1.0),
+            ("繁體中文攪拌", 1.0),
+            ("한국어가열", 0.92),
+        ] {
+            let mut mol = chembuider_rs::Molecule::default();
+            mol.add_text([0.0, 0.0], text);
+            let style = chembuider_rs::config::StyleConfig::chemdraw();
+            let (svg, _) = crate::picture::svg_styled(&mol, &style);
+            let glyphs: Vec<&str> = svg.split("<text ").skip(1).collect();
+            assert_eq!(glyphs.len(), text.chars().count());
+            let of = |glyph: &str, name: &str| -> String {
+                let value = glyph.split(&format!("{name}=\"")).nth(1).unwrap();
+                value.split('"').next().unwrap().to_owned()
+            };
+            let number = |glyph: &str, name: &str| of(glyph, name).parse::<f32>().unwrap();
+            for pair in glyphs.windows(2) {
+                let step = number(pair[1], "x") - number(pair[0], "x");
+                let size = wide * number(pair[0], "font-size");
+                // egui advances by whole pixels.
+                assert!((step - size).abs() <= 1.0, "{text}: {step} for {size}");
+                let family = of(pair[0], "font-family");
+                assert!(family.starts_with("'Noto Sans "), "{text}: {family}");
+                assert_eq!(number(pair[0], "y"), number(pair[1], "y"));
+            }
+        }
+    }
+
+    /// On the canvas what the drawing's font lacks stands on its baseline: a Han character's foot
+    /// is below it by as much as in the app's own texts, whose fonts share a line.
+    #[test]
+    fn a_drawings_characters_stand_on_its_fonts_baseline() {
+        let ctx = egui::Context::default();
+        install(&ctx, Lang::Ja);
+        let mut feet = Vec::new();
+        let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
+            let drawing = chembuider_rs::widget::fonts::drawing_family();
+            for family in [drawing, FontFamily::Proportional] {
+                let font = egui::FontId::new(100.0, family);
+                let ink = egui::Color32::BLACK;
+                let galley = ui.fonts_mut(|f| f.layout_no_wrap("H国".into(), font, ink));
+                let [letter, han] = &galley.rows[0].row.glyphs[..] else {
+                    panic!("two glyphs");
+                };
+                let foot =
+                    |g: &egui::epaint::text::Glyph| g.pos.y + g.uv_rect.offset.y + g.uv_rect.size.y;
+                feet.push(foot(han) - foot(letter));
+            }
+        });
+        output.textures_delta.clear();
+        assert!((feet[0] - feet[1]).abs() <= 1.5, "{feet:?}");
     }
 }

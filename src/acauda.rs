@@ -44,9 +44,6 @@ const POLL: Duration = Duration::from_millis(15);
 
 /// EMU (Office's unit) per point.
 const EMU_PER_PT: f32 = 12_700.0;
-/// No side of a PNG picture is larger: sharp on a slide, small in the document.
-#[cfg(windows)]
-const PREVIEW_MAX_SIDE: u32 = 2400;
 
 /// What the process was started for.
 pub enum Launch {
@@ -249,10 +246,6 @@ pub fn preview(mol: &Molecule) -> (Preview, (i64, i64)) {
             (pt[1] * EMU_PER_PT).round() as i64,
         )
     };
-    #[cfg(windows)]
-    if let Some((png, pt)) = chembuider_rs::molecule::image::preview_png(mol, PREVIEW_MAX_SIDE) {
-        return (Preview::png(png), emu(pt));
-    }
     let (svg, px) = svg(mol);
     (
         Preview::svg(svg),
@@ -261,8 +254,8 @@ pub fn preview(mol: &Molecule) -> (Preview, (i64, i64)) {
 }
 
 /// `mol` as an SVG, and its size in pixels: the picture `chembuider_rs::molecule::svg` draws
-/// from the shared scene at ChemDraw's scale (as the Windows PNG is drawn), except that the host
-/// draws the text with its own sans-serif font unless a span names one.
+/// from the shared scene at ChemDraw's scale, the same on every OS. The host draws its text, in
+/// Arial or a font with its metrics unless a span names one.
 fn svg(mol: &Molecule) -> (String, [f32; 2]) {
     svg_styled(mol, &StyleConfig::chemdraw())
 }
@@ -415,13 +408,8 @@ mod tests {
             .fold(0xcbf2_9ce4_8422_2325u64, |h, b| {
                 (h ^ u64::from(b)).wrapping_mul(0x100_0000_01b3)
             });
-        // The labels are in the drawings' standard font, so the picture is its own with each;
-        // a Mac has another version of Arial, which moves them by a little.
-        let pinned = match chembuider_rs::widget::fonts::drawing_font().map(|f| f.as_str()) {
-            Some("Arial") if cfg!(windows) => (2647, 6_187_569_207_412_167_762, [419.0, 234.0]),
-            None => (2397, 10_636_611_681_101_092_592, [415.0, 234.0]),
-            Some(_) => return,
-        };
+        // The labels are laid out in the library's own font, so the picture is this on every OS.
+        let pinned = (2647, 1_315_627_285_495_976_381, [419.0, 234.0]);
         assert_eq!((svg.len(), fnv, px), pinned, "{svg}");
     }
 
@@ -437,7 +425,7 @@ mod tests {
         }
         let (svg, px) = svg(&mol);
         assert!(svg.contains("<feGaussianBlur"), "the shadow: {svg}");
-        // The drawing's standard font first where the system has it, else only the host's.
+        // The drawing's standard font first, and the host's for want of it.
         assert!(svg.contains(r#"sans-serif" fill="#), "{svg}");
         assert!(!svg.contains("Ubuntu"), "{svg}");
         assert!(!svg.contains(r#"stroke-linecap="round""#), "{svg}");
