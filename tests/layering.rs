@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-const ORDER: [&str; 39] = [
+const ORDER: [&str; 40] = [
     // What anything may use.
     "i18n",
     "serde_compat",
@@ -49,6 +49,7 @@ const ORDER: [&str; 39] = [
     "ole",
     "update",
     "online",
+    "opened",
     // An open document, and the window.
     "document",
     "recovery",

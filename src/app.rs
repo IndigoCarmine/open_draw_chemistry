@@ -332,6 +332,7 @@ impl OpenDrawApp {
         });
         crate::compute::speeds::keep_in(crate::user_dir().as_deref(), window);
         app.prepare_context(&cc.egui_ctx);
+        crate::opened::wake(&cc.egui_ctx);
         app.apply_language(app.language.unwrap_or_else(Lang::system));
         // The user's shortcuts and drawing style; fragments are the built-in ones plus the
         // user's, from their config directory.
@@ -453,6 +454,20 @@ impl OpenDrawApp {
             }
             Err(e) => self.status = t!("app.status.open_failed", path = path.display(), error = e),
         }
+    }
+
+    /// Open the files another program hands over (see [`crate::opened`]), each in a tab beside the
+    /// open ones, and bring the window up to show them.
+    fn open_handed_over(&mut self, files: Vec<PathBuf>, ctx: &egui::Context) {
+        if files.is_empty() {
+            return;
+        }
+        for file in &files {
+            self.open_path(file);
+        }
+        ctx.send_viewport_cmd(egui::ViewportCommand::Minimized(false));
+        ctx.send_viewport_cmd(egui::ViewportCommand::Focus);
+        ctx.request_repaint();
     }
 
     /// Open the package (`.odchem`) at `path`: the document as it was saved, shown in the view
@@ -1149,10 +1164,6 @@ impl OpenDrawApp {
                         t!("app.status.nothing_to_copy")
                     }),
                     Command::Paste => {
-                        if pasted_text.is_none() && crate::ole::text_comes_by_key() {
-                            // The text comes next frame, if there is any, and says otherwise.
-                            ctx.send_viewport_cmd(egui::ViewportCommand::RequestPaste);
-                        }
                         match crate::ole::paste(editor, pasted_text) {
                             Ok(Some(pasted)) => of_paste = Some(pasted.message()),
                             Ok(None) => {}
@@ -2272,6 +2283,7 @@ impl eframe::App for OpenDrawApp {
     /// The last thing the app does: the installer needs it gone.
     fn on_exit(&mut self) {
         crate::compute::gpu::closing();
+        crate::ole::closing();
         self.finish_recovery();
         self.update.cancel();
         if self.quit_confirmed
@@ -2285,7 +2297,11 @@ impl eframe::App for OpenDrawApp {
 
     /// Runs every frame, also while the window is hidden: the OLE server's messages.
     fn logic(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        if ctx.cumulative_frame_nr() > 0 {
+            crate::recovery::crash::note_window();
+        }
         self.poll_ole(ctx);
+        self.open_handed_over(crate::opened::take(), ctx);
         self.autosave_tick(ctx);
     }
 
