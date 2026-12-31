@@ -9,10 +9,12 @@ use std::time::Duration;
 
 use egui::{Color32, RichText};
 
+use super::Command;
 use super::compare::{self, CompareItem, CompareRequest};
 use crate::dimer::cluster::Clusters;
 use crate::dimer::{Kind, Mode, Run, Settings};
 use crate::document::Document;
+use crate::export::Subject;
 use crate::scan::run::format_duration;
 use crate::theme;
 use crate::three_d::ENERGY_UNIT;
@@ -98,6 +100,7 @@ pub fn panel(
     ui: &mut egui::Ui,
     win: &mut DimerPanel,
     doc: Option<&mut Document>,
+    out: &mut Vec<Command>,
 ) -> Option<String> {
     ui.spacing_mut().item_spacing.y = 6.0;
     let Some(doc) = doc else {
@@ -120,7 +123,7 @@ pub fn panel(
         });
     }
     ui.separator();
-    results(ui, win, doc)
+    results(ui, win, doc, out)
 }
 
 /// The panel's search settings, with the molecule that moves as a search started now would
@@ -348,7 +351,12 @@ fn start(win: &mut DimerPanel, doc: &mut Document) {
 }
 
 /// The progress, the dimers found, and saving them.
-fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Option<String> {
+fn results(
+    ui: &mut egui::Ui,
+    win: &mut DimerPanel,
+    doc: &mut Document,
+    out: &mut Vec<Command>,
+) -> Option<String> {
     let Some(run) = &doc.dimers else {
         ui.label(muted(ui, t!("dimer.window.not_run")));
         return None;
@@ -425,7 +433,7 @@ fn results(ui: &mut egui::Ui, win: &mut DimerPanel, doc: &mut Document) -> Optio
                 .on_hover_text(t!("dimer.window.save_sdf_tip"))
                 .clicked()
             {
-                win.message = Some(save_sdf(run));
+                out.push(Command::Export(Subject::Dimers));
             }
         });
     });
@@ -687,20 +695,6 @@ pub(crate) fn apply(doc: &mut Document, rank: usize) -> String {
     )
 }
 
-fn save_sdf(run: &Run) -> (String, bool) {
-    let Some(path) = rfd::FileDialog::new()
-        .add_filter("SD File", &["sdf"])
-        .set_file_name("dimers.sdf")
-        .save_file()
-    else {
-        return (t!("dimer.export.cancelled").into(), false);
-    };
-    match crate::fs_util::write_atomically(&path, run.to_sdf().as_bytes()) {
-        Ok(()) => (t!("dimer.export.done", path = path.display()), false),
-        Err(e) => (t!("dimer.export.failed", error = e), true),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -710,7 +704,7 @@ mod tests {
 
     fn draw(ctx: &egui::Context, doc: &mut Document, win: &mut DimerPanel) {
         let mut output = ctx.run_ui(egui::RawInput::default(), |ui| {
-            panel(ui, win, Some(doc));
+            panel(ui, win, Some(doc), &mut Vec::new());
         });
         output.textures_delta.clear();
     }

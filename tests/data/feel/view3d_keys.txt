@@ -15,6 +15,8 @@
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## S
 0: atoms 14 picked 1 selected 1 undo true redo true
+## E
+0: atoms 14 picked 1 selected 1 undo true redo true
 ## N
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## O
@@ -45,6 +47,8 @@
 ## shift M
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## shift S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## shift E
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## shift N
 0: atoms 14 picked 1 selected 1 undo true redo true
@@ -77,6 +81,8 @@
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## alt S
 0: atoms 14 picked 1 selected 1 undo true redo true
+## alt E
+0: atoms 14 picked 1 selected 1 undo true redo true
 ## alt N
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## alt O
@@ -106,6 +112,8 @@
 ## ctrl M
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## ctrl S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl E
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## ctrl N
 0: atoms 14 picked 1 selected 1 undo true redo true
@@ -137,6 +145,8 @@
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## ctrl shift S
 0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl shift E
+0: atoms 14 picked 1 selected 1 undo true redo true
 ## ctrl shift N
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## ctrl shift O
@@ -166,6 +176,8 @@
 ## ctrl alt M
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## ctrl alt S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## ctrl alt E
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## ctrl alt N
 0: atoms 14 picked 1 selected 1 undo true redo true
@@ -197,6 +209,8 @@
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## cmd S
 0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd E
+0: atoms 14 picked 1 selected 1 undo true redo true
 ## cmd N
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## cmd O
@@ -227,6 +241,8 @@
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## cmd shift S
 0: atoms 14 picked 1 selected 1 undo true redo true
+## cmd shift E
+0: atoms 14 picked 1 selected 1 undo true redo true
 ## cmd shift N
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## cmd shift O
@@ -254,6 +270,8 @@
 ## mac ctrl M
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## mac ctrl S
+0: atoms 14 picked 1 selected 1 undo true redo true
+## mac ctrl E
 0: atoms 14 picked 1 selected 1 undo true redo true
 ## mac ctrl N
 0: atoms 14 picked 1 selected 1 undo true redo true

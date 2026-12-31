@@ -16,6 +16,8 @@
 3: molecules 5 selected 1 undo true redo true measuring true
 ## S
 0: molecules 5 selected 1 undo true redo true measuring false
+## E
+0: molecules 5 selected 1 undo true redo true measuring false
 ## N
 0: molecules 5 selected 1 undo true redo true measuring false
 ## O
@@ -47,6 +49,8 @@
 0: molecules 5 selected 1 undo true redo true measuring false
 3: molecules 5 selected 1 undo true redo true measuring true
 ## shift S
+0: molecules 5 selected 1 undo true redo true measuring false
+## shift E
 0: molecules 5 selected 1 undo true redo true measuring false
 ## shift N
 0: molecules 5 selected 1 undo true redo true measuring false
@@ -80,6 +84,8 @@
 3: molecules 5 selected 1 undo true redo true measuring true
 ## alt S
 0: molecules 5 selected 1 undo true redo true measuring false
+## alt E
+0: molecules 5 selected 1 undo true redo true measuring false
 ## alt N
 0: molecules 5 selected 1 undo true redo true measuring false
 ## alt O
@@ -109,6 +115,8 @@
 ## ctrl M
 0: molecules 5 selected 1 undo true redo true measuring false
 ## ctrl S
+0: molecules 5 selected 1 undo true redo true measuring false
+## ctrl E
 0: molecules 5 selected 1 undo true redo true measuring false
 ## ctrl N
 0: molecules 5 selected 1 undo true redo true measuring false
@@ -140,6 +148,8 @@
 0: molecules 5 selected 1 undo true redo true measuring false
 ## ctrl shift S
 0: molecules 5 selected 1 undo true redo true measuring false
+## ctrl shift E
+0: molecules 5 selected 1 undo true redo true measuring false
 ## ctrl shift N
 0: molecules 5 selected 1 undo true redo true measuring false
 ## ctrl shift O
@@ -169,6 +179,8 @@
 ## ctrl alt M
 0: molecules 5 selected 1 undo true redo true measuring false
 ## ctrl alt S
+0: molecules 5 selected 1 undo true redo true measuring false
+## ctrl alt E
 0: molecules 5 selected 1 undo true redo true measuring false
 ## ctrl alt N
 0: molecules 5 selected 1 undo true redo true measuring false
@@ -200,6 +212,8 @@
 0: molecules 5 selected 1 undo true redo true measuring false
 ## cmd S
 0: molecules 5 selected 1 undo true redo true measuring false
+## cmd E
+0: molecules 5 selected 1 undo true redo true measuring false
 ## cmd N
 0: molecules 5 selected 1 undo true redo true measuring false
 ## cmd O
@@ -230,6 +244,8 @@
 0: molecules 5 selected 1 undo true redo true measuring false
 ## cmd shift S
 0: molecules 5 selected 1 undo true redo true measuring false
+## cmd shift E
+0: molecules 5 selected 1 undo true redo true measuring false
 ## cmd shift N
 0: molecules 5 selected 1 undo true redo true measuring false
 ## cmd shift O
@@ -257,6 +273,8 @@
 ## mac ctrl M
 0: molecules 5 selected 1 undo true redo true measuring false
 ## mac ctrl S
+0: molecules 5 selected 1 undo true redo true measuring false
+## mac ctrl E
 0: molecules 5 selected 1 undo true redo true measuring false
 ## mac ctrl N
 0: molecules 5 selected 1 undo true redo true measuring false

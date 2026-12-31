@@ -38,16 +38,24 @@ type App = Harness<'static, OpenDrawApp>;
 
 /// Widgets not to be clicked by the scripts that click all there are, by the start of their
 /// names: a file dialog would stop the test, and the clipboard is the real one.
-const UNSAFE: [&str; 10] = [
+const UNSAFE: [&str; 18] = [
     "Open",
     "Save",
     "Cut",
     "Copy",
     "Paste",
     "Export",
-    "ChemDraw",
-    "PNG",
-    "SVG",
+    "Import",
+    "Add as a monomer",
+    "Add from file",
+    "Load an assembly",
+    "What is shown",
+    "2D figure",
+    "3D model…",
+    "Assembly…",
+    "Conformer search results",
+    "Dimer search results",
+    "Scan results",
     "Insert IUPAC",
 ];
 

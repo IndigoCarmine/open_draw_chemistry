@@ -18,6 +18,11 @@ pub fn take_app_keys(ctx: &egui::Context, view: ViewMode, out: &mut Vec<Command>
             Command::SaveAs,
         ),
         (Modifiers::COMMAND, Key::S, Command::Save),
+        (
+            Modifiers::COMMAND | Modifiers::SHIFT,
+            Key::E,
+            Command::ExportShown,
+        ),
         (Modifiers::COMMAND, Key::N, Command::New),
         (Modifiers::COMMAND, Key::O, Command::Open),
         (Modifiers::COMMAND, Key::W, Command::CloseActive),

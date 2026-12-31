@@ -55,7 +55,7 @@ opened_save_note = ". To save, use “Save as…” to a new file"
 saved = "Saved {name}"
 # After saving to a CDX/CDXML file that leaves parts of the document out. {items}: a list of
 # the left_out_* texts below, e.g. "the 3D model and the assembly". (The assembly is saved to
-# its own .odasm file with “Save assembly…”, so the text says “not in this file”.)
+# its own .odasm file with Export > Assembly, so the text says “not in this file”.)
 saved_left_out = "Saved {name}. Not in this file: {items}. Save as .odchem to keep everything"
 left_out_model3d = "the 3D model"
 left_out_assembly = "the assembly"
@@ -111,7 +111,6 @@ assembly_created = { one = "Created an assembly with “{name}” ({n} atom) as 
 monomer_added = { one = "Added monomer “{name}” ({n} atom)", other = "Added monomer “{name}” ({n} atoms)" }
 load_failed = "Could not read {path}: {error}"
 no_assembly_to_export = "There is no assembly to export"
-no_assembly_to_save = "There is no assembly to save"
 write_failed = "Could not export: {error}"
 # {molecules} and {atoms} are counts of the exported assembly.
 assembly_exported = "Exported to {path} (molecules: {molecules}, atoms: {atoms})"
@@ -145,6 +144,10 @@ make_3d_drawing_tip = "Build a 3D model of the whole drawing and show it in the 
 new = "New document"
 open = "Open file…"
 drop_hint = "You can also drop CDX / CDXML or 3D structure files (MOL2, PDB, XYZ, MOL, SDF) here to open them"
+
+[dialog]
+# Before the list of file formats in the save dialog (macOS).
+save_format = "Format:"
 
 [dialog.filter]
 # File type filters in the open/save dialogs.
@@ -273,11 +276,40 @@ title = "File"
 new = "New"
 open = "Open…"
 open_recent = "Open recent"
+# Submenu: a file read into the open document (Open makes a new one).
+import = "Import"
+# Adds a 3D file to the assembly of the document as one of its monomers.
+import_monomer = "Add as a monomer…"
+# Reads an .odasm file into the document.
+import_assembly = "Load an assembly…"
+import_assembly_tip = "Opens an .odasm file and replaces this document's assembly with it (can be undone)"
 save = "Save"
 save_as = "Save as…"
+# Submenu: a part of the document written to a file; its rows are below. The format is chosen in the dialog.
 export = "Export"
+# What the view shows: the 2D figure, the 3D model or the assembly.
+export_shown = "What is shown…"
+export_figure = "2D figure…"
+export_model = "3D model…"
+export_assembly = "Assembly…"
+export_conformers = "Conformer search results…"
+export_dimers = "Dimer search results…"
+export_scan = "Scan results…"
 close = "Close"
 quit = "Quit"
+
+[menu.file.needs]
+# Tooltips of rows of the File menu that cannot be used now: why, and what to do first. They quote
+# the items of the 3D menu, and the method “Dimer” of the conformer search.
+document = "No document is open. Create or open one first"
+recent = "No file has been opened yet"
+figure = "Nothing is drawn. Draw a structure first"
+model = "There is no 3D model. Make one first with “Generate 3D from 2D” in the 3D menu"
+assembly = "There is no assembly. Make one first with “Create molecular assembly” in the 3D menu, or load one with Import"
+conformers = "There are no conformers. Run “Conformer search…” in the 3D menu first"
+dimers = "There are no dimers. Run “Conformer search…” in the 3D menu with the method “Dimer” first"
+scan = "There are no scan results. Run “Parameter scan…” in the 3D menu first"
+idle = "Still calculating. Wait until it is done, or cancel it"
 
 [menu.edit]
 title = "Edit"
@@ -388,7 +420,6 @@ not_found = "No mechanism was found from these reactants to these products"
 generate = "Generate 3D from 2D"
 # Geometry optimization of the 3D model.
 optimize = "Optimize structure"
-export = "Export 3D"
 parameter_scan = "Parameter scan…"
 conformer_search = "Conformer search…"
 softcore = "Soft-core optimization"
@@ -1594,7 +1625,6 @@ section_placement = "Placement"
 section_appearance = "Appearance"
 section_interactions = "Interactions"
 section_info = "Info"
-section_export = "Export"
 # Label before the drawing-style combo box (ball and stick, …)
 style = "Style"
 # Label before the atom colouring choices
@@ -1692,15 +1722,7 @@ selected = "Selected: molecule {n} ({name}, atoms {first}–{last})"
 select_hint = "Click an atom to select its molecule"
 
 [assembly.export]
-# Tooltip of an export button; {format}: the format's description
-to_format = "Export to {format}"
-to_format_crystal = "Export to {format} (cell constants, symmetry operations, fractional coordinates of the asymmetric unit)"
-nothing = "There is no assembly to export"
 needs_crystal = "CIF needs a crystal step (add \"Crystal\" to the steps)"
-save = "Save assembly…"
-save_tip = "Saves the monomers and steps to an .odasm file (opening it gives the same assembly)"
-open = "Open assembly…"
-open_tip = "Opens an .odasm file and replaces this document's assembly with it (can be undone)"
 
 [assembly.contacts]
 intramolecular = "Include intramolecular"
@@ -2111,12 +2133,6 @@ cancelled = " · Cancelled"
 done = " · Done"
 failed_points = { one = "{n} point could not be computed (left blank in the plot)", other = "{n} points could not be computed (left blank in the plot)" }
 
-[scan.export]
-cancelled = "Export cancelled"
-# {path}: the file written.
-done = "Exported to {path}"
-failed = "Could not export: {error}"
-
 [scan.apply]
 # {values}: the parameter values applied, e.g. "rise = 3.500 Å, twist = 30.0°".
 done = "Applied scan point: {values}"
@@ -2474,11 +2490,6 @@ model_changed = "Cannot apply: the 3D model has changed since the search"
 # Name of the undo step.
 undo_label = "Apply conformer"
 
-[conformer.export]
-cancelled = "Save cancelled"
-done = "Saved {path}"
-failed = "Could not save: {error}"
-
 [dimer.mode]
 rigid = "Rigid"
 rigid_tip = "The molecules keep the model's shape: only B's position and orientation are optimized. Fast; good for exploring stacking"
@@ -2575,11 +2586,6 @@ no_model = "No 3D model"
 model_changed = "Cannot apply: the 3D model has changed since the search"
 # Name of the undo step.
 undo_label = "Apply dimer"
-
-[dimer.export]
-cancelled = "Save cancelled"
-done = "Saved {path}"
-failed = "Could not save: {error}"
 
 [softcore]
 one_molecule = "Soft-core optimization needs two or more molecules: it softens the interactions between molecules"

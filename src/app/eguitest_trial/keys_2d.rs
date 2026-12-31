@@ -380,7 +380,7 @@ fn atom_keys() {
     let app = after("ca");
     let script = over(atom(&app, 3))
         .then(keys("1"))
-        .key(Key::Backtick)
+        .key(Key::T)
         .wait(2)
         .type_text("NO2")
         .key(Key::Enter)
@@ -1521,7 +1521,7 @@ fn modifiers_with_the_mouse() {
 
 /// Opens the label box on the hotspot.
 fn label_box() -> Script {
-    Script::new().key(Key::Backtick).wait(2)
+    Script::new().key(Key::T).wait(2)
 }
 
 fn enter() -> Script {
@@ -1663,7 +1663,7 @@ fn the_text_box() {
         let above = Script::new().type_text("K_2CO_3").key(Key::Tab).wait(2);
         above.type_text("dioxane").key(Key::Tab).wait(2)
     };
-    let backtick = || Script::new().key(Key::Backtick).wait(2);
+    let backtick = || Script::new().key(Key::T).wait(2);
     let single = || Script::new().click("Single bond").wait(2);
     let select = || Script::new().click("Select").click(FREE).then(away());
     for (what, open, steps) in [
@@ -1685,12 +1685,12 @@ fn the_text_box() {
         ),
         (
             "conditions from the menu",
-            select().then(menu("Reaction", "Reaction conditions text `").wait(3)),
+            select().then(menu("Reaction", "Reaction conditions text t").wait(3)),
             3,
         ),
         (
             "conditions from the menu, for the arrow just drawn",
-            menu("Reaction", "Reaction conditions text `").wait(3),
+            menu("Reaction", "Reaction conditions text t").wait(3),
             3,
         ),
     ] {
@@ -1716,7 +1716,7 @@ fn the_text_box() {
             6,
         );
         let script = script.wait(20).then(away()).then(then);
-        script.then(menu("Reaction", "Reaction conditions text `").wait(3))
+        script.then(menu("Reaction", "Reaction conditions text t").wait(3))
     };
     let app = suite.play(
         "conditions from the menu, for the later of two arrows",

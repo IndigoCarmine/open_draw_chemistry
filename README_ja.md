@@ -13,7 +13,7 @@
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
 ![Rust](https://img.shields.io/badge/rust-1.95%2B-orange?logo=rust)
 
-**[🌐 ホームページ](https://indigocarmine.github.io/open_draw_chemistry-site/)** · [English](README.md) · [ダウンロード](https://github.com/IndigoCarmine/open_draw_chemistry/releases/latest) · [キー操作の一覧](docs/KEYS_ja.md) · [開発ガイド](docs/DEVELOPMENT_ja.md)
+**[🌐 ホームページ](https://indigocarmine.github.io/open_draw_chemistry-site/)** · [English](README.md) · [ダウンロード](https://github.com/IndigoCarmine/open_draw_chemistry/releases/latest) · [機能の一覧](docs/FEATURES_ja.md) · [キー操作の一覧](docs/KEYS_ja.md) · [開発ガイド](docs/DEVELOPMENT_ja.md)
 
 </div>
 
@@ -70,7 +70,7 @@ OS ごとの注意、パッケージの作り方、リリース、CI につい�
 このアプリのタブで開きます。保存（Ctrl+S）するかタブを閉じると、構造式と表示用の図が文書に書き戻されます。
 オブジェクトは ChemDraw のオブジェクトのままなので、ChemDraw がある PC ではそのまま ChemDraw で開けます。
 
-3D ビューも Office に貼り付けられます。3D パネルの「コピー」（または 3D ビューで `Ctrl+C`）のあと、
+3D ビューも Office に貼り付けられます。「編集」▸「コピー」（または 3D ビューで `Ctrl+C`）のあと、
 Word・PowerPoint・Excel に貼り付けると、表示どおり（表示スタイル・視点）のモデルが背景透過で埋め込まれます。
 ダブルクリックするとこのアプリの 3D ビューで再び開き、保存するかタブを閉じると文書に反映されます。
 オブジェクトの中身はモデルの MOL2 です。

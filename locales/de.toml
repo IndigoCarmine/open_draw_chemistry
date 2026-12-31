@@ -73,7 +73,6 @@ assembly_created = { one = "Aggregat mit „{name}“ ({n} Atom) als Monomer ers
 monomer_added = { one = "Monomer „{name}“ hinzugefügt ({n} Atom)", other = "Monomer „{name}“ hinzugefügt ({n} Atome)" }
 load_failed = "{path} konnte nicht gelesen werden: {error}"
 no_assembly_to_export = "Kein Aggregat zum Exportieren vorhanden"
-no_assembly_to_save = "Kein Aggregat zum Speichern vorhanden"
 write_failed = "Export fehlgeschlagen: {error}"
 assembly_exported = "Exportiert nach {path} (Moleküle: {molecules}, Atome: {atoms})"
 assembly_saved = "Aggregat gespeichert unter {path}"
@@ -100,6 +99,9 @@ make_3d_drawing_tip = "3D-Modell der gesamten Zeichnung erzeugen und in der 3D-A
 new = "Neues Dokument"
 open = "Datei öffnen…"
 drop_hint = "Sie können auch CDX/CDXML- oder 3D-Strukturdateien (MOL2, PDB, XYZ, MOL, SDF) hierher ziehen, um sie zu öffnen"
+
+[dialog]
+save_format = "Format:"
 
 [dialog.filter]
 all_supported = "Alle unterstützten Formate"
@@ -202,11 +204,33 @@ title = "Datei"
 new = "Neu"
 open = "Öffnen…"
 open_recent = "Zuletzt geöffnet"
+import = "Importieren"
+import_monomer = "Als Monomer hinzufügen…"
+import_assembly = "Aggregat laden…"
+import_assembly_tip = "Öffnet eine .odasm-Datei und ersetzt damit das Aggregat dieses Dokuments (rückgängig machbar)"
 save = "Speichern"
 save_as = "Speichern unter…"
 export = "Exportieren"
+export_shown = "Aktuelle Ansicht…"
+export_figure = "2D-Zeichnung…"
+export_model = "3D-Modell…"
+export_assembly = "Aggregat…"
+export_conformers = "Ergebnisse der Konformerensuche…"
+export_dimers = "Ergebnisse der Dimersuche…"
+export_scan = "Scan-Ergebnisse…"
 close = "Schließen"
 quit = "Beenden"
+
+[menu.file.needs]
+document = "Kein Dokument geöffnet. Erstellen oder öffnen Sie zuerst eines"
+recent = "Es wurde noch keine Datei geöffnet"
+figure = "Es ist nichts gezeichnet. Zeichnen Sie zuerst eine Struktur"
+model = "Kein 3D-Modell vorhanden. Erzeugen Sie es zuerst im Menü 3D mit „3D aus 2D erzeugen“"
+assembly = "Kein Aggregat vorhanden. Erstellen Sie es zuerst im Menü 3D mit „Molekulares Aggregat erstellen“ oder laden Sie eines über „Importieren“"
+conformers = "Keine Konformere vorhanden. Führen Sie zuerst im Menü 3D „Konformerensuche…“ aus"
+dimers = "Keine Dimere vorhanden. Führen Sie zuerst im Menü 3D „Konformerensuche…“ mit der Methode „Dimer“ aus"
+scan = "Keine Scan-Ergebnisse vorhanden. Führen Sie zuerst im Menü 3D „Parameter-Scan…“ aus"
+idle = "Die Berechnung läuft noch. Warten Sie, bis sie fertig ist, oder brechen Sie sie ab"
 
 [menu.edit]
 title = "Bearbeiten"
@@ -292,7 +316,6 @@ not_found = "Es wurde kein Mechanismus von diesen Edukten zu diesen Produkten ge
 [menu.three_d]
 generate = "3D aus 2D erzeugen"
 optimize = "Struktur optimieren"
-export = "3D exportieren"
 parameter_scan = "Parameter-Scan…"
 conformer_search = "Konformerensuche…"
 softcore = "Soft-Core-Optimierung"
@@ -1231,7 +1254,6 @@ section_placement = "Platzierung"
 section_appearance = "Darstellung"
 section_interactions = "Wechselwirkungen"
 section_info = "Info"
-section_export = "Export"
 style = "Stil"
 color = "Farbe"
 color_element = "Element"
@@ -1307,14 +1329,7 @@ selected = "Ausgewählt: Molekül {n} ({name}, Atome {first}–{last})"
 select_hint = "Atom anklicken, um sein Molekül auszuwählen"
 
 [assembly.export]
-to_format = "Exportieren als {format}"
-to_format_crystal = "Exportieren als {format} (Gitterkonstanten, Symmetrieoperationen, fraktionelle Koordinaten der asymmetrischen Einheit)"
-nothing = "Kein Aggregat zum Exportieren vorhanden"
 needs_crystal = "CIF benötigt einen Kristallschritt (fügen Sie „Kristall“ zu den Schritten hinzu)"
-save = "Aggregat speichern…"
-save_tip = "Speichert Monomere und Schritte in einer .odasm-Datei (Öffnen ergibt dasselbe Aggregat)"
-open = "Aggregat öffnen…"
-open_tip = "Öffnet eine .odasm-Datei und ersetzt damit das Aggregat dieses Dokuments (rückgängig machbar)"
 
 [assembly.contacts]
 intramolecular = "Intramolekulare einbeziehen"
@@ -1604,11 +1619,6 @@ cancelled = " · Abgebrochen"
 done = " · Fertig"
 failed_points = { one = "{n} Punkt konnte nicht berechnet werden (im Diagramm leer)", other = "{n} Punkte konnten nicht berechnet werden (im Diagramm leer)" }
 
-[scan.export]
-cancelled = "Export abgebrochen"
-done = "Exportiert nach {path}"
-failed = "Export fehlgeschlagen: {error}"
-
 [scan.apply]
 done = "Scan-Punkt angewendet: {values}"
 failed = "Anwenden fehlgeschlagen: {error}"
@@ -1884,11 +1894,6 @@ no_model = "Kein 3D-Modell"
 model_changed = "Nicht möglich: Das 3D-Modell hat sich seit der Suche geändert"
 undo_label = "Konformer übernehmen"
 
-[conformer.export]
-cancelled = "Speichern abgebrochen"
-done = "{path} gespeichert"
-failed = "Konnte nicht speichern: {error}"
-
 [dimer.mode]
 rigid = "Starr"
 rigid_tip = "Die Moleküle behalten die Form des Modells: Nur Position und Orientierung von B werden optimiert. Schnell; gut, um Stapelungen zu erkunden"
@@ -1970,11 +1975,6 @@ done = "Dimer {rank} übernommen (ΔE Bind. = {energy} {unit})"
 no_model = "Kein 3D-Modell"
 model_changed = "Nicht möglich: Das 3D-Modell hat sich seit der Suche geändert"
 undo_label = "Dimer übernehmen"
-
-[dimer.export]
-cancelled = "Speichern abgebrochen"
-done = "{path} gespeichert"
-failed = "Konnte nicht speichern: {error}"
 
 [softcore]
 one_molecule = "Die Soft-Core-Optimierung braucht zwei oder mehr Moleküle: Sie schwächt die Wechselwirkungen zwischen Molekülen ab"

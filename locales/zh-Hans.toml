@@ -79,7 +79,6 @@ assembly_created = "已以“{name}”（{n} 个原子）为单体创建组装�
 monomer_added = "已添加单体“{name}”（{n} 个原子）"
 load_failed = "无法读取 {path}：{error}"
 no_assembly_to_export = "没有可导出的组装体"
-no_assembly_to_save = "没有可保存的组装体"
 write_failed = "无法导出：{error}"
 assembly_exported = "已导出到 {path}（分子：{molecules}，原子：{atoms}）"
 assembly_saved = "已将组装体保存到 {path}"
@@ -107,6 +106,9 @@ make_3d_drawing_tip = "为整个绘图构建 3D 模型，并在 3D 视图中显�
 new = "新建文档"
 open = "打开文件…"
 drop_hint = "也可以将 CDX / CDXML 或 3D 结构文件（MOL2、PDB、XYZ、MOL、SDF）拖放到此处打开"
+
+[dialog]
+save_format = "格式："
 
 [dialog.filter]
 all_supported = "所有支持的格式"
@@ -210,11 +212,33 @@ title = "文件"
 new = "新建"
 open = "打开…"
 open_recent = "最近打开"
+import = "导入"
+import_monomer = "添加为单体…"
+import_assembly = "载入组装体…"
+import_assembly_tip = "打开 .odasm 文件并替换此文档的组装体（可撤销）"
 save = "保存"
 save_as = "另存为…"
 export = "导出"
+export_shown = "当前显示的内容…"
+export_figure = "2D 图…"
+export_model = "3D 模型…"
+export_assembly = "组装体…"
+export_conformers = "构象搜索结果…"
+export_dimers = "二聚体搜索结果…"
+export_scan = "扫描结果…"
 close = "关闭"
 quit = "退出"
+
+[menu.file.needs]
+document = "没有打开的文档。请先新建或打开文档"
+recent = "尚未打开过文件"
+figure = "尚未绘制任何内容。请先绘制结构"
+model = "没有 3D 模型。请先用 3D 菜单中的“从 2D 生成 3D”创建"
+assembly = "没有组装体。请先用 3D 菜单中的“创建分子组装体”创建，或通过“导入”载入"
+conformers = "没有构象搜索结果。请先运行 3D 菜单中的“构象搜索…”"
+dimers = "没有二聚体搜索结果。请先在 3D 菜单的“构象搜索…”中选择方法“二聚体”并运行"
+scan = "没有扫描结果。请先运行 3D 菜单中的“参数扫描…”"
+idle = "正在计算。请等待完成或取消"
 
 [menu.edit]
 title = "编辑"
@@ -300,7 +324,6 @@ not_found = "未找到从这些反应物到这些产物的机理"
 [menu.three_d]
 generate = "从 2D 生成 3D"
 optimize = "结构优化"
-export = "导出 3D"
 parameter_scan = "参数扫描…"
 conformer_search = "构象搜索…"
 softcore = "软核优化"
@@ -1247,7 +1270,6 @@ section_placement = "放置"
 section_appearance = "外观"
 section_interactions = "相互作用"
 section_info = "信息"
-section_export = "导出"
 style = "样式"
 color = "颜色"
 color_element = "按元素"
@@ -1325,14 +1347,7 @@ selected = "已选中：分子 {n}（{name}，原子 {first}–{last}）"
 select_hint = "点击原子以选中其所在分子"
 
 [assembly.export]
-to_format = "导出为 {format}"
-to_format_crystal = "导出为 {format}（晶胞参数、对称操作、不对称单元的分数坐标）"
-nothing = "没有可导出的组装体"
 needs_crystal = "CIF 需要晶体步骤（请在步骤中添加“晶体”）"
-save = "保存组装体…"
-save_tip = "将单体和步骤保存为 .odasm 文件（打开后得到相同的组装体）"
-open = "打开组装体…"
-open_tip = "打开 .odasm 文件并替换此文档的组装体（可撤销）"
 
 [assembly.contacts]
 intramolecular = "包括分子内"
@@ -1625,11 +1640,6 @@ cancelled = " · 已取消"
 done = " · 完成"
 failed_points = "{n} 个点无法计算（图中留空）"
 
-[scan.export]
-cancelled = "已取消导出"
-done = "已导出到 {path}"
-failed = "无法导出：{error}"
-
 [scan.apply]
 done = "已应用扫描点：{values}"
 failed = "无法应用：{error}"
@@ -1905,11 +1915,6 @@ no_model = "没有 3D 模型"
 model_changed = "无法应用：搜索后 3D 模型已更改"
 undo_label = "应用构象"
 
-[conformer.export]
-cancelled = "已取消保存"
-done = "已保存 {path}"
-failed = "无法保存：{error}"
-
 [dimer.mode]
 rigid = "刚性"
 rigid_tip = "分子保持模型的形状，只优化 B 的位置和取向。速度快，适合探索堆积方式"
@@ -1991,11 +1996,6 @@ done = "已应用二聚体 {rank}（ΔE 结合 = {energy} {unit}）"
 no_model = "没有 3D 模型"
 model_changed = "无法应用：搜索后 3D 模型已更改"
 undo_label = "应用二聚体"
-
-[dimer.export]
-cancelled = "已取消保存"
-done = "已保存 {path}"
-failed = "无法保存：{error}"
 
 [softcore]
 one_molecule = "软核优化需要两个或更多分子：它减弱的是分子之间的相互作用"

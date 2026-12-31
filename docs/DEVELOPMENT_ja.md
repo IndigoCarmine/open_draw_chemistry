@@ -179,7 +179,7 @@ CDX と CDXML（chembuider-rs の `cdx_compound.rs`）では、ラベルは構�
 | 拡張 CDX/CDXML（拡張子は同じ） | 標準のファイルに、文書の `objecttag`（`ODC/Molecule`）を 1 つ加えたもの。エディタの構造を JSON で持ち、ファイルを標準の方法で読んだ結果の概要（原子・結合・矢印・テキスト・表・括弧、位置は 1/1000 単位。定義は 1.x を通じて固定）と、0.14〜0.16 向けにそのハッシュを添えるので、図がそのまま戻ります。標準の読み込みで得られる構造・矢印・テキスト・表・括弧が保存時と同じならタグの構造を使い、それらが ChemDraw で編集されていれば標準の読み込みになります。エディタが表示しないオブジェクトだけの変更なら、タグの構造のままです。ページの図形（記号・四角・軌道・その他の矢印など）は別にハッシュで確かめ、ChemDraw で変えられたとき（と、図形を編集できなかった版のファイルのとき）は、図形だけを標準の読み込みから取ります。 | `src/io.rs`、`src/io/cdx_ext.rs` |
 | `.odchem`（ZIP。新しい文書の既定） | `manifest.json`（形式名・版・部品の一覧）、`drawing.cdxml`（拡張 CDXML。取り出せば ChemDraw で開けます）、`assembly.odasm`、`model3d/model.mol` と `model3d/meta.json`（3D モデルの molfile と、そのエネルギー・力場・元にした図の原子・拘束・固定原子）、`conformers/conformers.sdf` と `conformers/meta.json`（最後の配座探索。配座を他のプログラム向けの SD ファイルにしたものと、アプリが読み戻す設定・探索した構造・保った拘束・配座の完全な精度の座標）、`scan/scan.json`（最後のパラメータスキャン。軸、各点のエネルギー、緩和スキャンの最小化した構造、スキャンした集合体の設計または 3D モデル。開き直しても点を適用できます）、`view.json`（ズーム・パン・表示中のビュー・3D ビューのカメラ）。 | `src/io/package.rs`、集合体の部品は `src/assembly/file.rs`、3D モデルは `src/three_d/saved.rs`、配座探索は `src/conformer/saved.rs`、スキャンは `src/scan/saved.rs` |
 
-CDX/CDXML のファイルには、3D モデル・集合体（「集合体を保存…」で別の `.odasm` ファイルに保存します）・
+CDX/CDXML のファイルには、3D モデル・集合体（［ファイル］→［書き出す］→［集合体…］で別の `.odasm` ファイルに保存します）・
 計算結果は入りません。これらがある文書を CDX/CDXML に保存すると、入らなかったものをステータスバーに表示します。
 3D モデルの生成中や最適化中に `.odchem` に保存すると、表示中のモデル（生成中はなし）を保存し、そのことをステータスバーに表示します。
 配座探索とスキャンは終わったものを保存します（キャンセルしたものは、それまでの結果を保存します）。実行中に保存すると、
@@ -191,10 +191,15 @@ CDX/CDXML のファイルには、3D モデル・集合体（「集合体を保�
 
 | 形式 | 読み込み | 書き出し |
 |---|---|---|
-| MOL・SDF・XYZ・PDB・MOL2 | `src/three_d/read.rs` | 3D モデルから：`src/three_d/mod.rs`（`Export3d`） |
-| PDB・XYZ・MOL2・CIF（結晶） | — | 集合体から：`src/assembly/export.rs`（`AssemblyExport`） |
+| MOL・SDF・XYZ・PDB・MOL2 | `src/three_d/read.rs` | 3D モデルから：`src/three_d/mod.rs`（`export_with`） |
+| PDB・XYZ・MOL2・CIF（結晶） | — | 集合体から：`src/assembly/export.rs`（`export`） |
 
-2D の図は、`io::Export` で SMILES（Windows では PNG も）にも書き出せます。
+2D の図は、`io::export` で SMILES と PNG にも書き出せます（PNG は `src/picture.rs`）。
+
+何をどの形式で書き出せるかは、`src/export.rs` の 1 つの表にあります。書き出すものごとに［ファイル］→［書き出す］の
+1 行があり、形式は保存ダイアログで選びます。ダイアログは一覧で選ばれた形式を教えないので、ファイルの拡張子で決めます。
+ファイルのダイアログは（MACE のモデルを選ぶもの以外）すべて、`src/app/files.rs` のコマンドから `src/app/dialogs.rs` を通して開きます。
+テストでは、ダイアログの代わりにテストが答えを渡します。
 
 ## 利用者ごとのファイル・自動保存・クラッシュの記録
 

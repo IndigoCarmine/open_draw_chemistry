@@ -4,8 +4,8 @@
 
 use std::path::PathBuf;
 
-use crate::io::Export;
-use crate::three_d::{ForceField, Solvation, StructureFormat};
+use crate::export::Subject;
+use crate::three_d::{ForceField, Solvation};
 
 pub mod app_keys;
 pub mod appearance;
@@ -160,11 +160,16 @@ pub enum Command {
     New,
     Open,
     OpenPath(PathBuf),
-    /// Save the active document; in the assembly view, its assembly, as
-    /// [`Command::AssemblySave`] does.
+    /// Save the active document, whatever the view shows of it.
     Save,
     SaveAs,
-    Export(Export),
+    /// 書き出す: write this of the active document to a file the user picks, in one of its
+    /// formats ([`Subject::formats`]).
+    Export(Subject),
+    /// The same of what the view shows ([`Subject::shown_in`]).
+    ExportShown,
+    /// 画像を保存: the same as a picture with a transparent background (PNG).
+    SaveImage,
     /// Close the tab at this index (asks first when it has unsaved changes).
     CloseTab(usize),
     CloseActive,
@@ -225,9 +230,6 @@ pub enum Command {
     Optimize3d,
     /// Give up the generation or optimisation running, leaving the model as it was.
     Cancel3d,
-    Export3d(StructureFormat),
-    /// Save the 3D view as a picture with a transparent background (PNG).
-    Export3dImage,
     /// Copy the 3D view: on Windows an OLE object (its picture with a transparent background,
     /// the model as MOL2) that Office embeds and that opens here again for editing; elsewhere
     /// the picture.
@@ -277,12 +279,7 @@ pub enum Command {
     CreateAssembly,
     /// Add a monomer to the active assembly from a 3D file the user picks.
     AssemblyAddFile,
-    /// Write the active assembly to a file the user picks.
-    AssemblyExport(StructureFormat),
-    /// Save the assembly view as a picture with a transparent background (PNG).
-    AssemblyImage,
-    /// Save the active assembly as `.odasm`, or open one into it.
-    AssemblySave,
+    /// Read an `.odasm` file the user picks into the active document, in place of its assembly.
     AssemblyOpen,
     /// 反応式に組み立てる: put the selected structures (or all) in a row with "+" and an arrow, and
     /// a reaction table under them ([`crate::scheme`]).
@@ -397,6 +394,7 @@ pub(crate) mod tests {
             Key::Backspace,
             Key::M,
             Key::S,
+            Key::E,
             Key::N,
             Key::O,
             Key::W,

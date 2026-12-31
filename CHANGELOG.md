@@ -7,6 +7,8 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Added
 
+- **`t` opens the label box** of the atom under the pointer, and over an arrow the box of its conditions. The key was
+  the backtick, which is `Shift`+`@` on a Japanese keyboard; it still does the same.
 - **IUPAC names of fused rings**: naphthalene, anthracene, phenanthrene, pyrene, fluorene, indole,
   quinoline, carbazole, purine, 1-benzofuran and about 90 more, with their substituents, partly or
   wholly hydrogenated (`1,2,3,4-tetrahydronaphthalene`) and as ketones (`anthracene-9,10-dione`,
@@ -20,7 +22,7 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 - **Arrange as reaction scheme** (Reaction menu): puts the selected structures, or all on the page,
   in a row with "+" and an arrow, and the reaction table below. The last structure in reading order
   is the product. Structures are not redrawn, and one Undo takes it all back.
-- **Reaction conditions without the Text tool**: with the pointer over an arrow, `` ` `` opens a box
+- **Reaction conditions without the Text tool**: with the pointer over an arrow, `t` opens a box
   above it and `Tab` the one below; both texts are centred on the arrow. A double-click on the arrow
   does the same, and so does Reaction > Reaction conditions text for the arrow selected, just drawn,
   or alone on the page. The texts an arrow has already are opened for editing, and a new one keeps
@@ -124,8 +126,22 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 Files with these shapes open in earlier versions, which show the shapes but cannot edit them; one with an
 arc arrow opens there as a file changed outside the app does.
 
+- **2D figure as PNG on macOS and Linux** (File > Export > 2D figure…), which only Windows had: on a
+  transparent background, at 300 dpi.
+- **Import, and opening assemblies**: File > Import adds a 3D file to the assembly as a monomer, or
+  loads an assembly (`.odasm`) into the open document. Open, a drop and the recent files now open an
+  `.odasm` file too, as a new document; saving asks for a file of its own.
+
 ### Changed
 
+- **Documents, structures, pictures and results are read and written from the File menu.** Export has
+  one row for each thing: the 2D figure, the 3D model, the assembly, and the results of a conformer
+  search, a dimer search and a scan. You choose the format in the save dialog, and the one last used is
+  offered first. `Ctrl`+`Shift`+`E` exports what is shown. A row that cannot be used now says why and
+  what to do first. 3D > Export 3D and the Export section of the assembly panel are gone; the buttons
+  beside the results stay.
+- **Save always saves the document.** In the 3D and assembly views, Save and Save as… no longer offer
+  MOL2, XYZ and PDB: use Export.
 - **The knob that turns the selection is a curved arrow now, and a round one beside it moves the
   selection**, as `Shift`+drag does, in every tool. One atom, a text or an arrow, which cannot be turned
   so, has the round one alone. They keep off atoms, texts and other handles, and stay in the window.
@@ -159,6 +175,16 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **An ion of one atom has its hydrogens in the drawing too**: N with a plus is NH₄⁺ and O with a minus OH⁻, in the
+  label, the formula, the mass and the CDX and CDXML files, as they already were in 3D and SMILES. They were drawn
+  N⁺ and O⁻ and counted without hydrogens. An atom alone with no charge is still its bare symbol, and Na⁺ or Cl⁻
+  gain none. Such ions in earlier drawings show their hydrogens now. `x` expands the labels `NH4` and `Me`, too,
+  where they stand alone with their charge, so that they have a SMILES and a 3D model.
+- Opening a file no longer replaces an untitled document that holds only an assembly or a 3D model.
+- Save as… on a drawing opened from Word or PowerPoint writes a copy, and the changes still go back
+  into the document. They were taken as saved, and closing the tab then dropped them.
+- A file name with an extension that is not offered gets the right one, as before, but a file that is
+  already there under that name is no longer replaced without asking.
 - **Ions and complexes lost their charges in an assembly**: a carboxylate, an ammonium or a metal ion was taken for
   the neutral atom, and a dative bond for a single one, when an assembly was scanned or soft-core optimized (GAFF and
   AM1 refused it, MMFF94 computed another species), and in the new model that made. Its PDB file had no charges.

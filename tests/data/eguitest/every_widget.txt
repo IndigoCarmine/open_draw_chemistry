@@ -100,6 +100,7 @@
 @5
 + Button "File" / Button "Close Ctrl+W"
 + Button "File" / Button "Export"
++ Button "File" / Button "Import"
 + Button "File" / Button "New Ctrl+N"
 + Button "File" / Button "Open recent" = disabled
 + Button "File" / Button "Open… Ctrl+O"
@@ -193,7 +194,7 @@
 + Button "Reaction" / Button "Other arrows"
 + Button "Reaction" / Button "Place above the arrow" = disabled
 + Button "Reaction" / Button "Place below the arrow" = disabled
-+ Button "Reaction" / Button "Reaction conditions text `"
++ Button "Reaction" / Button "Reaction conditions text t"
 + Button "Reaction" / Button "Take off the arrow" = disabled
 + Button "Reaction" / CheckBox "Suggest curly arrows automatically" = on
 @end 7
@@ -203,7 +204,6 @@
 @5
 + Button "3D" / Button "Conformer search… "
 + Button "3D" / Button "Create molecular assembly"
-+ Button "3D" / Button "Export 3D" = disabled
 + Button "3D" / Button "Generate 3D from 2D "
 + Button "3D" / Button "Optimize structure " = disabled
 + Button "3D" / Button "Parameter scan… "

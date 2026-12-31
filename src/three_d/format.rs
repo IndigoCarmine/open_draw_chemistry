@@ -24,8 +24,6 @@ impl StructureFormat {
     pub const ASSEMBLY: [Self; 3] = [Self::Pdb, Self::Xyz, Self::Mol2];
     /// …and those only a crystal can.
     pub const CRYSTAL: [Self; 1] = [Self::Cif];
-    /// Those Save offers in the 3D and the assembly view: both can be written to them.
-    pub const VIEW: [Self; 3] = [Self::Mol2, Self::Xyz, Self::Pdb];
 
     /// Every file extension a format of [`StructureFormat::READ`] is recognised by (lower
     /// case).
@@ -82,14 +80,6 @@ mod tests {
         for format in StructureFormat::READ {
             let path = format!("x.{}", format.extension());
             assert_eq!(StructureFormat::from_path(Path::new(&path)), Some(format));
-        }
-    }
-
-    #[test]
-    fn what_save_offers_can_be_written_of_a_model_and_of_an_assembly() {
-        for format in StructureFormat::VIEW {
-            assert!(StructureFormat::MODEL.contains(&format));
-            assert!(StructureFormat::ASSEMBLY.contains(&format));
         }
     }
 }

@@ -77,7 +77,6 @@ assembly_created = { one = "Montagem criada com “{name}” ({n} átomo) como m
 monomer_added = { one = "Monômero “{name}” adicionado ({n} átomo)", other = "Monômero “{name}” adicionado ({n} átomos)" }
 load_failed = "Não foi possível ler {path}: {error}"
 no_assembly_to_export = "Não há montagem para exportar"
-no_assembly_to_save = "Não há montagem para salvar"
 write_failed = "Não foi possível exportar: {error}"
 assembly_exported = "Exportado para {path} (moléculas: {molecules}, átomos: {atoms})"
 assembly_saved = "Montagem salva em {path}"
@@ -104,6 +103,9 @@ make_3d_drawing_tip = "Cria um modelo 3D de todo o desenho e o mostra na visuali
 new = "Novo documento"
 open = "Abrir arquivo…"
 drop_hint = "Você também pode soltar aqui arquivos CDX / CDXML ou de estruturas 3D (MOL2, PDB, XYZ, MOL, SDF) para abri-los"
+
+[dialog]
+save_format = "Formato:"
 
 [dialog.filter]
 all_supported = "Todos os formatos compatíveis"
@@ -206,11 +208,33 @@ title = "Arquivo"
 new = "Novo"
 open = "Abrir…"
 open_recent = "Abrir recente"
+import = "Importar"
+import_monomer = "Adicionar como monômero…"
+import_assembly = "Carregar uma montagem…"
+import_assembly_tip = "Abre um arquivo .odasm e substitui por ele a montagem deste documento (pode ser desfeito)"
 save = "Salvar"
 save_as = "Salvar como…"
 export = "Exportar"
+export_shown = "O que está sendo exibido…"
+export_figure = "Desenho 2D…"
+export_model = "Modelo 3D…"
+export_assembly = "Montagem…"
+export_conformers = "Resultados da busca conformacional…"
+export_dimers = "Resultados da busca de dímeros…"
+export_scan = "Resultados da varredura…"
 close = "Fechar"
 quit = "Sair"
+
+[menu.file.needs]
+document = "Nenhum documento aberto. Crie ou abra um primeiro"
+recent = "Nenhum arquivo foi aberto ainda"
+figure = "Não há nada desenhado. Desenhe uma estrutura primeiro"
+model = "Não há modelo 3D. Crie-o primeiro com “Gerar 3D a partir do 2D” no menu 3D"
+assembly = "Não há montagem. Crie-a primeiro com “Criar montagem molecular” no menu 3D ou carregue uma com “Importar”"
+conformers = "Não há confôrmeros. Execute primeiro “Busca conformacional…” no menu 3D"
+dimers = "Não há dímeros. Execute primeiro “Busca conformacional…” no menu 3D com o método “Dímero”"
+scan = "Não há resultados de varredura. Execute primeiro “Varredura de parâmetros…” no menu 3D"
+idle = "O cálculo ainda está em andamento. Aguarde o término ou cancele"
 
 [menu.edit]
 title = "Editar"
@@ -296,7 +320,6 @@ not_found = "Nenhum mecanismo encontrado destes reagentes a estes produtos"
 [menu.three_d]
 generate = "Gerar 3D a partir do 2D"
 optimize = "Otimizar estrutura"
-export = "Exportar 3D"
 parameter_scan = "Varredura de parâmetros…"
 conformer_search = "Busca conformacional…"
 softcore = "Otimização soft-core"
@@ -1234,7 +1257,6 @@ section_placement = "Posicionamento"
 section_appearance = "Aparência"
 section_interactions = "Interações"
 section_info = "Informações"
-section_export = "Exportar"
 style = "Estilo"
 color = "Cor"
 color_element = "Elemento"
@@ -1310,14 +1332,7 @@ selected = "Selecionada: molécula {n} ({name}, átomos {first}–{last})"
 select_hint = "Clique em um átomo para selecionar sua molécula"
 
 [assembly.export]
-to_format = "Exportar para {format}"
-to_format_crystal = "Exportar para {format} (constantes da célula, operações de simetria, coordenadas fracionárias da unidade assimétrica)"
-nothing = "Não há montagem para exportar"
 needs_crystal = "CIF requer uma etapa de cristal (adicione “Cristal” às etapas)"
-save = "Salvar montagem…"
-save_tip = "Salva os monômeros e as etapas em um arquivo .odasm (ao abri-lo, obtém-se a mesma montagem)"
-open = "Abrir montagem…"
-open_tip = "Abre um arquivo .odasm e substitui por ele a montagem deste documento (pode ser desfeito)"
 
 [assembly.contacts]
 intramolecular = "Incluir intramoleculares"
@@ -1607,11 +1622,6 @@ cancelled = " · Cancelada"
 done = " · Concluída"
 failed_points = { one = "{n} ponto não pôde ser calculado (em branco no gráfico)", other = "{n} pontos não puderam ser calculados (em branco no gráfico)" }
 
-[scan.export]
-cancelled = "Exportação cancelada"
-done = "Exportado para {path}"
-failed = "Não foi possível exportar: {error}"
-
 [scan.apply]
 done = "Ponto da varredura aplicado: {values}"
 failed = "Não foi possível aplicar: {error}"
@@ -1887,11 +1897,6 @@ no_model = "Nenhum modelo 3D"
 model_changed = "Não é possível aplicar: o modelo 3D mudou desde a busca"
 undo_label = "Aplicar confôrmero"
 
-[conformer.export]
-cancelled = "Salvamento cancelado"
-done = "{path} salvo"
-failed = "Não foi possível salvar: {error}"
-
 [dimer.mode]
 rigid = "Rígido"
 rigid_tip = "As moléculas mantêm a forma do modelo: só a posição e a orientação de B são otimizadas. Rápido; bom para explorar o empilhamento"
@@ -1973,11 +1978,6 @@ done = "Dímero {rank} aplicado (ΔE lig. = {energy} {unit})"
 no_model = "Nenhum modelo 3D"
 model_changed = "Não é possível aplicar: o modelo 3D mudou desde a busca"
 undo_label = "Aplicar dímero"
-
-[dimer.export]
-cancelled = "Salvamento cancelado"
-done = "{path} salvo"
-failed = "Não foi possível salvar: {error}"
 
 [softcore]
 one_molecule = "A otimização soft-core precisa de duas ou mais moléculas: ela suaviza as interações entre moléculas"

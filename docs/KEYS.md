@@ -33,6 +33,7 @@ Only the most used operations. The conditions are in the sections below.
 | Operation | Effect |
 | --- | --- |
 | `Ctrl`+`N` / `Ctrl`+`O` / `Ctrl`+`S` / `Ctrl`+`Shift`+`S` / `Ctrl`+`W` | New / Open / Save / Save As / Close tab |
+| `Ctrl`+`Shift`+`E` | Export what is shown |
 | `Ctrl`+`Z` / `Ctrl`+`Y` (or `Ctrl`+`Shift`+`Z`) | Undo / Redo the edits of the view shown (Undo and Redo in the menu and on the toolbar too) |
 | `Ctrl`+`+` / `Ctrl`+`-` | Make the whole UI larger / smaller (View ▸ UI at 100% puts it back) |
 
@@ -61,7 +62,7 @@ Only the most used operations. The conditions are in the sections below.
 | `Ctrl`+`K` | Start or stop Clean Up |
 | A letter key over an atom | `o` OH, `n` NH₂, `a` or `3` benzene ring, `6` six-membered ring, `1` one more carbon, and so on ([table](#atom-keys)) |
 | `1` / `2` / `3` over a bond | Single / double / triple bond |
-| `` ` `` over an atom | Open the label box. Type a fragment name, then `x` expands it into the structure |
+| `t` over an atom | Open the label box. Type a fragment name, then `x` expands it into the structure |
 | Right-click a bond | Menu of bond types |
 | Drag with the Select tool | From an atom: move. From empty space: lasso |
 | Drag the round knob above the selection | Move the selection, as `Shift`+drag does, in every tool |
@@ -168,8 +169,8 @@ These are the same in every tool. They are off while typing. Letter keys do noth
 | `Shift`+arrow | No atom selected, a hotspot exists | Make the bond to the neighbour in that direction the bond target |
 | `Ctrl`+arrow, `Shift`+arrow | Atoms selected | Move the selected atoms by one bond length |
 | `Alt`+`→` / `Alt`+`←` | Atoms selected | Rotate the selected atoms 15° clockwise / anticlockwise |
-| `` ` `` (backtick) | Hovering an atom, a hotspot exists, or two or more atoms selected | Open the label box ([2.6](#26-input-boxes)) |
-| `` ` `` (backtick) | Over a straight arrow and no atom, or one such arrow and nothing else selected and no atom to act on | Open the box for the conditions above the arrow ([2.6](#26-input-boxes)) |
+| `t` (or the backtick) | Hovering an atom, a hotspot exists, or two or more atoms selected | Open the label box ([2.6](#26-input-boxes)) |
+| `t` (or the backtick) | Over a straight arrow and no atom, or one such arrow and nothing else selected and no atom to act on | Open the box for the conditions above the arrow ([2.6](#26-input-boxes)) |
 | `x`, `X` | Hovering an atom, or a hotspot exists | If the label is a fragment name (`Boc`, `Ph`, …; chained names such as `MeOPh` too), expand it into the structure, its charge with it. The status bar says why a label stays |
 | Letter and digit keys | See "What a key acts on" below | [Atom keys](#atom-keys) or [bond keys](#bond-keys) |
 
@@ -184,7 +185,7 @@ When a letter or digit key is pressed, what it acts on is decided in this order.
 
 So over a bond, `w`, `h`, `b`, `B`, `d` and `9`, which are also element keys, act as bond keys. Over empty space they place an atom.
 
-**Keys one after the other.** After `1`, `z`, `Z`, `e` or a ring, the keys go on from what was just drawn, so with the pointer still on a ring atom `1` `q` is a methoxy group, `Z` `z` a chain of six, `1` `1` a chain of two (not two branches), and `1` `` ` `` writes a label on the new carbon. The atom the next key acts on is the one marked as hovered; `Enter`, `g`, `x`, `` ` `` and `Delete` take it too. A group with nothing in that column (`2`, `o`, `q`, `A`, …) leaves the target where it was: `2` `2` on a sulfur is still a sulfone. The pointer takes over again once it has moved 6 pixels from where it was at the key, or a mouse button is pressed; `Space`, `Tab`, `Esc` and the arrow keys let go of the atom as well, and undo goes back to where the key undone was aimed. A ring fused onto a hovered bond leaves the target on that bond.
+**Keys one after the other.** After `1`, `z`, `Z`, `e` or a ring, the keys go on from what was just drawn, so with the pointer still on a ring atom `1` `q` is a methoxy group, `Z` `z` a chain of six, `1` `1` a chain of two (not two branches), and `1` `t` writes a label on the new carbon. The atom the next key acts on is the one marked as hovered; `Enter`, `g`, `x`, `t` and `Delete` take it too. A group with nothing in that column (`2`, `o`, `q`, `A`, …) leaves the target where it was: `2` `2` on a sulfur is still a sulfone. The pointer takes over again once it has moved 6 pixels from where it was at the key, or a mouse button is pressed; `Space`, `Tab`, `Esc` and the arrow keys let go of the atom as well, and undo goes back to where the key undone was aimed. A ring fused onto a hovered bond leaves the target on that bond.
 
 **Labels of structures.** A structure named with Structure > Label structure… can be used by its name: typed into the label box of an atom without bonds, the name ("1", "2a") is a label of that structure, ahead of anything else it could read as. `x` puts the structure in its place. Any other key that would bond such a label or write over it is refused, and the status bar says so.
 
@@ -229,7 +230,7 @@ Capitals are typed with `Shift`. ● marks the keys that are also element keys (
 | `L` | Li | | ● |
 | `M` | MgBr | | ● |
 | `+`, `=` | Charge +1 | | |
-| `-` | Charge −1 | | |
+| `-` | Charge −1 (an atom alone with a charge has its hydrogens: N with `+` is NH₄⁺, O with `-` is OH⁻) | | |
 
 - A group that begins with a heteroatom (`o`, `n`, …) replaces the element of the atom it is pressed on (`o` on a carbon makes that carbon the O of OH).
 - A skeleton that begins with carbon (rings, `e`, `A`, `Q`, …) leaves the atom's element alone (`a` on an N gives pyridine).
@@ -357,8 +358,8 @@ While a box is open, the canvas tools' keys and mouse operations are off. The `E
 
 | Box | Opened by | Commit | Cancel | Also |
 | --- | --- | --- | --- | --- |
-| Atom label | `` ` `` over an atom or on the hotspot | `Enter`, or a click outside the box | `Esc` | The click outside only commits; it does not also place an atom. Opened on one of several selected atoms it is for all of them, and says how many. One undo step |
-| Reaction conditions | `` ` `` over a straight arrow (reaction, equilibrium, retrosynthesis, …, not a curly one or an arc), a double-click on one (not with the Eraser, the Arrow, Shape or Text tool), with one selected, `` ` ``, or Reaction → Reaction conditions text, which takes the arrow selected, the one just drawn, or the only one on the page | `Enter`, or a click outside the box | `Esc` (this box only) | Opens above the arrow. `Tab` commits and goes to the box below, and from there closes; `Shift`+`Tab` goes the other way. `Shift`+`Enter` starts a new line. A text that is there already is opened instead of a second. The texts are placed on the arrow ([2.4](#24-select-tool)); beside a steep arrow they stand left and right of its middle. A new one goes out past a structure drawn there, whatever its size. One undo step for each. The substances they name, parted by commas, semicolons or new lines, are columns of the reaction table |
+| Atom label | `t` over an atom or on the hotspot | `Enter`, or a click outside the box | `Esc` | The click outside only commits; it does not also place an atom. Opened on one of several selected atoms it is for all of them, and says how many. One undo step |
+| Reaction conditions | `t` over a straight arrow (reaction, equilibrium, retrosynthesis, …, not a curly one or an arc), a double-click on one (not with the Eraser, the Arrow, Shape or Text tool), with one selected, `t`, or Reaction → Reaction conditions text, which takes the arrow selected, the one just drawn, or the only one on the page | `Enter`, or a click outside the box | `Esc` (this box only) | Opens above the arrow. `Tab` commits and goes to the box below, and from there closes; `Shift`+`Tab` goes the other way. `Shift`+`Enter` starts a new line. A text that is there already is opened instead of a second. The texts are placed on the arrow ([2.4](#24-select-tool)); beside a steep arrow they stand left and right of its middle. A new one goes out past a structure drawn there, whatever its size. One undo step for each. The substances they name, parted by commas, semicolons or new lines, are columns of the reaction table |
 | Text | A click with the Text tool, a double-click on a text (not with the Eraser or the Arrow tool) | `Enter`, or a click outside the box | `Esc` | `Shift`+`Enter` starts a new line. `Ctrl`+`G` turns the Symbol font (Greek letters) on or off. A click on the toolbar's format section is part of the typing |
 | Reaction table cell | A double-click on the cell (not with the Eraser, the Arrow or the Text tool) | `Enter`, or a click outside the box | `Esc` | `Tab` commits and goes to the next cell that can be typed into: along the row to the next structure or substance, then the next row, then from the reactants to the products; `Shift`+`Tab` goes back. Computed cells and `Limiting?` are passed over, a box left as it was writes nothing, and after the last cell (before the first) `Tab` closes. A value that cannot be read is not committed by `Enter` or `Tab`; the box stays. One undo step for each value |
 | Rotation angle | `Ctrl`+`R`, a double-click on the rotation handle, Structure → Rotate in the menu | `Enter` (rotates by the angle; positive is clockwise) | `Esc`, or a click outside the box | Something that is not a number keeps the box open on `Enter`. Decimals, negative values and full-width digits are accepted |
@@ -537,8 +538,9 @@ Every view's right panel is laid out the same way, from the top: the title, what
 | --- | --- | --- |
 | `Ctrl`+`N` | New | Every screen, even with the cursor in a text field |
 | `Ctrl`+`O` | Open | Same |
-| `Ctrl`+`S` | Save. A document saved as `.odchem` is saved to its file. Otherwise, in the 3D and assembly views, the dialog offers `.odchem` (the document) and MOL2, XYZ and PDB (the 3D model, or the built assembly; this exports it and the document stays unsaved) | Same |
-| `Ctrl`+`Shift`+`S` | Save As. In the 3D and assembly views, the same choice of `.odchem`, MOL2, XYZ and PDB | Same |
+| `Ctrl`+`S` | Save the document, in every view | Same |
+| `Ctrl`+`Shift`+`S` | Save As: the document as `.odchem`, `.cdxml` or `.cdx`, in every view | Same |
+| `Ctrl`+`Shift`+`E` | Export what is shown (File > Export): the 2D figure, the 3D model or the assembly, in the format chosen in the dialog. The document stays as it is | Same |
 | `Ctrl`+`W` | Close tab | Same |
 | `Ctrl`+`Z` / `Ctrl`+`Y` / `Ctrl`+`Shift`+`Z` | Undo / Redo | Each view has its own history ([2.2](#22-operations-that-work-in-every-tool), [3.4](#34-keys), [4.2](#42-keys)) |
 | `Ctrl`+`C` | Copy | Every view: the view shown ([2.2](#22-operations-that-work-in-every-tool), [3.4](#34-keys), [4.2](#42-keys)). In a text field it acts on its text |
@@ -577,7 +579,7 @@ In the code, which key stands for `Ctrl` depends on the operation. The app's men
 
 | Operation | Key on macOS |
 | --- | --- |
-| New, Open, Save, Save As, Close tab | `Cmd` |
+| New, Open, Save, Save As, Export what is shown, Close tab | `Cmd` |
 | UI scale (`+`, `-`) | `Cmd` |
 | Fit (`0`) in the 3D view and the assembly view | `Cmd` |
 | Undo / Redo in every view (in the 2D editor `Control` works too) | `Cmd` |
@@ -662,7 +664,7 @@ The keys, `Ctrl`+drag, `Alt`+drag, the round knob, the rotation handle and the f
 - `Ctrl`+`1` / `2` / `3` (tool switching; only `Ctrl`+`4` is shown)
 - `Ctrl`+`Shift`+`Z` (redo; only `Ctrl`+`Y` is shown)
 - That `Ctrl`+`X` copies in the 3D and assembly views
-- The atom keys, the bond keys, `x`, `` ` ``, `Enter`, `g`, `Space`, `Tab` and the arrow keys (only the usage note in Manage Fragments mentions `x`, and the Reaction menu `` ` `` for conditions)
+- The atom keys, the bond keys, `x`, `t`, `Enter`, `g`, `Space`, `Tab` and the arrow keys (only the usage note in Manage Fragments mentions `x`, and the Reaction menu `t` for conditions)
 - `Ctrl` / `Shift`+arrow, `Alt`+`←` / `→`, and `Shift`+drag / `Alt`+drag in 2D
 - The double-click on the rotation handle, and `Shift` dropping the steps
 - The right-drag and middle-drag pan, in every view
