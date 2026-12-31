@@ -4,6 +4,9 @@
 //!
 //! Nothing here goes through egui or wgpu, which are what may have failed.
 
+use std::path::Path;
+use std::sync::atomic::{AtomicBool, Ordering};
+
 use open_draw_chemistry::recovery::crash;
 use open_draw_chemistry::{APP_NAME, i18n, io, t};
 
@@ -30,16 +33,17 @@ pub fn startup_failed(error: &eframe::Error) {
     message_box(&text);
 }
 
-/// Report a panic on the main thread, which ends the app: on every OS a crash report in the
-/// user's folder (see [`crash`]), which the next start mentions; in Windows release builds
-/// also a message box at once, saying where the report is (elsewhere the default hook's
-/// message on stderr is all there is until the next start).
+/// Report a panic on the main thread, which ends the app: a crash report in the user's folder
+/// (see [`crash`]), which the next start mentions. In a release build one before the window was
+/// shown is told at once as well: the next start may end the same way, and never show the notice.
 ///
-/// The text is embedded rather than looked up in a catalog: a panic inside the hook aborts, and
-/// the panic being reported may have come from loading the catalogs.
+/// Once there is a window nothing more is shown from here, on any OS: the app is in the middle of
+/// a frame or of an event of the OS's, and a window that hangs with a box is worse than one that
+/// goes.
 pub fn install_panic_hook() {
     let main_thread = std::thread::current().id();
     let default_hook = std::panic::take_hook();
+    let reported = AtomicBool::new(false);
     std::panic::set_hook(Box::new(move |info| {
         default_hook(info);
         // A worker's panic is its job's failure, which the app reports itself, and one in a
@@ -47,36 +51,46 @@ pub fn install_panic_hook() {
         if std::thread::current().id() != main_thread || io::panic_is_caught() {
             return;
         }
-        let report =
-            crash::default_dir().and_then(|dir| crash::record(&dir, &crash::report(info)).ok());
-        if !DIALOG || !cfg!(windows) {
+        // Where the OS called the app the panic cannot unwind, which is another panic.
+        if reported.swap(true, Ordering::SeqCst) {
             return;
         }
-        let (intro, saved) = match i18n::language() {
-            i18n::Lang::Ja => (
-                "内部エラーが発生したため終了します。", // i18n-allow: must not use the catalog
-                "エラーの記録を保存しました:",          // i18n-allow: must not use the catalog
-            ),
-            _ => (
-                "An internal error occurred and the app has to close.",
-                "A report was saved to:",
-            ),
-        };
-        let mut text = format!("{APP_NAME}\n\n{intro}\n\n{info}");
-        if let Some(report) = report {
-            text.push_str(&format!("\n\n{saved}\n{}", report.display()));
+        let report =
+            crash::default_dir().and_then(|dir| crash::record(&dir, &crash::report(info)).ok());
+        if DIALOG && !crash::window_shown() {
+            message_box_aside(notice(&info.to_string(), report.as_deref()));
         }
-        // From a thread of its own: a message box on this one would dispatch the app's window
-        // messages into code that is in the middle of unwinding.
-        let _ = std::thread::spawn(move || message_box(&text)).join();
     }));
+}
+
+/// What a message box says of `info`, which ended the app, and of its `report`.
+///
+/// The text is embedded rather than looked up in a catalog: the panic may have come from loading
+/// the catalogs.
+fn notice(info: &str, report: Option<&Path>) -> String {
+    let (intro, saved) = match i18n::language() {
+        i18n::Lang::Ja => (
+            "内部エラーが発生したため終了します。", // i18n-allow: must not use the catalog
+            "エラーの記録を保存しました:",          // i18n-allow: must not use the catalog
+        ),
+        _ => (
+            "An internal error occurred and the app has to close.",
+            "A report was saved to:",
+        ),
+    };
+    let mut text = format!("{APP_NAME}\n\n{intro}\n\n{info}");
+    if let Some(report) = report {
+        text.push_str(&format!("\n\n{saved}\n{}", report.display()));
+    }
+    text
 }
 
 /// Report a crash the app cannot catch on Windows: an exception no Rust code handles (an access
 /// violation in a graphics driver, say), which ends the process without a panic. Like a panic
-/// on the main thread it leaves a crash report, which the next start mentions, and a message box,
-/// saying which module failed and, before the window was shown, that the next start draws with
-/// another graphics API (see `crate::graphics`).
+/// on the main thread it leaves a crash report, which the next start mentions, and, before the
+/// window was shown, a message box, saying which module failed and that the next start draws
+/// with another graphics API (see `crate::graphics`). macOS and Linux record such a crash
+/// themselves.
 #[cfg(windows)]
 pub fn install_crash_filter() {
     use windows::Win32::System::Diagnostics::Debug::SetUnhandledExceptionFilter;
@@ -88,8 +102,6 @@ pub fn install_crash_filter() {
 unsafe extern "system" fn on_unhandled_exception(
     info: *const windows::Win32::System::Diagnostics::Debug::EXCEPTION_POINTERS,
 ) -> i32 {
-    use std::sync::atomic::{AtomicBool, Ordering};
-
     /// Let the OS go on ending the process (and Windows Error Reporting record it).
     const EXCEPTION_CONTINUE_SEARCH: i32 = 0;
     /// The stack has no room for a report: Rust has already said so on stderr.
@@ -121,34 +133,16 @@ unsafe extern "system" fn on_unhandled_exception(
     );
     let report =
         crash::default_dir().and_then(|dir| crash::record(&dir, &crash::report(&info)).ok());
-    if !DIALOG {
+    if !DIALOG || shown {
         return EXCEPTION_CONTINUE_SEARCH;
     }
-    let ja = i18n::language() == i18n::Lang::Ja;
-    let intro = if ja {
-        "予期しないエラーが発生したため終了します。" // i18n-allow: must not use the catalog
+    let next = if i18n::language() == i18n::Lang::Ja {
+        "画面を表示する前に、グラフィックスドライバーの中で止まりました。次回は別の描画方式で起動します。" // i18n-allow: must not use the catalog
     } else {
-        "An unexpected error occurred and the app has to close."
+        "It stopped inside the graphics driver before showing its window. The next start draws with another graphics API."
     };
-    let mut text = format!("{APP_NAME}\n\n{intro}\n\n{info}");
-    if !shown {
-        text.push_str("\n\n");
-        text.push_str(if ja {
-            "画面を表示する前に、グラフィックスドライバーの中で止まりました。次回は別の描画方式で起動します。" // i18n-allow: must not use the catalog
-        } else {
-            "It stopped inside the graphics driver before showing its window. The next start draws with another graphics API."
-        });
-    }
-    if let Some(report) = report {
-        let saved = if ja {
-            "エラーの記録を保存しました:" // i18n-allow: must not use the catalog
-        } else {
-            "A report was saved to:"
-        };
-        text.push_str(&format!("\n\n{saved}\n{}", report.display()));
-    }
-    // From a thread of its own: this one's stack is the one that failed.
-    let _ = std::thread::spawn(move || message_box(&text)).join();
+    let text = notice(&format!("{info}\n\n{next}"), report.as_deref());
+    message_box_aside(text);
     EXCEPTION_CONTINUE_SEARCH
 }
 
@@ -193,6 +187,42 @@ fn exception_name(code: u32) -> &'static str {
         0xC000_0409 => "stack buffer overrun",
         0x8000_0003 => "breakpoint",
         _ => "exception",
+    }
+}
+
+/// [`message_box`] while the main thread is failing, which waits for it: from a thread of its own,
+/// so that it neither hands the app's window messages to code in the middle of unwinding nor needs
+/// the stack that failed.
+fn message_box_aside(text: String) {
+    #[cfg(not(target_os = "macos"))]
+    let show = move || message_box(&text);
+    // AppKit's alert, which `message_box` shows, is the main thread's only.
+    #[cfg(target_os = "macos")]
+    let show = move || system_alert(&text);
+    let _ = std::thread::spawn(show).join();
+}
+
+/// An alert that macOS shows by itself, from any thread and without the app's event loop.
+#[cfg(target_os = "macos")]
+fn system_alert(text: &str) {
+    use objc2_core_foundation::{CFString, CFUserNotification, kCFUserNotificationStopAlertLevel};
+    let (title, text) = (CFString::from_str(APP_NAME), CFString::from_str(text));
+    let mut answer = 0;
+    // SAFETY: the strings outlive the call, and `answer` is there to be written to.
+    unsafe {
+        CFUserNotification::display_alert(
+            0.0,
+            kCFUserNotificationStopAlertLevel,
+            None,
+            None,
+            None,
+            Some(&title),
+            Some(&text),
+            None,
+            None,
+            None,
+            &mut answer,
+        );
     }
 }
 
