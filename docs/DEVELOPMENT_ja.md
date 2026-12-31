@@ -325,6 +325,17 @@ open-draw-chemistry-update-v1
 
 `cargo test real_ -- --ignored` は実際の API とダウンロードの経路をネットワーク越しに確認します。
 
+### オンライン検索
+
+`src/online.rs` は、構造の IUPAC 名を NCI/CADD Chemical Identifier Resolver
+（`cactus.nci.nih.gov`）に問い合わせます。表示は `src/ui/online_row.rs` です。通信は更新の確認と同じ `Transport`
+で、行き先はこのホストだけです。テストでは偽の通信を使います。実物は `cargo test real_nci -- --ignored` で確かめます。
+
+- **同意**：NCI は送られた構造を[記録します](https://cactus.nci.nih.gov/ncicadd/privacy.html)。利用者が同意するまで何も送りません。
+  同意後も、1.5 秒変わらなかった構造だけを、起動ごとに 1 回ずつ送ります。
+- **利用条件**（2026 年 12 月に確認）：URL API の利用規約、ライセンス、回数制限の記載はありません。
+  [免責事項](https://cactus.nci.nih.gov/ncicadd/disclaimer.html)は、正確さも、第三者の権利を侵害しないことも保証していません。
+
 ### HTTPS
 
 アプリのライセンスは **AGPL-3.0-or-later** で、Apache-2.0・MIT・BSD などのコードを組み込めます。

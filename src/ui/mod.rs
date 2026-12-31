@@ -33,6 +33,7 @@ pub mod live;
 pub mod look_picker;
 pub mod mechanism_preview;
 pub mod menu;
+pub mod online_row;
 pub mod page_objects;
 pub mod palette;
 pub mod panel;
@@ -257,6 +258,8 @@ pub enum Command {
     ToggleProperties,
     /// Turn the update check at startup on or off.
     ToggleUpdateCheck,
+    /// オンラインで調べる: let the 解析 panel send structures to NCI for their names, or no more.
+    ToggleOnlineLookup,
     /// Make the whole UI larger or smaller by a step, or put it back to 100% (egui's zoom
     /// factor, on top of the system's scale).
     UiZoom(UiZoom),

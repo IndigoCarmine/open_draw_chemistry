@@ -837,6 +837,7 @@
 + Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @11 release Primary
 ~ history = 3 undo 0 redo
 @12
@@ -854,6 +855,7 @@
 - Button "Structure" / Button "Place label"
 - Button "Structure" / Button "Rotate… Ctrl+R"
 - Button "Structure" / Button "Straighten a bond when cleaning up"
+- Button "Structure" / CheckBox "Look up IUPAC names online (NCI)"
 @end 14
 
 ## Structure > click Button "Structure" / Button "Straighten a bond when cleaning up"
@@ -875,10 +877,51 @@
 + Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @9
 + Button "Structure" / Button "Straighten a bond when cleaning up" / RadioButton "None" = off
 + Button "Structure" / Button "Straighten a bond when cleaning up" / RadioButton "The most horizontal bond" = on
 + Button "Structure" / Button "Straighten a bond when cleaning up" / RadioButton "The most vertical bond" = off
+@end 14
+
+## Structure > click Button "Structure" / CheckBox "Look up IUPAC names online (NCI)"
+@0 as File > click Button "File" / Button "New Ctrl+N"
+@4 release Primary
+- Unknown
+@5
++ Button "Structure" / Button "3D rotate Ctrl+4"
++ Button "Structure" / Button "Add a symbol or shape"
++ Button "Structure" / Button "Arrange in a frame"
++ Button "Structure" / Button "Back to structure" = disabled
++ Button "Structure" / Button "Bracket type and shape"
++ Button "Structure" / Button "Clean up "
++ Button "Structure" / Button "Copy IUPAC name "
++ Button "Structure" / Button "Enclose in brackets (repeating unit) "
++ Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F" = disabled
++ Button "Structure" / Button "Insert IUPAC name as text "
++ Button "Structure" / Button "Label structure…"
++ Button "Structure" / Button "Place label" = disabled
++ Button "Structure" / Button "Rotate… Ctrl+R" = disabled
++ Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
+@11 release Primary
+~ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = on
+@12
+- Button "Structure" / Button "3D rotate Ctrl+4"
+- Button "Structure" / Button "Add a symbol or shape"
+- Button "Structure" / Button "Arrange in a frame"
+- Button "Structure" / Button "Back to structure"
+- Button "Structure" / Button "Bracket type and shape"
+- Button "Structure" / Button "Clean up "
+- Button "Structure" / Button "Copy IUPAC name "
+- Button "Structure" / Button "Enclose in brackets (repeating unit) "
+- Button "Structure" / Button "Flip over the connecting bond Ctrl+Shift+F"
+- Button "Structure" / Button "Insert IUPAC name as text "
+- Button "Structure" / Button "Label structure…"
+- Button "Structure" / Button "Place label"
+- Button "Structure" / Button "Rotate… Ctrl+R"
+- Button "Structure" / Button "Straighten a bond when cleaning up"
+- Button "Structure" / CheckBox "Look up IUPAC names online (NCI)"
 @end 14
 
 ## Structure > click Button "Structure" / Button "Label structure…"
@@ -900,6 +943,7 @@
 + Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @12
 - Button "Structure" / Button "3D rotate Ctrl+4"
 - Button "Structure" / Button "Add a symbol or shape"
@@ -915,6 +959,7 @@
 - Button "Structure" / Button "Place label"
 - Button "Structure" / Button "Rotate… Ctrl+R"
 - Button "Structure" / Button "Straighten a bond when cleaning up"
+- Button "Structure" / CheckBox "Look up IUPAC names online (NCI)"
 - ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
 - ComboBox "Text size (default 10 pt)\nApplies to: New text"
 + ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: Whole text" = "Default font"
@@ -949,6 +994,7 @@
 + Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @11 release Primary
 ~ tool = Rotate3D C
 @12
@@ -966,6 +1012,7 @@
 - Button "Structure" / Button "Place label"
 - Button "Structure" / Button "Rotate… Ctrl+R"
 - Button "Structure" / Button "Straighten a bond when cleaning up"
+- Button "Structure" / CheckBox "Look up IUPAC names online (NCI)"
 - Label "Tool: Single bond"
 + Label "Tool: 3D rotate"
 + cursor = AllScroll
@@ -990,6 +1037,7 @@
 + Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @11 release Primary
 ~ status = Select the atoms to enclose in brackets (drag a box with the select tool)
 @12
@@ -1007,6 +1055,7 @@
 - Button "Structure" / Button "Place label"
 - Button "Structure" / Button "Rotate… Ctrl+R"
 - Button "Structure" / Button "Straighten a bond when cleaning up"
+- Button "Structure" / CheckBox "Look up IUPAC names online (NCI)"
 - Label "Ready"
 + Label "Select the atoms to enclose in brackets (drag a box with the select tool)"
 @end 14
@@ -1030,6 +1079,7 @@
 + Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @9
 + Button "Structure" / Button "Bracket type and shape" / Button "Alternating copolymer (alt)"
 + Button "Structure" / Button "Bracket type and shape" / Button "Block copolymer (blk)"
@@ -1073,6 +1123,7 @@
 + Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @9
 + Button "Structure" / Button "Add a symbol or shape" / Button "Orbitals"
 + Button "Structure" / Button "Add a symbol or shape" / Button "Shapes"
@@ -1098,6 +1149,7 @@
 + Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @9
 + Button "Structure" / Button "Arrange in a frame" / Button "Column"
 + Button "Structure" / Button "Arrange in a frame" / Button "Grid"

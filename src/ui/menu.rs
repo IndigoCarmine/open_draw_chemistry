@@ -39,6 +39,8 @@ pub struct MenuState<'a> {
     pub show_properties: bool,
     /// The update check at startup is on.
     pub check_updates: bool,
+    /// The structures analysed are looked up online.
+    pub online_lookup: bool,
     /// Curly arrows are suggested for the reactions drawn.
     pub suggest_mechanism: bool,
     pub straighten: chembuider_rs::molecule::Straighten,
@@ -400,6 +402,15 @@ pub fn menu_bar(
                 Command::InsertIupacName,
                 out,
             );
+            let mut online = state.online_lookup;
+            if ui
+                .checkbox(&mut online, t!("menu.structure.online_lookup"))
+                .on_hover_text(t!("online.row.ask"))
+                .clicked()
+            {
+                out.push(Command::ToggleOnlineLookup);
+                ui.close();
+            }
             ui.separator();
             ui.add_enabled_ui(state.view.is_drawing(), |ui| {
                 let labels = state

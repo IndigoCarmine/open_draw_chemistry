@@ -343,6 +343,7 @@
 + Button "Structure" / Button "Place label" = disabled
 + Button "Structure" / Button "Rotate… Ctrl+R"
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @48 release Primary
 ~ ran = NameStructure
 @49
@@ -360,6 +361,7 @@
 - Button "Structure" / Button "Place label"
 - Button "Structure" / Button "Rotate… Ctrl+R"
 - Button "Structure" / Button "Straighten a bond when cleaning up"
+- Button "Structure" / CheckBox "Look up IUPAC names online (NCI)"
 - ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 3 selected atom labels"
 - ComboBox "Text size (default 10 pt)\nApplies to: 3 selected atom labels"
 ~ Button "Text alignment"
@@ -783,6 +785,7 @@
 + Button "Structure" / Button "Place label"
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @8
 + Button "Structure" / Button "Place label" / Button "1"
 @17 release Primary
@@ -807,6 +810,7 @@
 - Button "Structure" / Button "Place label" / Button "1"
 - Button "Structure" / Button "Rotate… Ctrl+R"
 - Button "Structure" / Button "Straighten a bond when cleaning up"
+- Button "Structure" / CheckBox "Look up IUPAC names online (NCI)"
 - ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: New text"
 - ComboBox "Text size (default 10 pt)\nApplies to: New text"
 - Label "Atoms 17 · Bonds 17"
@@ -2133,6 +2137,7 @@
 + Button "Structure" / Button "Place label"
 + Button "Structure" / Button "Rotate… Ctrl+R" = disabled
 + Button "Structure" / Button "Straighten a bond when cleaning up"
++ Button "Structure" / CheckBox "Look up IUPAC names online (NCI)" = off
 @17 release Primary
 ~ atoms = C C C C C C C C C C C C C N N O O
 ~ bonds = Single Double Single Double Single Double Single Single Double Single Double Single Double Single Single Double Single
@@ -2155,6 +2160,7 @@
 - Button "Structure" / Button "Place label"
 - Button "Structure" / Button "Rotate… Ctrl+R"
 - Button "Structure" / Button "Straighten a bond when cleaning up"
+- Button "Structure" / CheckBox "Look up IUPAC names online (NCI)"
 - ComboBox "Font (a font name that is not installed is kept as is when saving)\nApplies to: 1 selected atom label"
 - ComboBox "Text size (default 10 pt)\nApplies to: 1 selected atom label"
 - Label "Atoms 8 · Bonds 7"

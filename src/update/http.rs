@@ -1,4 +1,4 @@
-//! HTTPS, restricted to GitHub.
+//! HTTPS, restricted to known hosts: GitHub's here, and what [`read_limited_from`] is told.
 //!
 //! [`Transport`] makes a single request and does not follow redirects, so that [`open`] can vet
 //! every hop against [`is_allowed`]: a download starts at github.com and is redirected to its
@@ -37,29 +37,41 @@ pub trait Transport: Send + Sync {
     fn get(&self, url: &str) -> Result<Reply, Error>;
 }
 
-/// Whether `url` may be requested: HTTPS to one of GitHub's hosts, with nothing that could make
-/// it mean another (`https://github.com@example.com/`, a port).
+/// Whether `url` may be requested for an update: see [`is_on`].
 pub fn is_allowed(url: &Url) -> bool {
+    is_on(&ALLOWED_HOSTS, url)
+}
+
+/// Whether `url` is HTTPS to one of `hosts`, with nothing that could make it mean another
+/// (`https://github.com@example.com/`, a port).
+fn is_on(hosts: &[&str], url: &Url) -> bool {
     url.scheme() == "https"
         && url.username().is_empty()
         && url.password().is_none()
         && url.port().is_none()
-        && url
-            .host_str()
-            .is_some_and(|host| ALLOWED_HOSTS.contains(&host))
+        && url.host_str().is_some_and(|host| hosts.contains(&host))
 }
 
 /// `text` as a URL, when it may be requested.
-fn vetted(text: &str) -> Result<Url, Error> {
+fn vetted(hosts: &[&str], text: &str) -> Result<Url, Error> {
     Url::parse(text)
         .ok()
-        .filter(is_allowed)
+        .filter(|url| is_on(hosts, url))
         .ok_or_else(|| Error::Refused(text.to_owned()))
 }
 
 /// GET `url`, following redirects to allowed URLs only.
 pub fn open(transport: &dyn Transport, url: &str) -> Result<Box<dyn Read + Send>, Error> {
-    let mut url = vetted(url)?;
+    open_from(&ALLOWED_HOSTS, transport, url)
+}
+
+/// [`open`] with `hosts` for the allowed ones.
+fn open_from(
+    hosts: &[&str],
+    transport: &dyn Transport,
+    url: &str,
+) -> Result<Box<dyn Read + Send>, Error> {
+    let mut url = vetted(hosts, url)?;
     for _ in 0..=MAX_REDIRECTS {
         match transport.get(url.as_str())? {
             Reply::Body(body) => return Ok(body),
@@ -67,7 +79,7 @@ pub fn open(transport: &dyn Transport, url: &str) -> Result<Box<dyn Read + Send>
                 url = url
                     .join(&location)
                     .ok()
-                    .filter(is_allowed)
+                    .filter(|url| is_on(hosts, url))
                     .ok_or(Error::Refused(location))?;
             }
         }
@@ -77,8 +89,18 @@ pub fn open(transport: &dyn Transport, url: &str) -> Result<Box<dyn Read + Send>
 
 /// The whole body of `url`, which must not be longer than `limit`.
 pub fn read_limited(transport: &dyn Transport, url: &str, limit: u64) -> Result<Vec<u8>, Error> {
+    read_limited_from(&ALLOWED_HOSTS, transport, url, limit)
+}
+
+/// [`read_limited`] from `hosts` instead of GitHub's.
+pub fn read_limited_from(
+    hosts: &[&str],
+    transport: &dyn Transport,
+    url: &str,
+    limit: u64,
+) -> Result<Vec<u8>, Error> {
     let mut body = Vec::new();
-    open(transport, url)?
+    open_from(hosts, transport, url)?
         .take(limit + 1)
         .read_to_end(&mut body)
         .map_err(|e| Error::Network(e.to_string()))?;

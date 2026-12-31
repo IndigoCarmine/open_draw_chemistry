@@ -7,6 +7,16 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 
 ### Added
 
+- **IUPAC names of fused rings**: naphthalene, anthracene, phenanthrene, pyrene, fluorene, indole,
+  quinoline, carbazole, purine, 1-benzofuran and about 90 more, with their substituents, partly or
+  wholly hydrogenated (`1,2,3,4-tetrahydronaphthalene`) and as ketones (`anthracene-9,10-dione`,
+  `3,4-dihydronaphthalen-1(2H)-one`). A fused ring whose name has to be built from parts, such as
+  benzo[a]pyrene, is still not named, and the status bar says so.
+- **IUPAC names from the internet**: the analysis panel can look a structure up in the NCI/CADD Chemical
+  Identifier Resolver of the US National Cancer Institute (NCI), also one the app cannot name itself. It
+  asks once before anything is sent, since NCI logs the structures it is sent; Structure > Look up IUPAC
+  names online turns it on or off later. The names are not verified, and stereochemistry is not sent.
+  Nothing is kept in your files.
 - **Arrange as reaction scheme** (Reaction menu): puts the selected structures, or all on the page,
   in a row with "+" and an arrow, and the reaction table below. The last structure in reading order
   is the product. Structures are not redrawn, and one Undo takes it all back.

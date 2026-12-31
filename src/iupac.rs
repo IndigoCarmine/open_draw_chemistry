@@ -53,7 +53,7 @@ pub fn insert_name(editor: &mut ChemStructEditor, config: &Config) -> Result<Str
 }
 
 /// The name in the page text's markup: its special characters escaped, and the italic parts
-/// (`N` locants, `tert`) set in italics.
+/// (`N` locants, `tert`, the hydrogen of `1H-` and `(2H)`) set in italics.
 pub fn markup(name: &str) -> String {
     let mut out = String::with_capacity(name.len() + 8);
     let chars: Vec<char> = name.chars().collect();
@@ -69,6 +69,19 @@ pub fn markup(name: &str) -> String {
         }
         if starts_word && c == 'N' && matches!(chars.get(i + 1), Some(',' | '-' | '\'' | '′')) {
             out += "//N//";
+            i += 1;
+            continue;
+        }
+        // Indicated and added hydrogen: "1H-indole", "naphthalen-1(2H)-one", "4a(2H)".
+        let after_locant = i > 0 && {
+            let before = chars[..i]
+                .iter()
+                .rev()
+                .take_while(|c| !matches!(c, '-' | ',' | '(' | '[' | '{' | ' '));
+            before.last().is_some_and(char::is_ascii_digit)
+        };
+        if after_locant && c == 'H' && matches!(chars.get(i + 1), Some('-' | ',' | ')')) {
+            out += "//H//";
             i += 1;
             continue;
         }
@@ -125,9 +138,28 @@ mod tests {
     }
 
     #[test]
+    fn names_fused_rings() {
+        let name_of = |smiles: &str| {
+            let mut editor = ChemStructEditor::default();
+            editor.molecule = chembuider_rs::molecule::smiles::read::parse(smiles)
+                .unwrap()
+                .mol;
+            name(&editor, &Config::default()).unwrap()
+        };
+        assert_eq!(name_of("c1ccc2ccccc2c1"), "naphthalene");
+        assert_eq!(name_of("c1ccc2cc3ccccc3cc2c1"), "anthracene");
+        assert_eq!(
+            name_of("O=C1CCCc2ccccc12"),
+            "3,4-dihydronaphthalen-1(2H)-one"
+        );
+    }
+
+    #[test]
     fn markup_escapes_and_italicises() {
         assert_eq!(markup("N,N-dimethylaniline"), "//N//,//N//-dimethylaniline");
         assert_eq!(markup("4-tert-butylphenol"), "4-//tert//-butylphenol");
+        assert_eq!(markup("2,3-dihydro-1H-indole"), "2,3-dihydro-1//H//-indole");
+        assert_eq!(markup("naphthalen-4a(2H)-ol"), "naphthalen-4a(2//H//)-ol");
         assert_eq!(markup("a{b}"), "a\\{b\\}");
         assert_eq!(markup("2-methylpropan-1-ol"), "2-methylpropan-1-ol");
     }
