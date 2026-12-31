@@ -22,12 +22,11 @@ use acauda_embed::editor::{self, Created, Editor, EditorEvent, Headless, ObjectI
 use acauda_embed::{Clsid, HandlerArgs, OleContent, Preview};
 use chembuider_rs::Molecule;
 use chembuider_rs::config::StyleConfig;
-use chembuider_rs::molecule::svg::{SvgFont, SvgOptions, molecule_to_svg_with};
-use chembuider_rs::widget::SCALE_FACTOR;
 
 use crate::io::{self, Format};
 use crate::ole_server::compobj::{CHEMDRAW_PROG_ID, CHEMDRAW_USER_TYPE, guid_bytes};
 use crate::ole_server::{self, AppBridge, CHEMDRAW_CLSID, HostNames, ServerSide, ToApp, ToServer};
+use crate::picture::{PT_PER_PX, svg_styled};
 
 /// Names the one instance every object goes to (the same as the macOS bundle's identifier).
 pub const APP_ID: &str = "io.github.indigocarmine.open-draw-chemistry";
@@ -45,10 +44,6 @@ const POLL: Duration = Duration::from_millis(15);
 
 /// EMU (Office's unit) per point.
 const EMU_PER_PT: f32 = 12_700.0;
-/// Points per pixel of the drawing: its 1.5-unit bond is ChemDraw's 14.4 pt one.
-pub(crate) const PT_PER_PX: f32 = 14.4 / (1.5 * SCALE_FACTOR);
-/// The picture of an object with nothing drawn yet, in pixels (an inch by half an inch).
-const BLANK_PX: [f32; 2] = [72.0 / PT_PER_PX, 36.0 / PT_PER_PX];
 /// No side of a PNG picture is larger: sharp on a slide, small in the document.
 #[cfg(windows)]
 const PREVIEW_MAX_SIDE: u32 = 2400;
@@ -272,42 +267,13 @@ fn svg(mol: &Molecule) -> (String, [f32; 2]) {
     svg_styled(mol, &StyleConfig::chemdraw())
 }
 
-/// [`svg`] in `style` (the editor's own, for a copy), and its size in pixels.
-pub(crate) fn svg_styled(mol: &Molecule, style: &StyleConfig) -> (String, [f32; 2]) {
-    let options = SvgOptions {
-        font: SvgFont::HostSansSerif,
-        shadows: true,
-    };
-    let picture = molecule_to_svg_with(mol, style, &options);
-    match picture.and_then(|svg| Some((svg_size(&svg)?, svg))) {
-        Some((px, svg)) => (svg, px),
-        None => {
-            let [w, h] = BLANK_PX;
-            (
-                format!(
-                    r#"<svg xmlns="http://www.w3.org/2000/svg" width="{w:.0}" height="{h:.0}" viewBox="0 0 {w:.0} {h:.0}"/>"#
-                ),
-                BLANK_PX,
-            )
-        }
-    }
-}
-
-/// The `width` and `height` of an SVG's root element, in pixels.
-fn svg_size(svg: &str) -> Option<[f32; 2]> {
-    let root = &svg[..svg.find('>')?];
-    let attribute = |name: &str| -> Option<f32> {
-        let start = root.find(&format!(" {name}=\""))? + name.len() + 3;
-        root[start..].split('"').next()?.parse().ok()
-    };
-    Some([attribute("width")?, attribute("height")?])
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::picture::BLANK_PX;
     use acauda_embed::{HandlerMessage, HostListener, HostMessage, HostSession, Mode, OleStream};
     use chembuider_rs::BondOrder;
+    use chembuider_rs::widget::SCALE_FACTOR;
 
     const WAIT: Duration = Duration::from_secs(20);
 

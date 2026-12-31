@@ -30,6 +30,7 @@ pub mod mechanism;
 pub mod ole;
 pub mod ole_server;
 pub mod online;
+pub mod picture;
 pub mod push;
 pub mod recovery;
 pub mod scan;

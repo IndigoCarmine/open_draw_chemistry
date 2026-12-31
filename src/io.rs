@@ -103,24 +103,17 @@ impl Kind {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Export {
     Smiles,
-    /// Windows only: the picture is drawn by the Windows-only image backend.
-    #[cfg(windows)]
     Png,
 }
 
 impl Export {
     pub fn all() -> &'static [Export] {
-        &[
-            Export::Smiles,
-            #[cfg(windows)]
-            Export::Png,
-        ]
+        &[Export::Smiles, Export::Png]
     }
 
     pub fn extension(self) -> &'static str {
         match self {
             Export::Smiles => "smi",
-            #[cfg(windows)]
             Export::Png => "png",
         }
     }
@@ -128,7 +121,6 @@ impl Export {
     pub fn description(self) -> &'static str {
         match self {
             Export::Smiles => "SMILES",
-            #[cfg(windows)]
             Export::Png => t!("io.export.png"),
         }
     }
@@ -397,9 +389,8 @@ pub fn save(
 pub fn export(export: Export, mol: &Molecule, config: &Config) -> Result<Vec<u8>, Error> {
     // A picture of arrows and text alone is still a picture; the chemical formats need atoms.
     let empty = match export {
-        #[cfg(windows)]
         Export::Png => mol.draws_nothing(),
-        _ => mol.atoms.is_empty(),
+        Export::Smiles => mol.atoms.is_empty(),
     };
     if empty {
         return Err(Error::Empty);
@@ -409,9 +400,7 @@ pub fn export(export: Export, mol: &Molecule, config: &Config) -> Result<Vec<u8>
             let smiles = crate::smiles::for_file(mol, config).ok_or(Error::Brackets(export))?;
             Ok(format!("{smiles}\n").into_bytes())
         }
-        #[cfg(windows)]
-        Export::Png => chembuider_rs::molecule::image::molecule_to_png_styled(mol, &config.style)
-            .ok_or(Error::ExportFailed(export)),
+        Export::Png => crate::picture::png(mol, &config.style).ok_or(Error::ExportFailed(export)),
     }
 }
 
@@ -588,7 +577,6 @@ mod tests {
         let loaded = decode(Format::Cdxml, xml("").as_bytes()).unwrap();
         assert_eq!(loaded.summary(), "2 shapes and symbols can be edited");
         assert!(!loaded.molecule.draws_nothing());
-        #[cfg(windows)]
         assert!(export(Export::Png, &loaded.molecule, &Config::default()).is_ok());
 
         // With something drawn beside them, so the app's own form of the drawing is there too.
@@ -720,7 +708,6 @@ mod tests {
     }
 
     /// The exported PNG is drawn in the style it is given (the canvas's), not the default one.
-    #[cfg(windows)]
     #[test]
     fn the_png_is_drawn_in_the_canvas_style() {
         use chembuider_rs::config::StyleConfig;
