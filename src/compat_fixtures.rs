@@ -70,11 +70,13 @@ fn design() -> Design {
     let atom = |element: &str, pos| Atom3d {
         element: element.into(),
         pos,
+        ..Default::default()
     };
     let bond = |end| Bond3d {
         begin: 0,
         end,
         order: 1,
+        ..Default::default()
     };
     let mut ring = Step::new_ring();
     let mut stack = Step::new_stack();

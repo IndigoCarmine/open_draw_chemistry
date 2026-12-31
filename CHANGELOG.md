@@ -159,6 +159,11 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **Ions and complexes lost their charges in an assembly**: a carboxylate, an ammonium or a metal ion was taken for
+  the neutral atom, and a dative bond for a single one, when an assembly was scanned or soft-core optimized (GAFF and
+  AM1 refused it, MMFF94 computed another species), and in the new model that made. Its PDB file had no charges.
+  The assembly now has those of the 3D model. In a document of an earlier version they come back for the 3D model and
+  the monomer that follows it; a monomer added otherwise has to be added again.
 - **A reaction table stays with its own arrow in a file**, also when another arrow is nearer and ChemDraw or another
   program saved the file again: it could show the substances of the other reaction there, without a word. The file
   says now which arrow it is. Deleted there, the arrow is not replaced by another: the table keeps the columns it

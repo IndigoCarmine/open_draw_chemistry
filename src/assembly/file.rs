@@ -178,6 +178,7 @@ mod tests {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         let mut stack = Step::new_stack();
         if let Step::Stack(s) = &mut stack {
@@ -198,6 +199,7 @@ mod tests {
                     begin: 0,
                     end: 1,
                     order: 2,
+                    ..Default::default()
                 }],
                 orient: Some([0, 1, 2]),
                 ..Default::default()
@@ -234,6 +236,7 @@ mod tests {
         let atom = Atom3d {
             element: "C".into(),
             pos: [0.0; 3],
+            ..Default::default()
         };
         let component = Component {
             name: "c".into(),
@@ -276,6 +279,7 @@ mod tests {
         let atom = |e: &str, x| Atom3d {
             element: e.into(),
             pos: [x, 0.0, 0.0],
+            ..Default::default()
         };
         let plain = Component {
             name: "c".into(),
@@ -342,6 +346,7 @@ mod tests {
             .map(|i| Atom3d {
                 element: "C".into(),
                 pos: [f64::from(i), 0.0, 0.0],
+                ..Default::default()
             })
             .collect();
         let (segments, first) = Segments::default().with_new(&[0, 1], 4).unwrap();
@@ -409,6 +414,7 @@ mod tests {
                 atoms: vec![Atom3d {
                     element: "C".into(),
                     pos: [0.0, 0.5, -1.0],
+                    ..Default::default()
                 }],
                 bonds: Vec::new(),
                 orient: None,
@@ -486,10 +492,12 @@ mod tests {
                     Atom3d {
                         element: "C".into(),
                         pos: [0.0; 3],
+                        ..Default::default()
                     },
                     Atom3d {
                         element: "O".into(),
                         pos: [1.13, 0.0, 0.0],
+                        ..Default::default()
                     },
                 ],
                 bonds: Vec::new(),
@@ -543,10 +551,12 @@ mod tests {
                     Atom3d {
                         element: "C".into(),
                         pos: [0.0; 3],
+                        ..Default::default()
                     },
                     Atom3d {
                         element: "O".into(),
                         pos: [1.13, 0.0, 0.0],
+                        ..Default::default()
                     },
                 ],
                 bonds: Vec::new(),
@@ -599,10 +609,12 @@ mod tests {
                     Atom3d {
                         element: "C".into(),
                         pos: [0.0; 3],
+                        ..Default::default()
                     },
                     Atom3d {
                         element: "O".into(),
                         pos: [1.13, 0.0, 0.0],
+                        ..Default::default()
                     },
                 ],
                 bonds: Vec::new(),

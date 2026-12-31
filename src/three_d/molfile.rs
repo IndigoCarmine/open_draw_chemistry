@@ -595,6 +595,7 @@ mod tests {
             .map(|a| super::super::Atom3d {
                 element: a.symbol().to_owned(),
                 pos: [0.0; 3],
+                ..Default::default()
             })
             .collect();
         super::super::engine::formula(&atoms)

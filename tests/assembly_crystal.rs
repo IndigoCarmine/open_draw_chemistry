@@ -13,6 +13,7 @@ fn atom(element: &str, pos: Vec3) -> Atom3d {
     Atom3d {
         element: element.to_owned(),
         pos,
+        ..Default::default()
     }
 }
 
@@ -21,6 +22,7 @@ fn bond(begin: usize, end: usize) -> Bond3d {
         begin,
         end,
         order: 1,
+        ..Default::default()
     }
 }
 

@@ -1662,6 +1662,7 @@ mod tests {
                 .map(|&pos| Atom3d {
                     element: "C".into(),
                     pos,
+                    ..Default::default()
                 })
                 .collect(),
             bonds: (0..3)
@@ -1669,6 +1670,7 @@ mod tests {
                     begin: i,
                     end: i + 1,
                     order: 1,
+                    ..Default::default()
                 })
                 .collect(),
             force_field: ForceField::Uff,

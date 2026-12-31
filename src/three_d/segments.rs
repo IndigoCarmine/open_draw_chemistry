@@ -1056,6 +1056,7 @@ mod tests {
         .map(|(element, pos)| Atom3d {
             element: element.to_owned(),
             pos,
+            ..Default::default()
         })
         .collect();
         let bonds: Vec<Bond3d> = [
@@ -1075,6 +1076,7 @@ mod tests {
             begin,
             end,
             order: 1,
+            ..Default::default()
         })
         .collect();
         let mol = crate::three_d::read_molfile(&crate::scan::energy::molfile(&atoms, &bonds))

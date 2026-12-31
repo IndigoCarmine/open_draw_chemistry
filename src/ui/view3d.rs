@@ -2487,10 +2487,10 @@ struct Typed<'a> {
 impl std::hash::Hash for Typed<'_> {
     fn hash<H: std::hash::Hasher>(&self, state: &mut H) {
         for a in self.atoms {
-            a.element.hash(state);
+            (&a.element, a.charge).hash(state);
         }
         for b in self.bonds {
-            (b.begin, b.end, b.order).hash(state);
+            (b.begin, b.end, b.order, b.dative).hash(state);
         }
         self.force_field.id().hash(state);
         // The text is in the UI's language.
@@ -2721,6 +2721,7 @@ mod tests {
                 .map(|i| three_d::Atom3d {
                     element: "C".to_owned(),
                     pos: [i as f64 * 1.5, 0.0, 0.0],
+                    ..Default::default()
                 })
                 .collect(),
             bonds: (0..count / 2)
@@ -2728,6 +2729,7 @@ mod tests {
                     begin: 2 * i,
                     end: 2 * i + 1,
                     order: 1,
+                    ..Default::default()
                 })
                 .collect(),
             force_field: ForceField::default(),
@@ -2778,6 +2780,7 @@ mod tests {
                     begin: 1,
                     end: 2,
                     order: 1,
+                    ..Default::default()
                 });
                 model.atoms[0].pos[1] = 1.0;
                 model.atoms[3].pos[1] = 1.0;
@@ -2950,6 +2953,7 @@ mod tests {
         three.atoms.push(three_d::Atom3d {
             element: "O".to_owned(),
             pos: [9.0, 0.0, 0.0],
+            ..Default::default()
         });
         assert_eq!(
             grab_reach(&three, Some(Hit::Nothing), Modifiers::ALT, &[1, 4]),
@@ -3450,6 +3454,7 @@ mod tests {
                 .map(|x| three_d::Atom3d {
                     element: "C".to_owned(),
                     pos: [x, 0.0, 0.0],
+                    ..Default::default()
                 })
                 .collect(),
             bonds: Vec::new(),

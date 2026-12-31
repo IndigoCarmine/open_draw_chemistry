@@ -22,9 +22,15 @@ pub fn unit(_force_field: ForceField) -> String {
 }
 
 /// `atoms` and `bonds` as a 3D MDL molfile: V2000 when the counts fit, V3000 otherwise.
-/// Bond order 5 (aromatic) is written as the molfile's aromatic type 4.
+/// Bond order 5 (aromatic) is written as the molfile's aromatic type 4, a dative bond as its
+/// type 9, and the formal charges are kept: without them the reader would take an ion for the
+/// neutral atom, and fill its valence with hydrogens.
 pub fn molfile(atoms: &[Atom3d], bonds: &[Bond3d]) -> String {
-    let order = |o: u8| if o == 5 { 4 } else { o.clamp(1, 4) };
+    let order = |b: &Bond3d| match b.order {
+        _ if b.dative => 9,
+        5 => 4,
+        o => o.clamp(1, 4),
+    };
     let mut out = String::with_capacity(80 * (atoms.len() + bonds.len()) + 200);
     let _ = writeln!(out, "scan");
     let _ = writeln!(out, "  OpenDraw          3D");
@@ -50,8 +56,21 @@ pub fn molfile(atoms: &[Atom3d], bonds: &[Bond3d]) -> String {
                 "{:>3}{:>3}{:>3}  0  0  0  0",
                 b.begin + 1,
                 b.end + 1,
-                order(b.order)
+                order(b)
             );
+        }
+        let charged: Vec<(usize, i8)> = atoms
+            .iter()
+            .zip(1..)
+            .filter(|(a, _)| a.charge != 0)
+            .map(|(a, number)| (number, a.charge))
+            .collect();
+        for chunk in charged.chunks(8) {
+            let _ = write!(out, "M  CHG{:>3}", chunk.len());
+            for (atom, charge) in chunk {
+                let _ = write!(out, " {atom:>3} {charge:>3}");
+            }
+            let _ = writeln!(out);
         }
     } else {
         let _ = writeln!(out, "  0  0  0     0  0            999 V3000");
@@ -60,7 +79,11 @@ pub fn molfile(atoms: &[Atom3d], bonds: &[Bond3d]) -> String {
         let _ = writeln!(out, "M  V30 BEGIN ATOM");
         for (i, a) in atoms.iter().enumerate() {
             let [x, y, z] = a.pos;
-            let _ = writeln!(out, "M  V30 {} {} {x:.4} {y:.4} {z:.4} 0", i + 1, a.element);
+            let _ = write!(out, "M  V30 {} {} {x:.4} {y:.4} {z:.4} 0", i + 1, a.element);
+            if a.charge != 0 {
+                let _ = write!(out, " CHG={}", a.charge);
+            }
+            let _ = writeln!(out);
         }
         let _ = writeln!(out, "M  V30 END ATOM");
         let _ = writeln!(out, "M  V30 BEGIN BOND");
@@ -69,7 +92,7 @@ pub fn molfile(atoms: &[Atom3d], bonds: &[Bond3d]) -> String {
                 out,
                 "M  V30 {} {} {} {}",
                 i + 1,
-                order(b.order),
+                order(b),
                 b.begin + 1,
                 b.end + 1
             );
@@ -384,6 +407,7 @@ mod tests {
         Atom3d {
             element: element.into(),
             pos,
+            ..Default::default()
         }
     }
 
@@ -398,11 +422,13 @@ mod tests {
                 begin: 0,
                 end: 1,
                 order: 1,
+                ..Default::default()
             },
             Bond3d {
                 begin: 0,
                 end: 2,
                 order: 1,
+                ..Default::default()
             },
         ];
         (atoms, bonds)
@@ -425,7 +451,7 @@ mod tests {
             big_bonds.extend(b.into_iter().map(|b| Bond3d {
                 begin: b.begin + first,
                 end: b.end + first,
-                order: b.order,
+                ..b
             }));
         }
         let text = molfile(&big_atoms, &big_bonds);
@@ -447,7 +473,7 @@ mod tests {
         bonds.extend(more_bonds.into_iter().map(|b| Bond3d {
             begin: b.begin + 3,
             end: b.end + 3,
-            order: b.order,
+            ..b
         }));
         let text = molfile(&atoms, &bonds);
         let terms = vec![PeriodicTorsion::with_minimum_at(
@@ -486,7 +512,7 @@ mod tests {
         bonds.extend(more_bonds.into_iter().map(|b| Bond3d {
             begin: b.begin + 3,
             end: b.end + 3,
-            order: b.order,
+            ..b
         }));
         let text = molfile(&atoms, &bonds);
         let start: Vec<Vec3> = atoms.iter().map(|a| a.pos).collect();
@@ -542,7 +568,7 @@ mod tests {
                 bonds.extend(b.into_iter().map(|b| Bond3d {
                     begin: b.begin + first,
                     end: b.end + first,
-                    order: b.order,
+                    ..b
                 }));
             }
             let mut ev = Evaluator::new(

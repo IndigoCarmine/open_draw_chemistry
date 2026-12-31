@@ -28,7 +28,7 @@ use super::source::Source;
 use super::{Scan, ScanAxis};
 use crate::three_d::geom::Vec3;
 use crate::three_d::saved::{molfile_atom_count, nan_for_null};
-use crate::three_d::{Atom3d, Bond3d, ForceField, Model3d, Solvation};
+use crate::three_d::{Atom3d, Bond3d, ForceField, Model3d, Solvation, restore_ions};
 
 /// A finished scan, as a package saves it.
 #[derive(Debug, Clone, PartialEq)]
@@ -230,8 +230,8 @@ impl SavedScan {
             SourceJson::Model { model, anchor } => {
                 let ModelJson {
                     molfile,
-                    atoms,
-                    bonds,
+                    mut atoms,
+                    mut bonds,
                     force_field,
                     energy,
                     energy_unit,
@@ -251,6 +251,7 @@ impl SavedScan {
                 if !fits {
                     return Err(mismatch());
                 }
+                restore_ions(&mut atoms, &mut bonds, &molfile);
                 let model = Model3d {
                     atoms,
                     bonds,
@@ -350,11 +351,13 @@ pub(crate) mod tests {
         let atom = |element: &str, pos| Atom3d {
             element: element.into(),
             pos,
+            ..Default::default()
         };
         let bond = |end| Bond3d {
             begin: 0,
             end,
             order: 1,
+            ..Default::default()
         };
         let placed = |x| Instance {
             component: 0,

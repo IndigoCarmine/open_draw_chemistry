@@ -240,8 +240,8 @@ impl Saved3d {
             energy_unit,
             solvation,
             formula,
-            atoms,
-            bonds,
+            mut atoms,
+            mut bonds,
             next_force_field,
             next_solvation,
             source,
@@ -264,6 +264,7 @@ impl Saved3d {
         {
             return Err(t!("io.package.model3d_mismatch").to_owned());
         }
+        super::restore_ions(&mut atoms, &mut bonds, &molfile);
         let count = atoms.len();
         let mut left_out = constraints.left_out + torsion_terms.left_out + segments.left_out;
         let mut keep = |valid: bool| {

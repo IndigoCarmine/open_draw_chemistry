@@ -1358,6 +1358,7 @@ pub(crate) fn assemble(
         .map(|(a, &pos)| Atom3d {
             element: a.symbol().to_owned(),
             pos,
+            charge: a.formal_charge,
         })
         .collect();
     let bonds: Vec<Bond3d> = kekule
@@ -1372,6 +1373,7 @@ pub(crate) fn assemble(
                 BondOrder::Aromatic => 5,
                 _ => 1,
             },
+            dative: b.order == BondOrder::Dative,
         })
         .collect();
     Model3d {
@@ -1383,6 +1385,36 @@ pub(crate) fn assemble(
         energy_unit: ENERGY_UNIT.to_owned(),
         solvation: solvation.under(force_field),
         molfile: molblock(&placed, coords),
+    }
+}
+
+/// Give `atoms` and `bonds`, read from a file of a version that did not keep them there, the
+/// formal charges and dative bonds of `molfile`, the same model's. Nothing changes when the
+/// molfile cannot be read or is of other atoms.
+pub(crate) fn restore_ions(atoms: &mut [Atom3d], bonds: &mut [Bond3d], molfile: &str) {
+    let Ok(mol) = read(molfile) else {
+        return;
+    };
+    let same = mol.num_atoms() == atoms.len()
+        && mol
+            .atoms()
+            .iter()
+            .zip(atoms.iter())
+            .all(|(m, a)| m.symbol() == a.element);
+    if !same {
+        return;
+    }
+    for (atom, read) in atoms.iter_mut().zip(mol.atoms()) {
+        atom.charge = read.formal_charge;
+    }
+    let dative: std::collections::HashSet<(usize, usize)> = mol
+        .bonds()
+        .iter()
+        .filter(|b| b.order == BondOrder::Dative)
+        .map(|b| (b.begin, b.end))
+        .collect();
+    for bond in bonds {
+        bond.dative = dative.contains(&(bond.begin, bond.end));
     }
 }
 
@@ -1582,6 +1614,7 @@ pub(super) mod tests {
             .map(|k| Atom3d {
                 element: "C".to_owned(),
                 pos: [k as f64 * 1.5, (k % 2) as f64, 0.0],
+                ..Default::default()
             })
             .collect();
         let bonds: Vec<Bond3d> = (1..1200)
@@ -1589,6 +1622,7 @@ pub(super) mod tests {
                 begin: k - 1,
                 end: k,
                 order: 1,
+                ..Default::default()
             })
             .collect();
         let mol = read(&crate::scan::energy::molfile(&atoms, &bonds)).expect("read");
@@ -1832,6 +1866,7 @@ pub(super) mod tests {
         let atom = |element: &str, pos: [f64; 3]| Atom3d {
             element: element.to_owned(),
             pos,
+            ..Default::default()
         };
         let atoms = vec![
             atom("O", [0.0, 0.0, 0.0]),
@@ -1845,6 +1880,7 @@ pub(super) mod tests {
             begin,
             end,
             order: 1,
+            ..Default::default()
         };
         let bonds = vec![bond(0, 1), bond(0, 2), bond(3, 4), bond(3, 5)];
         model_from_molfile(
@@ -1980,6 +2016,7 @@ pub(super) mod tests {
             .map(|(i, e)| Atom3d {
                 element: (*e).to_owned(),
                 pos: [2.0 * f64::from(i), 0.0, 0.0],
+                ..Default::default()
             })
             .collect();
         let bonds: Vec<Bond3d> = (1..atoms.len())
@@ -1987,6 +2024,7 @@ pub(super) mod tests {
                 begin: end - 1,
                 end,
                 order: 1,
+                ..Default::default()
             })
             .collect();
         read(&crate::scan::energy::molfile(&atoms, &bonds)).unwrap()
@@ -2082,8 +2120,14 @@ pub(super) mod tests {
         let atom = |element: &str, pos| Atom3d {
             element: element.to_owned(),
             pos,
+            ..Default::default()
         };
-        let bond = |begin, end, order| Bond3d { begin, end, order };
+        let bond = |begin, end, order| Bond3d {
+            begin,
+            end,
+            order,
+            ..Default::default()
+        };
         let mut atoms: Vec<Atom3d> = (0..12).map(|i| atom("C", place(i, 2.7))).collect();
         let mut bonds: Vec<Bond3d> = (0..12)
             .map(|i| bond(i, (i + 1) % 12, if i % 2 == 0 { 2 } else { 1 }))
@@ -2419,6 +2463,7 @@ pub(super) mod tests {
                 .map(|s| Atom3d {
                     element: (*s).to_owned(),
                     pos: [0.0; 3],
+                    ..Default::default()
                 })
                 .collect()
         };

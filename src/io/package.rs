@@ -560,7 +560,7 @@ pub fn decode(bytes: &[u8]) -> Result<Package, super::Error> {
     })?;
     // An assembly that cannot be read fails the whole file: opening without it and saving
     // would lose it.
-    let assembly = match reader.text(part::ASSEMBLY)? {
+    let mut assembly = match reader.text(part::ASSEMBLY)? {
         Some(text) => crate::assembly::file::from_str(&text).map_err(|e| Error::BadPart {
             part: part::ASSEMBLY,
             detail: e.to_string(),
@@ -596,6 +596,11 @@ pub fn decode(bytes: &[u8]) -> Result<Package, super::Error> {
         (None, Some(_)) => return Err(Error::MissingPart(part::MODEL3D).into()),
         (Some(_), None) => return Err(Error::MissingPart(part::MODEL3D_META).into()),
     };
+    // The monomer that is the document's 3D model has the charges and dative bonds the model
+    // has, which a file of a version that did not keep them there gives only the model.
+    if let Some(saved) = &model3d {
+        assembly.restore_model_ions(&saved.model);
+    }
     // Results that cannot be read are left out, saying so: they can be computed again, and
     // the document is worth opening without them. (`conformers.sdf` is not read: the meta
     // holds the conformers at full precision.)

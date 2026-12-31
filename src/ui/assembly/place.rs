@@ -624,6 +624,7 @@ mod tests {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         Component {
             name: name.into(),
@@ -632,6 +633,7 @@ mod tests {
                 begin: 0,
                 end: 1,
                 order: 1,
+                ..Default::default()
             }],
             orient: None,
             ..Default::default()

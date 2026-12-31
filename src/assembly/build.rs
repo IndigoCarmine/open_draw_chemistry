@@ -165,8 +165,8 @@ pub fn build(design: &Design, revision: u64) -> Result<Built, BuildError> {
         built.component_of_molecule.push(instance.component);
         for (atom, &pos) in component.atoms.iter().zip(&oriented[instance.component]) {
             built.atoms.push(Atom3d {
-                element: atom.element.clone(),
                 pos: instance.transform.apply(pos),
+                ..atom.clone()
             });
             built.molecule_of_atom.push(m);
         }
@@ -179,7 +179,7 @@ pub fn build(design: &Design, revision: u64) -> Result<Built, BuildError> {
                 .map(|b| Bond3d {
                     begin: first + b.begin,
                     end: first + b.end,
-                    order: b.order,
+                    ..*b
                 }),
         );
     }
@@ -288,6 +288,7 @@ mod tests {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         Component {
             name: "meoh".into(),
@@ -301,11 +302,13 @@ mod tests {
                     begin: 0,
                     end: 1,
                     order: 1,
+                    ..Default::default()
                 },
                 Bond3d {
                     begin: 1,
                     end: 2,
                     order: 1,
+                    ..Default::default()
                 },
             ],
             orient: None,

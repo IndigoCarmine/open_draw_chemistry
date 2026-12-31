@@ -1101,6 +1101,7 @@ pub(crate) mod tests {
         let atom = |element: &str, pos| Atom3d {
             element: element.into(),
             pos,
+            ..Default::default()
         };
         let placed = |x| Instance {
             component: 0,
@@ -1119,11 +1120,13 @@ pub(crate) mod tests {
                         begin: 0,
                         end: 1,
                         order: 1,
+                        ..Default::default()
                     },
                     Bond3d {
                         begin: 0,
                         end: 2,
                         order: 1,
+                        ..Default::default()
                     },
                 ],
                 orient: None,

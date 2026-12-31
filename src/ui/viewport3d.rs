@@ -1959,10 +1959,12 @@ pub(crate) mod tests {
             Atom3d {
                 element: "C".into(),
                 pos: [0.0, 0.0, 0.0],
+                ..Default::default()
             },
             Atom3d {
                 element: "H".into(),
                 pos: [1.1, 0.0, 0.0],
+                ..Default::default()
             },
         ];
         let radii = |view: &Viewport3d| view.viewer.atom_radii.clone().unwrap();
@@ -2012,6 +2014,7 @@ pub(crate) mod tests {
             atoms: vec![Atom3d {
                 element: "C".into(),
                 pos: [0.0, 0.0, 0.0],
+                ..Default::default()
             }],
             bonds: Vec::new(),
             force_field: crate::three_d::ForceField::Uff,
@@ -2073,10 +2076,12 @@ pub(crate) mod tests {
             Atom3d {
                 element: "C".into(),
                 pos: [0.0, 0.0, 0.0],
+                ..Default::default()
             },
             Atom3d {
                 element: "N".into(),
                 pos: [10.0, 0.0, 0.0],
+                ..Default::default()
             },
         ];
         fn scene(source: u64, revision: u64, atoms: &[Atom3d]) -> Scene<'_> {
@@ -2156,6 +2161,7 @@ pub(crate) mod tests {
         let atom = |element: &str, x: f64| Atom3d {
             element: element.into(),
             pos: [x, 0.0, 0.0],
+            ..Default::default()
         };
         let model = Model3d {
             atoms: vec![atom("C", 0.0), atom("O", 1.4)],
@@ -2163,6 +2169,7 @@ pub(crate) mod tests {
                 begin: 0,
                 end: 1,
                 order: 2,
+                ..Default::default()
             }],
             force_field: ForceField::Uff,
             solvation: crate::three_d::Solvation::default(),
@@ -2214,16 +2221,19 @@ pub(crate) mod tests {
                 Atom3d {
                     element: "C".into(),
                     pos: [0.0, 0.0, 0.0],
+                    ..Default::default()
                 },
                 Atom3d {
                     element: "O".into(),
                     pos: [1.4, 0.0, 0.0],
+                    ..Default::default()
                 },
             ],
             bonds: vec![Bond3d {
                 begin: 0,
                 end: 1,
                 order: 1,
+                ..Default::default()
             }],
             force_field: ForceField::Uff,
             solvation: crate::three_d::Solvation::default(),
@@ -2670,10 +2680,12 @@ pub(crate) mod tests {
             Atom3d {
                 element: "C".into(),
                 pos: [0.0, 0.0, 0.0],
+                ..Default::default()
             },
             Atom3d {
                 element: "C".into(),
                 pos: [1.5, 0.0, 0.0],
+                ..Default::default()
             },
         ];
         let scene = |revision| Scene {

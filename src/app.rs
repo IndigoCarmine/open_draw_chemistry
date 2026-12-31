@@ -4724,6 +4724,7 @@ mod tests {
         let atom = |element: &str, pos| Atom3d {
             element: element.to_owned(),
             pos,
+            ..Default::default()
         };
         three_d::Model3d {
             atoms: vec![
@@ -4736,11 +4737,13 @@ mod tests {
                     begin: 0,
                     end: 1,
                     order: 1,
+                    ..Default::default()
                 },
                 Bond3d {
                     begin: 0,
                     end: 2,
                     order: 1,
+                    ..Default::default()
                 },
             ],
             force_field: three_d::ForceField::Uff,

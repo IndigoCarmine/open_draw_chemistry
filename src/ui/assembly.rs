@@ -2289,14 +2289,17 @@ mod tests {
                 Atom3d {
                     element: "O".into(),
                     pos: [0.0; 3],
+                    ..Default::default()
                 },
                 Atom3d {
                     element: "H".into(),
                     pos: [0.96, 0.0, 0.0],
+                    ..Default::default()
                 },
                 Atom3d {
                     element: "H".into(),
                     pos: [-0.24, 0.93, 0.0],
+                    ..Default::default()
                 },
             ],
             bonds: vec![
@@ -2304,11 +2307,13 @@ mod tests {
                     begin: 0,
                     end: 1,
                     order: 1,
+                    ..Default::default()
                 },
                 Bond3d {
                     begin: 0,
                     end: 2,
                     order: 1,
+                    ..Default::default()
                 },
             ],
             orient: None,

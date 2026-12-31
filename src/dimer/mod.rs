@@ -1114,15 +1114,15 @@ pub(crate) mod tests {
             three
                 .atoms
                 .extend(model.atoms.iter().map(|a| three_d::Atom3d {
-                    element: a.element.clone(),
                     pos: [a.pos[0] + shift, a.pos[1], a.pos[2]],
+                    ..a.clone()
                 }));
             three
                 .bonds
                 .extend(model.bonds.iter().map(|b| three_d::Bond3d {
                     begin: b.begin + n,
                     end: b.end + n,
-                    order: b.order,
+                    ..*b
                 }));
         }
         assert!(kind_of(&three).is_err());

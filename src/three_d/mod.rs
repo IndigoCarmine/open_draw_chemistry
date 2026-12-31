@@ -310,21 +310,35 @@ impl Export3d {
 }
 
 /// One atom of a [`Model3d`].
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Atom3d {
     /// Element symbol ("C", "H", …).
     pub element: String,
     /// Position in ångström.
     pub pos: [f64; 3],
+    /// Formal charge. Written only when there is one, so a file without charges is as it was
+    /// before they were kept here; one that has none written reads as uncharged (see
+    /// [`restore_ions`] for a model, whose molfile has them).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub charge: i8,
+}
+
+fn is_zero(charge: &i8) -> bool {
+    *charge == 0
 }
 
 /// One bond of a [`Model3d`], between indices into [`Model3d::atoms`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Bond3d {
     pub begin: usize,
     pub end: usize,
     /// 1–3; 5 marks an aromatic bond.
     pub order: u8,
+    /// A dative (coordination) bond, from the donor `begin` to the acceptor `end`; its order
+    /// is 1. Apart from [`Bond3d::order`], and written only when set: an earlier version then
+    /// reads the single bond it always took it for.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub dative: bool,
 }
 
 /// A generated 3D structure, hydrogens included.
@@ -513,8 +527,8 @@ fn optimize_unless(
 pub(crate) use engine::{
     ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, caveats, check, descend, field, field_for_job,
     formula, fragment_count, minimizer, model as checked_model, molblock, prepare, push_live,
-    read as read_molfile, relax, restrained_builder, restraint_energy, sdf_record, soft_core,
-    start_for,
+    read as read_molfile, relax, restore_ions, restrained_builder, restraint_energy, sdf_record,
+    soft_core, start_for,
 };
 
 #[cfg(test)]

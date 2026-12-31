@@ -184,11 +184,13 @@ mod tests {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         let bond = |end| Bond3d {
             begin: 0,
             end,
             order: 1,
+            ..Default::default()
         };
         Component {
             name: "water".into(),

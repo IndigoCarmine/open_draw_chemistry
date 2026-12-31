@@ -327,14 +327,14 @@ pub(crate) mod tests {
         let n = one.atoms.len();
         let mut atoms: Vec<Atom3d> = one.atoms.clone();
         atoms.extend(one.atoms.iter().map(|a| Atom3d {
-            element: a.element.clone(),
             pos: [a.pos[0] + 0.35, a.pos[1] + 0.25, a.pos[2] + 0.3],
+            ..a.clone()
         }));
         let mut bonds: Vec<Bond3d> = one.bonds.clone();
         bonds.extend(one.bonds.iter().map(|b| Bond3d {
             begin: b.begin + n,
             end: b.end + n,
-            order: b.order,
+            ..*b
         }));
         let molfile = crate::scan::energy::molfile(&atoms, &bonds);
         let mol = three_d::read_molfile(&molfile).expect("molfile");

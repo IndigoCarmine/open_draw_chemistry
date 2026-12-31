@@ -126,6 +126,7 @@ fn water() -> Component {
     let atom = |element: &str, pos| Atom3d {
         element: element.to_owned(),
         pos,
+        ..Default::default()
     };
     Component {
         name: "water".to_owned(),
@@ -139,11 +140,13 @@ fn water() -> Component {
                 begin: 0,
                 end: 1,
                 order: 1,
+                ..Default::default()
             },
             Bond3d {
                 begin: 0,
                 end: 2,
                 order: 1,
+                ..Default::default()
             },
         ],
         orient: None,

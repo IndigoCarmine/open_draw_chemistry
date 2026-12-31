@@ -143,6 +143,7 @@ mod tests {
                 .map(|&(element, pos)| Atom3d {
                     element: element.into(),
                     pos,
+                    ..Default::default()
                 })
                 .collect(),
             bonds: (1..atoms.len())
@@ -150,6 +151,7 @@ mod tests {
                     begin: 0,
                     end: i,
                     order: 1,
+                    ..Default::default()
                 })
                 .collect(),
             orient: None,

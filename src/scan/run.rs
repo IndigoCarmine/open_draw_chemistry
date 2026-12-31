@@ -739,6 +739,7 @@ mod tests {
                 .map(|&pos| Atom3d {
                     element: "C".into(),
                     pos,
+                    ..Default::default()
                 })
                 .collect(),
             bonds: (0..3)
@@ -746,6 +747,7 @@ mod tests {
                     begin: i,
                     end: i + 1,
                     order: 1,
+                    ..Default::default()
                 })
                 .collect(),
             force_field: ForceField::Uff,
@@ -947,6 +949,7 @@ mod tests {
                 .map(|&pos| Atom3d {
                     element: "C".into(),
                     pos,
+                    ..Default::default()
                 })
                 .collect(),
             bonds: [(0, 1), (1, 2), (2, 0), (0, 3), (3, 4)]
@@ -955,6 +958,7 @@ mod tests {
                     begin,
                     end,
                     order: 1,
+                    ..Default::default()
                 })
                 .collect(),
             force_field: ForceField::Uff,
@@ -2165,6 +2169,7 @@ mod energy_tests {
         let atom = |e: &str, pos| crate::three_d::Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         let half = 60f64.to_radians();
         let water = Component {
@@ -2179,6 +2184,7 @@ mod energy_tests {
                     begin: 0,
                     end: h,
                     order: 1,
+                    ..Default::default()
                 })
                 .collect(),
             orient: None,

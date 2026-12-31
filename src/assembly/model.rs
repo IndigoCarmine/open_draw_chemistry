@@ -1170,6 +1170,28 @@ impl Design {
         self.components.iter().position(|c| c.from_document_model)
     }
 
+    /// Give the monomer that follows the document's model the formal charges and dative bonds
+    /// of `model`, when it has the same atoms and bonds: a file of a version that did not keep
+    /// them in monomers has them only in the model.
+    pub fn restore_model_ions(&mut self, model: &Model3d) {
+        let Some(c) = self.model_component() else {
+            return;
+        };
+        let component = &mut self.components[c];
+        if topology(&component.atoms, &component.bonds) != topology(&model.atoms, &model.bonds) {
+            return;
+        }
+        for (atom, of_model) in component.atoms.iter_mut().zip(&model.atoms) {
+            atom.charge = of_model.charge;
+        }
+        for bond in &mut component.bonds {
+            bond.dative = model
+                .bonds
+                .iter()
+                .any(|b| b.dative && (b.begin, b.end) == (bond.begin, bond.end));
+        }
+    }
+
     pub fn remove_component(&mut self, i: usize) {
         if i >= self.components.len() {
             return;
@@ -1624,6 +1646,7 @@ mod tests {
         Atom3d {
             element: element.into(),
             pos,
+            ..Default::default()
         }
     }
 
@@ -1750,6 +1773,7 @@ mod tests {
                     begin: 0,
                     end: 1,
                     order: 1,
+                    ..Default::default()
                 }],
                 orient: None,
                 ..Default::default()
@@ -2192,6 +2216,7 @@ mod tests {
             begin: 0,
             end,
             order: 1,
+            ..Default::default()
         };
         Model3d {
             atoms: vec![
@@ -2330,6 +2355,7 @@ mod tests {
                 begin,
                 end,
                 order: 1,
+                ..Default::default()
             })
             .to_vec();
         let next_sources = [Some(9), Some(7), Some(8), None];

@@ -386,11 +386,13 @@ mod tests {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         let bond = |begin, end| Bond3d {
             begin,
             end,
             order: 1,
+            ..Default::default()
         };
         Component {
             name: "x".into(),
@@ -534,11 +536,13 @@ mod tests {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         let bond = |begin, end| Bond3d {
             begin,
             end,
             order: 2,
+            ..Default::default()
         };
         let co2 = Component {
             name: "co2".into(),

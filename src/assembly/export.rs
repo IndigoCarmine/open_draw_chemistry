@@ -280,6 +280,16 @@ fn pdb_atom_name(element: &str, number: usize) -> String {
     }
 }
 
+/// PDB's charge columns, the digit before the sign (`1+`, `2-`); nothing for an uncharged atom,
+/// or a charge of more than the one digit they hold.
+fn pdb_charge(charge: i8) -> String {
+    let sign = if charge < 0 { '-' } else { '+' };
+    match charge.unsigned_abs() {
+        n @ 1..=9 => format!("{n}{sign}"),
+        _ => String::new(),
+    }
+}
+
 /// The PDB text: a CRYST1 record for a cell, HETATM records, CONECT records for the bonds
 /// (when every atom has a serial), END.
 pub fn pdb(built: &Built, design: &Design, title: &str) -> String {
@@ -308,14 +318,16 @@ pub fn pdb(built: &Built, design: &Design, title: &str) -> String {
             let serial = a % MAX_PDB_SERIAL + 1;
             let [x, y, z] = atom.pos;
             // Columns: serial 7–11, name 13–16, altLoc 17 (blank), residue 18–20, chain 22,
-            // residue number 23–26, iCode 27 (blank), x y z 31–54, occupancy, B, element 77–78.
+            // residue number 23–26, iCode 27 (blank), x y z 31–54, occupancy, B, element 77–78,
+            // charge 79–80.
             let _ = writeln!(
                 out,
-                "HETATM{serial:>5} {name} {resname:>3} {chain}{resseq:>4}    {x:>8.3}{y:>8.3}{z:>8.3}{occ:>6.2}{temp:>6.2}          {element:>2}",
+                "HETATM{serial:>5} {name} {resname:>3} {chain}{resseq:>4}    {x:>8.3}{y:>8.3}{z:>8.3}{occ:>6.2}{temp:>6.2}          {element:>2}{charge}",
                 name = pdb_atom_name(&atom.element, k + 1),
                 occ = 1.0,
                 temp = 0.0,
                 element = atom.element.to_ascii_uppercase(),
+                charge = pdb_charge(atom.charge),
             );
         }
     }
@@ -352,8 +364,9 @@ pub fn xyz(built: &Built, title: &str) -> String {
 }
 
 /// A SYBYL atom type from the element and its bonds (MOL2 readers want one; the
-/// hybridisation is read off the bond orders).
-fn sybyl_type(element: &str, orders: &[u8]) -> String {
+/// hybridisation is read off the bond orders). A MOL2 file has no formal charges: a reader
+/// works them out from the types and the bonds, an ammonium's from its type `N.4`.
+fn sybyl_type(element: &str, charge: i8, orders: &[u8]) -> String {
     let aromatic = orders.contains(&5);
     let max = orders
         .iter()
@@ -369,6 +382,7 @@ fn sybyl_type(element: &str, orders: &[u8]) -> String {
             2 => "C.2".to_owned(),
             _ => "C.3".to_owned(),
         },
+        "N" if charge > 0 && max == 1 && orders.len() == 4 => "N.4".to_owned(),
         "N" => match max {
             3 => "N.1".to_owned(),
             2 => "N.2".to_owned(),
@@ -422,7 +436,7 @@ pub fn mol2(built: &Built, design: &Design, title: &str) -> String {
                 "{:>7} {:<8} {x:>10.4} {y:>10.4} {z:>10.4} {:<6} {:>5} {:<8} {:>7.4}",
                 a + 1,
                 format!("{}{}", atom.element, k + 1),
-                sybyl_type(&atom.element, &orders[a]),
+                sybyl_type(&atom.element, atom.charge, &orders[a]),
                 r + 1,
                 subst_names[r],
                 0.0,
@@ -470,6 +484,7 @@ mod tests {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         let design = Design {
             components: vec![Component {
@@ -485,11 +500,13 @@ mod tests {
                         begin: 0,
                         end: 1,
                         order: 2,
+                        ..Default::default()
                     },
                     Bond3d {
                         begin: 0,
                         end: 2,
                         order: 2,
+                        ..Default::default()
                     },
                 ],
                 orient: None,

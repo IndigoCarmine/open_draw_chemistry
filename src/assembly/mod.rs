@@ -23,6 +23,8 @@ pub mod build;
 pub mod clash;
 pub mod export;
 pub mod file;
+#[cfg(test)]
+mod ion_tests;
 pub mod math;
 pub mod measure;
 pub mod model;

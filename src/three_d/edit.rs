@@ -1425,6 +1425,7 @@ mod tests {
                 .map(|(e, p)| Atom3d {
                     element: (*e).to_owned(),
                     pos: *p,
+                    ..Default::default()
                 })
                 .collect(),
             bonds: vec![
@@ -1432,16 +1433,19 @@ mod tests {
                     begin: 0,
                     end: 1,
                     order: 1,
+                    ..Default::default()
                 },
                 Bond3d {
                     begin: 0,
                     end: 2,
                     order: 1,
+                    ..Default::default()
                 },
                 Bond3d {
                     begin: 1,
                     end: 3,
                     order: 1,
+                    ..Default::default()
                 },
             ],
             force_field: ForceField::Uff,
@@ -1838,6 +1842,7 @@ mod tests {
         .map(|(element, pos)| Atom3d {
             element: element.to_owned(),
             pos,
+            ..Default::default()
         })
         .collect();
         let bonds: Vec<Bond3d> = [
@@ -1857,6 +1862,7 @@ mod tests {
             begin,
             end,
             order: 1,
+            ..Default::default()
         })
         .collect();
         let mol = crate::three_d::read_molfile(&crate::scan::energy::molfile(&atoms, &bonds))

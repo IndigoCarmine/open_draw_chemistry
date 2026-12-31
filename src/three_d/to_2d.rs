@@ -815,6 +815,7 @@ mod tests {
         let atom = |pos: [f64; 3]| Atom3d {
             element: "C".to_owned(),
             pos,
+            ..Default::default()
         };
         let model = Model3d {
             atoms: vec![
@@ -828,6 +829,7 @@ mod tests {
                     begin: 0,
                     end,
                     order: 1,
+                    ..Default::default()
                 })
                 .collect(),
             force_field: ForceField::Uff,
