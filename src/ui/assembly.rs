@@ -2444,7 +2444,7 @@ mod tests {
             energy_unit: String::new(),
             solvation: Default::default(),
             formula: "H2O".into(),
-            molfile: String::new(),
+            name: String::new(),
         };
         let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
         doc.three_d = crate::three_d::Job::with_model(model.clone(), &doc.editor.molecule.clone());

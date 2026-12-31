@@ -1963,10 +1963,8 @@ impl OpenDrawApp {
             }
         }
         for model in opened {
-            match three_d::read::read(three_d::read::Format3d::Mol, &model.molfile) {
-                Ok(mut structure) => {
-                    // The model as built, its energy included (the file holds coordinates only).
-                    structure.model = Some(model);
+            match three_d::read::of_model(model) {
+                Ok(structure) => {
                     self.untitled += 1;
                     self.docs.push(Document::untitled_with_structure_3d(
                         &self.config,
@@ -3374,7 +3372,6 @@ mod tests {
                     model.bonds.push(bond);
                 }
             }
-            model.molfile = crate::scan::energy::molfile(&model.atoms, &model.bonds);
             model.force_field = force_field;
             app.docs[0].assembly.design.components =
                 vec![crate::assembly::Component::from_model("water", &model); 2];
@@ -4751,20 +4748,7 @@ mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: "H2O".to_owned(),
-            molfile: [
-                "water",
-                "  test",
-                "",
-                "  3  2  0  0  0  0  0  0  0  0999 V2000",
-                "    0.0000    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0",
-                "    0.9600    0.0000    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0",
-                "   -0.2400    0.9300    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0",
-                "  1  2  1  0",
-                "  1  3  1  0",
-                "M  END",
-                "",
-            ]
-            .join("\n"),
+            name: "water".to_owned(),
         }
     }
 

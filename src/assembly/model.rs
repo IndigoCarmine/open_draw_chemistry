@@ -1170,8 +1170,8 @@ impl Design {
         self.components.iter().position(|c| c.from_document_model)
     }
 
-    /// Give the monomer that follows the document's model the formal charges and dative bonds
-    /// of `model`, when it has the same atoms and bonds: a file of a version that did not keep
+    /// Give the monomer that follows the document's model what the atoms and bonds of `model`
+    /// carry besides elements and orders (charges, dative bonds, …), when it has the same atoms and bonds: a file of a version that did not keep
     /// them in monomers has them only in the model.
     pub fn restore_model_ions(&mut self, model: &Model3d) {
         let Some(c) = self.model_component() else {
@@ -1182,13 +1182,18 @@ impl Design {
             return;
         }
         for (atom, of_model) in component.atoms.iter_mut().zip(&model.atoms) {
-            atom.charge = of_model.charge;
+            *atom = Atom3d {
+                element: std::mem::take(&mut atom.element),
+                pos: atom.pos,
+                ..*of_model
+            };
         }
         for bond in &mut component.bonds {
-            bond.dative = model
+            let of_model = model
                 .bonds
                 .iter()
-                .any(|b| b.dative && (b.begin, b.end) == (bond.begin, bond.end));
+                .find(|b| (b.begin, b.end) == (bond.begin, bond.end));
+            bond.kind = of_model.map_or_else(Default::default, |b| b.kind);
         }
     }
 
@@ -2230,7 +2235,7 @@ mod tests {
             energy_unit: String::new(),
             solvation: Default::default(),
             formula: "H2O".into(),
-            molfile: String::new(),
+            name: String::new(),
         }
     }
 

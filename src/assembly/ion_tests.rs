@@ -77,22 +77,24 @@ fn an_assembly_is_computed_with_the_model_s_charges_and_dative_bonds() {
     for text in [SODIUM_ACETATE, DIAMMINESILVER, AMMONIUM] {
         let model = model(text);
         assert!(charges(&model).iter().any(|&q| q != 0));
-        let of_model = three_d::read_molfile(&model.molfile).unwrap();
+        let of_model = model.structure().unwrap();
         for copies in [1, 250] {
             let (built, _) = assembled(&model, copies);
-            let text = energy::molfile(&built.atoms, &built.bonds);
+            let assembly = three_d::structure(&built.atoms, &built.bonds).unwrap();
+            let text = three_d::molblock(&assembly, &assembly.coords);
             assert_eq!(text.contains("V3000"), copies > 1);
-            let mol = three_d::read_molfile(&text).unwrap();
-            let n = model.atoms.len();
-            assert_eq!(mol.num_atoms(), copies * n);
-            assert!(!mol.has_hidden_hydrogens());
-            for (i, atom) in mol.atoms().iter().enumerate() {
-                assert_eq!(atom.formal_charge, of_model.atom(i % n).formal_charge);
-            }
-            for (i, bond) in mol.bonds().iter().enumerate() {
-                let same = of_model.bond(i % of_model.num_bonds());
-                assert_eq!(bond.order, same.order);
-                assert_eq!((bond.begin % n, bond.end % n), (same.begin, same.end));
+            for mol in [three_d::read_molfile(&text).unwrap(), assembly] {
+                let n = model.atoms.len();
+                assert_eq!(mol.num_atoms(), copies * n);
+                assert!(!mol.has_hidden_hydrogens());
+                for (i, atom) in mol.atoms().iter().enumerate() {
+                    assert_eq!(atom.formal_charge, of_model.atom(i % n).formal_charge);
+                }
+                for (i, bond) in mol.bonds().iter().enumerate() {
+                    let same = of_model.bond(i % of_model.num_bonds());
+                    assert_eq!(bond.order, same.order);
+                    assert_eq!((bond.begin % n, bond.end % n), (same.begin, same.end));
+                }
             }
         }
     }
@@ -125,7 +127,7 @@ fn a_soft_core_build_of_an_assembly_keeps_the_charges() {
         panic!("not built");
     };
     assert_eq!(charges(&done), charges(&model).repeat(2));
-    assert!(done.molfile.contains("M  CHG"));
+    assert!(done.molfile().contains("M  CHG"));
 }
 
 /// An assembly's PDB and MOL2 files read back with the charges.

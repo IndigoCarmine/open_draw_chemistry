@@ -261,8 +261,6 @@ static RUNS: AtomicU64 = AtomicU64::new(0);
 pub struct Run {
     id: u64,
     handle: Option<Handle>,
-    /// The model's molfile the search read [`Run::mol`] from, kept for a package to save.
-    molfile: String,
     /// The structure searched (the model's, hydrogens explicit, atom order kept).
     mol: Molecule,
     /// The model's elements, to tell whether the model is still that structure.
@@ -309,10 +307,7 @@ impl Run {
         constraints: &[Constraint],
         terms: &[PeriodicTorsion],
     ) -> Result<Run, String> {
-        let mol = three_d::read_molfile(&model.molfile).map_err(|e| e.to_string())?;
-        if mol.num_atoms() != model.atoms.len() {
-            return Err(three_d::Error::Unreadable.to_string());
-        }
+        let mol = model.structure().map_err(|e| e.to_string())?;
         // Checked once here, so an atom the force field cannot type is said at once.
         let constraints: Vec<Constraint> = constraints
             .iter()
@@ -368,7 +363,6 @@ impl Run {
         Ok(Run {
             id: RUNS.fetch_add(1, Ordering::Relaxed),
             handle: Some(handle),
-            molfile: model.molfile.clone(),
             mol,
             elements: model.atoms.iter().map(|a| a.element.clone()).collect(),
             settings,
@@ -1281,8 +1275,7 @@ pub(crate) mod tests {
     fn constraints_hold_in_every_conformer() {
         use crate::three_d::geom;
         let model = butane(ForceField::Uff);
-        // Where the fixed atom must stay (within the molfile's precision: the search starts
-        // from the model's molfile).
+        // Where the fixed atom must stay.
         let model_coords: Vec<Vec3> = model.atoms.iter().map(|a| a.pos).collect();
         // A hydrogen on C1 and one on C4, held 3.0 Å apart.
         let h = |carbon: usize| {

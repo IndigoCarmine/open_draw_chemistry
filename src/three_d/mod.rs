@@ -17,6 +17,8 @@ use chembuider_rs::{Config, Molecule};
 
 mod carry;
 mod charges;
+mod convert;
+mod ctab;
 pub mod edit;
 mod engine;
 pub mod geom;
@@ -316,16 +318,40 @@ pub struct Atom3d {
     pub element: String,
     /// Position in ångström.
     pub pos: [f64; 3],
-    /// Formal charge. Written only when there is one, so a file without charges is as it was
-    /// before they were kept here; one that has none written reads as uncharged (see
-    /// [`restore_ions`] for a model, whose molfile has them).
+    /// Formal charge. This and what follows is written only when there is any, so the file of
+    /// an ordinary structure is as it was before they were kept here; a model of an earlier
+    /// version has them from its molfile ([`Model3d::complete_from`]).
     #[serde(default, skip_serializing_if = "is_zero")]
     pub charge: i8,
+    /// The mass number of an isotope (2 for deuterium), or 0 for the natural mix.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub isotope: u16,
+    /// Unpaired electrons.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub radicals: u8,
 }
 
-fn is_zero(charge: &i8) -> bool {
-    *charge == 0
+fn is_zero<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
+
+/// What a bond is besides its order. One a later version added reads as an ordinary bond (see
+/// [`crate::serde_compat`]).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
+#[serde(remote = "Self")]
+pub enum BondKind {
+    #[default]
+    Plain,
+    /// A dative (coordination) bond, from the donor `begin` to the acceptor `end`.
+    Dative,
+    /// A contact a file gives that is no bond to the force fields.
+    Zero,
+    /// A double bond said to be of either geometry.
+    Crossed,
+}
+crate::serde_compat::lenient_unit_enum!(BondKind);
 
 /// One bond of a [`Model3d`], between indices into [`Model3d::atoms`].
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
@@ -334,11 +360,10 @@ pub struct Bond3d {
     pub end: usize,
     /// 1–3; 5 marks an aromatic bond.
     pub order: u8,
-    /// A dative (coordination) bond, from the donor `begin` to the acceptor `end`; its order
-    /// is 1. Apart from [`Bond3d::order`], and written only when set: an earlier version then
-    /// reads the single bond it always took it for.
-    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
-    pub dative: bool,
+    /// Apart from [`Bond3d::order`] (1 for a dative bond), and written only when not plain: an
+    /// earlier version then reads the bond it always took it for.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub kind: BondKind,
 }
 
 /// A generated 3D structure, hydrogens included.
@@ -357,8 +382,8 @@ pub struct Model3d {
     pub solvation: Solvation,
     /// The molecular formula, hydrogens included (Hill order).
     pub formula: String,
-    /// The model as a 3D MDL molfile: the source for [`optimize`] and [`export`].
-    pub molfile: String,
+    /// The structure's name, as a file gives it.
+    pub name: String,
 }
 
 impl Model3d {
@@ -511,7 +536,7 @@ fn optimize_unless(
 ) -> Result<Model3d, Error> {
     with_uff_fallback(force_field, |ff| {
         engine::optimize(
-            &model.molfile,
+            model,
             ff,
             solvation,
             OPTIMIZE_STEPS,
@@ -522,13 +547,14 @@ fn optimize_unless(
     })
 }
 
+pub(crate) use convert::molblock;
 /// The minimiser behind [`optimize_with`]: a relaxed scan minimises each point with it (see
 /// `scan::energy`).
+pub(crate) use convert::{perceived, read_molfile, sdf_record, structure};
 pub(crate) use engine::{
     ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, caveats, check, descend, field, field_for_job,
-    formula, fragment_count, minimizer, model as checked_model, molblock, prepare, push_live,
-    read as read_molfile, relax, restore_ions, restrained_builder, restraint_energy, sdf_record,
-    soft_core, start_for,
+    formula, fragment_count, minimizer, model as checked_model, prepare, push_live, relax,
+    restrained_builder, restraint_energy, soft_core, start_for,
 };
 
 #[cfg(test)]
@@ -560,12 +586,12 @@ pub fn energy_with(
     solvation: Solvation,
     terms: &[PeriodicTorsion],
 ) -> Result<f64, Error> {
-    engine::energy(&model.molfile, force_field, solvation, terms)
+    engine::energy(model, force_field, solvation, terms)
 }
 
 /// `model` as the text of a file in `format`.
 pub fn export(model: &Model3d, format: Export3d) -> Result<String, Error> {
-    engine::export(&model.molfile, format)
+    engine::export(model, format)
 }
 
 /// `model` with its `segments` as the text of a file in `format`: a PDB file writes each

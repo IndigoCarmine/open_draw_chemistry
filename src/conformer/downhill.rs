@@ -325,7 +325,7 @@ mod tests {
             Solvation::default(),
         )
         .unwrap();
-        let one = three_d::read_molfile(&one.molfile).unwrap();
+        let one = one.structure().unwrap();
         let mut all = one.clone();
         for k in 1..count {
             for (atom, p) in one.atoms().iter().zip(&one.coords) {

@@ -472,7 +472,7 @@ fn set_up(
 ) -> Option<(Reference, Evaluator)> {
     let started = Instant::now();
     let set_up = source.reference().and_then(|r| {
-        Evaluator::with_torsion_terms(&r.molfile, force_field, solvation, r.terms.clone())
+        Evaluator::with_torsion_terms(r.structure.clone(), force_field, solvation, r.terms.clone())
             .map(|e| (r, e))
     });
     match set_up {
@@ -648,8 +648,10 @@ fn relax_alone(
     steps: u32,
     cancel: &AtomicBool,
 ) -> Relaxation {
-    let molfile = energy::molfile(atoms, bonds);
-    let Ok(mut evaluator) = Evaluator::new(&molfile, force_field, solvation) else {
+    let evaluator = crate::three_d::structure(atoms, bonds)
+        .map_err(|e| e.to_string())
+        .and_then(|mol| Evaluator::new(mol, force_field, solvation));
+    let Ok(mut evaluator) = evaluator else {
         return Relaxation::Failed;
     };
     let coords: Vec<Vec3> = atoms.iter().map(|a| a.pos).collect();
@@ -696,9 +698,7 @@ pub fn format_duration(d: Duration) -> String {
 impl Run {
     /// A scan that runs until it is cancelled.
     pub fn running_for_test() -> Run {
-        // With its molfile, as every real model has (a package refuses a model without).
-        let mut model = tests::chain_model();
-        model.molfile = energy::molfile(&model.atoms, &model.bonds);
+        let model = tests::chain_model();
         let source = Source::model(
             &model,
             None,
@@ -755,7 +755,7 @@ mod tests {
             energy: 0.0,
             energy_unit: "kJ/mol".into(),
             formula: "C4".into(),
-            molfile: String::new(),
+            name: String::new(),
         }
     }
 
@@ -966,7 +966,7 @@ mod tests {
             energy: 0.0,
             energy_unit: "kJ/mol".into(),
             formula: "C5".into(),
-            molfile: String::new(),
+            name: String::new(),
         };
         let start = edit::coords(&model);
         let angle = Param::Angle([1, 0, 3]);
@@ -1410,8 +1410,9 @@ mod energy_tests {
         let source = Source::model(&model, None, vec![axis.param.clone()]);
         let reference = source.reference().unwrap();
         let single_point = |coords: &[Vec3], solvation| {
-            let text = edit::molfile_with_coords(&reference.molfile, coords).unwrap();
-            Evaluator::new(&text, ForceField::Mmff94, solvation)
+            let mut mol = reference.structure.clone();
+            mol.coords = coords.to_vec();
+            Evaluator::new(mol, ForceField::Mmff94, solvation)
                 .unwrap()
                 .energy(coords)
         };
@@ -1525,8 +1526,9 @@ mod energy_tests {
                 };
                 assert!(off.abs() < 1e-6, "point {i}: {p:?} at {now}, not {v}");
             }
-            let text = edit::molfile_with_coords(&reference.molfile, &coords).unwrap();
-            let direct = Evaluator::new(&text, force_field, Solvation::default())
+            let mut mol = reference.structure.clone();
+            mol.coords = coords.clone();
+            let direct = Evaluator::new(mol, force_field, Solvation::default())
                 .unwrap()
                 .energy(&coords);
             let scanned = run.scan.energies[i].unwrap();
@@ -1717,17 +1719,16 @@ mod energy_tests {
     /// The energy `coords` reach minimised further, for twenty times the iterations a point
     /// has, holding `dihedral` at `degrees` as a scan does.
     fn minimised_further(
-        reference: &str,
+        reference: &molecule_optimizer_rs::Molecule,
         coords: &[Vec3],
         force_field: ForceField,
         dihedral: [usize; 4],
         degrees: f64,
     ) -> f64 {
-        let mol = crate::three_d::read_molfile(reference).expect("molfile");
         let held = [Constraint::Torsion(dihedral, degrees)];
         let steps = 20 * crate::three_d::RESTRAINED_OPTIMIZE_STEPS;
         match crate::three_d::relax(
-            &mol,
+            reference,
             coords,
             force_field,
             Solvation::default(),
@@ -1776,7 +1777,7 @@ mod energy_tests {
         let unconverged: Vec<usize> = (0..37).filter(|&i| run.scan.is_unconverged(i)).collect();
         for (i, e) in energies.iter().enumerate() {
             let further = minimised_further(
-                HEPTYL_PROPOXY_BIPHENYL,
+                &model.structure().unwrap(),
                 run.structure(i).unwrap(),
                 force_field,
                 dihedral,
@@ -1834,8 +1835,12 @@ mod energy_tests {
         // Within a point: a raised flag stops the minimiser before its budget is spent.
         let source = Source::model(&model, None, vec![axis.param.clone()]);
         let reference = source.reference().unwrap();
-        let mut evaluator =
-            Evaluator::new(&reference.molfile, ForceField::Mmff94, Solvation::default()).unwrap();
+        let mut evaluator = Evaluator::new(
+            reference.structure.clone(),
+            ForceField::Mmff94,
+            Solvation::default(),
+        )
+        .unwrap();
         let cancel = AtomicBool::new(true);
         let relaxed = evaluator.relax(&reference.coords, &[], OPTIMIZE_STEPS, &cancel);
         assert_eq!(relaxed, Relaxation::Cancelled);
@@ -1852,8 +1857,12 @@ mod energy_tests {
         let param = Param::Dihedral([0, 1, 2, 3]);
         let source = Source::model(&model, None, vec![param.clone()]);
         let reference = source.reference().unwrap();
-        let mut evaluator =
-            Evaluator::new(&reference.molfile, ForceField::Uff, Solvation::default()).unwrap();
+        let mut evaluator = Evaluator::new(
+            reference.structure.clone(),
+            ForceField::Uff,
+            Solvation::default(),
+        )
+        .unwrap();
         let Ok(Point::Coords(syn)) = source.at(&[0.0]) else {
             panic!("syn")
         };
@@ -2295,8 +2304,12 @@ mod energy_tests {
     fn a_warm_start_worse_than_the_rigid_point_is_not_kept() {
         let source = Source::assembly(&stack_of(benzene(), 2), vec![stack_rise()]);
         let reference = source.reference().unwrap();
-        let mut evaluator =
-            Evaluator::new(&reference.molfile, ForceField::Uff, Solvation::default()).unwrap();
+        let mut evaluator = Evaluator::new(
+            reference.structure.clone(),
+            ForceField::Uff,
+            Solvation::default(),
+        )
+        .unwrap();
         let never = AtomicBool::new(false);
         let placed = source.placed_at(&[3.6]).unwrap();
         let Point::Coords(rigid) = &placed.point else {
@@ -2451,8 +2464,12 @@ mod energy_tests {
         let z = 3.6;
         let source = tilted_pair([45.0, 20.0, 0.0], z);
         let reference = source.reference().unwrap();
-        let mut evaluator =
-            Evaluator::new(&reference.molfile, ForceField::Uff, Solvation::default()).unwrap();
+        let mut evaluator = Evaluator::new(
+            reference.structure.clone(),
+            ForceField::Uff,
+            Solvation::default(),
+        )
+        .unwrap();
         let never = AtomicBool::new(false);
         let placed = source.placed_at(&[z]).unwrap();
         let Point::Coords(rigid) = &placed.point else {
@@ -2605,7 +2622,8 @@ mod energy_tests {
                 let param = Param::Dihedral([0, 1, 2, 3]);
                 let source = Source::model(&model, None, vec![param.clone()]);
                 let reference = source.reference().unwrap();
-                let mut ev = Evaluator::new(&reference.molfile, ff, Solvation::default()).unwrap();
+                let mut ev =
+                    Evaluator::new(reference.structure.clone(), ff, Solvation::default()).unwrap();
                 let never = AtomicBool::new(false);
                 let mut point = Duration::ZERO;
                 for target in [60.0, 0.0, -120.0] {
@@ -2650,7 +2668,7 @@ mod energy_tests {
         }
     }
 
-    /// Per-point cost of replacing the coordinates against re-reading the molfile, for each
+    /// Per-point cost of replacing the coordinates against setting the force field up anew, for each
     /// force field (`cargo test --release -- --ignored --nocapture scan_timing`).
     #[test]
     #[ignore = "timing report"]
@@ -2677,7 +2695,8 @@ mod energy_tests {
         {
             let t = Instant::now();
             let mut ev =
-                energy::Evaluator::new(&reference.molfile, ff, Solvation::default()).unwrap();
+                energy::Evaluator::new(reference.structure.clone(), ff, Solvation::default())
+                    .unwrap();
             let setup = t.elapsed();
             let t = Instant::now();
             for k in 0..10 {
@@ -2692,14 +2711,14 @@ mod energy_tests {
                 let Ok(Point::Coords(c)) = source.at(&[3.4 + 0.05 * k as f64]) else {
                     panic!()
                 };
-                let text = crate::three_d::edit::molfile_with_coords(&reference.molfile, &c);
-                let mut fresh =
-                    energy::Evaluator::new(&text.unwrap(), ff, Solvation::default()).unwrap();
+                let mut mol = reference.structure.clone();
+                mol.coords = c.clone();
+                let mut fresh = energy::Evaluator::new(mol, ff, Solvation::default()).unwrap();
                 assert!(fresh.energy(&c).is_finite());
             }
             let reparse = t.elapsed() / 10;
             eprintln!(
-                "{ff} ({} atoms): setup {setup:?}, per point in place {in_place:?}, re-parsed {reparse:?}",
+                "{ff} ({} atoms): setup {setup:?}, per point in place {in_place:?}, set up anew {reparse:?}",
                 reference.atoms
             );
         }

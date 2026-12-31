@@ -525,7 +525,7 @@ pub fn encode(saving: &Saving) -> Result<Vec<u8>, super::Error> {
         );
     }
     if let Some(saved) = &model3d {
-        writer.add(part::MODEL3D, saved.model.molfile.as_str());
+        writer.add(part::MODEL3D, saved.model.molfile());
         writer.add(part::MODEL3D_META, saved.meta_json());
     }
     if let Some(saved) = &saving.conformers {
@@ -1025,7 +1025,7 @@ mod tests {
         );
         assert_eq!(
             reader.text(part::MODEL3D).unwrap().unwrap(),
-            saved.model.molfile
+            saved.model.molfile()
         );
         let package = decode(&bytes).unwrap();
         let back = package.model3d.expect("the model");
@@ -1044,12 +1044,12 @@ mod tests {
     #[test]
     fn a_damaged_3d_model_is_refused_and_says_which_part() {
         let (_, saved) = with_model();
-        let molfile = saved.model.molfile.as_bytes();
+        let molfile = saved.model.molfile();
         let meta = saved.meta_json();
         let refused = |parts: &[(&str, &[u8])]| package_error(&with_parts(parts));
 
         let e = refused(&[
-            (part::MODEL3D, molfile),
+            (part::MODEL3D, molfile.as_bytes()),
             (part::MODEL3D_META, b"{\"atoms\": ["),
         ]);
         assert!(
@@ -1068,7 +1068,7 @@ mod tests {
             Error::MissingPart(part::MODEL3D)
         ));
         assert!(matches!(
-            refused(&[(part::MODEL3D, molfile)]),
+            refused(&[(part::MODEL3D, molfile.as_bytes())]),
             Error::MissingPart(part::MODEL3D_META)
         ));
         // The molfile of another structure.
@@ -1085,7 +1085,10 @@ mod tests {
         let mut json: serde_json::Value = serde_json::from_slice(&meta).unwrap();
         json["bonds"][0]["end"] = serde_json::json!(42);
         let bad = serde_json::to_vec(&json).unwrap();
-        let e = refused(&[(part::MODEL3D, molfile), (part::MODEL3D_META, &bad)]);
+        let e = refused(&[
+            (part::MODEL3D, molfile.as_bytes()),
+            (part::MODEL3D_META, &bad),
+        ]);
         assert!(
             e.to_string().contains(t!("io.package.model3d_mismatch")),
             "{e}"
@@ -1099,7 +1102,7 @@ mod tests {
     #[test]
     fn a_3d_models_edits_this_version_cannot_use_are_left_out_and_said_to_be() {
         let (_, saved) = with_model();
-        let molfile = saved.model.molfile.as_bytes();
+        let molfile = saved.model.molfile();
         let mut json: serde_json::Value = serde_json::from_slice(&saved.meta_json()).unwrap();
         json["anchor"] = serde_json::json!(42);
         json["constraints"].as_array_mut().unwrap().extend([
@@ -1113,7 +1116,7 @@ mod tests {
         ]);
         let meta = serde_json::to_vec(&json).unwrap();
         let package = decode(&with_parts(&[
-            (part::MODEL3D, molfile),
+            (part::MODEL3D, molfile.as_bytes()),
             (part::MODEL3D_META, &meta),
         ]))
         .unwrap();
@@ -1128,7 +1131,7 @@ mod tests {
 
         // Nothing left out, nothing said.
         let package = decode(&with_parts(&[
-            (part::MODEL3D, molfile),
+            (part::MODEL3D, molfile.as_bytes()),
             (part::MODEL3D_META, &saved.meta_json()),
         ]))
         .unwrap();
@@ -1151,7 +1154,7 @@ mod tests {
         json["atom_sources"] = serde_json::json!(sources);
         let meta = serde_json::to_vec(&json).unwrap();
         let package = decode(&with_parts(&[
-            (part::MODEL3D, saved.model.molfile.as_bytes()),
+            (part::MODEL3D, saved.model.molfile().as_bytes()),
             (part::MODEL3D_META, &meta),
         ]))
         .unwrap();
@@ -1187,7 +1190,7 @@ mod tests {
             object.remove(optional);
         }
         let meta = serde_json::to_vec(&json).unwrap();
-        let (back, left_out) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        let (back, left_out) = Saved3d::from_parts(saved.model.molfile().clone(), &meta).unwrap();
         assert_eq!(left_out, 0);
         assert!(back.model.energy.is_nan());
         assert_eq!(back.model.atoms, saved.model.atoms);
@@ -1223,7 +1226,7 @@ mod tests {
         terms.push(serde_json::json!({"Fourier": {"atoms": [0, 1, 2, 3], "coefficients": [1.0]}}));
         terms.push(serde_json::json!({"atoms": [0, 1, 2, 3], "kind": "cosine squared"}));
         let meta = serde_json::to_vec(&json).unwrap();
-        let (back, left_out) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        let (back, left_out) = Saved3d::from_parts(saved.model.molfile().clone(), &meta).unwrap();
         assert_eq!(left_out, 3, "a restraint and two interactions");
         assert_eq!(back.model.force_field, ForceField::default());
         assert_eq!(
@@ -1269,7 +1272,7 @@ mod tests {
             ..saved.clone()
         };
         let meta = with.meta_json();
-        let (back, _) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        let (back, _) = Saved3d::from_parts(saved.model.molfile().clone(), &meta).unwrap();
         assert_eq!(back.segments, segments);
         assert_eq!(back, with);
 
@@ -1277,7 +1280,7 @@ mod tests {
         json["segments"]["list"][0]["color"] = serde_json::json!("Rainbow");
         json["segments"]["list"][0]["style"] = serde_json::json!("Ribbon");
         let later = serde_json::to_vec(&json).unwrap();
-        let (back, left_out) = Saved3d::from_parts(saved.model.molfile.clone(), &later).unwrap();
+        let (back, left_out) = Saved3d::from_parts(saved.model.molfile().clone(), &later).unwrap();
         assert_eq!(left_out, 0);
         let read = &back.segments.list[0];
         assert_eq!(read.color, SegmentColor::FollowView);
@@ -1294,7 +1297,7 @@ mod tests {
             let mut json = json.clone();
             json["segments"] = bad;
             let meta = serde_json::to_vec(&json).unwrap();
-            let (back, _) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+            let (back, _) = Saved3d::from_parts(saved.model.molfile().clone(), &meta).unwrap();
             assert!(back.segments.is_empty());
             assert_eq!(back.model, saved.model);
         }
@@ -1313,7 +1316,7 @@ mod tests {
         json["segments"]["list"][0]["chain"] = serde_json::json!("AB");
         json["segments"]["list"][0]["rgb"] = serde_json::json!([1, 2, 3, 4]);
         let meta = serde_json::to_vec(&json).unwrap();
-        let (back, left_out) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        let (back, left_out) = Saved3d::from_parts(saved.model.molfile().clone(), &meta).unwrap();
         assert_eq!(left_out, 1);
         assert_eq!(back.segments.list.len(), 1);
         assert_eq!(back.segments.list[0], *segments.segment(other).unwrap());
@@ -1322,7 +1325,7 @@ mod tests {
         // Without an atom list it can read, every segment listed is.
         json["segments"]["of_atom"] = serde_json::json!("later");
         let meta = serde_json::to_vec(&json).unwrap();
-        let (back, left_out) = Saved3d::from_parts(saved.model.molfile.clone(), &meta).unwrap();
+        let (back, left_out) = Saved3d::from_parts(saved.model.molfile().clone(), &meta).unwrap();
         assert_eq!((back.segments.is_empty(), left_out), (true, 2));
     }
 

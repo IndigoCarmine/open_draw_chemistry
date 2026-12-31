@@ -1999,7 +1999,7 @@ pub(crate) mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: String::new(),
-            molfile: String::new(),
+            name: String::new(),
         }));
         assert_eq!(radii(&view), expected(1.0));
     }
@@ -2022,7 +2022,7 @@ pub(crate) mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: String::new(),
-            molfile: String::new(),
+            name: String::new(),
         }));
         let rect = Rect::from_min_size(Pos2::new(0.0, 0.0), egui::vec2(400.0, 300.0));
         view.camera.set_aspect(400.0 / 300.0);
@@ -2176,7 +2176,7 @@ pub(crate) mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: String::new(),
-            molfile: String::new(),
+            name: String::new(),
         };
         let mut view = Viewport3d::new();
         view.sync(Some(&model));
@@ -2240,7 +2240,7 @@ pub(crate) mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: String::new(),
-            molfile: String::new(),
+            name: String::new(),
         };
         let mut view = Viewport3d::new();
         view.sync(Some(&model));

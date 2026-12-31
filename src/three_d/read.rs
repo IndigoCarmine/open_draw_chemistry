@@ -129,6 +129,18 @@ pub fn read(format: Format3d, text: &str) -> Result<Opened3d, Error> {
     engine::read(format, text, records)
 }
 
+/// `model` as a structure to open in a document of its own, with a depiction of it.
+pub fn of_model(model: Model3d) -> Result<Opened3d, super::Error> {
+    let (drawing, projected) = engine::depict(&model.structure()?, false);
+    Ok(Opened3d {
+        model: Some(model),
+        drawing,
+        records: 1,
+        projected,
+        segments: Segments::default(),
+    })
+}
+
 /// How many structures the file holds (at least one).
 fn record_count(format: Format3d, text: &str) -> usize {
     let count = |pred: &dyn Fn(&str) -> bool| text.lines().filter(|l| pred(l)).count();
@@ -411,7 +423,7 @@ mod engine {
     /// The 2D drawing of `mol`: hydrogens folded into labels, laid out by the depictor (or, if
     /// that fails, projected onto the best-fit plane — reported by the `bool`). A `flat` file
     /// keeps its own layout.
-    fn depict(mol: &Structure, flat: bool) -> (Molecule, bool) {
+    pub fn depict(mol: &Structure, flat: bool) -> (Molecule, bool) {
         let heavy = heavy_atoms(mol);
         let mut projected = false;
         let points: Vec<[f64; 2]> = if flat {

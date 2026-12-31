@@ -1,9 +1,9 @@
 //! Editing a 3D model by hand: what is picked in the viewer, the restraints the next
 //! optimisation keeps, and the undo/redo history of the geometry.
 //!
-//! Most edits only move atoms, so their history step is a coordinate snapshot. Each is written
-//! into both [`Model3d::atoms`] and [`Model3d::molfile`] (see [`set_coords`]), so optimising
-//! and exporting start from what is on screen. The arithmetic is in [`super::geom`].
+//! Most edits only move atoms, so their history step is a coordinate snapshot. The
+//! model's atoms are its only coordinates, so optimising and exporting start from what is on
+//! screen. The arithmetic is in [`super::geom`].
 //!
 //! Deleting atoms ([`delete_atoms`]) changes the structure: its history step holds the whole
 //! model, and what named atoms by index (the picks, the fixed atom, the restraints) is
@@ -1282,73 +1282,11 @@ pub fn bond_order(model: &Model3d, a: usize, b: usize) -> u8 {
         .map_or(0, |x| x.order)
 }
 
-/// Move `model`'s atoms to `coords`, in [`Model3d::atoms`] and in [`Model3d::molfile`] alike.
+/// Move `model`'s atoms to `coords`.
 pub fn set_coords(model: &mut Model3d, coords: &[Vec3]) {
     for (atom, &pos) in model.atoms.iter_mut().zip(coords) {
         atom.pos = pos;
     }
-    if let Some(molfile) = molfile_with_coords(&model.molfile, coords) {
-        model.molfile = molfile;
-    }
-}
-
-/// `molfile` (V2000 or V3000) with its atom coordinates replaced by `coords`, or `None` when
-/// its atom block does not have exactly that many atoms.
-pub fn molfile_with_coords(molfile: &str, coords: &[Vec3]) -> Option<String> {
-    let lines: Vec<&str> = molfile.lines().collect();
-    let counts = lines.get(3)?;
-    let mut out: Vec<String> = lines.iter().map(|l| (*l).to_owned()).collect();
-    if counts.contains("V3000") {
-        let begin = lines
-            .iter()
-            .position(|l| l.trim_end() == "M  V30 BEGIN ATOM")?;
-        let mut n = 0;
-        for line in out.iter_mut().skip(begin + 1) {
-            if line.trim_end() == "M  V30 END ATOM" {
-                break;
-            }
-            // "M  V30 index element x y z rest…"
-            let fields: Vec<&str> = line.split_whitespace().collect();
-            if fields.len() < 7 || fields[0] != "M" || fields[1] != "V30" {
-                return None;
-            }
-            let p = coords.get(n)?;
-            let mut rebuilt = format!(
-                "M  V30 {} {} {:.4} {:.4} {:.4}",
-                fields[2], fields[3], p[0], p[1], p[2]
-            );
-            for rest in &fields[7..] {
-                rebuilt.push(' ');
-                rebuilt.push_str(rest);
-            }
-            *line = rebuilt;
-            n += 1;
-        }
-        return (n == coords.len()).then(|| join(&out, molfile));
-    }
-    let atoms: usize = counts.get(0..3)?.trim().parse().ok()?;
-    if atoms != coords.len() || lines.len() < 4 + atoms {
-        return None;
-    }
-    for (line, p) in out[4..4 + atoms].iter_mut().zip(coords) {
-        let rest = line.get(30..)?.to_owned();
-        *line = format!("{:10.4}{:10.4}{:10.4}{rest}", p[0], p[1], p[2]);
-    }
-    Some(join(&out, molfile))
-}
-
-/// Lines joined back with the original's line ending and trailing newline.
-fn join(lines: &[String], original: &str) -> String {
-    let newline = if original.contains("\r\n") {
-        "\r\n"
-    } else {
-        "\n"
-    };
-    let mut text = lines.join(newline);
-    if original.ends_with('\n') {
-        text.push_str(newline);
-    }
-    text
 }
 
 /// A measurement over the picked atoms, for the panel and the on-screen labels.
@@ -1403,22 +1341,12 @@ mod tests {
 
     /// Ethane-ish: C0–C1 with an H on each.
     fn model() -> Model3d {
-        let atoms = vec![
+        let atoms = [
             ("C", [0.0, 0.0, 0.0]),
             ("C", [1.5, 0.0, 0.0]),
             ("H", [-0.5, 0.9, 0.0]),
             ("H", [2.0, 0.9, 0.3]),
         ];
-        let mut molfile = String::from("\n  test\n\n  4  3  0  0  0  0  0  0  0  0999 V2000\n");
-        for (element, p) in &atoms {
-            molfile.push_str(&format!(
-                "{:10.4}{:10.4}{:10.4} {:<3} 0  0  0  0  0  0  0  0  0  0  0  0\n",
-                p[0], p[1], p[2], element
-            ));
-        }
-        molfile.push_str(
-            "  1  2  1  0  0  0  0\n  1  3  1  0  0  0  0\n  2  4  1  0  0  0  0\nM  END\n",
-        );
         Model3d {
             atoms: atoms
                 .iter()
@@ -1453,7 +1381,7 @@ mod tests {
             energy: 1.0,
             energy_unit: "kJ/mol".to_owned(),
             formula: "C2H2".to_owned(),
-            molfile,
+            name: String::new(),
         }
     }
 
@@ -1462,13 +1390,6 @@ mod tests {
         // Two molecules: C0–H2 and C1–H3.
         let mut two = model();
         two.bonds.remove(0);
-        two.molfile = two
-            .molfile
-            .replace(
-                "  3  0  0  0  0  0  0  0  0999",
-                "  2  0  0  0  0  0  0  0  0999",
-            )
-            .replace("  1  2  1  0  0  0  0\n", "");
         assert!(apart(&two, 2, 3) && !apart(&two, 0, 2));
         let before = coords(&two);
         let mut edit = Edit3d {
@@ -1502,38 +1423,6 @@ mod tests {
     }
 
     #[test]
-    fn coordinates_are_rewritten_in_a_v2000_molfile() {
-        let m = model();
-        let mut coords = coords(&m);
-        coords[3] = [12.5, -3.25, 0.125];
-        let text = molfile_with_coords(&m.molfile, &coords).unwrap();
-        let line = text.lines().nth(7).unwrap();
-        assert!(
-            line.starts_with("   12.5000   -3.2500    0.1250 H"),
-            "{line}"
-        );
-        // Everything else is untouched.
-        assert_eq!(text.lines().count(), m.molfile.lines().count());
-        assert_eq!(text.lines().nth(4), m.molfile.lines().nth(4));
-        assert!(text.ends_with("M  END\n"));
-        // A coordinate count that does not match is refused.
-        assert_eq!(molfile_with_coords(&m.molfile, &coords[..3]), None);
-    }
-
-    #[test]
-    fn coordinates_are_rewritten_in_a_v3000_molfile() {
-        let text = "\n  test\n\n  0  0  0     0  0            999 V3000\nM  V30 BEGIN CTAB\n\
-                    M  V30 COUNTS 2 1 0 0 0\nM  V30 BEGIN ATOM\nM  V30 1 C 0 0 0 0\n\
-                    M  V30 2 O 1.2 0 0 0 CHG=-1\nM  V30 END ATOM\nM  V30 END CTAB\nM  END\n";
-        let out = molfile_with_coords(text, &[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]).unwrap();
-        assert!(out.contains("M  V30 1 C 1.0000 2.0000 3.0000 0\n"), "{out}");
-        assert!(
-            out.contains("M  V30 2 O 4.0000 5.0000 6.0000 0 CHG=-1\n"),
-            "{out}"
-        );
-    }
-
-    #[test]
     fn edits_undo_and_redo_with_the_energy() {
         let mut m = model();
         let mut edit = Edit3d::default();
@@ -1543,7 +1432,7 @@ mod tests {
         edit.apply(&mut m, stretched.clone(), "結合長");
         assert!(edit.energy_stale);
         assert!((m.distance(0, 1) - 2.0).abs() < 1e-9);
-        assert!(m.molfile.contains("    2.0000"), "the molfile follows");
+        assert!(m.molfile().contains("    2.0000"), "the molfile follows");
 
         edit.energy_updated(&mut m, edit.revision(), 5.0);
         assert_eq!(m.energy, 5.0);
@@ -1865,8 +1754,7 @@ mod tests {
             ..Default::default()
         })
         .collect();
-        let mol = crate::three_d::read_molfile(&crate::scan::energy::molfile(&atoms, &bonds))
-            .expect("molfile");
+        let mol = crate::three_d::structure(&atoms, &bonds).expect("molfile");
         crate::three_d::assemble(
             &mol,
             &mol.coords,
@@ -1885,7 +1773,7 @@ mod tests {
                 .iter()
                 .all(|b| b.begin < n && b.end < n && b.begin != b.end)
         );
-        let read = crate::three_d::read_molfile(&m.molfile).expect("the molfile reads");
+        let read = m.structure().expect("the molfile reads");
         assert_eq!(read.num_atoms(), n);
         assert_eq!(read.num_bonds(), m.bonds.len());
         for (atom, (read, pos)) in m.atoms.iter().zip(read.atoms().iter().zip(&read.coords)) {
@@ -2274,7 +2162,7 @@ mod tests {
         // "Whole molecule" widens a selection to one of them only.
         assert_eq!(molecules_of(&m, [0]).len(), 8);
         // The force fields see two molecules too, and still take the model.
-        let read = crate::three_d::read_molfile(&m.molfile).expect("reads");
+        let read = m.structure().expect("reads");
         assert_eq!(crate::three_d::engine::fragment_count(&read), 2);
         for ff in ForceField::ALL {
             assert!(

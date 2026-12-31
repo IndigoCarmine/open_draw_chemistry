@@ -837,7 +837,7 @@ mod tests {
             energy_unit: String::new(),
             solvation: crate::three_d::Solvation::default(),
             formula: String::new(),
-            molfile: String::new(),
+            name: String::new(),
         };
         let sources: Vec<Option<u32>> = ids.iter().map(|&id| Some(id)).collect();
         let delta = |placed: &[(u32, [f32; 2], f32)], k: usize| {

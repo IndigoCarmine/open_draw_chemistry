@@ -265,7 +265,7 @@ impl Job {
                 let m = &saved.model;
                 model.atoms != m.atoms
                     || model.bonds != m.bonds
-                    || model.molfile != m.molfile
+                    || model.name != m.name
                     || model.force_field != m.force_field
                     || model.solvation != m.solvation
                     || self.edit.constraints != saved.constraints
@@ -837,7 +837,11 @@ impl Job {
             None => message,
         };
         if let Ok(model) = &outcome {
-            for caveat in super::caveats(&model.molfile, model.force_field) {
+            let read = model.structure();
+            for caveat in read
+                .iter()
+                .flat_map(|mol| super::caveats(mol, model.force_field))
+            {
                 message = format!("{message} — {caveat}");
             }
         }
@@ -936,7 +940,7 @@ mod tests {
             energy: 0.0,
             energy_unit: "kcal/mol".to_owned(),
             formula: "CH4O".to_owned(),
-            molfile: String::new(),
+            name: String::new(),
         };
         let mut job = Job::with_model(model, &part::scoped(&drawing, Some(&scope)));
         job.edit.origin.scope = Some(scope.clone());

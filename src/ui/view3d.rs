@@ -2481,7 +2481,6 @@ struct Typed<'a> {
     atoms: &'a [three_d::Atom3d],
     bonds: &'a [three_d::Bond3d],
     force_field: ForceField,
-    molfile: Option<&'a str>,
 }
 
 impl std::hash::Hash for Typed<'_> {
@@ -2490,7 +2489,7 @@ impl std::hash::Hash for Typed<'_> {
             (&a.element, a.charge).hash(state);
         }
         for b in self.bonds {
-            (b.begin, b.end, b.order, b.dative).hash(state);
+            (b.begin, b.end, b.order, b.kind).hash(state);
         }
         self.force_field.id().hash(state);
         // The text is in the UI's language.
@@ -2503,13 +2502,9 @@ struct Caveats;
 
 impl egui::cache::ComputerMut<Typed<'_>, Vec<String>> for Caveats {
     fn compute(&mut self, of: Typed<'_>) -> Vec<String> {
-        match of.molfile {
-            Some(molfile) => crate::three_d::caveats(molfile, of.force_field),
-            None => {
-                let molfile = crate::scan::energy::molfile(of.atoms, of.bonds);
-                crate::three_d::caveats(&molfile, of.force_field)
-            }
-        }
+        crate::three_d::structure(of.atoms, of.bonds)
+            .map(|mol| crate::three_d::caveats(&mol, of.force_field))
+            .unwrap_or_default()
     }
 }
 
@@ -2520,7 +2515,6 @@ pub(crate) fn caveats_of_model(ui: &mut egui::Ui, model: &Model3d, force_field: 
         atoms: &model.atoms,
         bonds: &model.bonds,
         force_field,
-        molfile: Some(&model.molfile),
     };
     show_caveats(ui, [of]);
 }
@@ -2536,7 +2530,6 @@ pub(crate) fn caveats_of_assembly(
         atoms: &c.atoms,
         bonds: &c.bonds,
         force_field,
-        molfile: None,
     });
     show_caveats(ui, of);
 }
@@ -2737,7 +2730,7 @@ mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: String::new(),
-            molfile: String::new(),
+            name: String::new(),
         }
     }
 
@@ -3463,7 +3456,7 @@ mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: "C4".to_owned(),
-            molfile: String::new(),
+            name: String::new(),
         };
         // Ten points to the ångström; the atom at x = 2 is behind the camera.
         let project = |p: [f64; 3]| (p[0] != 2.0).then(|| egui::pos2(p[0] as f32 * 10.0, 5.0));

@@ -1079,8 +1079,7 @@ mod tests {
             ..Default::default()
         })
         .collect();
-        let mol = crate::three_d::read_molfile(&crate::scan::energy::molfile(&atoms, &bonds))
-            .expect("molfile");
+        let mol = crate::three_d::structure(&atoms, &bonds).expect("molfile");
         crate::three_d::assemble(
             &mol,
             &mol.coords,

@@ -196,10 +196,7 @@ impl Run {
             }
             pushed = (0..n).collect();
         }
-        let mol = three_d::read_molfile(&model.molfile).map_err(|e| e.to_string())?;
-        if mol.num_atoms() != n {
-            return Err(three_d::Error::Unreadable.to_string());
-        }
+        let mol = model.structure().map_err(|e| e.to_string())?;
         let coords: Vec<Vec3> = model.atoms.iter().map(|a| a.pos).collect();
         let (middle, _) = forces::spread(&coords, &pushed);
         let centre = match kind {

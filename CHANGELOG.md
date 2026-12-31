@@ -164,6 +164,9 @@ arc arrow opens there as a file changed outside the app does.
   AM1 refused it, MMFF94 computed another species), and in the new model that made. Its PDB file had no charges.
   The assembly now has those of the 3D model. In a document of an earlier version they come back for the 3D model and
   the monomer that follows it; a monomer added otherwise has to be added again.
+- **Deuterium, tritium and radicals stay what they are in 3D**: a 3D model lost them, and its MOL, SDF and `.odchem`
+  files with it. A model is computed at its exact coordinates now, no longer rounded to 4 decimals first, so an
+  energy can differ in the last digits shown.
 - **A reaction table stays with its own arrow in a file**, also when another arrow is nearer and ChemDraw or another
   program saved the file again: it could show the substances of the other reaction there, without a word. The file
   says now which arrow it is. Deleted there, the arrow is not replaced by another: the table keeps the columns it

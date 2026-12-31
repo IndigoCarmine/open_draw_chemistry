@@ -1216,7 +1216,7 @@ mod tests {
     }
 
     fn search(model: &Model3d, force_field: ForceField, worth: Duration) -> Search {
-        let mol = three_d::read_molfile(&model.molfile).unwrap();
+        let mol = model.structure().unwrap();
         let atoms = mol.num_atoms();
         let solvation = Solvation::default();
         Search {
@@ -1354,7 +1354,7 @@ mod tests {
     #[test]
     fn a_force_field_with_more_terms_has_no_tables() {
         let model = model("CCCC", ForceField::Mmff94);
-        let mol = three_d::read_molfile(&model.molfile).unwrap();
+        let mol = model.structure().unwrap();
         let ff = ForceField::Mmff94;
         let plain = three_d::restrained_builder(ff, Solvation::default(), &[], &[], 14);
         let held = [Constraint::Torsion([0, 1, 2, 3], 65.0)];
@@ -1838,7 +1838,7 @@ mod tests {
 
     fn several(smiles: &str, count: usize) -> Model3d {
         let one = model(smiles, ForceField::Mmff94);
-        let single = three_d::read_molfile(&one.molfile).unwrap();
+        let single = one.structure().unwrap();
         let mut mol = single.clone();
         let n = single.num_atoms();
         for k in 1..count {

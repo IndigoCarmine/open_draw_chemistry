@@ -1678,7 +1678,7 @@ mod tests {
             energy: 0.0,
             energy_unit: "kJ/mol".into(),
             formula: "C4".into(),
-            molfile: String::new(),
+            name: String::new(),
         }
     }
 

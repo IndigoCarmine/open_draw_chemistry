@@ -119,7 +119,6 @@ impl Run {
         }
         Self::start(
             Target::Model,
-            &model.molfile,
             model,
             force_field,
             solvation,
@@ -136,14 +135,12 @@ impl Run {
         if let Some(why) = refusal(built.molecule_count()) {
             return Err(why);
         }
-        let molfile = crate::scan::energy::molfile(&built.atoms, &built.bonds);
-        let mol = three_d::read_molfile(&molfile).map_err(|e| e.to_string())?;
+        let mol = three_d::structure(&built.atoms, &built.bonds).map_err(|e| e.to_string())?;
         // The assembly as a model (its energy is the build's business): what the build starts
         // from and is checked against.
         let start = three_d::assemble(&mol, &mol.coords, force_field, solvation, f64::NAN);
         Self::start(
             Target::Assembly,
-            &start.molfile,
             &start,
             force_field,
             solvation,
@@ -153,16 +150,12 @@ impl Run {
 
     fn start(
         target: Target,
-        molfile: &str,
         model: &Model3d,
         force_field: ForceField,
         solvation: Solvation,
         (constraints, terms): (Vec<Constraint>, Vec<PeriodicTorsion>),
     ) -> Result<Run, String> {
-        let mol = three_d::read_molfile(molfile).map_err(|e| e.to_string())?;
-        if mol.num_atoms() != model.atoms.len() {
-            return Err(three_d::Error::Unreadable.to_string());
-        }
+        let mol = model.structure().map_err(|e| e.to_string())?;
         if three_d::fragment_count(&mol) < 2 {
             return Err(t!("softcore.one_molecule").to_owned());
         }
@@ -336,8 +329,7 @@ pub(crate) mod tests {
             end: b.end + n,
             ..*b
         }));
-        let molfile = crate::scan::energy::molfile(&atoms, &bonds);
-        let mol = three_d::read_molfile(&molfile).expect("molfile");
+        let mol = three_d::structure(&atoms, &bonds).expect("structure");
         three_d::assemble(
             &mol,
             &mol.coords,

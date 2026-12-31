@@ -9,7 +9,6 @@ use crate::three_d::geom::{Graph, Vec3};
 use crate::three_d::{Atom3d, Bond3d, Model3d, PeriodicTorsion, edit};
 
 use super::Param;
-use super::energy;
 
 /// What is scanned: the assembly's design, or the 3D model's coordinates.
 #[derive(Debug, Clone, PartialEq)]
@@ -51,9 +50,9 @@ pub enum Point {
 }
 
 /// The structure the scan starts from, as the force field reads it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone)]
 pub struct Reference {
-    pub molfile: String,
+    pub structure: molecule_optimizer_rs::Molecule,
     pub atoms: usize,
     /// Its coordinates.
     pub coords: Vec<Vec3>,
@@ -104,7 +103,7 @@ impl Source {
         }
     }
 
-    /// The reference structure: the design built as it is, or the model's own molfile.
+    /// The reference structure: the design built as it is, or the model.
     pub fn reference(&self) -> Result<Reference, String> {
         match self {
             Source::Assembly { design, .. } => {
@@ -113,14 +112,15 @@ impl Source {
                     return Err(t!("scan.error.empty_assembly").into());
                 }
                 Ok(Reference {
-                    molfile: energy::molfile(&built.atoms, &built.bonds),
+                    structure: crate::three_d::structure(&built.atoms, &built.bonds)
+                        .map_err(|e| e.to_string())?,
                     atoms: built.atoms.len(),
                     coords: built.atoms.iter().map(|a| a.pos).collect(),
                     terms: Vec::new(),
                 })
             }
             Source::Model { model, terms, .. } => Ok(Reference {
-                molfile: model.molfile.clone(),
+                structure: model.structure().map_err(|e| e.to_string())?,
                 atoms: model.atoms.len(),
                 coords: edit::coords(model),
                 terms: terms.clone(),
