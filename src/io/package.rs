@@ -45,14 +45,14 @@ use std::path::Path;
 use chembuider_rs::Molecule;
 use serde::{Deserialize, Serialize};
 
-use super::{Format, Loaded};
+use super::{Format, Loaded, write_atomically};
 use crate::assembly::Design;
 use crate::conformer::SavedConformers;
 use crate::dimer::SavedDimers;
 use crate::scan::SavedScan;
 use crate::three_d::Saved3d;
-use crate::ui::ViewMode;
-use crate::ui::viewport3d::CameraState;
+use crate::view_state::CameraState;
+use crate::view_state::ViewMode;
 
 /// The file extension.
 pub const EXTENSION: &str = "odchem";
@@ -681,10 +681,6 @@ pub fn save(path: &Path, saving: &Saving) -> Result<(), super::Error> {
 pub fn load(path: &Path) -> Result<Package, super::Error> {
     decode(&std::fs::read(path)?)
 }
-
-/// The app's atomic write, which packages were the first to use; kept here under its old
-/// path for callers that name it so.
-pub use super::write_atomically;
 
 #[cfg(test)]
 mod tests {

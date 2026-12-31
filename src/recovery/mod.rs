@@ -47,16 +47,6 @@ pub fn default_dir() -> Option<PathBuf> {
     crate::user_dir().map(|d| d.join("recovery"))
 }
 
-/// A document's place in the recovery folder.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
-pub struct Mark {
-    /// The number of its copy in this app's session, once it has had one.
-    pub id: Option<u64>,
-    /// It was restored from the recovery folder and has not been saved since: it has unsaved
-    /// changes whatever it holds (see [`Document::is_dirty`]).
-    pub restored: bool,
-}
-
 /// What a document's copy holds, owned, so that the writer thread can encode it: encoding a
 /// package (its drawing as CDXML, a scan's results as JSON, the ZIP's compression) can take
 /// long enough on a large document to be felt as a hitch every minute, while taking this is

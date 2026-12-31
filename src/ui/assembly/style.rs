@@ -7,7 +7,7 @@ use egui::{
 };
 
 use crate::theme::{self, dark, light};
-use crate::ui::icons::{self, Icon, State};
+use crate::widgets::icons::{self, Icon, State};
 
 /// Corner radius of the cards.
 pub(super) const CARD_RADIUS: u8 = 8;

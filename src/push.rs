@@ -19,7 +19,7 @@ use serde::de::value::StrDeserializer;
 use serde::de::{IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde::{Deserialize, Deserializer, Serialize};
 
-use crate::assembly::place::ScreenBasis;
+use crate::geometry::ScreenBasis;
 use crate::serde_compat;
 use crate::three_d::edit::LiveStep;
 use crate::three_d::geom::{self, Vec3};

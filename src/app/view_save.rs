@@ -10,52 +10,9 @@ use std::path::{Path, PathBuf};
 
 use super::OpenDrawApp;
 use crate::assembly;
-use crate::assembly::export::AssemblyExport;
+use crate::fs_util::write_atomically;
 use crate::io::Format;
-use crate::three_d::{self, Export3d};
-
-/// A 3D structure format Save offers in the 3D and assembly views.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(super) enum Structure {
-    Mol2,
-    Xyz,
-    Pdb,
-}
-
-impl Structure {
-    pub(super) const ALL: [Structure; 3] = [Structure::Mol2, Structure::Xyz, Structure::Pdb];
-
-    fn export_3d(self) -> Export3d {
-        match self {
-            Structure::Mol2 => Export3d::Mol2,
-            Structure::Xyz => Export3d::Xyz,
-            Structure::Pdb => Export3d::Pdb,
-        }
-    }
-
-    fn assembly(self) -> AssemblyExport {
-        match self {
-            Structure::Mol2 => AssemblyExport::Mol2,
-            Structure::Xyz => AssemblyExport::Xyz,
-            Structure::Pdb => AssemblyExport::Pdb,
-        }
-    }
-
-    fn extension(self) -> &'static str {
-        self.export_3d().extension()
-    }
-
-    fn description(self) -> &'static str {
-        self.export_3d().description()
-    }
-
-    fn of_path(path: &Path) -> Option<Structure> {
-        let extension = path.extension()?.to_str()?.to_ascii_lowercase();
-        Structure::ALL
-            .into_iter()
-            .find(|s| s.extension() == extension)
-    }
-}
+use crate::three_d::{self, StructureFormat};
 
 impl OpenDrawApp {
     /// Save in the 3D or assembly view (see the module documentation); `ask`: Save As, which
@@ -83,7 +40,7 @@ impl OpenDrawApp {
                 &[Format::Package.extension()],
             );
         if structure {
-            for structure in Structure::ALL {
+            for structure in StructureFormat::VIEW {
                 dialog = dialog.add_filter(structure.description(), &[structure.extension()]);
             }
         }
@@ -99,7 +56,9 @@ impl OpenDrawApp {
     /// Write to `path`, by its extension: what the view shows as MOL2, XYZ or PDB, or else the
     /// document as a package (given the package's extension when it has another).
     pub(super) fn save_in_view_to(&mut self, mut path: PathBuf) -> bool {
-        if let Some(structure) = Structure::of_path(&path) {
+        if let Some(structure) =
+            StructureFormat::from_path(&path).filter(|f| StructureFormat::VIEW.contains(f))
+        {
             return self.write_structure(structure, &path);
         }
         if Format::from_path(&path) != Some(Format::Package) {
@@ -122,11 +81,11 @@ impl OpenDrawApp {
     }
 
     /// Write what the view shows to `path` as `structure`, and say so in the status bar.
-    fn write_structure(&mut self, structure: Structure, path: &Path) -> bool {
+    fn write_structure(&mut self, structure: StructureFormat, path: &Path) -> bool {
         let written = if self.view.is_assembly() {
-            self.write_assembly(structure.assembly(), path)
+            self.write_assembly(structure, path)
         } else {
-            self.write_3d(structure.export_3d(), path)
+            self.write_3d(structure, path)
         };
         match written {
             Ok(message) => {
@@ -141,7 +100,7 @@ impl OpenDrawApp {
     }
 
     /// Write the active document's 3D model to `path` as `export`: the status message.
-    pub(super) fn write_3d(&self, export: Export3d, path: &Path) -> Result<String, String> {
+    pub(super) fn write_3d(&self, export: StructureFormat, path: &Path) -> Result<String, String> {
         let job = self.active_doc().map(|doc| &doc.three_d);
         let model = job
             .and_then(three_d::Job::model)
@@ -150,7 +109,7 @@ impl OpenDrawApp {
         // A PDB file has the segments as residues, a MOL2 file as substructures.
         let text = three_d::export_with(model, export, &segments)
             .map_err(|e| t!("app.status.export_failed", error = e))?;
-        std::fs::write(path, text)
+        write_atomically(path, text.as_bytes())
             .map(|()| t!("app.status.exported", path = path.display()))
             .map_err(|e| t!("app.status.export_failed", error = e))
     }
@@ -158,7 +117,7 @@ impl OpenDrawApp {
     /// Write the active document's built assembly to `path` as `export`: the status message.
     pub(super) fn write_assembly(
         &mut self,
-        export: AssemblyExport,
+        export: StructureFormat,
         path: &Path,
     ) -> Result<String, String> {
         let Some(doc) = self.docs.get_mut(self.active) else {
@@ -170,8 +129,14 @@ impl OpenDrawApp {
             Ok(_) => return Err(t!("app.status.no_assembly_to_export").to_owned()),
             Err(e) => return Err(t!("app.status.write_failed", error = e)),
         };
-        let text = assembly::export::export(export, &built, &doc.assembly.design, &stem);
-        std::fs::write(path, text)
+        let text = assembly::export::export(export, &built, &doc.assembly.design, &stem)
+            .ok_or_else(|| {
+                t!(
+                    "app.status.write_failed",
+                    error = three_d::Error::ExportFailed(export)
+                )
+            })?;
+        write_atomically(path, text.as_bytes())
             .map(|()| {
                 t!(
                     "app.status.assembly_exported",

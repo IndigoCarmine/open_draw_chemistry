@@ -16,7 +16,7 @@ use crate::document::Document;
 use crate::scan::run::format_duration;
 use crate::theme;
 use crate::three_d::ENERGY_UNIT;
-use crate::ui::button::{Button, Press};
+use crate::widgets::button::{Button, Press};
 
 /// The gas constant (kcal/mol/K).
 const GAS_CONSTANT: f64 = 1.987_204e-3;
@@ -621,7 +621,7 @@ fn save_sdf(run: &Run) -> (String, bool) {
     else {
         return (t!("conformer.export.cancelled").into(), false);
     };
-    match crate::io::write_atomically(&path, run.to_sdf().as_bytes()) {
+    match crate::fs_util::write_atomically(&path, run.to_sdf().as_bytes()) {
         Ok(()) => (t!("conformer.export.done", path = path.display()), false),
         Err(e) => (t!("conformer.export.failed", error = e), true),
     }

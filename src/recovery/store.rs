@@ -25,8 +25,8 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use serde::{Deserialize, Serialize};
 
+use crate::fs_util::write_atomically;
 use crate::io::Format;
-use crate::io::package::write_atomically;
 
 /// The lock file a running app holds in its session folder.
 const LOCK: &str = "session.lock";

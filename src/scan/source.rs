@@ -3,8 +3,8 @@
 use std::ops::Range;
 
 use crate::assembly::build::{self, Built};
-use crate::assembly::math::{self, Rigid};
 use crate::assembly::model::Design;
+use crate::geometry::math::{self, Rigid};
 use crate::three_d::geom::{Graph, Vec3};
 use crate::three_d::{Atom3d, Bond3d, Model3d, PeriodicTorsion, edit};
 

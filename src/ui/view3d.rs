@@ -47,7 +47,7 @@ use crate::three_d::push::{Plate, PushKind};
 use crate::three_d::{
     self, Constraint, ForceField, JobState, Model3d, PeriodicTorsion, Solvation, Solvent, Task,
 };
-use crate::ui::button::{Button, Press};
+use crate::widgets::button::{Button, Press};
 use eframe::egui_wgpu::RenderState;
 
 mod segments;

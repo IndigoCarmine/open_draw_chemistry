@@ -42,8 +42,7 @@ use std::collections::HashMap;
 
 use super::Model3d;
 use super::geom::{Vec3, add, angle, cross, distance, dot, norm, scale, sub, unit};
-use crate::assembly::Built;
-use crate::assembly::clash::{Grid, Periodic};
+use crate::geometry::grid::{Grid, Periodic};
 
 /// H···A at most this far (Å).
 pub const HBOND_H_ACCEPTOR_MAX: f64 = 2.5;
@@ -271,31 +270,6 @@ pub fn of_model(model: &Model3d) -> Interactions {
         molecules: None,
     };
     find(atoms, &Options::default())
-}
-
-/// The contacts in a built assembly, in its periodic box when it has one.
-pub fn of_built(built: &Built, options: Options) -> Interactions {
-    let elements: Vec<&str> = built.atoms.iter().map(|a| a.element.as_str()).collect();
-    let positions: Vec<Vec3> = built.atoms.iter().map(|a| a.pos).collect();
-    let bonds: Vec<(usize, usize, u8)> = built
-        .bonds
-        .iter()
-        .map(|b| (b.begin, b.end, b.order))
-        .collect();
-    let atoms = Atoms {
-        elements: &elements,
-        positions: &positions,
-        bonds: &bonds,
-        molecules: Some(&built.molecule_of_atom),
-    };
-    let periodic = built.cell.as_ref().and_then(|c| Periodic::new(c.vectors()));
-    find(
-        atoms,
-        &Options {
-            periodic,
-            ..options
-        },
-    )
 }
 
 /// Each donor hydrogen and its donor (an H bonded to N, O or F).

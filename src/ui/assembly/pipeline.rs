@@ -8,7 +8,7 @@ use super::style::{self, Look};
 use super::{AssemblyView, Change, Ink};
 use crate::assembly::model::{Array, Bend, BendOrient, Pivot, Ring, Stack, Transform};
 use crate::assembly::{AssemblyState, Step, symop};
-use crate::ui::icons::{self, Icon};
+use crate::widgets::icons::{self, Icon};
 
 /// Width left of the cards, where the line and its nodes are.
 const GUTTER: f32 = 22.0;

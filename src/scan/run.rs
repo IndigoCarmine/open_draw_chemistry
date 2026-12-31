@@ -1015,9 +1015,9 @@ mod tests {
 #[cfg(test)]
 mod energy_tests {
     use super::*;
-    use crate::assembly::math;
     use crate::assembly::model::{Component, Design, Instance, Step};
     use crate::assembly::place::centroid;
+    use crate::geometry::math;
     use crate::scan::{Param, PoseField, StepField};
 
     /// Points enough that a scan is still running when cancelled.

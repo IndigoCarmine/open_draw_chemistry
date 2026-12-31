@@ -1105,10 +1105,10 @@ mod tests {
     /// formats without residues still are.
     #[test]
     fn exports_without_segments_are_as_they_were() {
-        use crate::three_d::{Export3d, export, export_with};
+        use crate::three_d::{StructureFormat, export, export_with};
         let model = ethanol_and_water();
         let segments = ethanol_segment(model.atoms.len());
-        for format in Export3d::ALL {
+        for format in StructureFormat::MODEL {
             let before = export(&model, format).unwrap();
             assert_eq!(
                 export_with(&model, format, &Segments::default()).unwrap(),
@@ -1116,12 +1116,15 @@ mod tests {
             );
             let other_model = Segments::by_molecule(&Graph::new(3, [(0, 1)]));
             assert_eq!(export_with(&model, format, &other_model).unwrap(), before);
-            if matches!(format, Export3d::Mol | Export3d::Sdf | Export3d::Xyz) {
+            if matches!(
+                format,
+                StructureFormat::Mol | StructureFormat::Sdf | StructureFormat::Xyz
+            ) {
                 assert_eq!(export_with(&model, format, &segments).unwrap(), before);
             }
         }
         // The MOL2 rewriting changes nothing but what the segments say.
-        let mol2 = export(&model, Export3d::Mol2).unwrap();
+        let mol2 = export(&model, StructureFormat::Mol2).unwrap();
         let one = Segments::by_molecule(&crate::three_d::edit::graph(&model));
         let rewritten = mol2_with_residues(&mol2, &one, &[]);
         let atom_lines = |text: &str| -> Vec<String> {
@@ -1139,12 +1142,12 @@ mod tests {
     /// reading it back makes the residues segments again.
     #[test]
     fn a_pdb_file_has_the_segments_as_residues() {
-        use crate::three_d::read::{Format3d, read};
-        use crate::three_d::{Export3d, export, export_with};
+        use crate::three_d::read::read;
+        use crate::three_d::{StructureFormat, export, export_with};
         let model = ethanol_and_water();
         let segments = ethanol_segment(model.atoms.len());
-        let before = export(&model, Export3d::Pdb).unwrap();
-        let pdb = export_with(&model, Export3d::Pdb, &segments).unwrap();
+        let before = export(&model, StructureFormat::Pdb).unwrap();
+        let pdb = export_with(&model, StructureFormat::Pdb, &segments).unwrap();
         let atoms = |text: &str| -> Vec<String> {
             text.lines()
                 .filter(|l| l.starts_with("HETATM") || l.starts_with("ATOM"))
@@ -1171,7 +1174,7 @@ mod tests {
         };
         assert_eq!(not_atoms(&before), not_atoms(&pdb));
 
-        let opened = read(Format3d::Pdb, &pdb).unwrap();
+        let opened = read(StructureFormat::Pdb, &pdb).unwrap();
         let back = opened.segments;
         assert_eq!(back.list.len(), 2, "the ethanol and the water's residue");
         let eth = back.list.iter().find(|s| s.name == "ETH").unwrap();
@@ -1179,20 +1182,25 @@ mod tests {
         assert_eq!(back.atoms_of(eth.id), (0..9).collect::<Vec<_>>());
         assert!(back.list.iter().all(Segment::follows_view));
         // A file of one residue (as written without segments) makes none.
-        assert!(read(Format3d::Pdb, &before).unwrap().segments.is_empty());
+        assert!(
+            read(StructureFormat::Pdb, &before)
+                .unwrap()
+                .segments
+                .is_empty()
+        );
     }
 
     /// A MOL2 file has each segment as a substructure (the other atoms in one of their own,
     /// `UNL`), counted and listed, and reading it back makes them segments again.
     #[test]
     fn a_mol2_file_has_the_segments_as_substructures() {
-        use crate::three_d::read::{Format3d, read};
-        use crate::three_d::{Export3d, export, export_with};
+        use crate::three_d::read::read;
+        use crate::three_d::{StructureFormat, export, export_with};
         let model = ethanol_and_water();
         let segments = ethanol_segment(model.atoms.len());
-        let before = export(&model, Export3d::Mol2).unwrap();
+        let before = export(&model, StructureFormat::Mol2).unwrap();
         assert!(!before.contains("SUBSTRUCTURE"));
-        let mol2 = export_with(&model, Export3d::Mol2, &segments).unwrap();
+        let mol2 = export_with(&model, StructureFormat::Mol2, &segments).unwrap();
         let lines: Vec<&str> = mol2.lines().collect();
         let counts = lines[2].split_whitespace().collect::<Vec<_>>();
         assert_eq!(counts[..3], ["12", "10", "2"]);
@@ -1214,14 +1222,19 @@ mod tests {
         assert_eq!(atom(0)[6..8], ["2", "ETH7"]);
         assert_eq!(atom(9)[6..8], ["1", "UNL"]);
 
-        let back = read(Format3d::Mol2, &mol2).unwrap().segments;
+        let back = read(StructureFormat::Mol2, &mol2).unwrap().segments;
         assert_eq!(back.list.len(), 2);
         let eth = back.list.iter().find(|s| s.name == "ETH").unwrap();
         assert_eq!((eth.number, eth.chain), (7, 'B'));
         assert_eq!(back.atoms_of(eth.id).len(), 9);
         let unl = back.list.iter().find(|s| s.name == "UNL").unwrap();
         assert_eq!((unl.number, unl.chain), (1, ' '));
-        assert!(read(Format3d::Mol2, &before).unwrap().segments.is_empty());
+        assert!(
+            read(StructureFormat::Mol2, &before)
+                .unwrap()
+                .segments
+                .is_empty()
+        );
     }
 
     #[test]

@@ -144,7 +144,7 @@ impl Speeds {
             return;
         };
         if let Ok(text) = serde_json::to_vec_pretty(self) {
-            let _ = crate::io::write_atomically(file, &text);
+            let _ = crate::fs_util::write_atomically(file, &text);
         }
     }
 

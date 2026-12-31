@@ -12,7 +12,7 @@ use egui::{Color32, PopupCloseBehavior, RichText, Sense, Stroke, vec2};
 use super::Command;
 use super::viewport3d::ViewLook;
 use crate::theme;
-use crate::ui::button::Button;
+use crate::widgets::button::Button;
 
 /// The colours offered as swatches above the picker: the default (dark), black, mid grey and
 /// white.

@@ -11,11 +11,11 @@ use std::path::{Path, PathBuf};
 use chembuider_rs::molecule::{ArrowKind, PageObject, PageText, TextAlign};
 use chembuider_rs::{BondOrder, Molecule};
 
-use crate::assembly::math::Rigid;
 use crate::assembly::{Component, Design, Instance, Step};
+use crate::geometry::math::Rigid;
 use crate::io::{self, Format, package};
 use crate::three_d::{Atom3d, Bond3d, ForceField, Job, PeriodicTorsion};
-use crate::ui::ViewMode;
+use crate::view_state::ViewMode;
 
 /// Where the fixtures go.
 fn dir() -> PathBuf {

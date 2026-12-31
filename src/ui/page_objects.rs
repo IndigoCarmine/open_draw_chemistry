@@ -14,7 +14,7 @@ use chembuider_rs::{AnyArrow, ChemStructEditor, Tool};
 
 use super::Command;
 use super::format_bar::Value;
-use super::icons::Icon;
+use crate::widgets::icons::Icon;
 
 /// The menus of what can be drawn on the page.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

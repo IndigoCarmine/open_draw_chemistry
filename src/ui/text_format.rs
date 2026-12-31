@@ -28,8 +28,8 @@ use serde::{Deserialize, Serialize};
 
 use super::Command;
 use super::format_bar::{GLYPH, Value};
-use super::icons::{self, Frame, Icon, State};
 use crate::compound::Names;
+use crate::widgets::icons::{self, Frame, Icon, State};
 
 /// Sizes offered, in points (ChemDraw's text is 10 pt).
 const SIZES: [f32; 10] = [8.0, 9.0, 10.0, 11.0, 12.0, 14.0, 16.0, 18.0, 24.0, 36.0];

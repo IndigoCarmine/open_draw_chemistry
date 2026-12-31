@@ -377,8 +377,8 @@ pub fn design_params(design: &Design, selected_manual: Option<usize>) -> Vec<Par
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assembly::math::Rigid;
     use crate::assembly::model::{Component, Instance};
+    use crate::geometry::math::Rigid;
     use crate::three_d::{Atom3d, Bond3d};
 
     fn component() -> Component {

@@ -71,7 +71,7 @@ pub fn copy(editor: &ChemStructEditor, original: Option<&[u8]>, ctx: &egui::Cont
 /// the whole drawing is copied, and none when a part is (a selected layout frame is one).
 #[cfg_attr(not(windows), allow(dead_code))]
 fn document_to_copy<'a>(editor: &ChemStructEditor, original: Option<&'a [u8]>) -> Option<&'a [u8]> {
-    original.filter(|_| crate::ui::appearance::nothing_selected(editor))
+    original.filter(|_| crate::canvas::nothing_selected(editor))
 }
 
 /// The ChemDraw document on the clipboard, read as an opened file is; `None` when there is none

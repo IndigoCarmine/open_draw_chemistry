@@ -5,8 +5,7 @@ use std::path::Path;
 
 use chembuider_rs::{BondOrder, BondStereo, Config, Molecule};
 use open_draw_chemistry::io;
-use open_draw_chemistry::three_d::read::Format3d;
-use open_draw_chemistry::three_d::{self, Export3d, ForceField, Model3d, Solvation};
+use open_draw_chemistry::three_d::{self, ForceField, Model3d, Solvation, StructureFormat};
 
 /// Bonded pairs of carbons in `model`, with their lengths.
 fn carbon_carbon_bonds(model: &Model3d) -> Vec<f64> {
@@ -155,7 +154,7 @@ fn exports_read_back_with_every_atom() {
         Solvation::default(),
     )
     .unwrap();
-    for format in Export3d::ALL {
+    for format in StructureFormat::MODEL {
         let text = three_d::export(&model, format).unwrap_or_else(|e| panic!("{format:?}: {e}"));
         let back = read_back(&text, format);
         assert_eq!(back.num_atoms(), model.atoms.len(), "{format:?} atoms");
@@ -178,9 +177,9 @@ fn mol2_export_reads_back_with_the_same_coordinates() {
             Solvation::default(),
         )
         .unwrap();
-        let text = three_d::export(&model, Export3d::Mol2).unwrap();
+        let text = three_d::export(&model, StructureFormat::Mol2).unwrap();
         assert!(text.contains("@<TRIPOS>BOND"), "{text}");
-        let back = three_d::read::read(Format3d::Mol2, &text)
+        let back = three_d::read::read(StructureFormat::Mol2, &text)
             .unwrap()
             .model
             .unwrap();
@@ -195,14 +194,15 @@ fn mol2_export_reads_back_with_the_same_coordinates() {
 }
 
 /// An exported file read back by molecule_optimizer_rs's readers.
-fn read_back(text: &str, format: Export3d) -> molecule_optimizer_rs::Molecule {
+fn read_back(text: &str, format: StructureFormat) -> molecule_optimizer_rs::Molecule {
     use molecule_optimizer_rs::io::{Format, read_str};
     let format_ = match format {
-        Export3d::Mol => Format::Mol,
-        Export3d::Sdf => Format::Sdf,
-        Export3d::Xyz => Format::Xyz,
-        Export3d::Pdb => Format::Pdb,
-        Export3d::Mol2 => Format::Mol2,
+        StructureFormat::Mol => Format::Mol,
+        StructureFormat::Sdf => Format::Sdf,
+        StructureFormat::Xyz => Format::Xyz,
+        StructureFormat::Pdb => Format::Pdb,
+        StructureFormat::Mol2 => Format::Mol2,
+        StructureFormat::Cif => unreachable!("not of a model"),
     };
     read_str(text, format_)
         .unwrap_or_else(|e| panic!("{format:?} back: {e}"))

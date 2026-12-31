@@ -28,7 +28,7 @@ use super::viewport3d::{CameraState, Display3d, Viewport3d};
 use crate::document::Document;
 use crate::theme::OnGround;
 use crate::three_d::{ENERGY_UNIT, Model3d};
-use crate::ui::button::Button;
+use crate::widgets::button::Button;
 
 /// The most panes shown at once (3 × 2), the model's included.
 pub const MAX_PANES: usize = 6;

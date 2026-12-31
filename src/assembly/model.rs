@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::math::{self, Cell, Rigid, Vec3};
 use super::symop::{self, SymOp};
+pub use crate::geometry::centroid;
 use crate::three_d::{Atom3d, Bond3d, Model3d, Segments};
 
 /// How many undo steps are kept.
@@ -495,15 +496,6 @@ impl Lattice {
             })
         })
     }
-}
-
-/// The mean of `points` (the origin for none).
-pub fn centroid(points: &[Vec3]) -> Vec3 {
-    if points.is_empty() {
-        return [0.0; 3];
-    }
-    let sum = points.iter().fold([0.0; 3], |s, &p| math::add(s, p));
-    math::scale(sum, 1.0 / points.len() as f64)
 }
 
 /// One step of building the assembly.

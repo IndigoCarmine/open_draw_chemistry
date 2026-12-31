@@ -25,12 +25,11 @@ pub mod export;
 pub mod file;
 #[cfg(test)]
 mod ion_tests;
-pub mod math;
 pub mod measure;
 pub mod model;
 pub mod place;
 pub mod symop;
 
+pub use crate::geometry::math;
 pub use build::{BuildError, Built};
-pub use export::AssemblyExport;
 pub use model::{AssemblyState, AtomMap, Component, Design, Followed, Instance, ModelSource, Step};

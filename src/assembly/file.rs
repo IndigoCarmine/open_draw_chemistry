@@ -155,9 +155,9 @@ fn check_counts(design: &Design) -> Result<(), Error> {
 }
 
 /// Write `design` to `path`, replacing the file whole or not at all (see
-/// [`crate::io::write_atomically`]).
+/// [`crate::fs_util::write_atomically`]).
 pub fn save(path: &Path, design: &Design) -> Result<(), Error> {
-    crate::io::write_atomically(path, to_string(design).as_bytes()).map_err(Error::Io)
+    crate::fs_util::write_atomically(path, to_string(design).as_bytes()).map_err(Error::Io)
 }
 
 pub fn open(path: &Path) -> Result<Design, Error> {
@@ -705,7 +705,8 @@ mod tests {
             .map(|e| e.unwrap().file_name().to_string_lossy().into_owned())
             .collect();
         assert!(
-            left.iter().all(|n| !n.starts_with(crate::io::TEMP_PREFIX)),
+            left.iter()
+                .all(|n| !n.starts_with(crate::fs_util::TEMP_PREFIX)),
             "{left:?}"
         );
         std::fs::remove_dir_all(&dir).ok();

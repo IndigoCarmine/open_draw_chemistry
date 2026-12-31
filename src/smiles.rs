@@ -24,6 +24,8 @@ use chembuider_rs::molecule::smiles::to_smiles;
 use chembuider_rs::widget::analysis::analysis_target;
 use chembuider_rs::{BondOrder, Config, Molecule};
 
+use chembuider_rs::label_chain::expanded_drawing;
+
 use crate::three_d::Error;
 use crate::three_d::molfile;
 
@@ -62,6 +64,18 @@ pub fn compute(mol: &Molecule, config: &Config) -> Result<String, String> {
 fn expanded_smiles(mol: &Molecule, config: &Config) -> Result<String, Error> {
     let mol = molfile::expand_labels(&molfile::built_structure(mol)?, config)?;
     Ok(to_smiles(&mol))
+}
+
+/// The SMILES of `mol` for a file: written out as [`compute`] writes it, but for what the
+/// panel can explain beside it and a file cannot. Brackets left once those with a number are
+/// written out (a repeat unit labelled `n`, of which the panel shows `n = 1`) would be another
+/// compound: `None`. A label that stands for nothing known (R) is `[*]`, as SMILES has it.
+pub fn for_file(mol: &Molecule, config: &Config) -> Option<String> {
+    let whole = expand(&mol.resolve_compounds().molecule);
+    if whole.brackets().next().is_some() {
+        return None;
+    }
+    Some(to_smiles(&expanded_drawing(&whole, config).molecule))
 }
 
 #[cfg(test)]
@@ -183,6 +197,23 @@ mod tests {
         assert_eq!(s, "CCCOCCOCCOC", "CH3(CH2CH2O)3CH3");
         let s = compute(&target(&glyme("n"), &all), &config()).unwrap();
         assert_eq!(s, "CCCOC", "n = 1, the end groups kept");
+    }
+
+    /// A file has the same structure as the panel where a number says what it is, and none where
+    /// only the panel can say which was written; an R is a wildcard there.
+    #[test]
+    fn a_file_s_smiles_is_the_panel_s_or_none() {
+        let all = HashSet::new();
+        let numbered = glyme("3");
+        let panel = compute(&target(&numbered, &all), &config()).unwrap();
+        assert_eq!(for_file(&numbered, &config()), Some(panel));
+        assert_eq!(for_file(&glyme("n"), &config()), None);
+        let mut r = Molecule::default();
+        let a = r.add_atom("R".into(), [0.0, 0.0], 0);
+        let b = r.add_atom("C".into(), [1.3, 0.0], 0);
+        r.add_bond(a, b, BondOrder::Single);
+        assert!(for_file(&r, &config()).unwrap().contains('*'));
+        assert!(compute(&r, &config()).is_err());
     }
 
     #[test]

@@ -9,7 +9,7 @@ use super::OpenDrawApp;
 use crate::document::Document;
 use crate::recovery::{self, Autosave, Entry, crash};
 use crate::ui::ViewMode;
-use crate::ui::button::Button;
+use crate::widgets::button::Button;
 
 impl OpenDrawApp {
     /// Autosave this app's documents, and take what an app that ended unexpectedly left: its

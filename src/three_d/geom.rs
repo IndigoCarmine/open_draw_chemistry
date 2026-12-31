@@ -12,49 +12,7 @@ use std::collections::VecDeque;
 use std::f64::consts::{PI, TAU};
 use std::fmt;
 
-pub type Vec3 = [f64; 3];
-
-pub fn add(a: Vec3, b: Vec3) -> Vec3 {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-pub fn sub(a: Vec3, b: Vec3) -> Vec3 {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-pub fn scale(a: Vec3, s: f64) -> Vec3 {
-    [a[0] * s, a[1] * s, a[2] * s]
-}
-
-pub fn dot(a: Vec3, b: Vec3) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-pub fn norm(a: Vec3) -> f64 {
-    dot(a, a).sqrt()
-}
-
-pub fn distance(a: Vec3, b: Vec3) -> f64 {
-    norm(sub(a, b))
-}
-
-/// Unit vector, or `None` for one too short to have a direction or not finite. (`n < 1e-12`
-/// alone is false for NaN, which would let a NaN through into the coordinates.)
-pub fn unit(a: Vec3) -> Option<Vec3> {
-    let n = norm(a);
-    if !n.is_finite() || n < 1e-12 {
-        return None;
-    }
-    Some(scale(a, 1.0 / n))
-}
+pub use crate::geometry::{Vec3, add, cross, distance, dot, norm, scale, sub, unit};
 
 /// Any unit vector perpendicular to `a` (which must be non-zero).
 fn perpendicular(a: Vec3) -> Vec3 {

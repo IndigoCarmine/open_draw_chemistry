@@ -1,10 +1,11 @@
 //! Opening 3D structure files (XYZ, MOL2, PDB, SDF): the file's own coordinates become the 3D
 //! model, and the editor gets a clean 2D depiction without hydrogens on carbon.
 
+use open_draw_chemistry::three_d::StructureFormat;
 use std::path::{Path, PathBuf};
 
 use open_draw_chemistry::io::{self, Kind};
-use open_draw_chemistry::three_d::read::{self, Format3d};
+use open_draw_chemistry::three_d::read;
 
 fn data(name: &str) -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -15,11 +16,11 @@ fn data(name: &str) -> PathBuf {
 #[test]
 fn extensions_route_to_the_3d_reader() {
     for (name, format) in [
-        ("a.mol2", Format3d::Mol2),
-        ("a.PDB", Format3d::Pdb),
-        ("a.xyz", Format3d::Xyz),
-        ("a.mol", Format3d::Mol),
-        ("a.sdf", Format3d::Sdf),
+        ("a.mol2", StructureFormat::Mol2),
+        ("a.PDB", StructureFormat::Pdb),
+        ("a.xyz", StructureFormat::Xyz),
+        ("a.mol", StructureFormat::Mol),
+        ("a.sdf", StructureFormat::Sdf),
     ] {
         assert_eq!(
             Kind::from_path(Path::new(name)),
@@ -200,7 +201,7 @@ ethanol 2D
   2  3  1  0  0  0  0
 M  END
 ";
-    let opened = read::read(Format3d::Mol, text).unwrap();
+    let opened = read::read(StructureFormat::Mol, text).unwrap();
     assert!(opened.model.is_none());
     let drawing = &opened.drawing;
     assert_eq!(drawing.atoms.len(), 3);
@@ -241,7 +242,8 @@ fn bad_files_are_reported() {
 fn an_opened_3d_file_is_a_document_with_a_current_model_saved_elsewhere() {
     let path = data("ethanol.xyz");
     let opened = io::load_3d(&path).unwrap();
-    let mut doc = Document::from_structure_3d(&Config::default(), &path, Format3d::Xyz, opened);
+    let mut doc =
+        Document::from_structure_3d(&Config::default(), &path, StructureFormat::Xyz, opened);
     assert_eq!(doc.title(), "ethanol.xyz");
     assert!(!doc.is_dirty());
     let model = doc.three_d.model().expect("the file's model");

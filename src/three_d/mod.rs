@@ -21,6 +21,7 @@ mod convert;
 mod ctab;
 pub mod edit;
 mod engine;
+mod format;
 pub mod geom;
 pub mod interactions;
 pub mod job;
@@ -34,6 +35,7 @@ pub mod segments;
 pub mod to_2d;
 
 pub use edit::{Constraint, Edit3d, PeriodicTorsion};
+pub use format::StructureFormat;
 pub use job::{Job, JobState, Task};
 pub use saved::Saved3d;
 pub use segments::{Segment, Segments};
@@ -270,47 +272,6 @@ impl Solvation {
     }
 }
 
-/// A file format a 3D model can be exported to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Export3d {
-    Mol,
-    Sdf,
-    Xyz,
-    Pdb,
-    Mol2,
-}
-
-impl Export3d {
-    pub const ALL: [Export3d; 5] = [
-        Export3d::Mol,
-        Export3d::Sdf,
-        Export3d::Xyz,
-        Export3d::Pdb,
-        Export3d::Mol2,
-    ];
-
-    /// The file extension.
-    pub fn extension(self) -> &'static str {
-        match self {
-            Export3d::Mol => "mol",
-            Export3d::Sdf => "sdf",
-            Export3d::Xyz => "xyz",
-            Export3d::Pdb => "pdb",
-            Export3d::Mol2 => "mol2",
-        }
-    }
-
-    pub fn description(self) -> &'static str {
-        match self {
-            Export3d::Mol => "MDL Molfile",
-            Export3d::Sdf => "SD File",
-            Export3d::Xyz => "XYZ",
-            Export3d::Pdb => "Protein Data Bank",
-            Export3d::Mol2 => "Tripos MOL2",
-        }
-    }
-}
-
 /// One atom of a [`Model3d`].
 #[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Atom3d {
@@ -420,7 +381,7 @@ pub enum Error {
     /// MACE cannot be used, and why (no model file, say).
     Mace(String),
     /// The model could not be written in this format.
-    ExportFailed(Export3d),
+    ExportFailed(StructureFormat),
     /// The cancel flag was raised part-way.
     Cancelled,
 }
@@ -590,7 +551,7 @@ pub fn energy_with(
 }
 
 /// `model` as the text of a file in `format`.
-pub fn export(model: &Model3d, format: Export3d) -> Result<String, Error> {
+pub fn export(model: &Model3d, format: StructureFormat) -> Result<String, Error> {
     engine::export(model, format)
 }
 
@@ -600,7 +561,7 @@ pub fn export(model: &Model3d, format: Export3d) -> Result<String, Error> {
 /// Without segments (or with segments of another model) it is [`export`]'s text.
 pub fn export_with(
     model: &Model3d,
-    format: Export3d,
+    format: StructureFormat,
     segments: &Segments,
 ) -> Result<String, Error> {
     let text = export(model, format)?;
@@ -608,12 +569,15 @@ pub fn export_with(
         return Ok(text);
     }
     Ok(match format {
-        Export3d::Pdb => segments::pdb_with_residues(&text, segments),
-        Export3d::Mol2 => {
+        StructureFormat::Pdb => segments::pdb_with_residues(&text, segments),
+        StructureFormat::Mol2 => {
             let bonds: Vec<(usize, usize)> = model.bonds.iter().map(|b| (b.begin, b.end)).collect();
             segments::mol2_with_residues(&text, segments, &bonds)
         }
-        Export3d::Mol | Export3d::Sdf | Export3d::Xyz => text,
+        StructureFormat::Mol
+        | StructureFormat::Sdf
+        | StructureFormat::Xyz
+        | StructureFormat::Cif => text,
     })
 }
 

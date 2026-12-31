@@ -2,12 +2,13 @@
 //! monomer and the assembly built of it, to its energies and its files.
 
 use super::build::{Built, build};
-use super::export::{AssemblyExport, export};
+use super::export::export;
 use super::model::{Component, Design, Instance};
 use crate::document::Document;
 use crate::io::package::{self, part};
 use crate::scan::energy;
-use crate::three_d::read::{Format3d, read};
+use crate::three_d::StructureFormat;
+use crate::three_d::read::read;
 use crate::three_d::{self, ForceField, Job, Model3d, Solvation};
 
 const SODIUM_ACETATE: &str = include_str!("../../tests/data/optimize/sodium_acetate_uff.mol");
@@ -137,16 +138,16 @@ fn exported_ions_read_back_charged() {
         let model = model(text);
         let (built, design) = assembled(&model, 1);
         for (export_as, read_as) in [
-            (AssemblyExport::Pdb, Format3d::Pdb),
-            (AssemblyExport::Mol2, Format3d::Mol2),
+            (StructureFormat::Pdb, StructureFormat::Pdb),
+            (StructureFormat::Mol2, StructureFormat::Mol2),
         ] {
-            let text = export(export_as, &built, &design, "ion");
+            let text = export(export_as, &built, &design, "ion").unwrap();
             let back = read(read_as, &text).unwrap().model.unwrap();
             assert_eq!(charges(&back), charges(&model), "{text}");
         }
     }
     let (built, design) = assembled(&model(AMMONIUM), 1);
-    let pdb = export(AssemblyExport::Pdb, &built, &design, "ion");
+    let pdb = export(StructureFormat::Pdb, &built, &design, "ion").unwrap();
     let atoms: Vec<&str> = pdb.lines().filter(|l| l.starts_with("HETATM")).collect();
     assert_eq!(&atoms[0][76..], " N1+");
     assert_eq!(&atoms[1][76..], " H");

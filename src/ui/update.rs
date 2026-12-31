@@ -1,9 +1,9 @@
 //! The update's dialogs: the Yes/No question at startup, the download's progress and, when the
 //! restart was called off, the question of what to do with the verified download.
 
-use crate::ui::button::Button;
 use crate::update::flow::{Event, UpdateFlow, View};
 use crate::update::release::Plan;
+use crate::widgets::button::Button;
 
 /// Draw whatever the update has to show, passing the user's answers on to `flow`. What comes back
 /// is for the app to carry out.

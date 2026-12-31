@@ -21,22 +21,22 @@
 //! The app's own format, `.odchem` ([`Format::Package`], see [`package`]), keeps the whole
 //! document: the drawing as CDXML, the assembly and the view.
 
+use crate::three_d::StructureFormat;
 use std::fmt;
 use std::path::Path;
 
-use chembuider_rs::label_chain::expanded_drawing;
 use chembuider_rs::molecule::cdx::{
     cdxml_document, merge_into_cdx, molecule_to_cdx_document, read_cdx, read_cdxml,
 };
 use chembuider_rs::molecule::cdx_codec;
-use chembuider_rs::molecule::smiles::to_smiles;
 use chembuider_rs::{Config, Molecule};
 
-use crate::three_d::read::{self as read_3d, Format3d, Opened3d};
+use crate::three_d::read::{self as read_3d, Opened3d};
 
 mod cdx_ext;
 pub mod package;
 
+pub use crate::fs_util::{caught, panic_is_caught, write_atomically};
 pub use cdx_ext::Extended;
 
 /// A format a document can be opened from and saved to.
@@ -88,14 +88,14 @@ impl Format {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Document(Format),
-    Structure3d(Format3d),
+    Structure3d(StructureFormat),
 }
 
 impl Kind {
     pub fn from_path(path: &Path) -> Option<Self> {
         Format::from_path(path)
             .map(Kind::Document)
-            .or_else(|| Format3d::from_path(path).map(Kind::Structure3d))
+            .or_else(|| StructureFormat::from_path(path).map(Kind::Structure3d))
     }
 }
 
@@ -287,39 +287,9 @@ pub(crate) fn join_list(items: &[String]) -> String {
     }
 }
 
-thread_local! {
-    /// How many [`guarded`] calls this thread is inside.
-    static GUARDS: std::cell::Cell<u32> = const { std::cell::Cell::new(0) };
-}
-
-/// Run `read`, the reading of a file or of the clipboard, turning a panic in it into
-/// [`Error::ReaderFailed`].
-///
-/// What is read comes from outside (a file opened or dropped, data pasted from any program),
-/// and the parsers it goes through, the structure library's CDX and CDXML readers among them,
-/// may panic on input nobody foresaw. Without this one bad file would end the app and lose
-/// every open document's unsaved work; with it, it is an ordinary "could not read". The panic
-/// hook still runs (its message reaches stderr), but sees [`panic_is_caught`] and does not
-/// report the app as ending.
-///
-/// `read` should only read: something it had half changed when it panicked stays half
-/// changed.
+/// [`caught`] for a reading that has errors of its own: a panic is [`Error::ReaderFailed`].
 pub fn guarded<T>(read: impl FnOnce() -> Result<T, Error>) -> Result<T, Error> {
-    struct Guard;
-    impl Drop for Guard {
-        fn drop(&mut self) {
-            GUARDS.with(|g| g.set(g.get().saturating_sub(1)));
-        }
-    }
-    GUARDS.with(|g| g.set(g.get() + 1));
-    let _guard = Guard;
-    std::panic::catch_unwind(std::panic::AssertUnwindSafe(read)).unwrap_or(Err(Error::ReaderFailed))
-}
-
-/// Whether a panic on this thread now would be caught by [`guarded`], for the panic hook:
-/// such a panic is a file that could not be read, not the app ending.
-pub fn panic_is_caught() -> bool {
-    GUARDS.with(|g| g.get() > 0)
+    caught(read).unwrap_or(Err(Error::ReaderFailed))
 }
 
 /// Read a document from `path`, choosing the format by extension.
@@ -376,7 +346,7 @@ pub fn decode(format: Format, bytes: &[u8]) -> Result<Loaded, Error> {
 
 /// Read the first structure of the 3D file at `path` (see [`crate::three_d::read`]).
 pub fn load_3d(path: &Path) -> Result<Opened3d, Error> {
-    let format = Format3d::from_path(path).ok_or(Error::UnknownFormat)?;
+    let format = StructureFormat::from_path(path).ok_or(Error::UnknownFormat)?;
     if std::fs::metadata(path)?.len() > read_3d::MAX_FILE_BYTES {
         return Err(Error::Structure3d(read_3d::Error::FileTooLarge));
     }
@@ -422,42 +392,6 @@ pub fn save(
     Ok(())
 }
 
-/// The name every temporary file [`write_atomically`] makes starts with, so one left behind by
-/// a crash is recognisable as the app's.
-pub const TEMP_PREFIX: &str = ".odc-save-";
-
-/// Write `bytes` to `path` through a temporary file beside it, renamed over `path` once it is
-/// complete: a save that fails part way (a full disk, a lost network share, the app closed
-/// mid-write) leaves the file that was there whole, where writing it in place would leave it
-/// cut short. Every document and setting the user keeps is written this way.
-pub fn write_atomically(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    use std::io::Write as _;
-
-    let dir = match path.parent() {
-        Some(dir) if !dir.as_os_str().is_empty() => dir,
-        _ => Path::new("."),
-    };
-    let mut temp = tempfile::Builder::new()
-        .prefix(TEMP_PREFIX)
-        .tempfile_in(dir)?;
-    temp.write_all(bytes)?;
-    temp.as_file().sync_all()?;
-    // The temporary file is private to the user; the saved file keeps the permissions the
-    // one it replaces had, and a new one gets the usual ones.
-    match std::fs::metadata(path) {
-        Ok(meta) => std::fs::set_permissions(temp.path(), meta.permissions())?,
-        #[cfg(unix)]
-        Err(_) => {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::set_permissions(temp.path(), std::fs::Permissions::from_mode(0o644))?;
-        }
-        #[cfg(not(unix))]
-        Err(_) => {}
-    }
-    temp.persist(path).map_err(|e| e.error)?;
-    Ok(())
-}
-
 /// The bytes of `mol` exported as `export`, with the abbreviations and the style (the canvas's) of
 /// `config`.
 pub fn export(export: Export, mol: &Molecule, config: &Config) -> Result<Vec<u8>, Error> {
@@ -472,16 +406,8 @@ pub fn export(export: Export, mol: &Molecule, config: &Config) -> Result<Vec<u8>
     }
     match export {
         Export::Smiles => {
-            let whole = mol.resolve_compounds().molecule;
-            // SMILES would write the atoms as drawn: a repeat unit's open ends as methyls, a
-            // multiple group once. Wrong chemistry is worse than none.
-            if whole.brackets().next().is_some() {
-                return Err(Error::Brackets(export));
-            }
-            // An abbreviation is written as what it stands for, those inside it too; what has no
-            // reading (R), or not where it is, as `[*]`.
-            let whole = expanded_drawing(&whole, config).molecule;
-            Ok(format!("{}\n", to_smiles(&whole)).into_bytes())
+            let smiles = crate::smiles::for_file(mol, config).ok_or(Error::Brackets(export))?;
+            Ok(format!("{smiles}\n").into_bytes())
         }
         #[cfg(windows)]
         Export::Png => chembuider_rs::molecule::image::molecule_to_png_styled(mol, &config.style)
@@ -492,6 +418,7 @@ pub fn export(export: Export, mol: &Molecule, config: &Config) -> Result<Vec<u8>
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::fs_util::TEMP_PREFIX;
 
     fn ethanol() -> Molecule {
         let mut mol = Molecule::default();
@@ -549,11 +476,11 @@ mod tests {
         );
         assert_eq!(
             Kind::from_path(Path::new("a.pdb")),
-            Some(Kind::Structure3d(Format3d::Pdb))
+            Some(Kind::Structure3d(StructureFormat::Pdb))
         );
         assert_eq!(
             Kind::from_path(Path::new("a.sdf")),
-            Some(Kind::Structure3d(Format3d::Sdf))
+            Some(Kind::Structure3d(StructureFormat::Sdf))
         );
         assert_eq!(Kind::from_path(Path::new("a.png")), None);
     }

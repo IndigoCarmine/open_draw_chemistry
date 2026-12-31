@@ -26,8 +26,8 @@ use molecule_optimizer_rs::{BondOrder, Molecule};
 use super::convert::{atoms_of, bonds_of, perceived, read_molfile, sdf_record, structure};
 use super::push::{Params as PushParams, Targets};
 use super::{
-    Atom3d, Bond3d, Constraint, Error, Export3d, ForceField, Model3d, PeriodicTorsion, Solvation,
-    charges, mace,
+    Atom3d, Bond3d, Constraint, Error, ForceField, Model3d, PeriodicTorsion, Solvation,
+    StructureFormat, charges, mace,
 };
 
 /// The embedding seeds tried in turn until one gives a usable model.
@@ -1296,14 +1296,15 @@ pub fn energy(
 }
 
 /// Write a model out in `format`.
-pub fn export(start: &Model3d, format: Export3d) -> Result<String, Error> {
+pub fn export(start: &Model3d, format: StructureFormat) -> Result<String, Error> {
     let mol = start.structure()?;
     let format = match format {
-        Export3d::Mol => Format::Mol,
-        Export3d::Sdf => Format::Sdf,
-        Export3d::Xyz => Format::Xyz,
-        Export3d::Pdb => Format::Pdb,
-        Export3d::Mol2 => Format::Mol2,
+        StructureFormat::Mol => Format::Mol,
+        StructureFormat::Sdf => Format::Sdf,
+        StructureFormat::Xyz => Format::Xyz,
+        StructureFormat::Pdb => Format::Pdb,
+        StructureFormat::Mol2 => Format::Mol2,
+        StructureFormat::Cif => return Err(Error::ExportFailed(format)),
     };
     Ok(match format {
         Format::Mol => start.molfile(),
@@ -1496,7 +1497,7 @@ pub(super) mod tests {
             model.structure().expect("reads back").num_atoms(),
             mol.num_atoms()
         );
-        for format in [Export3d::Mol, Export3d::Sdf] {
+        for format in [StructureFormat::Mol, StructureFormat::Sdf] {
             let text = export(&model, format).expect("export");
             assert!(text.contains("V3000"));
             assert_eq!(
@@ -2311,7 +2312,7 @@ pub(super) mod tests {
     #[test]
     fn exports_every_format() {
         let m = built("ethanol", ForceField::Mmff94);
-        for format in Export3d::ALL {
+        for format in StructureFormat::MODEL {
             let text = export(&m, format).expect("export");
             assert!(!text.is_empty(), "{format:?}");
         }

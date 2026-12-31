@@ -20,59 +20,22 @@ use super::build::Built;
 use super::math;
 use super::model::{self, Design};
 use super::symop;
-
-/// A format an assembly can be exported to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AssemblyExport {
-    Pdb,
-    Xyz,
-    Mol2,
-    /// Crystallographic Information File: only for a crystal ([`AssemblyExport::needs_crystal`]).
-    Cif,
-}
-
-impl AssemblyExport {
-    /// The formats every assembly can be written to.
-    pub const ALL: [AssemblyExport; 3] = [
-        AssemblyExport::Pdb,
-        AssemblyExport::Xyz,
-        AssemblyExport::Mol2,
-    ];
-
-    /// The formats that need a crystal (a lattice step).
-    pub const CRYSTAL: [AssemblyExport; 1] = [AssemblyExport::Cif];
-
-    pub fn extension(self) -> &'static str {
-        match self {
-            AssemblyExport::Pdb => "pdb",
-            AssemblyExport::Xyz => "xyz",
-            AssemblyExport::Mol2 => "mol2",
-            AssemblyExport::Cif => "cif",
-        }
-    }
-
-    pub fn description(self) -> &'static str {
-        match self {
-            AssemblyExport::Pdb => "Protein Data Bank",
-            AssemblyExport::Xyz => "XYZ",
-            AssemblyExport::Mol2 => "Tripos MOL2",
-            AssemblyExport::Cif => "Crystallographic Information File",
-        }
-    }
-
-    pub fn needs_crystal(self) -> bool {
-        self == AssemblyExport::Cif
-    }
-}
+use crate::three_d::StructureFormat;
 
 /// `built` as the text of a file in `format`. `design` names the residues; `title` goes into
-/// the header. CIF without a crystal is empty (the panel does not offer it).
-pub fn export(format: AssemblyExport, built: &Built, design: &Design, title: &str) -> String {
+/// the header. `None` in a format an assembly is not written in, or a crystal's without one.
+pub fn export(
+    format: StructureFormat,
+    built: &Built,
+    design: &Design,
+    title: &str,
+) -> Option<String> {
     match format {
-        AssemblyExport::Pdb => pdb(built, design, title),
-        AssemblyExport::Xyz => xyz(built, title),
-        AssemblyExport::Mol2 => mol2(built, design, title),
-        AssemblyExport::Cif => cif(built, design, title).unwrap_or_default(),
+        StructureFormat::Pdb => Some(pdb(built, design, title)),
+        StructureFormat::Xyz => Some(xyz(built, title)),
+        StructureFormat::Mol2 => Some(mol2(built, design, title)),
+        StructureFormat::Cif => cif(built, design, title),
+        StructureFormat::Mol | StructureFormat::Sdf => None,
     }
 }
 

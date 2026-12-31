@@ -251,8 +251,8 @@ impl SavedScan {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::assembly::math::Rigid;
     use crate::assembly::{Component, Design, Instance};
+    use crate::geometry::math::Rigid;
     use crate::scan::run::Relax;
     use crate::scan::{Axis, Param, PoseField, Run};
     use crate::three_d::{Atom3d, Bond3d, Model3d};
