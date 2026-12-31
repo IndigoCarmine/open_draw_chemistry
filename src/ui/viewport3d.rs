@@ -371,8 +371,9 @@ pub struct Viewport3d {
     /// The 輪郭線 checkbox of the look shown: lines on ([`OUTLINE`] for the standard renderer)
     /// or off. The standard renderer's wireframe, which draws no atoms, never has any.
     outline: bool,
-    /// The display scale of the last [`Viewport3d::show`]: the view renders at physical
-    /// pixels, so a rim given in points is this many pixels wide on screen.
+    /// The pixels drawn a point in the last [`Viewport3d::show`]: the display scale, as the view
+    /// renders at physical pixels, or less where the GPU cannot hold that many
+    /// ([`target_size`]). A rim given in points is this many pixels wide.
     pixels_per_point: f32,
     clear_color: [f32; 4],
     /// The clear colour is one the user picked, shown in any look; otherwise each look shows
@@ -445,6 +446,22 @@ const CELL_COLOR: (f32, f32, f32) = (0.86, 0.78, 0.52);
 
 /// The radius (nm) of the unit cell's edges.
 const CELL_EDGE_RADIUS: f32 = 0.006;
+
+/// The width and height in pixels to draw a view of `points` at, and the pixels a point that
+/// makes: `pixels_per_point`, or fewer for a view with a side over `max_side` pixels, the most
+/// the GPU can draw. Such a view is drawn smaller in both directions and shown stretched, so it
+/// keeps its proportions. (wgpu ends the process when asked for a larger texture.)
+fn target_size(points: egui::Vec2, pixels_per_point: f32, max_side: u32) -> (u32, u32, f32) {
+    let longest = points.max_elem() * pixels_per_point;
+    let ppp = if longest > max_side as f32 {
+        pixels_per_point * (max_side as f32 / longest)
+    } else {
+        pixels_per_point
+    };
+    // The cast rounds down; the `min` is for a product that rounding took just over the limit.
+    let side = |points: f32| ((points * ppp).max(1.0) as u32).min(max_side);
+    (side(points.x), side(points.y), ppp)
+}
 
 impl Default for Viewport3d {
     fn default() -> Self {
@@ -1142,14 +1159,16 @@ impl Viewport3d {
     ) -> Result<Frame3d, String> {
         self.free_retired(render_state);
         let available = ui.available_size_before_wrap();
-        let ppp = ui.ctx().pixels_per_point();
+        // Rendered at physical resolution so the model is sharp on a scaled display.
+        let (width, height, ppp) = target_size(
+            available,
+            ui.ctx().pixels_per_point(),
+            render_state.device.limits().max_texture_dimension_2d,
+        );
         if ppp != self.pixels_per_point {
             self.pixels_per_point = ppp;
             self.set_outline_scale(ppp);
         }
-        // Rendered at physical resolution so the model is sharp on a scaled display.
-        let width = (available.x * ppp).max(1.0) as u32;
-        let height = (available.y * ppp).max(1.0) as u32;
         self.camera.set_aspect(width as f32 / height as f32);
         self.shown_points = Some(available);
         if std::mem::take(&mut self.reframe) {
@@ -1695,6 +1714,63 @@ pub(crate) mod tests {
             "the background stays clear"
         );
         assert_eq!(downsample_premultiplied(&rgba, 2, 2, 1), rgba.to_vec());
+    }
+
+    /// The view is drawn at the display's own pixels, but never larger than the GPU can draw;
+    /// it keeps its proportions then.
+    #[test]
+    fn the_view_is_drawn_no_larger_than_the_gpu_can() {
+        let size = |x, y, ppp| target_size(egui::vec2(x, y), ppp, 8192);
+        assert_eq!(size(800.0, 600.0, 1.5), (1200, 900, 1.5));
+        assert_eq!(size(8192.0, 100.0, 1.0), (8192, 100, 1.0), "just fits");
+        assert_eq!(size(0.0, -5.0, 1.0), (1, 1, 1.0), "no room");
+        assert_eq!(size(16384.0, 8192.0, 1.0), (8192, 4096, 0.5));
+        assert_eq!(size(4096.0, 8192.0, 2.0), (4096, 8192, 1.0));
+        // What egui 0.37 laid out the first frame for (see `start_ui_zoom` in `app.rs`).
+        for (x, y) in [(8810.9, 8946.9), (9691.0, 9841.0), (1e7, 3.0)] {
+            for ppp in [0.5, 1.0, 1.1, 1.25, 1.5, 3.0] {
+                let (width, height, drawn) = size(x, y, ppp);
+                assert!((1..=8192).contains(&width), "{x} × {y} at {ppp}: {width}");
+                assert!((1..=8192).contains(&height), "{x} × {y} at {ppp}: {height}");
+                assert!(drawn <= ppp);
+            }
+        }
+    }
+
+    /// Every look draws a view wider than the GPU's largest texture.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn a_view_wider_than_the_gpu_can_draw_is_shown_in_every_look() {
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let max_side = render_state.device.limits().max_texture_dimension_2d;
+        let model = crate::ole_server::model3d::tests::ethanol();
+        // A strip, so that it is little to draw.
+        let area = Rect::from_min_size(Pos2::ZERO, egui::vec2(max_side as f32 + 1500.0, 40.0));
+        for kind in LookKind::ALL {
+            let mut view = Viewport3d::new();
+            view.set_look(ViewLook {
+                kind,
+                ..ViewLook::default()
+            });
+            view.sync(Some(&model));
+            let ctx = egui::Context::default();
+            let raw = egui::RawInput {
+                screen_rect: Some(area),
+                ..Default::default()
+            };
+            let mut output = ctx.run_ui(raw, |ui| {
+                ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                    view.show(ui, &render_state, false).expect("drawn");
+                });
+            });
+            output.textures_delta.clear();
+            assert_eq!(view.renderer.size().0, max_side, "{kind:?}");
+            assert_eq!(view.shown_points(), Some(area.size()), "{kind:?}");
+            view.free(&render_state);
+        }
     }
 
     /// Projecting a point and casting the picking ray back through that pixel must land on
