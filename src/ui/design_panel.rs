@@ -29,7 +29,7 @@ use super::color_edit::ColorChoice;
 use super::eyedropper::ColorTarget;
 use super::format_bar::Value;
 use super::hover_slider::HoverSlider;
-use crate::ui::button::Button;
+use crate::widgets::button::Button;
 
 /// The fonts offered for the labels, after the document's own.
 const FONTS: [&str; 8] = [

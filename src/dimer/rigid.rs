@@ -16,7 +16,7 @@ use std::ops::ControlFlow;
 use molecule_optimizer_rs::ff::ForceField as Field;
 use molecule_optimizer_rs::optim::{self, IterationInfo, MinimizeOptions, MinimizeStatus};
 
-use crate::assembly::math::{IDENTITY, Mat3, axis_angle, mat_vec};
+use crate::geometry::math::{IDENTITY, Mat3, axis_angle, mat_vec};
 use crate::three_d::geom::{self, Vec3};
 
 use super::pose::centroid;

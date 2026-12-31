@@ -23,6 +23,8 @@
 #[cfg(windows)]
 pub mod com;
 pub mod compobj;
+#[cfg(windows)]
+pub(crate) mod emf;
 pub mod model3d;
 #[cfg(windows)]
 pub mod picture;

@@ -5,9 +5,9 @@ use chembuider_rs::molecule::{ArrowKind, BracketShape, BracketUsage, CurlyKind, 
 use chembuider_rs::{BondOrder, BondStereo, ChemStructEditor, Tool};
 use egui::vec2;
 
-use super::canvas_tools::{CanvasTool, CanvasTools, RingKind};
-use super::icons::{self, Frame, Icon};
 use super::{Command, page_objects, periodic_table};
+use crate::canvas::canvas_tools::{CanvasTool, CanvasTools, RingKind};
+use crate::widgets::icons::{self, Frame, Icon};
 
 /// Shared scale for the drawing palette; popup contents retain their normal size.
 pub const PALETTE_SCALE: f32 = 2.0 / 3.0;
@@ -52,7 +52,7 @@ enum Action {
     /// tool then draws ([`page_objects::tool_menu`]).
     ShapeMenu(page_objects::Group),
     /// A ring or chain tool, which the app works around the editor widget
-    /// ([`super::canvas_tools`]).
+    /// ([`crate::canvas::canvas_tools`]).
     Canvas(CanvasTool),
 }
 
@@ -605,7 +605,9 @@ fn periodic_table_button(
                 if ui
                     .add_enabled(
                         valid,
-                        super::button::Button::new(t!("palette.periodic_table.set_symbol")),
+                        crate::widgets::button::Button::new(t!(
+                            "palette.periodic_table.set_symbol"
+                        )),
                     )
                     .clicked()
                     || (entered && valid)

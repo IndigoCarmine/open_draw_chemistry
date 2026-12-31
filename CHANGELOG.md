@@ -159,6 +159,17 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **Ions and complexes lost their charges in an assembly**: a carboxylate, an ammonium or a metal ion was taken for
+  the neutral atom, and a dative bond for a single one, when an assembly was scanned or soft-core optimized (GAFF and
+  AM1 refused it, MMFF94 computed another species), and in the new model that made. Its PDB file had no charges.
+  The assembly now has those of the 3D model. In a document of an earlier version they come back for the 3D model and
+  the monomer that follows it; a monomer added otherwise has to be added again.
+- **Deuterium, tritium and radicals stay what they are in 3D**: a 3D model lost them, and its MOL, SDF and `.odchem`
+  files with it. A model is computed at its exact coordinates now, no longer rounded to 4 decimals first, so an
+  energy can differ in the last digits shown.
+- **A SMILES file has a numbered bracket written out** (`[CH2CH2O]3`), as the analysis panel does; it was refused.
+- **A failed export leaves the file that was there**, as a failed save does.
+- **A damaged or too large file added as a monomer is refused** as one opened is; it could end the app.
 - **Starting the app with a 3D structure file no longer crashes on a first start**: while no settings had been
   saved yet, the first frame was laid out for a window of about 10000 points, and the 3D view asked the graphics
   card for a picture larger than it can hold. The first frame is laid out for the window now, and the 3D and

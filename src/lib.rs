@@ -11,6 +11,7 @@ pub mod i18n;
 pub mod acauda;
 pub mod app;
 pub mod assembly;
+pub mod canvas;
 #[cfg(test)]
 mod compat_fixtures;
 pub mod compound;
@@ -19,6 +20,9 @@ pub mod conformer;
 pub mod dimer;
 pub mod document;
 pub mod fragments;
+pub mod fs_util;
+pub mod geometry;
+pub mod glide;
 pub mod input;
 pub mod io;
 pub mod iupac;
@@ -38,6 +42,8 @@ pub mod thermo;
 pub mod three_d;
 pub mod ui;
 pub mod update;
+pub mod view_state;
+pub mod widgets;
 
 pub use app::OpenDrawApp;
 

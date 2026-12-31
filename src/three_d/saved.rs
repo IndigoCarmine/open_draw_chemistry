@@ -2,8 +2,9 @@
 //! the same model: [`Saved3d`], made by [`super::Job::to_saved`] and turned back into a job by
 //! [`super::Job::from_saved`]. A package writes it as two parts (see [`crate::io::package`]):
 //!
-//! - `model3d/model.mol`: [`Model3d::molfile`], the model's source of truth for optimising and
-//!   exporting, which any chemistry program reads once it is taken out;
+//! - `model3d/model.mol`: [`Model3d::molfile`], which any chemistry program reads once it is
+//!   taken out; opened here, it gives a file of an earlier version the charges and dative
+//!   bonds its `meta.json` leaves out;
 //! - `model3d/meta.json`: the rest ([`Saved3d::meta_json`]): the model's atoms and bonds (at
 //!   full precision: the molfile rounds coordinates to 4 decimals), force field, energy,
 //!   solvent and formula; what the model was generated from (the drawing's part, as
@@ -63,11 +64,15 @@ pub struct Saved3d {
     pub energy_stale: bool,
 }
 
-/// `model3d/meta.json`. Built and taken apart field by field (no `..`), so a field added to
-/// [`Model3d`] or [`Saved3d`] does not compile until it is saved or said not to be.
+/// A [`Model3d`] as JSON, in `model3d/meta.json` and in a scan's part. Built and taken apart
+/// field by field (no `..`), so a field added to [`Model3d`] does not compile until it is
+/// saved or said not to be. The name is the molfile's, which goes with it: a part of its own
+/// for the package's model, [`ModelJson::molfile`] for a scan's.
 #[derive(Debug, Serialize, Deserialize)]
 #[serde(default)]
-struct Meta {
+pub(crate) struct ModelJson {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    molfile: Option<String>,
     force_field: ForceField,
     /// `null` for an energy that could not be computed (NaN), as serde_json writes it.
     #[serde(deserialize_with = "nan_for_null")]
@@ -77,6 +82,103 @@ struct Meta {
     formula: String,
     atoms: Vec<Atom3d>,
     bonds: Vec<Bond3d>,
+}
+
+impl Default for ModelJson {
+    fn default() -> Self {
+        Self {
+            molfile: None,
+            force_field: ForceField::default(),
+            energy: f64::NAN,
+            energy_unit: super::ENERGY_UNIT.to_owned(),
+            solvation: Solvation::default(),
+            formula: String::new(),
+            atoms: Vec::new(),
+            bonds: Vec::new(),
+        }
+    }
+}
+
+impl ModelJson {
+    /// `model` without its molfile.
+    fn of(model: Model3d) -> Self {
+        let Model3d {
+            atoms,
+            bonds,
+            force_field,
+            energy,
+            energy_unit,
+            solvation,
+            formula,
+            name: _,
+        } = model;
+        Self {
+            molfile: None,
+            force_field,
+            energy,
+            energy_unit,
+            solvation,
+            formula,
+            atoms,
+            bonds,
+        }
+    }
+
+    /// `model` with its molfile.
+    pub(crate) fn with_molfile(model: Model3d) -> Self {
+        Self {
+            molfile: Some(model.molfile()),
+            ..Self::of(model)
+        }
+    }
+
+    /// The model, with what only its `molfile` says. `None` when that is not of its atoms, or
+    /// a bond is of atoms it does not have.
+    fn model(self, molfile: &str) -> Option<Model3d> {
+        let Self {
+            molfile: _,
+            force_field,
+            energy,
+            energy_unit,
+            solvation,
+            formula,
+            atoms,
+            bonds,
+        } = self;
+        let n = atoms.len();
+        let holds = n > 0
+            && molfile_atom_count(molfile) == Some(n)
+            && bonds.iter().all(|b| b.begin < n && b.end < n);
+        holds.then(|| {
+            let mut model = Model3d {
+                atoms,
+                bonds,
+                force_field,
+                energy,
+                energy_unit,
+                solvation,
+                formula,
+                name: String::new(),
+            };
+            model.complete_from(molfile);
+            model
+        })
+    }
+
+    /// The model of [`ModelJson::with_molfile`]; `None` when it does not hold together.
+    pub(crate) fn model_and_molfile(mut self) -> Option<Model3d> {
+        let molfile = self.molfile.take()?;
+        self.model(&molfile)
+    }
+}
+
+/// `model3d/meta.json`. Built and taken apart field by field (no `..`), so a field added to
+/// [`Saved3d`] does not compile until it is saved or said not to be.
+#[derive(Debug, Serialize, Deserialize)]
+#[serde(default)]
+struct Meta {
+    #[serde(flatten)]
+    model: ModelJson,
     /// The force field and solvent chosen for the next run; the model's own when left out.
     next_force_field: Option<ForceField>,
     next_solvation: Option<Solvation>,
@@ -134,13 +236,7 @@ impl Default for Meta {
     fn default() -> Self {
         let edit = super::Edit3d::default();
         Self {
-            force_field: ForceField::default(),
-            energy: f64::NAN,
-            energy_unit: super::ENERGY_UNIT.to_owned(),
-            solvation: Solvation::default(),
-            formula: String::new(),
-            atoms: Vec::new(),
-            bonds: Vec::new(),
+            model: ModelJson::default(),
             next_force_field: None,
             next_solvation: None,
             source: None,
@@ -158,7 +254,7 @@ impl Default for Meta {
     }
 }
 
-pub(crate) fn nan_for_null<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
+fn nan_for_null<'de, D: Deserializer<'de>>(d: D) -> Result<f64, D::Error> {
     Ok(Option::<f64>::deserialize(d)?.unwrap_or(f64::NAN))
 }
 
@@ -166,17 +262,7 @@ impl Saved3d {
     /// `model3d/meta.json`: everything but the molfile.
     pub fn meta_json(&self) -> Vec<u8> {
         let Saved3d {
-            model:
-                Model3d {
-                    atoms,
-                    bonds,
-                    force_field,
-                    energy,
-                    energy_unit,
-                    solvation,
-                    formula,
-                    molfile: _,
-                },
+            model,
             force_field: next_force_field,
             solvation: next_solvation,
             source,
@@ -192,13 +278,7 @@ impl Saved3d {
             energy_stale,
         } = self.clone();
         let meta = Meta {
-            force_field,
-            energy,
-            energy_unit,
-            solvation,
-            formula,
-            atoms,
-            bonds,
+            model: ModelJson::of(model),
             next_force_field: Some(next_force_field),
             next_solvation: Some(next_solvation),
             source,
@@ -235,13 +315,7 @@ impl Saved3d {
     /// model whose atoms are not the molfile's (or bonds naming atoms it does not have).
     pub fn from_parts(molfile: String, meta: &[u8]) -> Result<(Self, usize), String> {
         let Meta {
-            force_field,
-            energy,
-            energy_unit,
-            solvation,
-            formula,
-            atoms,
-            bonds,
+            model,
             next_force_field,
             next_solvation,
             source,
@@ -256,15 +330,10 @@ impl Saved3d {
             segments,
             energy_stale,
         } = serde_json::from_slice(meta).map_err(|e| e.to_string())?;
-        if atoms.is_empty()
-            || molfile_atom_count(&molfile) != Some(atoms.len())
-            || bonds
-                .iter()
-                .any(|b| b.begin >= atoms.len() || b.end >= atoms.len())
-        {
+        let Some(model) = model.model(&molfile) else {
             return Err(t!("io.package.model3d_mismatch").to_owned());
-        }
-        let count = atoms.len();
+        };
+        let count = model.atoms.len();
         let mut left_out = constraints.left_out + torsion_terms.left_out + segments.left_out;
         let mut keep = |valid: bool| {
             left_out += usize::from(!valid);
@@ -283,18 +352,9 @@ impl Saved3d {
             .collect();
         let segments = segments.segments.normalized(count);
         let saved = Self {
-            model: Model3d {
-                atoms,
-                bonds,
-                force_field,
-                energy,
-                energy_unit,
-                solvation,
-                formula,
-                molfile,
-            },
-            force_field: next_force_field.unwrap_or(force_field),
-            solvation: next_solvation.unwrap_or(solvation),
+            force_field: next_force_field.unwrap_or(model.force_field),
+            solvation: next_solvation.unwrap_or(model.solvation),
+            model,
             // As `part::structure` gives it: a molecule read from JSON has its id allocator
             // set past its ids, one built by `part::structure` the default one.
             source: source.map(|s| part::structure(&s, None)),
@@ -346,7 +406,7 @@ impl Saved3d {
 }
 
 /// The number of atoms a molfile's counts line gives (V2000, or V3000's `COUNTS`).
-pub(crate) fn molfile_atom_count(molfile: &str) -> Option<usize> {
+fn molfile_atom_count(molfile: &str) -> Option<usize> {
     let counts = molfile.lines().nth(3)?;
     if counts.contains("V3000") {
         molfile

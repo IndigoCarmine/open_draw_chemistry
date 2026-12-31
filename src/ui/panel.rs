@@ -19,7 +19,7 @@ use egui::{Color32, Rect, RichText, Sense, Stroke, Ui, UiBuilder, Vec2, vec2};
 
 use crate::theme::{self, dark, light};
 use crate::ui::ViewMode;
-use crate::ui::icons::{self, Icon};
+use crate::widgets::icons::{self, Icon};
 
 /// Width of the collapsed strip, including its frame's margins.
 pub const COLLAPSED_WIDTH: f32 = 30.0;

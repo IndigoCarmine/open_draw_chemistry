@@ -18,11 +18,11 @@ use crate::three_d::segments::{
     Action, NUMBER_RANGE, SCALE_RANGE, Segment, SegmentColor, SegmentStyle, clean_chain, clean_name,
 };
 use crate::ui::Command;
-use crate::ui::button::Button;
 use crate::ui::color_edit::ColorChoice;
 use crate::ui::hover_slider::HoverSlider;
-use crate::ui::icons::{self, Icon};
 use crate::ui::viewport3d::Style3d;
+use crate::widgets::button::Button;
+use crate::widgets::icons::{self, Icon};
 
 /// What the section keeps between frames: the row opened, the colour being chosen (its
 /// controls keep the hue of a grey) and the name or chain being typed.

@@ -14,8 +14,8 @@ use chembuider_rs::{Config, Molecule};
 
 use crate::online;
 use crate::smiles;
-use crate::ui::button::Button;
 use crate::update::http::Transport;
+use crate::widgets::button::Button;
 
 /// How long a structure stays as it is before it is sent: not every step of a drawing is.
 const PAUSE: Duration = Duration::from_millis(1500);

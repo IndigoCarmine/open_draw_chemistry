@@ -17,8 +17,11 @@ use chembuider_rs::{Config, Molecule};
 
 mod carry;
 mod charges;
+mod convert;
+mod ctab;
 pub mod edit;
 mod engine;
+mod format;
 pub mod geom;
 pub mod interactions;
 pub mod job;
@@ -32,6 +35,7 @@ pub mod segments;
 pub mod to_2d;
 
 pub use edit::{Constraint, Edit3d, PeriodicTorsion};
+pub use format::StructureFormat;
 pub use job::{Job, JobState, Task};
 pub use saved::Saved3d;
 pub use segments::{Segment, Segments};
@@ -268,63 +272,59 @@ impl Solvation {
     }
 }
 
-/// A file format a 3D model can be exported to.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Export3d {
-    Mol,
-    Sdf,
-    Xyz,
-    Pdb,
-    Mol2,
-}
-
-impl Export3d {
-    pub const ALL: [Export3d; 5] = [
-        Export3d::Mol,
-        Export3d::Sdf,
-        Export3d::Xyz,
-        Export3d::Pdb,
-        Export3d::Mol2,
-    ];
-
-    /// The file extension.
-    pub fn extension(self) -> &'static str {
-        match self {
-            Export3d::Mol => "mol",
-            Export3d::Sdf => "sdf",
-            Export3d::Xyz => "xyz",
-            Export3d::Pdb => "pdb",
-            Export3d::Mol2 => "mol2",
-        }
-    }
-
-    pub fn description(self) -> &'static str {
-        match self {
-            Export3d::Mol => "MDL Molfile",
-            Export3d::Sdf => "SD File",
-            Export3d::Xyz => "XYZ",
-            Export3d::Pdb => "Protein Data Bank",
-            Export3d::Mol2 => "Tripos MOL2",
-        }
-    }
-}
-
 /// One atom of a [`Model3d`].
-#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Atom3d {
     /// Element symbol ("C", "H", …).
     pub element: String,
     /// Position in ångström.
     pub pos: [f64; 3],
+    /// Formal charge. This and what follows is written only when there is any, so the file of
+    /// an ordinary structure is as it was before they were kept here; a model of an earlier
+    /// version has them from its molfile ([`Model3d::complete_from`]).
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub charge: i8,
+    /// The mass number of an isotope (2 for deuterium), or 0 for the natural mix.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub isotope: u16,
+    /// Unpaired electrons.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub radicals: u8,
 }
 
+fn is_zero<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
+}
+
+/// What a bond is besides its order. One a later version added reads as an ordinary bond (see
+/// [`crate::serde_compat`]).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, Hash, Default, serde::Serialize, serde::Deserialize,
+)]
+#[serde(remote = "Self")]
+pub enum BondKind {
+    #[default]
+    Plain,
+    /// A dative (coordination) bond, from the donor `begin` to the acceptor `end`.
+    Dative,
+    /// A contact a file gives that is no bond to the force fields.
+    Zero,
+    /// A double bond said to be of either geometry.
+    Crossed,
+}
+crate::serde_compat::lenient_unit_enum!(BondKind);
+
 /// One bond of a [`Model3d`], between indices into [`Model3d::atoms`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, serde::Serialize, serde::Deserialize)]
 pub struct Bond3d {
     pub begin: usize,
     pub end: usize,
     /// 1–3; 5 marks an aromatic bond.
     pub order: u8,
+    /// Apart from [`Bond3d::order`] (1 for a dative bond), and written only when not plain: an
+    /// earlier version then reads the bond it always took it for.
+    #[serde(default, skip_serializing_if = "is_zero")]
+    pub kind: BondKind,
 }
 
 /// A generated 3D structure, hydrogens included.
@@ -343,8 +343,8 @@ pub struct Model3d {
     pub solvation: Solvation,
     /// The molecular formula, hydrogens included (Hill order).
     pub formula: String,
-    /// The model as a 3D MDL molfile: the source for [`optimize`] and [`export`].
-    pub molfile: String,
+    /// The structure's name, as a file gives it.
+    pub name: String,
 }
 
 impl Model3d {
@@ -381,7 +381,7 @@ pub enum Error {
     /// MACE cannot be used, and why (no model file, say).
     Mace(String),
     /// The model could not be written in this format.
-    ExportFailed(Export3d),
+    ExportFailed(StructureFormat),
     /// The cancel flag was raised part-way.
     Cancelled,
 }
@@ -497,7 +497,7 @@ fn optimize_unless(
 ) -> Result<Model3d, Error> {
     with_uff_fallback(force_field, |ff| {
         engine::optimize(
-            &model.molfile,
+            model,
             ff,
             solvation,
             OPTIMIZE_STEPS,
@@ -508,13 +508,14 @@ fn optimize_unless(
     })
 }
 
+pub(crate) use convert::molblock;
 /// The minimiser behind [`optimize_with`]: a relaxed scan minimises each point with it (see
 /// `scan::energy`).
+pub(crate) use convert::{perceived, read_molfile, sdf_record, structure};
 pub(crate) use engine::{
     ENERGY_UNIT, Relaxed, SoftCoreStage, assemble, caveats, check, descend, field, field_for_job,
-    formula, fragment_count, minimizer, model as checked_model, molblock, prepare, push_live,
-    read as read_molfile, relax, restrained_builder, restraint_energy, sdf_record, soft_core,
-    start_for,
+    formula, fragment_count, minimizer, model as checked_model, prepare, push_live, relax,
+    restrained_builder, restraint_energy, soft_core, start_for,
 };
 
 #[cfg(test)]
@@ -546,12 +547,12 @@ pub fn energy_with(
     solvation: Solvation,
     terms: &[PeriodicTorsion],
 ) -> Result<f64, Error> {
-    engine::energy(&model.molfile, force_field, solvation, terms)
+    engine::energy(model, force_field, solvation, terms)
 }
 
 /// `model` as the text of a file in `format`.
-pub fn export(model: &Model3d, format: Export3d) -> Result<String, Error> {
-    engine::export(&model.molfile, format)
+pub fn export(model: &Model3d, format: StructureFormat) -> Result<String, Error> {
+    engine::export(model, format)
 }
 
 /// `model` with its `segments` as the text of a file in `format`: a PDB file writes each
@@ -560,7 +561,7 @@ pub fn export(model: &Model3d, format: Export3d) -> Result<String, Error> {
 /// Without segments (or with segments of another model) it is [`export`]'s text.
 pub fn export_with(
     model: &Model3d,
-    format: Export3d,
+    format: StructureFormat,
     segments: &Segments,
 ) -> Result<String, Error> {
     let text = export(model, format)?;
@@ -568,12 +569,15 @@ pub fn export_with(
         return Ok(text);
     }
     Ok(match format {
-        Export3d::Pdb => segments::pdb_with_residues(&text, segments),
-        Export3d::Mol2 => {
+        StructureFormat::Pdb => segments::pdb_with_residues(&text, segments),
+        StructureFormat::Mol2 => {
             let bonds: Vec<(usize, usize)> = model.bonds.iter().map(|b| (b.begin, b.end)).collect();
             segments::mol2_with_residues(&text, segments, &bonds)
         }
-        Export3d::Mol | Export3d::Sdf | Export3d::Xyz => text,
+        StructureFormat::Mol
+        | StructureFormat::Sdf
+        | StructureFormat::Xyz
+        | StructureFormat::Cif => text,
     })
 }
 

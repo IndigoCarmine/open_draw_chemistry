@@ -124,7 +124,7 @@ ChemDraw の表（グリッド）には、どの矢印のものかは書かれ�
 ラベルをその構造に置き換えた図が返ります。`MolecularFormula::of`、命名、`to_smiles`、`analysis_target`、
 `three_d::part::scoped`、`mechanism::propose` は通しています。指す構造のないラベルは `Atom::compound` が
 残るので、文字を読まずに不明として扱います（`C1` は炭素ではありません）。クリーンアップはラベルのまま
-行います。テキストの中のラベルは太字と同じ文字の書式（`SpanStyle::label`、マークアップでは `{#:1}`）で、入力した文字から推測することはありません。`PageText::lines` には含まれないので、描画や書き出しには現れません。`PageText::labels` で取り出し、どの構造のものかは `Molecule::compound_in` が答えます。矢印の文字は、ラベルを 1 文字に置き換えて読みます（`src/reaction/written_labels.rs`）。メニュー項目とステータスバーの文は `src/compound.rs` にあります。
+行います。テキストの中のラベルは太字と同じ文字の書式（`SpanStyle::label`、マークアップでは `{#:1}`）で、入力した文字から推測することはありません。`PageText::lines` には含まれないので、描画や書き出しには現れません。`PageText::labels` で取り出し、どの構造のものかは `Molecule::compound_in` が答えます。矢印の文字は、ラベルを 1 文字に置き換えて読みます（`src/reaction/written_labels.rs`）。メニュー項目は `src/ui/compound_items.rs`、ステータスバーの文は `src/compound.rs` にあります。
 
 CDX と CDXML（chembuider-rs の `cdx_compound.rs`）では、ラベルは構造全体を中に持つ `Fragment` 型の節で、
 `ChemBuilder/Compound` の印が付きます。元の構造も同じ key を持ち、`chemicalproperty` で名前の文字と
@@ -136,18 +136,38 @@ CDX と CDXML（chembuider-rs の `cdx_compound.rs`）では、ラベルは構�
 アイコンはすべて [`scripts/icons.py`](../scripts/icons.py) で、20 × 20 の格子に、線の色（ink）と
 アクセント色の 2 つの役割で一度だけ描きます。変更・追加するときはこのファイルを編集して
 `python scripts/icons.py`（Python 3 のみ、追加インストール不要）を実行します。
-[`assets/icons/`](../assets/icons) の SVG と、アプリが描画に使う表 `src/ui/icons/data.rs` が
-書き出されます。追加するときは `Icon`（`src/ui/icons.rs`）にも名前を足します。SVG と表が
+[`assets/icons/`](../assets/icons) の SVG と、アプリが描画に使う表 `src/widgets/icons/data.rs` が
+書き出されます。追加するときは `Icon`（`src/widgets/icons.rs`）にも名前を足します。SVG と表が
 食い違うと `cargo test` が失敗します。ホバー・選択・無効の絵は描きません。どのアイコンも、
-両方のテーマで、`src/ui/icons.rs` の `button_colors` が決める色になります。
+両方のテーマで、`src/widgets/icons.rs` の `button_colors` が決める色になります。
 `python scripts/icons.py --preview icons.html` で全部を一覧できます。
 
 ## ボタン
 
-文字のある押しボタンには、egui のものではなく `src/ui/button.rs` の `Button` を使います。`.icon(…)` で
+文字のある押しボタンには、egui のものではなく `src/widgets/button.rs` の `Button` を使います。`.icon(…)` で
 文字の前にアイコンを付け、`.or(…)` で別の時に出る文字の幅も確保し、`.stops(…)` で、始めた処理を
 同じ場所・同じ幅で止めるボタンに変わるようにします。アイコンだけのボタンは `icons::icon_button`、
 メニュー項目と一覧の升目は egui のままです。
+
+## 構造の型と、モジュールの依存
+
+構造は、使い道に応じて次の 4 つの型で持ちます。1 つにまとめる予定はありません。
+
+| 型 | 使い道 | 持つもの |
+|---|---|---|
+| `chembuider_rs::Molecule` | 図 | ラベル、見た目、ページ上の物。2D 座標（y は下向き） |
+| `three_d::Model3d` と、集合体の `Component`・`Built`（`Atom3d`、`Bond3d`） | 3D モデルとそのファイル | 元素、座標（Å）、電荷、同位体、ラジカル、結合の次数と種類 |
+| `molecule_optimizer_rs::Molecule` | 計算、3D ファイルの読み込み | 同じものと、そこから判定した化学的な性質 |
+| `moleucle_3dview_rs::Molecule` | 3D 表示だけ | 座標（nm） |
+
+- 3D 構造の正本は `Atom3d` と `Bond3d` だけです。原子や結合に情報を足すときは、ここと
+  `src/three_d/convert.rs` に足します。同ファイルのテストが、すべての情報がファイルを往復することを確かめます。
+- molfile を書くのは `src/three_d/ctab.rs` だけ、3D 形式の一覧は `three_d::StructureFormat` だけです。
+- ファイルの書き込みは `fs_util::write_atomically`、3D ファイルの読み込みは `io::load_3d` を使います。
+
+`src/` のモジュールは層になっていて、上の層は使いません。順序は `tests/layering.rs` にあり、破るとテストが
+失敗します。おおまかには、`geometry` などの補助、`three_d`、`assembly`、各計算、`view_state` と `io`、
+`canvas` と Office 連携、`document`、`ui`、`app` の順です。
 
 ## ファイル形式
 
@@ -379,7 +399,7 @@ cargo install cargo-deb && cargo deb --no-build
 
 ## 操作感
 
-各ビューは、マウス・トラックパッド・キーを直接は読みません。chembuider-rs の入力インターフェース（`chembuider_rs::input::InputMap`：移動、拡大・縮小、回転、選択、コマンド）に、ユーザーが何を求めているかを尋ねます。egui の入力からそれに答えるのが、推奨の `Recommended` です。アプリの全ビューが使うものは [`src/input.rs`](../src/input.rs) で決め、アプリ自身のショートカットもそこにあります。
+各ビューは、マウス・トラックパッド・キーを直接は読みません。chembuider-rs の入力インターフェース（`chembuider_rs::input::InputMap`：移動、拡大・縮小、回転、選択、コマンド）に、ユーザーが何を求めているかを尋ねます。egui の入力からそれに答えるのが、推奨の `Recommended` です。アプリの全ビューが使うものは [`src/input.rs`](../src/input.rs) で決めます。アプリ自身のショートカットは [`src/ui/app_keys.rs`](../src/ui/app_keys.rs) にあります。
 
 | 変えたいもの | 変える場所 |
 | --- | --- |

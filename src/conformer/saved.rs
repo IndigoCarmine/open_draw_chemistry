@@ -160,7 +160,7 @@ impl Run {
         }
         Some(SavedConformers {
             settings: self.settings,
-            molfile: self.molfile.clone(),
+            molfile: three_d::molblock(&self.mol, &self.mol.coords),
             elements: self.elements.clone(),
             constraints: self.constraints.clone(),
             conformers: self.conformers.clone(),
@@ -182,7 +182,7 @@ impl Run {
         .then_some(saved.completed + saved.failed);
         let SavedConformers {
             settings,
-            molfile,
+            molfile: _,
             elements,
             constraints,
             conformers,
@@ -194,7 +194,6 @@ impl Run {
         Ok(Run {
             id: RUNS.fetch_add(1, std::sync::atomic::Ordering::Relaxed),
             handle: None,
-            molfile,
             mol,
             elements,
             settings,

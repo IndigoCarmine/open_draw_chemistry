@@ -302,8 +302,8 @@ pub(crate) struct Setup {
     pub constraints: Vec<Constraint>,
 }
 
-/// The sub-molecule of `mol` made of `atoms` (in that order), read back as a molfile so its
-/// chemistry is perceived afresh.
+/// The sub-molecule of `mol` made of `atoms` (in that order), its chemistry perceived
+/// afresh.
 fn extract(mol: &Molecule, atoms: &[usize]) -> Result<Molecule, String> {
     let mut map = vec![usize::MAX; mol.num_atoms()];
     let mut m = Molecule::new();
@@ -317,11 +317,7 @@ fn extract(mol: &Molecule, atoms: &[usize]) -> Result<Molecule, String> {
             m.bond_mut(nb).is_aromatic = b.is_aromatic;
         }
     }
-    reread(&m)
-}
-
-fn reread(mol: &Molecule) -> Result<Molecule, String> {
-    three_d::read_molfile(&three_d::molblock(mol, &mol.coords)).map_err(|e| e.to_string())
+    three_d::perceived(&m).map_err(|e| e.to_string())
 }
 
 /// Whether A and B are one molecule with their atoms in one order.
@@ -358,16 +354,15 @@ fn same_molecule(mol: &Molecule, a: &[usize], b: &[usize]) -> bool {
 }
 
 impl Setup {
-    /// The dimer of the structure `molfile` (a model's) holds, with the dihedral interactions
+    /// The dimer of `full`, a model's structure, with the dihedral interactions
     /// `terms` and the restraints `constraints` of it; of two molecules, B the one holding its
     /// first atom when `move_first`. Refused when B would have a fixed atom.
     pub(crate) fn of(
-        molfile: &str,
+        full: Molecule,
         terms: &[PeriodicTorsion],
         constraints: &[Constraint],
         move_first: bool,
     ) -> Result<Setup, String> {
-        let full = three_d::read_molfile(molfile).map_err(|e| e.to_string())?;
         let kind = match three_d::fragment_count(&full) {
             0 => return Err(t!("dimer.window.no_model").to_owned()),
             1 => Kind::Copies,
@@ -382,7 +377,8 @@ impl Setup {
         };
         match kind {
             Kind::Copies => {
-                let ab = reread(&combine_molecules(&[(full.clone(), 2)]))?;
+                let ab = three_d::perceived(&combine_molecules(&[(full.clone(), 2)]))
+                    .map_err(|e| e.to_string())?;
                 let parts = Parts {
                     a: (0..n).collect(),
                     b: (n..2 * n).collect(),
@@ -479,9 +475,9 @@ pub struct Run {
     handle: Option<Handle>,
     system: Arc<search::System>,
     kind: Kind,
-    /// The model's molfile and elements, to save the search and to tell whether the model is
+    /// The model's structure and elements, to save the search and to tell whether the model is
     /// still the structure searched.
-    molfile: String,
+    structure: Molecule,
     elements: Vec<String>,
     /// The dihedral interactions the search was run with (the model's).
     terms: Vec<PeriodicTorsion>,
@@ -511,17 +507,8 @@ impl Run {
         constraints: &[Constraint],
     ) -> Result<Run, String> {
         kind_of(model)?;
-        let (mut system, kind) = Self::system(&model.molfile, &settings, terms, constraints)?;
-        if system.ab.num_atoms() != model.atoms.len() * if kind == Kind::Copies { 2 } else { 1 } {
-            return Err(three_d::Error::Unreadable.to_string());
-        }
-        // From the model's coordinates as they are, not as the molfile rounds them: fixed
-        // atoms stay exactly where they are, and so does A in a rigid search.
-        let exact = three_d::edit::coords(model);
-        system.start = match kind {
-            Kind::Copies => exact.iter().chain(&exact).copied().collect(),
-            Kind::Pair => exact,
-        };
+        let structure = model.structure().map_err(|e| e.to_string())?;
+        let (system, kind) = Self::system(structure.clone(), &settings, terms, constraints)?;
         let system = Arc::new(system);
         let job = system.clone();
         let handle = Engine::global().spawn(
@@ -537,7 +524,7 @@ impl Run {
             handle: Some(handle),
             system,
             kind,
-            molfile: model.molfile.clone(),
+            structure,
             elements: model.atoms.iter().map(|a| a.element.clone()).collect(),
             terms: terms.to_vec(),
             constraints: constraints.to_vec(),
@@ -555,12 +542,12 @@ impl Run {
     }
 
     fn system(
-        molfile: &str,
+        structure: Molecule,
         settings: &Settings,
         terms: &[PeriodicTorsion],
         constraints: &[Constraint],
     ) -> Result<(search::System, Kind), String> {
-        let setup = Setup::of(molfile, terms, constraints, settings.move_first)?;
+        let setup = Setup::of(structure, terms, constraints, settings.move_first)?;
         let kind = setup.kind;
         let field = |mol: &Molecule, terms: &[PeriodicTorsion], constraints: &[Constraint]| {
             three_d::field_for_job(
@@ -1114,15 +1101,15 @@ pub(crate) mod tests {
             three
                 .atoms
                 .extend(model.atoms.iter().map(|a| three_d::Atom3d {
-                    element: a.element.clone(),
                     pos: [a.pos[0] + shift, a.pos[1], a.pos[2]],
+                    ..a.clone()
                 }));
             three
                 .bonds
                 .extend(model.bonds.iter().map(|b| three_d::Bond3d {
                     begin: b.begin + n,
                     end: b.end + n,
-                    order: b.order,
+                    ..*b
                 }));
         }
         assert!(kind_of(&three).is_err());

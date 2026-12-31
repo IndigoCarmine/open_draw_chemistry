@@ -26,12 +26,14 @@ use moleucle_3dview_rs::{
     look::Theme,
     new_shared_states, set_state_by_type, vdw_radius,
 };
-use serde::{Deserialize, Serialize};
 
+use crate::glide::{self, Glide};
 use crate::ole_server::model3d::Look3d;
 use crate::three_d::segments::{SegmentColor, SegmentStyle};
 use crate::three_d::{Atom3d, Bond3d, Model3d, Segments};
-use crate::ui::glide::{self, Glide};
+pub(crate) use crate::view_state::encode_png;
+use crate::view_state::encode_straight_png;
+pub use crate::view_state::{CameraState, Picture, Style3d};
 
 #[cfg(test)]
 mod feel_tests;
@@ -49,36 +51,7 @@ use shaders::Shaders;
 /// Å → nm, the viewer's unit.
 const NM_PER_ANGSTROM: f32 = 0.1;
 
-/// How the model is drawn. The app's own enum (the library's is not serialisable) so the choice
-/// is remembered between runs.
-///
-/// Names saved by earlier versions load as the style that draws them now: `Light` (which was
-/// ball-and-stick with small atoms) and `BallStick` as [`Style3d::BallAndStick`],
-/// `SpaceFilling` as [`Style3d::Spheres`]; any other unknown name as the default.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
-pub enum Style3d {
-    /// Each atom a sphere at its van der Waals radius, no bonds.
-    #[serde(alias = "SpaceFilling")]
-    Spheres,
-    /// Bonds as lines only.
-    Wireframe,
-    /// Small spheres joined by thin sticks. Last, as serde requires of the catch-all.
-    #[default]
-    #[serde(alias = "Light", alias = "BallStick", other)]
-    BallAndStick,
-}
-
 impl Style3d {
-    pub const ALL: [Style3d; 3] = [Style3d::BallAndStick, Style3d::Spheres, Style3d::Wireframe];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            Style3d::BallAndStick => t!("three_d.view.style_ball_and_stick"),
-            Style3d::Spheres => t!("three_d.view.style_spheres"),
-            Style3d::Wireframe => t!("three_d.view.style_wireframe"),
-        }
-    }
-
     fn render_style(self) -> RenderStyle {
         match self {
             // Ball-and-stick with the atoms shrunk (`BALL_AND_STICK_ATOM_SCALE`). Balls and
@@ -88,16 +61,6 @@ impl Style3d {
             // The same sphere impostors at the van der Waals radius, without the sticks.
             Style3d::Spheres => RenderStyle::Circles,
             Style3d::Wireframe => RenderStyle::Wireframe,
-        }
-    }
-
-    /// The style a segment set to `style` is drawn in, in a view drawn in `self`.
-    pub fn of_segment(self, style: SegmentStyle) -> Style3d {
-        match style {
-            SegmentStyle::FollowView => self,
-            SegmentStyle::BallAndStick => Style3d::BallAndStick,
-            SegmentStyle::Spheres => Style3d::Spheres,
-            SegmentStyle::Wireframe => Style3d::Wireframe,
         }
     }
 
@@ -276,32 +239,6 @@ struct Shown {
     elements: Vec<String>,
     bonds: Vec<(usize, usize, u8)>,
     coords: Vec<[f64; 3]>,
-}
-
-/// Where the camera is, as it is saved with an embedded 3D object (see
-/// [`crate::ole_server::model3d`]) so the object opens again as it was shown.
-#[derive(Debug, Clone, Copy, PartialEq, Serialize, Deserialize)]
-pub struct CameraState {
-    /// The point the camera turns about, in nm (the viewer's unit).
-    pub center: [f32; 3],
-    /// The camera's orientation, a unit quaternion (w, x, y, z).
-    pub rotation: [f32; 4],
-    /// The camera's distance from [`CameraState::center`], in nm.
-    pub radius: f32,
-}
-
-impl CameraState {
-    /// Whether every number is finite and the distance positive (a state read from a document
-    /// may be anything).
-    pub fn is_usable(&self) -> bool {
-        self.center
-            .iter()
-            .chain(&self.rotation)
-            .chain([&self.radius])
-            .all(|v| v.is_finite())
-            && self.radius > 0.0
-            && self.rotation.iter().any(|v| *v != 0.0)
-    }
 }
 
 /// The camera glides to a centre and a distance while it turns, at the same trapezoid's speed
@@ -594,7 +531,7 @@ impl Viewport3d {
 
     /// The camera's directions in the scene and the ångström a screen point spans at the depth
     /// of `at` (Å), for moving things with the pointer in `rect`.
-    pub fn screen_basis(&self, rect: Rect, at: [f64; 3]) -> crate::assembly::place::ScreenBasis {
+    pub fn screen_basis(&self, rect: Rect, at: [f64; 3]) -> crate::geometry::ScreenBasis {
         let rotation = self.camera.camera_rotation();
         let axis = |v: Vec3| {
             let w = rotation.rotate_vec(v);
@@ -608,7 +545,7 @@ impl Viewport3d {
         let tan_half = (self.camera.fov_y() * 0.5).tan();
         let angstrom_per_point = f64::from(2.0 * depth_nm * tan_half / NM_PER_ANGSTROM)
             / f64::from(rect.height().max(1.0));
-        crate::assembly::place::ScreenBasis {
+        crate::geometry::ScreenBasis {
             right: axis(Vec3::new(1.0, 0.0, 0.0)),
             up: axis(Vec3::new(0.0, 1.0, 0.0)),
             toward_viewer: forward.map(|v| -v),
@@ -1547,17 +1484,6 @@ impl Viewport3d {
     }
 }
 
-/// A picture drawn by [`Viewport3d::render_picture`].
-#[derive(Debug, Clone, PartialEq)]
-pub struct Picture {
-    /// Premultiplied RGBA8, row by row from the top; the background is transparent.
-    pub rgba: Vec<u8>,
-    pub width: u32,
-    pub height: u32,
-    /// The pixels a point of the view spans in it.
-    pub px_per_point: f32,
-}
-
 /// What [`Viewport3d::render`] drew.
 enum Drawn {
     /// The on-screen target, left on the GPU.
@@ -1618,33 +1544,6 @@ fn downsample_premultiplied(rgba: &[u8], width: u32, height: u32, factor: u32) -
         }
     }
     out
-}
-
-/// PNG bytes of premultiplied RGBA8 pixels, the colour divided back out of the alpha (PNG's
-/// alpha is straight).
-pub(crate) fn encode_png(mut rgba: Vec<u8>, width: u32, height: u32) -> Result<Vec<u8>, String> {
-    for px in rgba.as_chunks_mut::<4>().0 {
-        let a = u32::from(px[3]);
-        if a == 0 {
-            px[..3].fill(0);
-        } else if a < 255 {
-            for c in &mut px[..3] {
-                *c = ((u32::from(*c) * 255 + a / 2) / a).min(255) as u8;
-            }
-        }
-    }
-    encode_straight_png(rgba, width, height)
-}
-
-/// PNG bytes of straight-alpha RGBA8 pixels.
-fn encode_straight_png(rgba: Vec<u8>, width: u32, height: u32) -> Result<Vec<u8>, String> {
-    let image = image::RgbaImage::from_raw(width, height, rgba)
-        .ok_or_else(|| "pixel buffer does not match the image size".to_owned())?;
-    let mut png = Vec::new();
-    image
-        .write_to(&mut std::io::Cursor::new(&mut png), image::ImageFormat::Png)
-        .map_err(|e| e.to_string())?;
-    Ok(png)
 }
 
 fn project(camera: &OrbitalCamera, rect: Rect, pos: [f64; 3]) -> Option<Pos2> {
@@ -1966,7 +1865,7 @@ pub(crate) mod tests {
         let at = [3.0, -1.0, 2.0];
         let basis = view.screen_basis(rect, at);
         let before = view.project(rect, at).unwrap();
-        let moved = crate::assembly::math::add(at, drag_translation(&basis, [25.0, -15.0]));
+        let moved = crate::geometry::math::add(at, drag_translation(&basis, [25.0, -15.0]));
         let after = view.project(rect, moved).unwrap();
         let shift = after - before;
         assert!(
@@ -1975,7 +1874,7 @@ pub(crate) mod tests {
         );
         let camera = view.camera.position();
         let distance = |p: [f64; 3]| (to_nm(p) - camera).magnitude();
-        let nearer = crate::assembly::math::add(at, basis.toward_viewer);
+        let nearer = crate::geometry::math::add(at, basis.toward_viewer);
         assert!(distance(nearer) < distance(at));
         let c = view.view_center();
         assert!((c[0] - 2.0).abs() < 1e-5 && (c[2] + 3.0).abs() < 1e-5);
@@ -2035,10 +1934,12 @@ pub(crate) mod tests {
             Atom3d {
                 element: "C".into(),
                 pos: [0.0, 0.0, 0.0],
+                ..Default::default()
             },
             Atom3d {
                 element: "H".into(),
                 pos: [1.1, 0.0, 0.0],
+                ..Default::default()
             },
         ];
         let radii = |view: &Viewport3d| view.viewer.atom_radii.clone().unwrap();
@@ -2073,7 +1974,7 @@ pub(crate) mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: String::new(),
-            molfile: String::new(),
+            name: String::new(),
         }));
         assert_eq!(radii(&view), expected(1.0));
     }
@@ -2088,6 +1989,7 @@ pub(crate) mod tests {
             atoms: vec![Atom3d {
                 element: "C".into(),
                 pos: [0.0, 0.0, 0.0],
+                ..Default::default()
             }],
             bonds: Vec::new(),
             force_field: crate::three_d::ForceField::Uff,
@@ -2095,7 +1997,7 @@ pub(crate) mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: String::new(),
-            molfile: String::new(),
+            name: String::new(),
         }));
         let rect = Rect::from_min_size(Pos2::new(0.0, 0.0), egui::vec2(400.0, 300.0));
         view.camera.set_aspect(400.0 / 300.0);
@@ -2149,10 +2051,12 @@ pub(crate) mod tests {
             Atom3d {
                 element: "C".into(),
                 pos: [0.0, 0.0, 0.0],
+                ..Default::default()
             },
             Atom3d {
                 element: "N".into(),
                 pos: [10.0, 0.0, 0.0],
+                ..Default::default()
             },
         ];
         fn scene(source: u64, revision: u64, atoms: &[Atom3d]) -> Scene<'_> {
@@ -2232,6 +2136,7 @@ pub(crate) mod tests {
         let atom = |element: &str, x: f64| Atom3d {
             element: element.into(),
             pos: [x, 0.0, 0.0],
+            ..Default::default()
         };
         let model = Model3d {
             atoms: vec![atom("C", 0.0), atom("O", 1.4)],
@@ -2239,13 +2144,14 @@ pub(crate) mod tests {
                 begin: 0,
                 end: 1,
                 order: 2,
+                ..Default::default()
             }],
             force_field: ForceField::Uff,
             solvation: crate::three_d::Solvation::default(),
             energy: 0.0,
             energy_unit: String::new(),
             formula: String::new(),
-            molfile: String::new(),
+            name: String::new(),
         };
         let mut view = Viewport3d::new();
         view.sync(Some(&model));
@@ -2290,23 +2196,26 @@ pub(crate) mod tests {
                 Atom3d {
                     element: "C".into(),
                     pos: [0.0, 0.0, 0.0],
+                    ..Default::default()
                 },
                 Atom3d {
                     element: "O".into(),
                     pos: [1.4, 0.0, 0.0],
+                    ..Default::default()
                 },
             ],
             bonds: vec![Bond3d {
                 begin: 0,
                 end: 1,
                 order: 1,
+                ..Default::default()
             }],
             force_field: ForceField::Uff,
             solvation: crate::three_d::Solvation::default(),
             energy: 0.0,
             energy_unit: String::new(),
             formula: String::new(),
-            molfile: String::new(),
+            name: String::new(),
         };
         let mut view = Viewport3d::new();
         view.sync(Some(&model));
@@ -2746,10 +2655,12 @@ pub(crate) mod tests {
             Atom3d {
                 element: "C".into(),
                 pos: [0.0, 0.0, 0.0],
+                ..Default::default()
             },
             Atom3d {
                 element: "C".into(),
                 pos: [1.5, 0.0, 0.0],
+                ..Default::default()
             },
         ];
         let scene = |revision| Scene {

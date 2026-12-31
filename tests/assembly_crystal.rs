@@ -2,17 +2,19 @@
 //! cell, repeated, written out as CIF and PDB, and the PDB read back.
 
 use open_draw_chemistry::assembly::build::build;
-use open_draw_chemistry::assembly::export::{self, AssemblyExport};
+use open_draw_chemistry::assembly::export;
 use open_draw_chemistry::assembly::math::{self, Cell, Vec3};
 use open_draw_chemistry::assembly::model::{Lattice, centroid};
 use open_draw_chemistry::assembly::symop::{self, SymOp};
 use open_draw_chemistry::assembly::{Built, Component, Design, Step, file};
+use open_draw_chemistry::three_d::StructureFormat;
 use open_draw_chemistry::three_d::{Atom3d, Bond3d};
 
 fn atom(element: &str, pos: Vec3) -> Atom3d {
     Atom3d {
         element: element.to_owned(),
         pos,
+        ..Default::default()
     }
 }
 
@@ -21,6 +23,7 @@ fn bond(begin: usize, end: usize) -> Bond3d {
         begin,
         end,
         order: 1,
+        ..Default::default()
     }
 }
 
@@ -234,7 +237,7 @@ fn a_crystal_exports_as_cif_and_pdb() {
     let design = crystal(bent(&cell, [0.15, 0.2, 0.3]), cell, "P2₁/c", [2, 2, 2]);
     let built = build(&design, 1).unwrap();
 
-    let cif = export::export(AssemblyExport::Cif, &built, &design, "test crystal");
+    let cif = export::export(StructureFormat::Cif, &built, &design, "test crystal").unwrap();
     assert!(cif.starts_with("data_test_crystal\n"), "{cif}");
     assert!(cif.contains("_symmetry_space_group_name_H-M 'P 1 21/c 1'"));
     assert!(cif.contains("_cell_length_a       7.0000"));
@@ -293,7 +296,7 @@ fn a_crystal_exports_as_cif_and_pdb() {
     assert!(export::cif(&plain_built, &plain, "x").is_none());
 
     // PDB: every atom, with the supercell as CRYST1.
-    let pdb = export::export(AssemblyExport::Pdb, &built, &design, "test crystal");
+    let pdb = export::export(StructureFormat::Pdb, &built, &design, "test crystal").unwrap();
     let cryst = pdb.lines().find(|l| l.starts_with("CRYST1")).unwrap();
     assert_eq!(&cryst[6..33], "   14.000   16.000   18.000");
     assert_eq!(pdb.lines().filter(|l| l.starts_with("HETATM")).count(), 96);

@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use super::eyedropper::{ColorTarget, Eyedropper};
 use super::hover_slider::{self, HoverSlider};
-use super::icons::{self, Icon};
 use super::live::{Change, Gesture};
+use crate::widgets::icons::{self, Icon};
 
 /// The colours offered as swatches (straight RGBA).
 pub const SWATCHES: [[u8; 4]; 8] = [

@@ -87,7 +87,7 @@ fn fragments(mol: &Molecule) -> Result<Vec<(Vec<usize>, Molecule)>, Unavailable>
     parts
         .into_iter()
         .map(|(atoms, part)| {
-            let part = engine::read(&engine::molblock(&part, &part.coords));
+            let part = super::convert::perceived(&part);
             part.map(|part| (atoms, part)).map_err(|_| Unavailable)
         })
         .collect()
@@ -232,7 +232,7 @@ mod tests {
 
     fn read(name: &str) -> Molecule {
         let path = format!("{}/tests/data/optimize/{name}", env!("CARGO_MANIFEST_DIR"));
-        engine::read(&std::fs::read_to_string(path).unwrap()).unwrap()
+        crate::three_d::read_molfile(&std::fs::read_to_string(path).unwrap()).unwrap()
     }
 
     #[test]
@@ -277,7 +277,7 @@ mod tests {
         for b in mol.bonds() {
             other.add_bond(last - b.begin, last - b.end, b.order);
         }
-        mol = engine::read(&engine::molblock(&other, &other.coords)).unwrap();
+        mol = crate::three_d::perceived(&other).unwrap();
         assert_eq!(of(&mol, Some(&AtomicBool::new(true))), Ok(None));
         assert!(of(&mol, None).unwrap().is_some());
     }

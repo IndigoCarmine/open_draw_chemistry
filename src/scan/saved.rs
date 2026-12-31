@@ -27,8 +27,8 @@ use serde::{Deserialize, Serialize};
 use super::source::Source;
 use super::{Scan, ScanAxis};
 use crate::three_d::geom::Vec3;
-use crate::three_d::saved::{molfile_atom_count, nan_for_null};
-use crate::three_d::{Atom3d, Bond3d, ForceField, Model3d, Solvation};
+use crate::three_d::saved::ModelJson;
+use crate::three_d::{ForceField, Solvation};
 
 /// A finished scan, as a package saves it.
 #[derive(Debug, Clone, PartialEq)]
@@ -87,23 +87,6 @@ enum SourceJson {
     },
 }
 
-/// A [`Model3d`], field by field.
-#[derive(Debug, Serialize, Deserialize)]
-struct ModelJson {
-    molfile: String,
-    atoms: Vec<Atom3d>,
-    bonds: Vec<Bond3d>,
-    force_field: ForceField,
-    /// `null` for an energy that could not be computed (NaN).
-    #[serde(deserialize_with = "nan_for_null")]
-    energy: f64,
-    energy_unit: String,
-    #[serde(default)]
-    solvation: Solvation,
-    #[serde(default)]
-    formula: String,
-}
-
 impl SavedScan {
     /// `scan/scan.json`.
     pub fn to_json(&self) -> Vec<u8> {
@@ -136,31 +119,10 @@ impl SavedScan {
                 design: serde_json::from_str(&crate::assembly::file::to_string(&design))
                     .expect("an .odasm file is JSON"),
             },
-            Source::Model { model, anchor, .. } => {
-                let Model3d {
-                    atoms,
-                    bonds,
-                    force_field,
-                    energy,
-                    energy_unit,
-                    solvation,
-                    formula,
-                    molfile,
-                } = model;
-                SourceJson::Model {
-                    model: ModelJson {
-                        molfile,
-                        atoms,
-                        bonds,
-                        force_field,
-                        energy,
-                        energy_unit,
-                        solvation,
-                        formula,
-                    },
-                    anchor,
-                }
-            }
+            Source::Model { model, anchor, .. } => SourceJson::Model {
+                model: ModelJson::with_molfile(model),
+                anchor,
+            },
         };
         let json = Json {
             axes,
@@ -228,21 +190,9 @@ impl SavedScan {
                 Source::assembly(&design, params)
             }
             SourceJson::Model { model, anchor } => {
-                let ModelJson {
-                    molfile,
-                    atoms,
-                    bonds,
-                    force_field,
-                    energy,
-                    energy_unit,
-                    solvation,
-                    formula,
-                } = model;
-                let n = atoms.len();
-                let fits = n > 0
-                    && molfile_atom_count(&molfile) == Some(n)
-                    && bonds.iter().all(|b| b.begin < n && b.end < n)
-                    && anchor.is_none_or(|a| a < n)
+                let model = model.model_and_molfile().ok_or_else(mismatch)?;
+                let n = model.atoms.len();
+                let fits = anchor.is_none_or(|a| a < n)
                     && params.iter().all(|p| {
                         p.restraint(0.0)
                             .is_some_and(|restraint| restraint.is_valid_for(n))
@@ -251,16 +201,6 @@ impl SavedScan {
                 if !fits {
                     return Err(mismatch());
                 }
-                let model = Model3d {
-                    atoms,
-                    bonds,
-                    force_field,
-                    energy,
-                    energy_unit,
-                    solvation,
-                    formula,
-                    molfile,
-                };
                 Source::model(&model, anchor, params)
             }
         };
@@ -311,10 +251,11 @@ impl SavedScan {
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
-    use crate::assembly::math::Rigid;
     use crate::assembly::{Component, Design, Instance};
+    use crate::geometry::math::Rigid;
     use crate::scan::run::Relax;
     use crate::scan::{Axis, Param, PoseField, Run};
+    use crate::three_d::{Atom3d, Bond3d, Model3d};
 
     fn butane() -> Model3d {
         crate::conformer::tests::butane(ForceField::Uff)
@@ -350,11 +291,13 @@ pub(crate) mod tests {
         let atom = |element: &str, pos| Atom3d {
             element: element.into(),
             pos,
+            ..Default::default()
         };
         let bond = |end| Bond3d {
             begin: 0,
             end,
             order: 1,
+            ..Default::default()
         };
         let placed = |x| Instance {
             component: 0,

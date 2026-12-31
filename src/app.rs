@@ -9,20 +9,19 @@ use chembuider_rs::widget::analysis::AnalysisPanel;
 use chembuider_rs::{Config, bond_menu};
 use serde::{Deserialize, Serialize};
 
-use crate::assembly::{self, AssemblyExport, Component};
+use crate::assembly::{self, Component};
 use crate::document::Document;
 use crate::fragments::{self, FragmentStore};
 use crate::i18n::Lang;
 use crate::io::{self, Export, Format, Kind};
 use crate::softcore;
 use crate::theme;
-use crate::three_d::read::Format3d;
-use crate::three_d::{self, Export3d};
-use crate::ui::button::Button;
+use crate::three_d::{self, StructureFormat};
 use crate::ui::fragments::{FragmentAction, FragmentManager, ManagerContext};
 use crate::ui::{self, Command, ViewMode, menu::MenuState};
 use crate::update::flow::{Event, UpdateFlow};
 use crate::update::{self, http, install, signature::PublicKey};
+use crate::widgets::button::Button;
 
 #[cfg(test)]
 mod eguitest_trial;
@@ -485,7 +484,7 @@ impl OpenDrawApp {
 
     /// Open the 3D structure file at `path`: its coordinates become the document's 3D model
     /// and a 2D depiction goes into the editor. The 3D view is shown when there is a model.
-    fn open_3d(&mut self, path: &Path, format: Format3d) {
+    fn open_3d(&mut self, path: &Path, format: StructureFormat) {
         let opened = match io::guarded(|| io::load_3d(path)) {
             Ok(opened) => opened,
             Err(e) => {
@@ -538,7 +537,7 @@ impl OpenDrawApp {
         let all: Vec<&str> = Format::ALL
             .map(Format::extension)
             .iter()
-            .chain(Format3d::EXTENSIONS.iter())
+            .chain(StructureFormat::READ_EXTENSIONS.iter())
             .copied()
             .collect();
         let mut dialog = rfd::FileDialog::new()
@@ -548,7 +547,10 @@ impl OpenDrawApp {
                 &[Format::Package.extension()],
             )
             .add_filter("ChemDraw", &chemdraw)
-            .add_filter(t!("dialog.filter.structure_3d"), &Format3d::EXTENSIONS);
+            .add_filter(
+                t!("dialog.filter.structure_3d"),
+                &StructureFormat::READ_EXTENSIONS,
+            );
         if let Some(dir) = self.recent.first().and_then(|p| p.parent()) {
             dialog = dialog.set_directory(dir);
         }
@@ -678,14 +680,14 @@ impl OpenDrawApp {
         else {
             return;
         };
-        self.status = match std::fs::write(&path, bytes) {
+        self.status = match crate::fs_util::write_atomically(&path, &bytes) {
             Ok(()) => t!("app.status.exported", path = path.display()),
             Err(e) => t!("app.status.export_failed", error = e),
         };
     }
 
     /// Write the active document's 3D model to a file the user picks.
-    fn export_3d(&mut self, export: Export3d) {
+    fn export_3d(&mut self, export: StructureFormat) {
         let Some(doc) = self.active_doc() else { return };
         if doc.three_d.model().is_none() {
             self.status = t!("app.status.no_3d_model_to_export").to_owned();
@@ -858,7 +860,9 @@ impl OpenDrawApp {
             ViewMode::Assembly => self.assembly_view.render_png(render_state),
             _ => self.view3d.render_png(render_state),
         };
-        let written = png.and_then(|png| std::fs::write(&path, png).map_err(|e| e.to_string()));
+        let written = png.and_then(|png| {
+            crate::fs_util::write_atomically(&path, &png).map_err(|e| e.to_string())
+        });
         self.status = match written {
             Ok(()) => t!("app.status.exported", path = path.display()),
             Err(e) => t!("app.status.export_failed", error = e),
@@ -1377,7 +1381,7 @@ impl OpenDrawApp {
                     }),
                     // The selection copied, then deleted (one undo step); nothing is cut without
                     // a selection.
-                    Command::Cut => Some(if ui::appearance::nothing_selected(editor) {
+                    Command::Cut => Some(if crate::canvas::nothing_selected(editor) {
                         t!("app.status.nothing_to_cut")
                     } else if crate::ole::copy(editor, original.as_deref(), ctx) {
                         editor.delete_copied();
@@ -1504,7 +1508,10 @@ impl OpenDrawApp {
 
     fn assembly_add_file(&mut self) {
         let Some(path) = rfd::FileDialog::new()
-            .add_filter(t!("dialog.filter.structure_3d"), &Format3d::EXTENSIONS)
+            .add_filter(
+                t!("dialog.filter.structure_3d"),
+                &StructureFormat::READ_EXTENSIONS,
+            )
             .pick_file()
         else {
             return;
@@ -1526,7 +1533,7 @@ impl OpenDrawApp {
         }
     }
 
-    fn export_assembly(&mut self, export: AssemblyExport) {
+    fn export_assembly(&mut self, export: StructureFormat) {
         self.follow_3d_model_now();
         let Some(doc) = self.docs.get_mut(self.active) else {
             return;
@@ -1719,7 +1726,7 @@ impl OpenDrawApp {
         MenuState {
             has_document: editor.is_some(),
             can_cut: self.view.is_drawing()
-                && editor.is_some_and(|e| !ui::appearance::nothing_selected(e)),
+                && editor.is_some_and(|e| !crate::canvas::nothing_selected(e)),
             can_undo,
             can_redo,
             undo_tip,
@@ -1972,10 +1979,8 @@ impl OpenDrawApp {
             }
         }
         for model in opened {
-            match three_d::read::read(three_d::read::Format3d::Mol, &model.molfile) {
-                Ok(mut structure) => {
-                    // The model as built, its energy included (the file holds coordinates only).
-                    structure.model = Some(model);
+            match three_d::read::of_model(model) {
+                Ok(structure) => {
                     self.untitled += 1;
                     self.docs.push(Document::untitled_with_structure_3d(
                         &self.config,
@@ -2316,9 +2321,7 @@ impl OpenDrawApp {
 
 /// A monomer read from the 3D structure file at `path`, named after the file.
 fn read_component(path: &Path) -> Result<Component, String> {
-    let format = Format3d::from_path(path).ok_or_else(|| io::Error::UnknownFormat.to_string())?;
-    let text = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
-    let opened = three_d::read::read(format, &text).map_err(|e| e.to_string())?;
+    let opened = io::guarded(|| io::load_3d(path)).map_err(|e| e.to_string())?;
     let model = opened
         .model
         .ok_or_else(|| t!("app.status.flat_coordinates").to_owned())?;
@@ -2467,7 +2470,7 @@ fn editor_canvas(
         let at = ui
             .data(|d| d.get_temp::<Option<[f32; 2]>>(clicked_at))
             .flatten();
-        crate::compound::Items::of(editor, clicked, at).show(ui, out);
+        crate::ui::compound_items::Items::of(editor, clicked, at).show(ui, out);
         ui.separator();
         ui::layout_panel::context_items(ui, editor, out);
         ui.separator();
@@ -2678,7 +2681,7 @@ impl eframe::App for OpenDrawApp {
             crate::i18n::fonts::install(&ctx, lang);
             self.fonts_for = Some(lang);
         }
-        crate::input::take_app_keys(&ctx, self.view, &mut commands);
+        ui::app_keys::take_app_keys(&ctx, self.view, &mut commands);
         self.format_shortcuts(&ctx, &mut commands);
         // Ctrl+C (and Ctrl+X) in the 3D and assembly views copies the view, as Edit > Copy
         // does (the drawing's canvas takes its own).
@@ -3383,7 +3386,6 @@ mod tests {
                     model.bonds.push(bond);
                 }
             }
-            model.molfile = crate::scan::energy::molfile(&model.atoms, &model.bonds);
             model.force_field = force_field;
             app.docs[0].assembly.design.components =
                 vec![crate::assembly::Component::from_model("water", &model); 2];
@@ -3798,7 +3800,7 @@ mod tests {
         assert!(app.docs[0].push.is_none(), "no camera yet");
         assert_eq!(app.status, t!("three_d.push.no_view"));
 
-        let front = crate::assembly::place::ScreenBasis {
+        let front = crate::geometry::ScreenBasis {
             right: [1.0, 0.0, 0.0],
             up: [0.0, 1.0, 0.0],
             toward_viewer: [0.0, 0.0, 1.0],
@@ -4755,6 +4757,7 @@ mod tests {
         let atom = |element: &str, pos| Atom3d {
             element: element.to_owned(),
             pos,
+            ..Default::default()
         };
         three_d::Model3d {
             atoms: vec![
@@ -4767,11 +4770,13 @@ mod tests {
                     begin: 0,
                     end: 1,
                     order: 1,
+                    ..Default::default()
                 },
                 Bond3d {
                     begin: 0,
                     end: 2,
                     order: 1,
+                    ..Default::default()
                 },
             ],
             force_field: three_d::ForceField::Uff,
@@ -4779,20 +4784,7 @@ mod tests {
             energy: 0.0,
             energy_unit: String::new(),
             formula: "H2O".to_owned(),
-            molfile: [
-                "water",
-                "  test",
-                "",
-                "  3  2  0  0  0  0  0  0  0  0999 V2000",
-                "    0.0000    0.0000    0.0000 O   0  0  0  0  0  0  0  0  0  0  0  0",
-                "    0.9600    0.0000    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0",
-                "   -0.2400    0.9300    0.0000 H   0  0  0  0  0  0  0  0  0  0  0  0",
-                "  1  2  1  0",
-                "  1  3  1  0",
-                "M  END",
-                "",
-            ]
-            .join("\n"),
+            name: "water".to_owned(),
         }
     }
 
@@ -6936,7 +6928,7 @@ mod tests {
                 ..Default::default()
             };
             let mut output =
-                ctx.run_ui(input, |_| crate::input::take_app_keys(&ctx, view, &mut out));
+                ctx.run_ui(input, |_| ui::app_keys::take_app_keys(&ctx, view, &mut out));
             output.textures_delta.clear();
             let expected = if view.is_drawing() {
                 // The editor's own, on its canvas.
@@ -7934,7 +7926,7 @@ mod tests {
             for (name, modifiers, key) in chords() {
                 let states = key_script(modifiers, key, |ui| {
                     let mut out = Vec::new();
-                    crate::input::take_app_keys(ui.ctx(), view, &mut out);
+                    ui::app_keys::take_app_keys(ui.ctx(), view, &mut out);
                     ui_zoom_keys(ui.ctx());
                     format!("{out:?} scale {:.4}", ui.ctx().zoom_factor())
                 });

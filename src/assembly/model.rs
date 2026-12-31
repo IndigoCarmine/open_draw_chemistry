@@ -11,6 +11,7 @@ use serde::{Deserialize, Serialize};
 
 use super::math::{self, Cell, Rigid, Vec3};
 use super::symop::{self, SymOp};
+pub use crate::geometry::centroid;
 use crate::three_d::{Atom3d, Bond3d, Model3d, Segments};
 
 /// How many undo steps are kept.
@@ -495,15 +496,6 @@ impl Lattice {
             })
         })
     }
-}
-
-/// The mean of `points` (the origin for none).
-pub fn centroid(points: &[Vec3]) -> Vec3 {
-    if points.is_empty() {
-        return [0.0; 3];
-    }
-    let sum = points.iter().fold([0.0; 3], |s, &p| math::add(s, p));
-    math::scale(sum, 1.0 / points.len() as f64)
 }
 
 /// One step of building the assembly.
@@ -1170,6 +1162,33 @@ impl Design {
         self.components.iter().position(|c| c.from_document_model)
     }
 
+    /// Give the monomer that follows the document's model what the atoms and bonds of `model`
+    /// carry besides elements and orders (charges, dative bonds, …), when it has the same atoms and bonds: a file of a version that did not keep
+    /// them in monomers has them only in the model.
+    pub fn restore_model_ions(&mut self, model: &Model3d) {
+        let Some(c) = self.model_component() else {
+            return;
+        };
+        let component = &mut self.components[c];
+        if topology(&component.atoms, &component.bonds) != topology(&model.atoms, &model.bonds) {
+            return;
+        }
+        for (atom, of_model) in component.atoms.iter_mut().zip(&model.atoms) {
+            *atom = Atom3d {
+                element: std::mem::take(&mut atom.element),
+                pos: atom.pos,
+                ..*of_model
+            };
+        }
+        for bond in &mut component.bonds {
+            let of_model = model
+                .bonds
+                .iter()
+                .find(|b| (b.begin, b.end) == (bond.begin, bond.end));
+            bond.kind = of_model.map_or_else(Default::default, |b| b.kind);
+        }
+    }
+
     pub fn remove_component(&mut self, i: usize) {
         if i >= self.components.len() {
             return;
@@ -1624,6 +1643,7 @@ mod tests {
         Atom3d {
             element: element.into(),
             pos,
+            ..Default::default()
         }
     }
 
@@ -1750,6 +1770,7 @@ mod tests {
                     begin: 0,
                     end: 1,
                     order: 1,
+                    ..Default::default()
                 }],
                 orient: None,
                 ..Default::default()
@@ -2192,6 +2213,7 @@ mod tests {
             begin: 0,
             end,
             order: 1,
+            ..Default::default()
         };
         Model3d {
             atoms: vec![
@@ -2205,7 +2227,7 @@ mod tests {
             energy_unit: String::new(),
             solvation: Default::default(),
             formula: "H2O".into(),
-            molfile: String::new(),
+            name: String::new(),
         }
     }
 
@@ -2330,6 +2352,7 @@ mod tests {
                 begin,
                 end,
                 order: 1,
+                ..Default::default()
             })
             .to_vec();
         let next_sources = [Some(9), Some(7), Some(8), None];

@@ -17,9 +17,9 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::three_d::read::{self, Format3d, Opened3d};
-use crate::three_d::{self, Export3d, Model3d, Segments};
-use crate::ui::viewport3d::{CameraState, OutlineMode, Picture, Style3d, ViewLook, encode_png};
+use crate::three_d::read::{self, Opened3d};
+use crate::three_d::{self, Model3d, Segments, StructureFormat};
+use crate::view_state::{CameraState, OutlineMode, Picture, Style3d, ViewLook, encode_png};
 
 /// The stream holding the MOL2.
 pub const CONTENTS: &str = "CONTENTS";
@@ -60,7 +60,7 @@ pub struct Look3d {
     /// `outline_mode` (`On` or `Off`, the list of the version before the checkbox) and as
     /// `outline` (the checkbox of the versions before that), so each of them draws the object
     /// as it can. Read from `outline_mode` (its `LookDefault` as the look's designed lines,
-    /// [`crate::ui::viewport3d::LookKind::designed_outline`]), or else from the first
+    /// [`crate::view_state::LookKind::designed_outline`]), or else from the first
     /// checkbox as the list read it ([`OutlineMode::from_checkbox`]); objects written before
     /// either have the look's designed lines, as their pictures were drawn.
     #[serde(skip)]
@@ -130,7 +130,7 @@ impl<'de> Deserialize<'de> for Look3d {
         let checkbox = value.get(CHECKBOX_KEY).and_then(serde_json::Value::as_bool);
         let mut look = Look3d::deserialize(value).map_err(serde::de::Error::custom)?;
         let kind = look.look.kind;
-        look.outline = crate::ui::viewport3d::Outlines::saved(mode, checkbox, kind)
+        look.outline = crate::view_state::Outlines::saved(mode, checkbox, kind)
             .map_or_else(|| kind.designed_outline(), |outlines| outlines.get(kind));
         Ok(look)
     }
@@ -213,7 +213,7 @@ impl Object3d {
         picture: Option<&Picture>,
     ) -> Result<Self, three_d::Error> {
         let mut object = Self {
-            mol2: three_d::export_with(model, Export3d::Mol2, &look.segments)?,
+            mol2: three_d::export_with(model, StructureFormat::Mol2, &look.segments)?,
             look,
             png: Vec::new(),
         };
@@ -235,7 +235,7 @@ impl Object3d {
 
     /// The model and a 2D depiction of it, read back from the MOL2.
     pub fn open(&self) -> Result<Opened3d, read::Error> {
-        read::read(Format3d::Mol2, &self.mol2)
+        read::read(StructureFormat::Mol2, &self.mol2)
     }
 
     /// The streams of the object's storage, by name (the class id and `\x01CompObj` are the
@@ -618,7 +618,7 @@ pub(crate) mod tests {
         // default, as it was drawn.
         assert_eq!(look.look, ViewLook::STANDARD);
         assert!(!look.light_background);
-        for kind in crate::ui::viewport3d::LookKind::ALL {
+        for kind in crate::view_state::LookKind::ALL {
             let json = format!(r#"{{"version": 1, "look": {{"kind": "{kind:?}"}}}}"#);
             let look: Look3d = serde_json::from_str(&json).unwrap();
             assert_eq!(look.outline, kind.designed_outline(), "{kind:?}");
@@ -660,7 +660,7 @@ pub(crate) mod tests {
     /// list's on or off and the first checkbox written for those versions.
     #[test]
     fn a_look_written_by_earlier_versions_loads_as_it_was_drawn() {
-        use crate::ui::viewport3d::LookKind;
+        use crate::view_state::LookKind;
         for kind in LookKind::ALL {
             let mut written = Vec::new();
             for on in [false, true] {
@@ -705,7 +705,7 @@ pub(crate) mod tests {
     /// change.
     #[test]
     fn the_look_round_trips_and_changes_the_picture() {
-        use crate::ui::viewport3d::{LookKind, SketchMedium};
+        use crate::view_state::{LookKind, SketchMedium};
         let look = Look3d {
             look: ViewLook {
                 kind: LookKind::Sketch,

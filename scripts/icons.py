@@ -2,10 +2,10 @@
 
 Each icon is drawn once, here, on a 20 x 20 grid in two roles: the ink, and the part in the
 accent (`<g class="accent">`). No state is drawn: hover, selected and disabled, on the light and
-the dark theme, are the same drawing in the two colours `button_colors` (src/ui/icons.rs) gives.
+the dark theme, are the same drawing in the two colours `button_colors` (src/widgets/icons.rs) gives.
 
 The SVGs are the icons as a drawing program or a web page takes them. The app reads neither
-them nor any SVG: src/ui/icons/data.rs, written here too, holds the same shapes flattened to
+them nor any SVG: src/widgets/icons/data.rs, written here too, holds the same shapes flattened to
 points (curves within TOLERANCE, solids split into convex pieces). `cargo test` fails when the
 SVGs are not the ones the table was made with.
 
@@ -27,7 +27,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 SVGS = ROOT / "assets" / "icons"
 THEME = ROOT / "src" / "theme.rs"
-TABLE = ROOT / "src" / "ui" / "icons" / "data.rs"
+TABLE = ROOT / "src" / "widgets" / "icons" / "data.rs"
 
 # ---- the drawing kit -------------------------------------------------------------------
 
@@ -708,7 +708,7 @@ def table(svgs):
     return "\n".join(out) + "\n"
 
 
-# ---- the preview: the states, as `button_colors` in src/ui/icons.rs works them out ------
+# ---- the preview: the states, as `button_colors` in src/widgets/icons.rs works them out ------
 
 STATES = ("normal", "hover", "mixed", "selected", "disabled")
 

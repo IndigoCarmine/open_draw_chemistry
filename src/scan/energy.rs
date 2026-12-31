@@ -2,7 +2,6 @@
 //! typing and parameter lookup), and every grid point only evaluates it at its coordinates.
 //! A relaxed scan minimises each point under the same force field ([`Evaluator::relax`]).
 
-use std::fmt::Write as _;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use molecule_optimizer_rs::Molecule;
@@ -13,72 +12,9 @@ use crate::three_d::{
     self, Atom3d, Bond3d, Constraint, ForceField, PeriodicTorsion, Relaxed, Solvation,
 };
 
-/// A V2000 count field is three digits wide; beyond it the molfile is written as V3000.
-const V2000_MAX: usize = 999;
-
 /// The energy unit of `force_field`: kcal/mol for every one offered.
 pub fn unit(_force_field: ForceField) -> String {
     three_d::ENERGY_UNIT.to_owned()
-}
-
-/// `atoms` and `bonds` as a 3D MDL molfile: V2000 when the counts fit, V3000 otherwise.
-/// Bond order 5 (aromatic) is written as the molfile's aromatic type 4.
-pub fn molfile(atoms: &[Atom3d], bonds: &[Bond3d]) -> String {
-    let order = |o: u8| if o == 5 { 4 } else { o.clamp(1, 4) };
-    let mut out = String::with_capacity(80 * (atoms.len() + bonds.len()) + 200);
-    let _ = writeln!(out, "scan");
-    let _ = writeln!(out, "  OpenDraw          3D");
-    let _ = writeln!(out);
-    if atoms.len() <= V2000_MAX && bonds.len() <= V2000_MAX {
-        let _ = writeln!(
-            out,
-            "{:>3}{:>3}  0  0  0  0  0  0  0  0999 V2000",
-            atoms.len(),
-            bonds.len()
-        );
-        for a in atoms {
-            let [x, y, z] = a.pos;
-            let _ = writeln!(
-                out,
-                "{x:>10.4}{y:>10.4}{z:>10.4} {:<3} 0  0  0  0  0  0  0  0  0  0  0  0",
-                a.element
-            );
-        }
-        for b in bonds {
-            let _ = writeln!(
-                out,
-                "{:>3}{:>3}{:>3}  0  0  0  0",
-                b.begin + 1,
-                b.end + 1,
-                order(b.order)
-            );
-        }
-    } else {
-        let _ = writeln!(out, "  0  0  0     0  0            999 V3000");
-        let _ = writeln!(out, "M  V30 BEGIN CTAB");
-        let _ = writeln!(out, "M  V30 COUNTS {} {} 0 0 0", atoms.len(), bonds.len());
-        let _ = writeln!(out, "M  V30 BEGIN ATOM");
-        for (i, a) in atoms.iter().enumerate() {
-            let [x, y, z] = a.pos;
-            let _ = writeln!(out, "M  V30 {} {} {x:.4} {y:.4} {z:.4} 0", i + 1, a.element);
-        }
-        let _ = writeln!(out, "M  V30 END ATOM");
-        let _ = writeln!(out, "M  V30 BEGIN BOND");
-        for (i, b) in bonds.iter().enumerate() {
-            let _ = writeln!(
-                out,
-                "M  V30 {} {} {} {}",
-                i + 1,
-                order(b.order),
-                b.begin + 1,
-                b.end + 1
-            );
-        }
-        let _ = writeln!(out, "M  V30 END BOND");
-        let _ = writeln!(out, "M  V30 END CTAB");
-    }
-    let _ = writeln!(out, "M  END");
-    out
 }
 
 /// A structure with its force field set up, for repeated single points.
@@ -96,26 +32,24 @@ pub struct Evaluator {
 }
 
 impl Evaluator {
-    /// Read `molfile` once, and set `force_field` up for it in `solvation`. Fails on an
-    /// unreadable file, or when the force field cannot be set up for the structure (an atom it
+    /// Set `force_field` up for `mol` in `solvation`. Fails when the force field cannot be set up for the structure (an atom it
     /// has no type for).
     pub fn new(
-        molfile: &str,
+        mol: Molecule,
         force_field: ForceField,
         solvation: Solvation,
     ) -> Result<Self, String> {
-        Self::with_torsion_terms(molfile, force_field, solvation, Vec::new())
+        Self::with_torsion_terms(mol, force_field, solvation, Vec::new())
     }
 
     /// [`Evaluator::new`] with the dihedral interactions `terms` (those that fit the structure)
     /// in every energy and relaxation.
     pub fn with_torsion_terms(
-        molfile: &str,
+        mol: Molecule,
         force_field: ForceField,
         solvation: Solvation,
         terms: Vec<PeriodicTorsion>,
     ) -> Result<Self, String> {
-        let mol = three_d::read_molfile(molfile).map_err(|e| e.to_string())?;
         let field =
             three_d::field(&mol, force_field, solvation, &[], &terms).map_err(|e| e.to_string())?;
         let at = mol.flat_coords();
@@ -369,7 +303,10 @@ pub fn single_point(
     force_field: ForceField,
     solvation: Solvation,
 ) -> f64 {
-    let Ok(mut evaluator) = Evaluator::new(&molfile(atoms, bonds), force_field, solvation) else {
+    let evaluator = three_d::structure(atoms, bonds)
+        .map_err(|e| e.to_string())
+        .and_then(|mol| Evaluator::new(mol, force_field, solvation));
+    let Ok(mut evaluator) = evaluator else {
         return f64::NAN;
     };
     let coords: Vec<Vec3> = atoms.iter().map(|a| a.pos).collect();
@@ -384,6 +321,7 @@ mod tests {
         Atom3d {
             element: element.into(),
             pos,
+            ..Default::default()
         }
     }
 
@@ -398,43 +336,16 @@ mod tests {
                 begin: 0,
                 end: 1,
                 order: 1,
+                ..Default::default()
             },
             Bond3d {
                 begin: 0,
                 end: 2,
                 order: 1,
+                ..Default::default()
             },
         ];
         (atoms, bonds)
-    }
-
-    #[test]
-    fn small_structures_are_v2000_and_large_ones_v3000() {
-        let (atoms, bonds) = water(0.0);
-        let text = molfile(&atoms, &bonds);
-        assert!(text.lines().nth(3).unwrap().ends_with("V2000"));
-        assert_eq!(text.lines().count(), 4 + 3 + 2 + 1);
-        assert!(text.lines().nth(5).unwrap().contains(" H "));
-
-        let mut big_atoms = Vec::new();
-        let mut big_bonds = Vec::new();
-        for k in 0..400 {
-            let (a, b) = water(3.0 * k as f64);
-            let first = big_atoms.len();
-            big_atoms.extend(a);
-            big_bonds.extend(b.into_iter().map(|b| Bond3d {
-                begin: b.begin + first,
-                end: b.end + first,
-                order: b.order,
-            }));
-        }
-        let text = molfile(&big_atoms, &big_bonds);
-        assert!(text.contains("V3000"));
-        assert!(text.contains("M  V30 COUNTS 1200 800 0 0 0"));
-        assert!(text.contains("M  V30 1200 H "));
-        // The 3D editor's coordinate rewriter understands it, as it does the force field's own.
-        let moved: Vec<Vec3> = big_atoms.iter().map(|a| [a.pos[0], 1.0, 2.0]).collect();
-        assert!(crate::three_d::edit::molfile_with_coords(&text, &moved).is_some());
     }
 
     /// A scan of the model has the 3D view's dihedral interactions in every energy: a single
@@ -447,9 +358,9 @@ mod tests {
         bonds.extend(more_bonds.into_iter().map(|b| Bond3d {
             begin: b.begin + 3,
             end: b.end + 3,
-            order: b.order,
+            ..b
         }));
-        let text = molfile(&atoms, &bonds);
+        let mol = three_d::structure(&atoms, &bonds).unwrap();
         let terms = vec![PeriodicTorsion::with_minimum_at(
             [2, 0, 3, 5],
             20.0,
@@ -457,9 +368,9 @@ mod tests {
             90.0,
         )];
         let coords: Vec<Vec3> = atoms.iter().map(|a| a.pos).collect();
-        let mut plain = Evaluator::new(&text, ForceField::Uff, Solvation::default()).unwrap();
+        let mut plain = Evaluator::new(mol.clone(), ForceField::Uff, Solvation::default()).unwrap();
         let mut with = Evaluator::with_torsion_terms(
-            &text,
+            mol.clone(),
             ForceField::Uff,
             Solvation::default(),
             terms.clone(),
@@ -486,9 +397,9 @@ mod tests {
         bonds.extend(more_bonds.into_iter().map(|b| Bond3d {
             begin: b.begin + 3,
             end: b.end + 3,
-            order: b.order,
+            ..b
         }));
-        let text = molfile(&atoms, &bonds);
+        let mol = three_d::structure(&atoms, &bonds).unwrap();
         let start: Vec<Vec3> = atoms.iter().map(|a| a.pos).collect();
         let centre = |water: &[Vec3]| -> Vec3 {
             std::array::from_fn(|k| water.iter().map(|p| p[k]).sum::<f64>() / 3.0)
@@ -502,7 +413,7 @@ mod tests {
                 }
             }
         };
-        let mut am1 = Evaluator::new(&text, ForceField::Am1, Solvation::default()).unwrap();
+        let mut am1 = Evaluator::new(mol.clone(), ForceField::Am1, Solvation::default()).unwrap();
         let before = am1.energy(&start);
         let never = AtomicBool::new(false);
         let Relaxation::Done {
@@ -529,7 +440,7 @@ mod tests {
     }
 
     /// Replacing the coordinates gives the same energy as reading the moved structure afresh,
-    /// and both V2000 and V3000 files are read.
+    /// of a small structure and of a large one.
     #[test]
     fn coordinates_replaced_in_place_give_the_energy_of_a_fresh_read() {
         for copies in [2usize, 400] {
@@ -542,11 +453,11 @@ mod tests {
                 bonds.extend(b.into_iter().map(|b| Bond3d {
                     begin: b.begin + first,
                     end: b.end + first,
-                    order: b.order,
+                    ..b
                 }));
             }
             let mut ev = Evaluator::new(
-                &molfile(&atoms, &bonds),
+                three_d::structure(&atoms, &bonds).unwrap(),
                 ForceField::Uff,
                 Solvation::default(),
             )

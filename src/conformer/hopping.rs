@@ -525,7 +525,7 @@ mod tests {
     #[test]
     fn a_stopped_force_field_ends_a_minimisation_where_it_is() {
         let ff = ForceField::Mmff94;
-        let mol = three_d::read_molfile(&model("CCCCCCCCO", ff).molfile).unwrap();
+        let mol = model("CCCCCCCCO", ff).structure().unwrap();
         let stop = Arc::new(AtomicBool::new(false));
         let guarded = GuardedBuilder {
             inner: three_d::restrained_builder(ff, Solvation::default(), &[], &[], mol.num_atoms()),
@@ -558,7 +558,7 @@ mod tests {
     #[test]
     fn a_stopped_force_field_is_not_set_up() {
         let ff = ForceField::Gaff2;
-        let mol = three_d::read_molfile(&model("CCSCCCN", ForceField::Mmff94).molfile).unwrap();
+        let mol = model("CCSCCCN", ForceField::Mmff94).structure().unwrap();
         let build = |stopped| {
             let builder = Stoppable {
                 inner: three_d::restrained_builder(ff, Solvation::default(), &[], &[], 1),
@@ -577,7 +577,7 @@ mod tests {
     fn cancelling_a_large_model_keeps_only_minima() {
         let ff = ForceField::Mmff94;
         let one = model("C1=CC=CC=C1", ff);
-        let single = three_d::read_molfile(&one.molfile).unwrap();
+        let single = one.structure().unwrap();
         let mut mol = single.clone();
         for k in 1..26 {
             let at = [k % 3, k / 3 % 3, k / 9].map(|x| 6.0 * x as f64);
@@ -627,8 +627,6 @@ mod tests {
         .expect("gauche");
         let c = positions(&gauche);
         assert!(geom::dihedral(c[0], c[1], c[2], c[3]).abs() < 70.0);
-        // The search reads the molfile: this is the model's.
-        model.molfile = gauche.molfile.clone();
         model.atoms = gauche.atoms.clone();
         let run = search(&model, settings(ForceField::Mmff94), &[]);
         let torsion = |k: usize| {
@@ -707,7 +705,7 @@ mod tests {
     fn fixed_atoms_stay_put() {
         let ff = ForceField::Uff;
         let model = model("CCCCCCO", ff);
-        let mol = three_d::read_molfile(&model.molfile).unwrap();
+        let mol = model.structure().unwrap();
         for fixed in [vec![2], vec![1, 2], vec![0, 1, 2], vec![0, 1, 2, 3]] {
             let held: Vec<Constraint> = fixed.iter().map(|&i| Constraint::Fix(i)).collect();
             let run = search(&model, settings(ff), &held);
@@ -812,7 +810,7 @@ mod tests {
         let one = model("CC(=O)O", ff);
         let n = one.atoms.len();
         // Three acetic acids in a row, 14 Å apart: far beyond where they attract.
-        let mut mol = three_d::read_molfile(&one.molfile).unwrap();
+        let mut mol = one.structure().unwrap();
         let single = mol.clone();
         for k in 1..3 {
             for (atom, at) in single.atoms().iter().zip(&single.coords) {
@@ -831,7 +829,7 @@ mod tests {
             // Two hydrogen bonds and more.
             assert!(low < alone - 10.0, "{low} vs {alone}");
             if !held.is_empty() {
-                let mol = three_d::read_molfile(&model.molfile).unwrap();
+                let mol = model.structure().unwrap();
                 assert_eq!(run.conformers[0].coords[..n], mol.coords[..n]);
             }
         }

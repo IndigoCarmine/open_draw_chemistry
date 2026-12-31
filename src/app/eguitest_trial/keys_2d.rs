@@ -751,7 +751,7 @@ fn escaping() {
     ];
     assert_eq!(counts, [2, 1, 1], "all of it selected to begin with");
     let app = suite.play("the selection", app, escape());
-    assert!(crate::ui::appearance::nothing_selected(editor(&app)));
+    assert!(crate::canvas::nothing_selected(editor(&app)));
 
     let half = |from: At, held: Modifiers| {
         let start = Script::new().move_to(from).hold(held);

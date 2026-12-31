@@ -10,7 +10,7 @@ use super::super::interactions::{self as contacts, ShowInteractions};
 use super::super::viewport3d::{Frame3d, Viewport3d};
 use super::{AssemblyView, Ink};
 use crate::assembly::{AssemblyState, Built};
-use crate::three_d::interactions::{self, Interactions, Options};
+use crate::three_d::interactions::{Interactions, Options};
 
 /// Up to this many atoms the search runs on the UI thread (a few milliseconds).
 const INLINE_ATOMS: usize = 8_000;
@@ -63,7 +63,7 @@ impl ContactCheck {
         let current = self.done.as_ref().is_some_and(|(k, _)| *k == key);
         if !current && self.running.is_none() {
             if built.atoms.len() <= INLINE_ATOMS {
-                let found = interactions::of_built(built, options(show));
+                let found = built.interactions(options(show));
                 self.done = Some((key, Arc::new(found)));
             } else {
                 let (tx, rx) = channel();
@@ -71,7 +71,7 @@ impl ContactCheck {
                 let ctx = ctx.clone();
                 std::thread::spawn(move || {
                     // The receiver may be gone by now: nothing to tell then.
-                    let _ = tx.send(interactions::of_built(&job, options(show)));
+                    let _ = tx.send(job.interactions(options(show)));
                     ctx.request_repaint();
                 });
                 self.running = Some((key, rx));
@@ -174,8 +174,8 @@ pub(super) fn info(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assembly::math::{self, Rigid};
     use crate::assembly::{Component, Design, Instance};
+    use crate::geometry::math::{self, Rigid};
     use crate::theme::dark;
     use crate::three_d::{Atom3d, Bond3d};
 
@@ -184,11 +184,13 @@ mod tests {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         let bond = |end| Bond3d {
             begin: 0,
             end,
             order: 1,
+            ..Default::default()
         };
         Component {
             name: "water".into(),

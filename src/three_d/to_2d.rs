@@ -34,6 +34,7 @@ use chembuider_rs::widget::{DEFAULT_BOND_LENGTH, SCALE_FACTOR};
 use chembuider_rs::{Atom, Bond, ChemStructEditor, Molecule};
 use egui::Rect;
 
+use super::geom::{cross, dot};
 use super::{Job, Model3d, part};
 
 /// The 3D view's screen directions in the model's frame (orthogonal unit vectors).
@@ -93,18 +94,6 @@ pub fn availability(job: &Job, drawing: &Molecule) -> Result<(), Refusal> {
         return Err(Refusal::Stale);
     }
     Ok(())
-}
-
-fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
 }
 
 /// The mean length (Å) of the model's bonds between heavy atoms; of all its bonds when it has
@@ -815,6 +804,7 @@ mod tests {
         let atom = |pos: [f64; 3]| Atom3d {
             element: "C".to_owned(),
             pos,
+            ..Default::default()
         };
         let model = Model3d {
             atoms: vec![
@@ -828,6 +818,7 @@ mod tests {
                     begin: 0,
                     end,
                     order: 1,
+                    ..Default::default()
                 })
                 .collect(),
             force_field: ForceField::Uff,
@@ -835,7 +826,7 @@ mod tests {
             energy_unit: String::new(),
             solvation: crate::three_d::Solvation::default(),
             formula: String::new(),
-            molfile: String::new(),
+            name: String::new(),
         };
         let sources: Vec<Option<u32>> = ids.iter().map(|&id| Some(id)).collect();
         let delta = |placed: &[(u32, [f32; 2], f32)], k: usize| {

@@ -10,7 +10,6 @@ use std::time::Duration;
 use egui::{Color32, RichText, vec2};
 use egui_plot::{Heatmap, Line, MarkerShape, Plot, PlotPoint, PlotPoints, Points, Text};
 
-use super::icons::{self, Icon};
 use super::{Command, ViewMode};
 use crate::document::Document;
 use crate::scan::param::design_params;
@@ -21,7 +20,8 @@ use crate::scan::{self, Axis, Param, Reduce, Run, Scan};
 use crate::theme;
 use crate::three_d::RESTRAINED_OPTIMIZE_STEPS;
 use crate::three_d::{ForceField, Solvation, edit};
-use crate::ui::button::{Button, Press};
+use crate::widgets::button::{Button, Press};
+use crate::widgets::icons::{self, Icon};
 
 /// What a scan varies, following the view it is opened from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -959,7 +959,7 @@ fn save_csv(scan: &Scan) -> (String, bool) {
     };
     // A BOM so that Excel reads the Japanese header as UTF-8.
     let text = format!("\u{feff}{}", scan.to_csv());
-    match crate::io::write_atomically(&path, text.as_bytes()) {
+    match crate::fs_util::write_atomically(&path, text.as_bytes()) {
         Ok(()) => (t!("scan.export.done", path = path.display()), false),
         Err(e) => (t!("scan.export.failed", error = e), true),
     }
@@ -1662,6 +1662,7 @@ mod tests {
                 .map(|&pos| Atom3d {
                     element: "C".into(),
                     pos,
+                    ..Default::default()
                 })
                 .collect(),
             bonds: (0..3)
@@ -1669,6 +1670,7 @@ mod tests {
                     begin: i,
                     end: i + 1,
                     order: 1,
+                    ..Default::default()
                 })
                 .collect(),
             force_field: ForceField::Uff,
@@ -1676,7 +1678,7 @@ mod tests {
             energy: 0.0,
             energy_unit: "kJ/mol".into(),
             formula: "C4".into(),
-            molfile: String::new(),
+            name: String::new(),
         }
     }
 

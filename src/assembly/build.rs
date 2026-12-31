@@ -9,8 +9,10 @@ use std::fmt;
 use std::ops::Range;
 use std::sync::Arc;
 
-use super::math::Cell;
+use super::math::{Cell, Vec3};
 use super::model::{AssemblyState, Crystal, Design, MAX_ATOMS, MAX_BONDS, OrientError, SizeBound};
+use crate::geometry::grid::Periodic;
+use crate::three_d::interactions::{self, Atoms, Interactions, Options};
 use crate::three_d::{Atom3d, Bond3d, Segments};
 
 /// A built assembly. Molecules are contiguous runs of atoms, in the order the design places
@@ -43,6 +45,31 @@ pub struct Built {
 }
 
 impl Built {
+    /// The contacts in a built assembly, in its periodic box when it has one.
+    pub fn interactions(&self, options: Options) -> Interactions {
+        let elements: Vec<&str> = self.atoms.iter().map(|a| a.element.as_str()).collect();
+        let positions: Vec<Vec3> = self.atoms.iter().map(|a| a.pos).collect();
+        let bonds: Vec<(usize, usize, u8)> = self
+            .bonds
+            .iter()
+            .map(|b| (b.begin, b.end, b.order))
+            .collect();
+        let atoms = Atoms {
+            elements: &elements,
+            positions: &positions,
+            bonds: &bonds,
+            molecules: Some(&self.molecule_of_atom),
+        };
+        let periodic = self.cell.as_ref().and_then(|c| Periodic::new(c.vectors()));
+        interactions::find(
+            atoms,
+            &Options {
+                periodic,
+                ..options
+            },
+        )
+    }
+
     pub fn molecule_count(&self) -> usize {
         self.component_of_molecule.len()
     }
@@ -165,8 +192,8 @@ pub fn build(design: &Design, revision: u64) -> Result<Built, BuildError> {
         built.component_of_molecule.push(instance.component);
         for (atom, &pos) in component.atoms.iter().zip(&oriented[instance.component]) {
             built.atoms.push(Atom3d {
-                element: atom.element.clone(),
                 pos: instance.transform.apply(pos),
+                ..atom.clone()
             });
             built.molecule_of_atom.push(m);
         }
@@ -179,7 +206,7 @@ pub fn build(design: &Design, revision: u64) -> Result<Built, BuildError> {
                 .map(|b| Bond3d {
                     begin: first + b.begin,
                     end: first + b.end,
-                    order: b.order,
+                    ..*b
                 }),
         );
     }
@@ -288,6 +315,7 @@ mod tests {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         Component {
             name: "meoh".into(),
@@ -301,11 +329,13 @@ mod tests {
                     begin: 0,
                     end: 1,
                     order: 1,
+                    ..Default::default()
                 },
                 Bond3d {
                     begin: 1,
                     end: 2,
                     order: 1,
+                    ..Default::default()
                 },
             ],
             orient: None,

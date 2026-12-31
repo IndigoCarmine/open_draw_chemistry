@@ -15,31 +15,11 @@ use super::build::Built;
 use super::clash::{self, Grid};
 use super::math::{self, Mat3, Rigid, Vec3};
 use super::model::{Component, Instance};
+pub use crate::geometry::{ScreenBasis, centroid};
 use crate::three_d::geom::{self, ClashKind};
 
 /// How far an Alt+drag turns the molecule, in degrees per screen point.
 pub const DEGREES_PER_POINT: f64 = 0.5;
-
-/// The camera as seen from the molecule: unit directions in the scene, and the scale at the
-/// molecule's depth.
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct ScreenBasis {
-    /// To the right of the screen.
-    pub right: Vec3,
-    /// Up the screen.
-    pub up: Vec3,
-    /// Out of the screen, toward the viewer.
-    pub toward_viewer: Vec3,
-    /// Ångström per screen point at the molecule.
-    pub angstrom_per_point: f64,
-}
-
-impl ScreenBasis {
-    /// The scene vector of a screen drag `delta` (points, y down), unscaled.
-    fn drag_direction(&self, [dx, dy]: [f64; 2]) -> Vec3 {
-        math::sub(math::scale(self.right, dx), math::scale(self.up, dy))
-    }
-}
 
 /// The move a Shift+drag of `delta` points makes: the molecule follows the pointer.
 pub fn drag_translation(basis: &ScreenBasis, delta: [f64; 2]) -> Vec3 {
@@ -66,15 +46,6 @@ pub fn rotate_about(t: &Rigid, centre: Vec3, rot: Mat3) -> Rigid {
 /// `t` followed by a move `by`.
 pub fn translate(t: &Rigid, by: Vec3) -> Rigid {
     t.then(&Rigid::translation(by))
-}
-
-/// The mean of `points` (the origin for none).
-pub fn centroid(points: &[Vec3]) -> Vec3 {
-    if points.is_empty() {
-        return [0.0; 3];
-    }
-    let sum = points.iter().fold([0.0; 3], |s, p| math::add(s, *p));
-    math::scale(sum, 1.0 / points.len() as f64)
 }
 
 /// A component's oriented atom positions (as loaded, when its orientation is unusable — the
@@ -336,6 +307,7 @@ mod tests {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         Component {
             name: "ch".into(),
@@ -344,6 +316,7 @@ mod tests {
                 begin: 0,
                 end: 1,
                 order: 1,
+                ..Default::default()
             }],
             orient: None,
             ..Default::default()

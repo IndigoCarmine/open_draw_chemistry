@@ -17,11 +17,11 @@ use super::super::view3d::{CLASH_COLOR, CLASH_ON_LIGHT, CLASH_STROKE};
 use super::super::viewport3d::{Frame3d, Viewport3d};
 use super::{AssemblyView, Ink, tag};
 use crate::assembly::clash::{self, Clashes};
-use crate::assembly::math::{self, Vec3};
 use crate::assembly::place as geometry;
 use crate::assembly::{AssemblyState, Built};
+use crate::geometry::math::{self, Vec3};
 use crate::theme::dark;
-use crate::ui::button::Button;
+use crate::widgets::button::Button;
 
 /// Up to this many atoms the clash check runs on the UI thread (a few milliseconds).
 const INLINE_ATOMS: usize = 8_000;
@@ -624,6 +624,7 @@ mod tests {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         Component {
             name: name.into(),
@@ -632,6 +633,7 @@ mod tests {
                 begin: 0,
                 end: 1,
                 order: 1,
+                ..Default::default()
             }],
             orient: None,
             ..Default::default()

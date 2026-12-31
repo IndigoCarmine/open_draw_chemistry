@@ -8,49 +8,12 @@
 
 use serde::{Deserialize, Serialize};
 
-pub type Vec3 = [f64; 3];
+pub use super::{Vec3, add, cross, distance, dot, norm, scale, sub, unit};
+
 /// Row-major: `m[row][col]`.
 pub type Mat3 = [[f64; 3]; 3];
 
 pub const IDENTITY: Mat3 = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-
-pub fn add(a: Vec3, b: Vec3) -> Vec3 {
-    [a[0] + b[0], a[1] + b[1], a[2] + b[2]]
-}
-
-pub fn sub(a: Vec3, b: Vec3) -> Vec3 {
-    [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
-}
-
-pub fn scale(a: Vec3, s: f64) -> Vec3 {
-    [a[0] * s, a[1] * s, a[2] * s]
-}
-
-pub fn dot(a: Vec3, b: Vec3) -> f64 {
-    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
-}
-
-pub fn cross(a: Vec3, b: Vec3) -> Vec3 {
-    [
-        a[1] * b[2] - a[2] * b[1],
-        a[2] * b[0] - a[0] * b[2],
-        a[0] * b[1] - a[1] * b[0],
-    ]
-}
-
-pub fn norm(a: Vec3) -> f64 {
-    dot(a, a).sqrt()
-}
-
-pub fn distance(a: Vec3, b: Vec3) -> f64 {
-    norm(sub(a, b))
-}
-
-/// `a` scaled to length 1, or `None` for a (near) zero vector.
-pub fn unit(a: Vec3) -> Option<Vec3> {
-    let n = norm(a);
-    (n > 1e-12).then(|| scale(a, 1.0 / n))
-}
 
 pub fn mat_mul(a: &Mat3, b: &Mat3) -> Mat3 {
     let mut m = [[0.0; 3]; 3];

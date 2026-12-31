@@ -14,7 +14,6 @@
 //! written out (its count no number, say) is refused.
 
 use std::collections::HashMap;
-use std::fmt::Write as _;
 
 use chembuider_rs::label_chain::{expanded_drawing, resolve_label};
 use chembuider_rs::molecule::BracketUsage;
@@ -23,15 +22,12 @@ use chembuider_rs::molecule::elements::element_of_label;
 use chembuider_rs::widget::rich_text::RichText;
 use chembuider_rs::{BondOrder, BondStereo, Config, Molecule};
 
-use super::Error;
+use super::{Error, ctab};
 
 /// Molfile ångström per editor unit. The editor draws a bond 1.5 units long, so this makes a
 /// drawn bond 1.5 Å — close to a real one, which gives the 2D stereo perception and the
 /// 3D builder sensible distances to start from.
 pub const ANGSTROM_PER_UNIT: f64 = 1.0;
-
-/// A V2000 count field is three digits wide; beyond it the molfile is written as V3000.
-const MAX_COUNT: usize = 999;
 
 /// What 3D generation builds of `mol` (see the module docs): its numbered brackets written
 /// out, the brackets left dropped. A multiple group left (its count no number, say) is refused.
@@ -146,70 +142,49 @@ pub fn to_molfile(mol: &Molecule, config: &Config) -> Result<String, Error> {
         return Err(Error::QuadrupleBond);
     }
 
-    // Molfile atoms are numbered from 1 in file order.
     let index: HashMap<u32, usize> = mol
         .atoms
         .iter()
         .enumerate()
-        .map(|(i, a)| (a.id, i + 1))
+        .map(|(i, a)| (a.id, i))
         .collect();
-    let stereo_flags: Vec<u8> = mol.bonds.iter().map(|b| stereo_flag(&b.stereo)).collect();
     // The chiral flag says the wedges mean the drawn enantiomer, not either one.
-    let chiral = u8::from(stereo_flags.iter().any(|&s| s == 1 || s == 6));
+    let chiral = (mol.bonds.iter()).any(|b| matches!(stereo_flag(&b.stereo), 1 | 6));
 
-    let mut out = String::new();
-    // Header: name, program/dimension line, comment.
-    let _ = writeln!(out, "{}", mol.name.lines().next().unwrap_or(""));
-    let _ = writeln!(out, "  OpenDraw          2D");
-    let _ = writeln!(out);
-    if mol.atoms.len() > MAX_COUNT || mol.bonds.len() > MAX_COUNT {
-        write_v3000(&mut out, &mol, &index, &stereo_flags, chiral);
-        return Ok(out);
-    }
-    let _ = writeln!(
-        out,
-        "{:>3}{:>3}  0  0{:>3}  0  0  0  0  0999 V2000",
-        mol.atoms.len(),
-        mol.bonds.len(),
-        chiral
-    );
-    for atom in &mol.atoms {
-        let x = f64::from(atom.pos[0]) * ANGSTROM_PER_UNIT;
-        let y = -f64::from(atom.pos[1]) * ANGSTROM_PER_UNIT;
-        // Charges go in `M  CHG` below, which supersedes the atom block's field.
-        let _ = writeln!(
-            out,
-            "{x:>10.4}{y:>10.4}{:>10.4} {:<3} 0  0  0  0  0  0  0  0  0  0  0  0",
-            0.0,
-            symbol(&atom.element)
-        );
-    }
-    for (bond, stereo) in mol.bonds.iter().zip(&stereo_flags) {
-        let order = bond_type(bond);
-        let (begin, end) = bond_ends(&mol, bond);
-        let _ = writeln!(
-            out,
-            "{:>3}{:>3}{:>3}{:>3}  0  0  0",
-            index[&begin], index[&end], order, stereo
-        );
-    }
-    let charged: Vec<(usize, i8)> = mol
-        .atoms
-        .iter()
-        .enumerate()
-        .filter(|(_, a)| a.charge != 0)
-        .map(|(i, a)| (i + 1, a.charge))
-        .collect();
-    let isotopes: Vec<(usize, u16)> = mol
-        .atoms
-        .iter()
-        .enumerate()
-        .filter_map(|(i, a)| Some((i + 1, hydrogen_isotope(&a.element)?)))
-        .collect();
-    write_property(&mut out, "CHG", &charged);
-    write_property(&mut out, "ISO", &isotopes);
-    let _ = writeln!(out, "M  END");
-    Ok(out)
+    let table = ctab::Table {
+        name: &mol.name,
+        flat: true,
+        chiral,
+        atoms: mol
+            .atoms
+            .iter()
+            .map(|a| ctab::Atom {
+                symbol: symbol(&a.element),
+                pos: [
+                    f64::from(a.pos[0]) * ANGSTROM_PER_UNIT,
+                    -f64::from(a.pos[1]) * ANGSTROM_PER_UNIT,
+                    0.0,
+                ],
+                charge: a.charge,
+                isotope: hydrogen_isotope(&a.element).unwrap_or(0),
+                radicals: 0,
+            })
+            .collect(),
+        bonds: mol
+            .bonds
+            .iter()
+            .map(|b| {
+                let (begin, end) = bond_ends(&mol, b);
+                ctab::Bond {
+                    begin: index[&begin],
+                    end: index[&end],
+                    kind: bond_type(b),
+                    stereo: stereo_flag(&b.stereo),
+                }
+            })
+            .collect(),
+    };
+    Ok(table.write())
 }
 
 /// The element symbol an atom is written with: a hydrogen isotope is an H, its mass apart.
@@ -219,85 +194,6 @@ fn symbol(element: &str) -> &str {
     } else {
         element
     }
-}
-
-/// The V2000 property lines `M  <name>` giving each atom (by number) its value, at most eight a
-/// line.
-fn write_property<T: std::fmt::Display>(out: &mut String, name: &str, values: &[(usize, T)]) {
-    for chunk in values.chunks(8) {
-        let _ = write!(out, "M  {name}{:>3}", chunk.len());
-        for (atom, value) in chunk {
-            let _ = write!(out, " {atom:>3} {value:>3}");
-        }
-        let _ = writeln!(out);
-    }
-}
-
-/// The V3000 connection table of `mol` (atoms numbered by `index`, bonds flagged by
-/// `stereo_flags` as V2000 would) into `out`, ending with `M  END`.
-fn write_v3000(
-    out: &mut String,
-    mol: &Molecule,
-    index: &HashMap<u32, usize>,
-    stereo_flags: &[u8],
-    chiral: u8,
-) {
-    let _ = writeln!(out, "  0  0  0     0  0            999 V3000");
-    let _ = writeln!(out, "M  V30 BEGIN CTAB");
-    let _ = writeln!(
-        out,
-        "M  V30 COUNTS {} {} 0 0 {chiral}",
-        mol.atoms.len(),
-        mol.bonds.len()
-    );
-    let _ = writeln!(out, "M  V30 BEGIN ATOM");
-    for (i, atom) in mol.atoms.iter().enumerate() {
-        let x = f64::from(atom.pos[0]) * ANGSTROM_PER_UNIT;
-        let y = -f64::from(atom.pos[1]) * ANGSTROM_PER_UNIT;
-        let _ = write!(
-            out,
-            "M  V30 {} {} {x:.4} {y:.4} 0 0",
-            i + 1,
-            symbol(&atom.element)
-        );
-        if atom.charge != 0 {
-            let _ = write!(out, " CHG={}", atom.charge);
-        }
-        if let Some(mass) = hydrogen_isotope(&atom.element) {
-            let _ = write!(out, " MASS={mass}");
-        }
-        let _ = writeln!(out);
-    }
-    let _ = writeln!(out, "M  V30 END ATOM");
-    let _ = writeln!(out, "M  V30 BEGIN BOND");
-    for (i, (bond, stereo)) in mol.bonds.iter().zip(stereo_flags).enumerate() {
-        let order = bond_type(bond);
-        let (begin, end) = bond_ends(mol, bond);
-        let _ = write!(
-            out,
-            "M  V30 {} {order} {} {}",
-            i + 1,
-            index[&begin],
-            index[&end]
-        );
-        // V2000's 1 (wedge), 6 (hash) and 4 (either) are V3000's CFG 1, 3 and 2.
-        match stereo {
-            1 => {
-                let _ = write!(out, " CFG=1");
-            }
-            6 => {
-                let _ = write!(out, " CFG=3");
-            }
-            4 => {
-                let _ = write!(out, " CFG=2");
-            }
-            _ => {}
-        }
-        let _ = writeln!(out);
-    }
-    let _ = writeln!(out, "M  V30 END BOND");
-    let _ = writeln!(out, "M  V30 END CTAB");
-    let _ = writeln!(out, "M  END");
 }
 
 /// The molfile bond stereo flag of a drawn bond: 1 for a solid wedge, 6 for a hashed one and
@@ -595,6 +491,7 @@ mod tests {
             .map(|a| super::super::Atom3d {
                 element: a.symbol().to_owned(),
                 pos: [0.0; 3],
+                ..Default::default()
             })
             .collect();
         super::super::engine::formula(&atoms)
@@ -688,7 +585,7 @@ mod tests {
         assert!(text.lines().nth(3).unwrap().ends_with("V3000"));
         assert!(text.contains("M  V30 COUNTS 1200 1199 0 0 0"));
         assert!(
-            text.contains("M  V30 8 C 9.1000 -0.7500 0 0 CHG=1"),
+            text.contains("M  V30 8 C 9.1000 -0.7500 0.0000 0 CHG=1"),
             "{}",
             &text[..600]
         );
@@ -900,12 +797,8 @@ mod tests {
                 text.contains(&format!("\nM  ISO  1   3   {mass}\n")),
                 "{text}"
             );
-            let read = crate::three_d::engine::read(&text).unwrap();
+            let read = crate::three_d::read_molfile(&text).unwrap();
             assert_eq!(read.atom(2).isotope, mass);
-            let mut v3000 = String::new();
-            let index = mol.atoms.iter().zip(1..).map(|(a, i)| (a.id, i)).collect();
-            write_v3000(&mut v3000, &mol, &index, &[0, 0], 0);
-            assert!(v3000.contains(&format!("0 0 MASS={mass}\n")), "{v3000}");
         }
     }
 
@@ -1071,7 +964,7 @@ mod tests {
             .unwrap();
             assert_eq!(model.formula, formula, "{label}");
             assert_eq!(
-                model.molfile.contains("M  CHG"),
+                model.molfile().contains("M  CHG"),
                 label == "NO2" || charge != 0
             );
         }

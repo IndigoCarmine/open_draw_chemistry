@@ -20,6 +20,7 @@ mod pipeline;
 mod place;
 mod style;
 
+use crate::three_d::StructureFormat;
 use eframe::egui_wgpu::RenderState;
 use egui::{Color32, DragValue, Pos2, RichText, Stroke, vec2};
 use serde::{Deserialize, Serialize};
@@ -35,13 +36,13 @@ use crate::assembly::model::{
     Array, Bend, BendOrient, Lattice, Pivot, Ring, Stack, Transform, helix_radius,
 };
 use crate::assembly::symop::{self, SymOp};
-use crate::assembly::{AssemblyExport, AssemblyState, Built, Component, Step};
+use crate::assembly::{AssemblyState, Built, Component, Step};
 use crate::document::Document;
 use crate::input::{self, ViewerKeys};
 use crate::theme::{self, dark};
 use crate::three_d::Segments;
 use crate::three_d::edit::Measure;
-use crate::ui::button::{Button, Press};
+use crate::widgets::button::{Button, Press};
 
 /// The selected molecule's highlight in the viewer, and its colour in labels.
 const SELECTED_COLOR: (f32, f32, f32) = (0.98, 0.45, 0.22);
@@ -1281,9 +1282,9 @@ fn display_tab(
     style::card(ui, look, false, 0.0, |ui| {
         let can_export = state.built().is_ok_and(|b| !b.is_empty());
         ui.horizontal_wrapped(|ui| {
-            for export in AssemblyExport::ALL
+            for export in StructureFormat::ASSEMBLY
                 .into_iter()
-                .chain(AssemblyExport::CRYSTAL)
+                .chain(StructureFormat::CRYSTAL)
             {
                 let enabled = can_export && (!export.needs_crystal() || has_crystal);
                 if ui
@@ -1375,7 +1376,7 @@ fn footer(
             ui.label(look.muted(unit));
         }
         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-            use super::icons::Icon;
+            use crate::widgets::icons::Icon;
             let redo = style::tool(
                 ui,
                 look,
@@ -1605,7 +1606,7 @@ fn components_section(
                         let more = style::tool(
                             ui,
                             look,
-                            super::icons::Icon::More,
+                            crate::widgets::icons::Icon::More,
                             t!("assembly.view.monomer_actions"),
                             true,
                             false,
@@ -2289,14 +2290,17 @@ mod tests {
                 Atom3d {
                     element: "O".into(),
                     pos: [0.0; 3],
+                    ..Default::default()
                 },
                 Atom3d {
                     element: "H".into(),
                     pos: [0.96, 0.0, 0.0],
+                    ..Default::default()
                 },
                 Atom3d {
                     element: "H".into(),
                     pos: [-0.24, 0.93, 0.0],
+                    ..Default::default()
                 },
             ],
             bonds: vec![
@@ -2304,11 +2308,13 @@ mod tests {
                     begin: 0,
                     end: 1,
                     order: 1,
+                    ..Default::default()
                 },
                 Bond3d {
                     begin: 0,
                     end: 2,
                     order: 1,
+                    ..Default::default()
                 },
             ],
             orient: None,
@@ -2439,7 +2445,7 @@ mod tests {
             energy_unit: String::new(),
             solvation: Default::default(),
             formula: "H2O".into(),
-            molfile: String::new(),
+            name: String::new(),
         };
         let mut doc = Document::new(&chembuider_rs::Config::default(), 1);
         doc.three_d = crate::three_d::Job::with_model(model.clone(), &doc.editor.molecule.clone());
@@ -2868,11 +2874,11 @@ mod tests {
             manual: vec![
                 Instance {
                     component: 1,
-                    transform: crate::assembly::math::Rigid::translation([10.0, 0.0, 0.0]),
+                    transform: crate::geometry::math::Rigid::translation([10.0, 0.0, 0.0]),
                 },
                 Instance {
                     component: 2,
-                    transform: crate::assembly::math::Rigid::translation([20.0, 0.0, 0.0]),
+                    transform: crate::geometry::math::Rigid::translation([20.0, 0.0, 0.0]),
                 },
             ],
             ..Default::default()
@@ -2901,7 +2907,7 @@ mod tests {
             for x in [20.0, 30.0] {
                 d.manual.push(Instance {
                     component: 0,
-                    transform: crate::assembly::math::Rigid::translation([x, 0.0, 0.0]),
+                    transform: crate::geometry::math::Rigid::translation([x, 0.0, 0.0]),
                 });
             }
         });

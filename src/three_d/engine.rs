@@ -23,10 +23,11 @@ use molecule_optimizer_rs::mopac::Am1Builder;
 use molecule_optimizer_rs::optim::{self, IterationInfo, MinimizeOptions, MinimizeStatus};
 use molecule_optimizer_rs::{BondOrder, Molecule};
 
+use super::convert::{atoms_of, bonds_of, perceived, read_molfile, sdf_record, structure};
 use super::push::{Params as PushParams, Targets};
 use super::{
-    Atom3d, Bond3d, Constraint, Error, Export3d, ForceField, Model3d, PeriodicTorsion, Solvation,
-    charges, mace,
+    Atom3d, Bond3d, Constraint, Error, ForceField, Model3d, PeriodicTorsion, Solvation,
+    StructureFormat, charges, mace,
 };
 
 /// The embedding seeds tried in turn until one gives a usable model.
@@ -53,12 +54,6 @@ const ANGLE_FORCE: f64 = 1.0e3;
 /// Non-bonded terms over every pair of atoms, wherever they start: a scan moves molecules
 /// that begin far apart up against each other, and a salt's ions interact.
 const NO_CUTOFF: f64 = 1.0e9;
-
-/// A molfile as a molecule the force fields can type (rings, aromaticity, hybridisation
-/// perceived). Hydrogens the molfile leaves implicit stay implicit.
-pub(crate) fn read(molfile: &str) -> Result<Molecule, Error> {
-    io::read_molfile(molfile).map_err(|_| Error::Unreadable)
-}
 
 /// MMFF94 or MMFF94s as the app sets them up: no cutoff, the molecules' interactions on, the
 /// charges screened by `solvation`'s dielectric. A vacuum leaves MMFF's own (ε a constant 1).
@@ -200,16 +195,13 @@ impl ForceFieldBuilder for ChargedGaff {
     }
 }
 
-/// What to know about `force_field` before trusting its energies of the structure in `molfile`,
+/// What to know about `force_field` before trusting its energies of the structure `mol`,
 /// in the UI's language: atoms UFF has no type for even so (see [`TypedUff`]), which are left
 /// out, and what GAFF is not made for. Nothing where the force field cannot be used at all, which
 /// is said when it is tried. Quick: no charges are computed.
-pub(crate) fn caveats(molfile: &str, force_field: ForceField) -> Vec<String> {
-    let Ok(mol) = read(molfile) else {
-        return Vec::new();
-    };
+pub(crate) fn caveats(mol: &Molecule, force_field: ForceField) -> Vec<String> {
     if force_field == ForceField::Uff {
-        let typed = TypedUff::typed(&mol);
+        let typed = TypedUff::typed(mol);
         let mut left_out: Vec<&str> = (0..typed.num_atoms())
             .filter(|&i| !TypedUff::knows(&typed, i))
             .map(|i| typed.atom(i).symbol())
@@ -234,7 +226,7 @@ pub(crate) fn caveats(molfile: &str, force_field: ForceField) -> Vec<String> {
     };
     // Any charges: without, the library remarks on that too.
     let zeros = vec![0.0; mol.num_atoms()];
-    let Ok(assigned) = gaff.uncharged().with_charges(zeros).assign(&mol) else {
+    let Ok(assigned) = gaff.uncharged().with_charges(zeros).assign(mol) else {
         return Vec::new();
     };
     if !assigned.is_complete() {
@@ -1143,7 +1135,7 @@ pub fn generate(
     steps: u32,
     cancel: Option<&AtomicBool>,
 ) -> Result<Model3d, Error> {
-    let drawing = read(molfile)?;
+    let drawing = read_molfile(molfile)?;
     let mut last = Error::GenerationFailed;
     for seed in SEEDS {
         let built =
@@ -1236,12 +1228,12 @@ fn embed_neutral_metals(
         neutral.atom_mut(i).formal_charge = 0;
     }
     // Read again, so the atoms' shapes are perceived as neutral.
-    let neutral = read(&molblock(&neutral, &neutral.coords)).ok()?;
+    let neutral = perceived(&neutral).ok()?;
     let mut built = embed(&neutral, seed, cancel)?;
     for &(i, charge) in &charged {
         built.atom_mut(i).formal_charge = charge;
     }
-    read(&molblock(&built, &built.coords)).ok()
+    perceived(&built).ok()
 }
 
 fn has_straightened_centre(model: &Model3d) -> bool {
@@ -1254,14 +1246,14 @@ fn has_straightened_centre(model: &Model3d) -> bool {
     .is_empty()
 }
 
-/// Minimise an existing 3D model (a molfile written by [`model`]) further with the dihedral
+/// Minimise an existing 3D model further with the dihedral
 /// interactions `terms`, holding `constraints`, for at most `steps` iterations —
 /// [`RESTRAINED_BUDGET`] times that with restraints or interactions, which may first have to
 /// pull the structure a long way. The energy is the molecule's with the interactions.
 /// [`Error::Cancelled`] when `cancel` is raised meanwhile.
 #[allow(clippy::too_many_arguments)]
 pub fn optimize(
-    molfile: &str,
+    start: &Model3d,
     force_field: ForceField,
     solvation: Solvation,
     steps: u32,
@@ -1269,7 +1261,7 @@ pub fn optimize(
     terms: &[PeriodicTorsion],
     cancel: Option<&AtomicBool>,
 ) -> Result<Model3d, Error> {
-    let mol = read(molfile)?;
+    let mol = start.structure()?;
     let steps = if constraints.is_empty() && terms.is_empty() {
         steps
     } else {
@@ -1291,30 +1283,31 @@ pub fn optimize(
 /// The single-point energy of a model's geometry (kcal/mol) in `solvation`, the dihedral
 /// interactions `terms` included.
 pub fn energy(
-    molfile: &str,
+    start: &Model3d,
     force_field: ForceField,
     solvation: Solvation,
     terms: &[PeriodicTorsion],
 ) -> Result<f64, Error> {
-    let mol = read(molfile)?;
+    let mol = start.structure()?;
     let field = field(&mol, force_field, solvation, &[], terms)?;
     Some(field.energy(&mol.flat_coords()))
         .filter(|e| e.is_finite())
         .ok_or(Error::ForceField(force_field))
 }
 
-/// Write a model's molfile out in `format`.
-pub fn export(molfile: &str, format: Export3d) -> Result<String, Error> {
-    let mol = read(molfile)?;
+/// Write a model out in `format`.
+pub fn export(start: &Model3d, format: StructureFormat) -> Result<String, Error> {
+    let mol = start.structure()?;
     let format = match format {
-        Export3d::Mol => Format::Mol,
-        Export3d::Sdf => Format::Sdf,
-        Export3d::Xyz => Format::Xyz,
-        Export3d::Pdb => Format::Pdb,
-        Export3d::Mol2 => Format::Mol2,
+        StructureFormat::Mol => Format::Mol,
+        StructureFormat::Sdf => Format::Sdf,
+        StructureFormat::Xyz => Format::Xyz,
+        StructureFormat::Pdb => Format::Pdb,
+        StructureFormat::Mol2 => Format::Mol2,
+        StructureFormat::Cif => return Err(Error::ExportFailed(format)),
     };
     Ok(match format {
-        Format::Mol => molblock(&mol, &mol.coords),
+        Format::Mol => start.molfile(),
         Format::Sdf => sdf_record(&mol, &mol.coords, &[]),
         _ => io::write_str(&mol, None, format),
     })
@@ -1346,94 +1339,71 @@ pub(crate) fn assemble(
     solvation: Solvation,
     energy: f64,
 ) -> Model3d {
-    let mut placed = mol.clone();
-    placed.coords = coords.to_vec();
-    // Bond orders as the molfile has them: Kekulé, not aromatic.
-    let kekule = molecule_optimizer_rs::perception::kekulized_copy(&placed)
-        .unwrap_or_else(|_| placed.clone());
-    let atoms: Vec<Atom3d> = placed
-        .atoms()
-        .iter()
-        .zip(coords)
-        .map(|(a, &pos)| Atom3d {
-            element: a.symbol().to_owned(),
-            pos,
-        })
-        .collect();
-    let bonds: Vec<Bond3d> = kekule
-        .bonds()
-        .iter()
-        .map(|b| Bond3d {
-            begin: b.begin,
-            end: b.end,
-            order: match b.order {
-                BondOrder::Double => 2,
-                BondOrder::Triple => 3,
-                BondOrder::Aromatic => 5,
-                _ => 1,
-            },
-        })
-        .collect();
+    let atoms = atoms_of(mol, coords);
     Model3d {
         formula: formula(&atoms),
         atoms,
-        bonds,
+        bonds: bonds_of(mol),
         force_field,
         energy,
         energy_unit: ENERGY_UNIT.to_owned(),
         solvation: solvation.under(force_field),
-        molfile: molblock(&placed, coords),
+        name: mol.name.clone(),
     }
 }
 
 /// `model` without the atoms flagged in `remove`, and with a hydrogen bonded to each atom of
 /// `caps` (an index into `model`'s atoms, of one that stays) at the position given. The atoms
-/// left keep their order and the new hydrogens follow them; everything else a molfile carries
-/// (bond orders, formal charges) is kept. The energy is the old one: the caller has it
+/// left keep their order and the new hydrogens follow them; everything else they carry is kept. The energy is the old one: the caller has it
 /// recomputed.
 pub(crate) fn without_atoms(
     model: &Model3d,
     remove: &[bool],
     caps: &[(usize, [f64; 3])],
 ) -> Result<Model3d, Error> {
-    use molecule_optimizer_rs::Atom;
-
-    let old = read(&model.molfile)?;
-    if old.num_atoms() != model.atoms.len() || remove.len() != model.atoms.len() {
+    if remove.len() != model.atoms.len() {
         return Err(Error::Unreadable);
     }
-    // Kekulé, as a molfile is written: aromaticity is perceived again on the atoms left.
-    let old = molecule_optimizer_rs::perception::kekulized_copy(&old).unwrap_or(old);
-    let mut next = Molecule::new();
-    next.name = old.name.clone();
-    next.props = old.props.clone();
     let mut map: Vec<Option<usize>> = vec![None; remove.len()];
-    for (i, atom) in old.atoms().iter().enumerate() {
+    let mut atoms = Vec::new();
+    for (i, atom) in model.atoms.iter().enumerate() {
         if !remove[i] {
-            let mut kept = Atom::new(atom.atomic_num);
-            kept.formal_charge = atom.formal_charge;
-            map[i] = Some(next.add_atom(kept, model.atoms[i].pos));
+            map[i] = Some(atoms.len());
+            atoms.push(atom.clone());
         }
     }
-    for bond in old.bonds() {
-        if let (Some(begin), Some(end)) = (map[bond.begin], map[bond.end]) {
-            let added = next.add_bond(begin, end, bond.order);
-            next.bond_mut(added).dir = bond.dir;
-        }
-    }
+    let mut bonds: Vec<Bond3d> = model
+        .bonds
+        .iter()
+        .filter_map(|b| {
+            Some(Bond3d {
+                begin: map[b.begin]?,
+                end: map[b.end]?,
+                ..*b
+            })
+        })
+        .collect();
     for &(atom, pos) in caps {
-        if let Some(atom) = map.get(atom).copied().flatten() {
-            let hydrogen = next.add_atom(Atom::new(1), pos);
-            next.add_bond(atom, hydrogen, BondOrder::Single);
+        if let Some(begin) = map.get(atom).copied().flatten() {
+            bonds.push(Bond3d {
+                begin,
+                end: atoms.len(),
+                order: 1,
+                ..Default::default()
+            });
+            atoms.push(Atom3d {
+                element: "H".to_owned(),
+                pos,
+                ..Default::default()
+            });
         }
     }
-    if next.num_atoms() == 0 {
+    if atoms.is_empty() {
         return Err(Error::Empty);
     }
-    let coords = next.coords.clone();
-    // Read back as any model's molfile is, so the atoms are perceived as an optimisation or an
-    // export will perceive them.
-    let mol = read(&molblock(&next, &coords))?;
+    let mut mol = structure(&atoms, &bonds)?;
+    mol.name.clone_from(&model.name);
+    let coords = mol.coords.clone();
     Ok(assemble(
         &mol,
         &coords,
@@ -1441,85 +1411,6 @@ pub(crate) fn without_atoms(
         model.solvation,
         model.energy,
     ))
-}
-
-/// A V2000 count field is three digits wide; beyond it a molblock is written as V3000.
-const V2000_MAX: usize = 999;
-
-/// `mol` at `coords` as a molblock: the library's V2000 one when the counts fit, V3000
-/// (Kekulé bond orders and formal charges, as the V2000 one) otherwise.
-pub(crate) fn molblock(mol: &Molecule, coords: &[[f64; 3]]) -> String {
-    use std::fmt::Write as _;
-    if mol.num_atoms() <= V2000_MAX && mol.num_bonds() <= V2000_MAX {
-        return io::molfile::write_molblock_coords(mol, coords);
-    }
-    let km = molecule_optimizer_rs::perception::kekulized_copy(mol).unwrap_or_else(|_| mol.clone());
-    let mut s = String::with_capacity(80 * (km.num_atoms() + km.num_bonds()) + 200);
-    let _ = writeln!(s, "{}", mol.name);
-    let _ = writeln!(s, "  molecule_optimizer_rs   3D");
-    let _ = writeln!(s);
-    let _ = writeln!(s, "  0  0  0     0  0            999 V3000");
-    let _ = writeln!(s, "M  V30 BEGIN CTAB");
-    let _ = writeln!(
-        s,
-        "M  V30 COUNTS {} {} 0 0 0",
-        km.num_atoms(),
-        km.num_bonds()
-    );
-    let _ = writeln!(s, "M  V30 BEGIN ATOM");
-    for (i, (a, p)) in km.atoms().iter().zip(coords).enumerate() {
-        let _ = write!(
-            s,
-            "M  V30 {} {} {:.4} {:.4} {:.4} 0",
-            i + 1,
-            a.symbol(),
-            p[0],
-            p[1],
-            p[2]
-        );
-        if a.formal_charge != 0 {
-            let _ = write!(s, " CHG={}", a.formal_charge);
-        }
-        let _ = writeln!(s);
-    }
-    let _ = writeln!(s, "M  V30 END ATOM");
-    let _ = writeln!(s, "M  V30 BEGIN BOND");
-    for (i, b) in km.bonds().iter().enumerate() {
-        let t = match b.order {
-            BondOrder::Single => 1,
-            BondOrder::Double => 2,
-            BondOrder::Triple => 3,
-            BondOrder::Aromatic => 4,
-            BondOrder::Dative => 9,
-            BondOrder::Zero => 0,
-        };
-        let _ = write!(s, "M  V30 {} {} {} {}", i + 1, t, b.begin + 1, b.end + 1);
-        if b.order == BondOrder::Double
-            && b.dir == molecule_optimizer_rs::core::molecule::BondDir::Either
-        {
-            let _ = write!(s, " CFG=2");
-        }
-        let _ = writeln!(s);
-    }
-    let _ = writeln!(s, "M  V30 END BOND");
-    let _ = writeln!(s, "M  V30 END CTAB");
-    let _ = writeln!(s, "M  END");
-    s
-}
-
-/// An SD file record of `mol` at `coords` with `extra` data fields, written through
-/// [`molblock`] so a structure of any size is written whole.
-pub(crate) fn sdf_record(mol: &Molecule, coords: &[[f64; 3]], extra: &[(&str, String)]) -> String {
-    use std::fmt::Write as _;
-    let mut s = molblock(mol, coords);
-    for (k, v) in mol.props.iter() {
-        let _ = writeln!(s, "> <{k}>\n{v}\n");
-    }
-    for (k, v) in extra {
-        let _ = writeln!(s, "> <{k}>\n{v}\n");
-    }
-    s.push_str("$$$$\n");
-    s
 }
 
 /// The unit every force field here reports its energy in.
@@ -1582,6 +1473,7 @@ pub(super) mod tests {
             .map(|k| Atom3d {
                 element: "C".to_owned(),
                 pos: [k as f64 * 1.5, (k % 2) as f64, 0.0],
+                ..Default::default()
             })
             .collect();
         let bonds: Vec<Bond3d> = (1..1200)
@@ -1589,9 +1481,10 @@ pub(super) mod tests {
                 begin: k - 1,
                 end: k,
                 order: 1,
+                ..Default::default()
             })
             .collect();
-        let mol = read(&crate::scan::energy::molfile(&atoms, &bonds)).expect("read");
+        let mol = crate::three_d::structure(&atoms, &bonds).expect("read");
         let model = assemble(
             &mol,
             &mol.coords,
@@ -1599,16 +1492,16 @@ pub(super) mod tests {
             Solvation::default(),
             0.0,
         );
-        assert!(model.molfile.lines().nth(3).unwrap().ends_with("V3000"));
+        assert!(model.molfile().lines().nth(3).unwrap().ends_with("V3000"));
         assert_eq!(
-            read(&model.molfile).expect("reads back").num_atoms(),
+            model.structure().expect("reads back").num_atoms(),
             mol.num_atoms()
         );
-        for format in [Export3d::Mol, Export3d::Sdf] {
-            let text = export(&model.molfile, format).expect("export");
+        for format in [StructureFormat::Mol, StructureFormat::Sdf] {
+            let text = export(&model, format).expect("export");
             assert!(text.contains("V3000"));
             assert_eq!(
-                read(&text).expect("reads back").num_atoms(),
+                read_molfile(&text).expect("reads back").num_atoms(),
                 mol.num_atoms()
             );
         }
@@ -1642,7 +1535,17 @@ pub(super) mod tests {
 
     /// The model of a 3D molfile under `force_field`, as the 3D view holds it.
     pub(crate) fn model_from_molfile(molfile: &str, force_field: ForceField) -> Model3d {
-        let mol = read(molfile).expect("molfile");
+        of_structure(read_molfile(molfile).expect("molfile"), force_field)
+    }
+
+    /// The model a molfile holds, whatever the force fields make of it.
+    fn as_read(molfile: &str) -> Model3d {
+        let mol = read_molfile(molfile).expect("molfile");
+        let vacuum = Solvation::default();
+        assemble(&mol, &mol.coords, ForceField::Uff, vacuum, f64::NAN)
+    }
+
+    fn of_structure(mol: Molecule, force_field: ForceField) -> Model3d {
         let energy = field(&mol, force_field, Solvation::default(), &[], &[])
             .expect("force field")
             .energy(&mol.flat_coords());
@@ -1715,7 +1618,7 @@ pub(super) mod tests {
                 let model = built(name, force_field);
                 assert_eq!(model.formula, formula, "{name} under {force_field}");
                 assert_eq!(model.energy_unit, "kcal/mol");
-                let again = energy(&model.molfile, force_field, Solvation::default(), &[])
+                let again = energy(&model, force_field, Solvation::default(), &[])
                     .unwrap_or_else(|e| panic!("{name} under {force_field}: {e:?}"));
                 // Only as close as the molfile's coordinates, written to 1e-4 Å.
                 assert!(
@@ -1734,7 +1637,7 @@ pub(super) mod tests {
         let m = pentane();
         for target in [75.0, -75.0, 180.0] {
             let out = optimize(
-                &m.molfile,
+                &m,
                 ForceField::Uff,
                 Solvation::default(),
                 OPTIMIZE_STEPS,
@@ -1774,7 +1677,7 @@ pub(super) mod tests {
     #[test]
     fn a_dihedral_interaction_adds_its_energy_and_gradient_to_the_force_field() {
         let m = pentane();
-        let mol = read(&m.molfile).unwrap();
+        let mol = m.structure().unwrap();
         let terms = [
             interaction([0, 3, 1, 4], 7.0, 2, 40.0),
             interaction([5, 0, 4, 2], -3.0, 1, -100.0),
@@ -1832,6 +1735,7 @@ pub(super) mod tests {
         let atom = |element: &str, pos: [f64; 3]| Atom3d {
             element: element.to_owned(),
             pos,
+            ..Default::default()
         };
         let atoms = vec![
             atom("O", [0.0, 0.0, 0.0]),
@@ -1845,12 +1749,10 @@ pub(super) mod tests {
             begin,
             end,
             order: 1,
+            ..Default::default()
         };
         let bonds = vec![bond(0, 1), bond(0, 2), bond(3, 4), bond(3, 5)];
-        model_from_molfile(
-            &crate::scan::energy::molfile(&atoms, &bonds),
-            ForceField::Uff,
-        )
+        of_structure(structure(&atoms, &bonds).unwrap(), ForceField::Uff)
     }
 
     /// The H–O···O–H dihedral of [`two_waters`] in `coords`.
@@ -1879,7 +1781,7 @@ pub(super) mod tests {
         )];
         assert_eq!(terms[0].minima(), vec![120.0]);
         // GAFF2's published table has no van der Waals parameters for water (GAFF's has).
-        let mol = read(&m.molfile).unwrap();
+        let mol = m.structure().unwrap();
         assert_eq!(
             check(&mol, ForceField::Gaff2),
             Err(Error::ForceField(ForceField::Gaff2))
@@ -1889,7 +1791,7 @@ pub(super) mod tests {
                 continue;
             }
             let out = optimize(
-                &m.molfile,
+                &m,
                 force_field,
                 Solvation::default(),
                 OPTIMIZE_STEPS,
@@ -1903,17 +1805,15 @@ pub(super) mod tests {
                 geom::wrap_degrees(at - 120.0).abs() < 10.0,
                 "{force_field}: dihedral {at}"
             );
-            let again = energy(&out.molfile, force_field, Solvation::default(), &terms).unwrap();
+            let again = energy(&out, force_field, Solvation::default(), &terms).unwrap();
             assert!(
                 (again - out.energy).abs() < 1e-2,
                 "{force_field}: reported {}, recomputed {again}",
                 out.energy
             );
-            let without = energy(&out.molfile, force_field, Solvation::default(), &[]).unwrap();
+            let without = energy(&out, force_field, Solvation::default(), &[]).unwrap();
             // At the molfile's coordinates (rounded to 1e-4 Å), as the energies are.
-            let own = terms[0]
-                .energy(&read(&out.molfile).unwrap().coords)
-                .unwrap();
+            let own = terms[0].energy(&out.structure().unwrap().coords).unwrap();
             assert!(
                 (again - without - own).abs() < 1e-6,
                 "{force_field}: {again} = {without} + {own}?"
@@ -1927,7 +1827,7 @@ pub(super) mod tests {
     #[test]
     fn a_soft_core_build_and_a_conformer_search_feel_the_dihedral_interactions() {
         let m = two_waters();
-        let mol = read(&m.molfile).unwrap();
+        let mol = m.structure().unwrap();
         assert_eq!(fragment_count(&mol), 2);
         let terms = [PeriodicTorsion::with_minimum_at(
             [1, 0, 3, 4],
@@ -1980,6 +1880,7 @@ pub(super) mod tests {
             .map(|(i, e)| Atom3d {
                 element: (*e).to_owned(),
                 pos: [2.0 * f64::from(i), 0.0, 0.0],
+                ..Default::default()
             })
             .collect();
         let bonds: Vec<Bond3d> = (1..atoms.len())
@@ -1987,9 +1888,10 @@ pub(super) mod tests {
                 begin: end - 1,
                 end,
                 order: 1,
+                ..Default::default()
             })
             .collect();
-        read(&crate::scan::energy::molfile(&atoms, &bonds)).unwrap()
+        crate::three_d::structure(&atoms, &bonds).unwrap()
     }
 
     /// MMFF is refused for a structure with an atom it has no type for, whichever way it is set
@@ -2015,7 +1917,7 @@ pub(super) mod tests {
     fn a_soft_core_build_under_mmff_refuses_an_atom_it_has_no_type_for() {
         let mut mol = chain(&["C", "Pt", "C"]);
         let far = mol.add_atom(molecule_optimizer_rs::Atom::new(10), [0.0, 9.0, 0.0]);
-        let mol = read(&molblock(&mol, &mol.coords)).unwrap();
+        let mol = perceived(&mol).unwrap();
         assert_eq!((far, fragment_count(&mol)), (3, 2));
         let mut stages = 0;
         let built = soft_core(
@@ -2037,7 +1939,6 @@ pub(super) mod tests {
     /// silent where it left out none.
     #[test]
     fn caveats_say_what_the_force_field_left_out() {
-        let text = |mol: &Molecule| molblock(mol, &mol.coords);
         for (elements, left_out) in [
             (&["C", "Rf", "C"][..], Some("Rf")),
             (&["C", "Pt", "C"][..], None),
@@ -2055,17 +1956,17 @@ pub(super) mod tests {
                 })
                 .into_iter()
                 .collect();
-            assert_eq!(caveats(&text(&mol), ForceField::Uff), expected);
+            assert_eq!(caveats(&mol, ForceField::Uff), expected);
         }
 
-        let waters = two_waters().molfile;
+        let waters = two_waters().structure().unwrap();
         let water = t!("three_d.caveat.gaff_water", force_field = ForceField::Gaff);
         assert_eq!(caveats(&waters, ForceField::Gaff), [water]);
         // GAFF2 cannot be used for it, nor MMFF for platinum: that is an error, not a caveat.
         assert!(caveats(&waters, ForceField::Gaff2).is_empty());
         assert!(caveats(&waters, ForceField::Mmff94).is_empty());
         assert!(caveats(&waters, ForceField::Uff).is_empty());
-        let pentane = pentane().molfile;
+        let pentane = pentane().structure().unwrap();
         for force_field in ForceField::ALL {
             assert!(caveats(&pentane, force_field).is_empty(), "{force_field}");
         }
@@ -2082,8 +1983,14 @@ pub(super) mod tests {
         let atom = |element: &str, pos| Atom3d {
             element: element.to_owned(),
             pos,
+            ..Default::default()
         };
-        let bond = |begin, end, order| Bond3d { begin, end, order };
+        let bond = |begin, end, order| Bond3d {
+            begin,
+            end,
+            order,
+            ..Default::default()
+        };
         let mut atoms: Vec<Atom3d> = (0..12).map(|i| atom("C", place(i, 2.7))).collect();
         let mut bonds: Vec<Bond3d> = (0..12)
             .map(|i| bond(i, (i + 1) % 12, if i % 2 == 0 { 2 } else { 1 }))
@@ -2093,12 +2000,12 @@ pub(super) mod tests {
             bonds.push(bond(i, atoms.len(), 1));
             atoms.push(atom("H", place(i, 3.8)));
         }
-        let molfile = crate::scan::energy::molfile(&atoms, &bonds);
+        let mol = structure(&atoms, &bonds).unwrap();
         let note = t!(
             "three_d.caveat.gaff_conjugated",
             force_field = ForceField::Gaff2
         );
-        assert_eq!(caveats(&molfile, ForceField::Gaff2), [note]);
+        assert_eq!(caveats(&mol, ForceField::Gaff2), [note]);
     }
 
     #[test]
@@ -2112,7 +2019,7 @@ pub(super) mod tests {
         let fixed = m.atoms[2].pos;
         for force_field in ForceField::ALL {
             let out = optimize(
-                &m.molfile,
+                &m,
                 force_field,
                 Solvation::default(),
                 OPTIMIZE_STEPS,
@@ -2146,7 +2053,7 @@ pub(super) mod tests {
         ];
         for force_field in ForceField::ALL {
             let out = optimize(
-                &m.molfile,
+                &m,
                 force_field,
                 Solvation::default(),
                 OPTIMIZE_STEPS,
@@ -2231,7 +2138,7 @@ pub(super) mod tests {
         assert!(torsion(&m).abs() < 20.0, "turned: {}", torsion(&m));
 
         let relaxed = optimize(
-            &m.molfile,
+            &m,
             ForceField::Uff,
             Solvation::default(),
             OPTIMIZE_STEPS,
@@ -2246,7 +2153,7 @@ pub(super) mod tests {
             torsion(&relaxed)
         );
         let embedded = generate(
-            &m.molfile,
+            &m.molfile(),
             ForceField::Uff,
             Solvation::default(),
             GENERATE_STEPS,
@@ -2289,7 +2196,7 @@ pub(super) mod tests {
     /// Root-mean-square of the force field's gradient (kcal/mol/Å) at the model's own
     /// coordinates, by central differences of the energy.
     fn rms_gradient(model: &Model3d) -> f64 {
-        let mol = read(&model.molfile).expect("molfile");
+        let mol = model.structure().expect("molfile");
         let field =
             field(&mol, model.force_field, Solvation::default(), &[], &[]).expect("force field");
         let x0: Vec<f64> = model.atoms.iter().flat_map(|a| a.pos).collect();
@@ -2315,7 +2222,7 @@ pub(super) mod tests {
             let what = format!("{name} under {force_field}");
             let model = model_from_molfile(molfile, force_field);
             let once = optimize(
-                &model.molfile,
+                &model,
                 force_field,
                 Solvation::default(),
                 OPTIMIZE_STEPS,
@@ -2325,7 +2232,7 @@ pub(super) mod tests {
             )
             .unwrap();
             let twice = optimize(
-                &once.molfile,
+                &once,
                 force_field,
                 Solvation::default(),
                 OPTIMIZE_STEPS,
@@ -2340,13 +2247,13 @@ pub(super) mod tests {
                 model.energy,
                 once.energy
             );
-            let at = energy(&once.molfile, force_field, Solvation::default(), &[]).unwrap();
+            let at = energy(&once, force_field, Solvation::default(), &[]).unwrap();
             assert!(
                 (at - once.energy).abs() < 1e-2,
                 "{what}: {at} vs {}",
                 once.energy
             );
-            let mol = read(&model.molfile).unwrap();
+            let mol = model.structure().unwrap();
             let Relaxed::Done { converged, .. } = relax(
                 &mol,
                 &mol.coords,
@@ -2378,7 +2285,7 @@ pub(super) mod tests {
     #[test]
     fn a_raised_flag_cancels_a_relaxation() {
         let m = pentane();
-        let mol = read(&m.molfile).unwrap();
+        let mol = m.structure().unwrap();
         let cancel = AtomicBool::new(true);
         let kicked: Vec<[f64; 3]> = mol
             .coords
@@ -2405,8 +2312,8 @@ pub(super) mod tests {
     #[test]
     fn exports_every_format() {
         let m = built("ethanol", ForceField::Mmff94);
-        for format in Export3d::ALL {
-            let text = export(&m.molfile, format).expect("export");
+        for format in StructureFormat::MODEL {
+            let text = export(&m, format).expect("export");
             assert!(!text.is_empty(), "{format:?}");
         }
     }
@@ -2419,6 +2326,7 @@ pub(super) mod tests {
                 .map(|s| Atom3d {
                     element: (*s).to_owned(),
                     pos: [0.0; 3],
+                    ..Default::default()
                 })
                 .collect()
         };
@@ -2438,7 +2346,7 @@ pub(super) mod tests {
         for force_field in [ForceField::Mmff94, ForceField::Mmff94s] {
             let start = model_from_molfile(TAXOL_3D, force_field);
             assert_eq!(start.atoms.len(), 113);
-            let mol = read(TAXOL_3D).unwrap();
+            let mol = read_molfile(TAXOL_3D).unwrap();
             let Relaxed::Done {
                 energy, converged, ..
             } = relax(
@@ -2461,7 +2369,7 @@ pub(super) mod tests {
             let ends = [0, 22];
             let target = start.distance(ends[0], ends[1]) + 0.1;
             let out = optimize(
-                TAXOL_3D,
+                &as_read(TAXOL_3D),
                 force_field,
                 Solvation::default(),
                 OPTIMIZE_STEPS,
@@ -2505,7 +2413,7 @@ pub(super) mod tests {
     /// constant or distance-dependent, and a vacuum is MMFF as the library defaults it.
     #[test]
     fn a_solvent_screens_the_charges_as_the_library_does() {
-        let mol = read(SODIUM_ACETATE).unwrap();
+        let mol = read_molfile(SODIUM_ACETATE).unwrap();
         let coords = mol.flat_coords();
         let direct = |model, constant| {
             direct_mmff94(model, constant)
@@ -2514,7 +2422,7 @@ pub(super) mod tests {
                 .energy(&coords)
         };
         let vacuum = energy(
-            SODIUM_ACETATE,
+            &as_read(SODIUM_ACETATE),
             ForceField::Mmff94,
             Solvation::default(),
             &[],
@@ -2529,7 +2437,7 @@ pub(super) mod tests {
             (true, DielectricModel::Distance),
         ] {
             let ours = energy(
-                SODIUM_ACETATE,
+                &as_read(SODIUM_ACETATE),
                 ForceField::Mmff94,
                 in_water(distance_dependent),
                 &[],
@@ -2556,12 +2464,12 @@ pub(super) mod tests {
         let start = include_str!("../../tests/data/optimize/sodium_acetate_uff.mol");
         for solvation in [in_water(false), in_water(true)] {
             assert_eq!(
-                energy(start, ForceField::Uff, solvation, &[]).unwrap(),
-                energy(start, ForceField::Uff, Solvation::default(), &[]).unwrap()
+                energy(&as_read(start), ForceField::Uff, solvation, &[]).unwrap(),
+                energy(&as_read(start), ForceField::Uff, Solvation::default(), &[]).unwrap()
             );
         }
         let out = optimize(
-            start,
+            &as_read(start),
             ForceField::Uff,
             in_water(false),
             OPTIMIZE_STEPS,
@@ -2573,7 +2481,7 @@ pub(super) mod tests {
         assert!(out.solvation.is_vacuum(), "{:?}", out.solvation);
 
         let out = optimize(
-            SODIUM_ACETATE,
+            &as_read(SODIUM_ACETATE),
             ForceField::Mmff94,
             in_water(false),
             OPTIMIZE_STEPS,
@@ -2583,7 +2491,7 @@ pub(super) mod tests {
         )
         .unwrap();
         assert_eq!(out.solvation, in_water(false));
-        let at = energy(&out.molfile, ForceField::Mmff94, in_water(false), &[]).unwrap();
+        let at = energy(&out, ForceField::Mmff94, in_water(false), &[]).unwrap();
         assert!((at - out.energy).abs() < 1e-2, "{at} vs {}", out.energy);
     }
 
@@ -2591,7 +2499,7 @@ pub(super) mod tests {
     /// solvent reaches its last, ordinary minimisation.
     #[test]
     fn a_soft_core_build_in_water_ends_in_water() {
-        let mol = read(SODIUM_ACETATE).unwrap();
+        let mol = read_molfile(SODIUM_ACETATE).unwrap();
         assert_eq!(fragment_count(&mol), 2);
         let water = in_water(false);
         let Relaxed::Done { coords, energy, .. } = soft_core(
@@ -2629,7 +2537,7 @@ pub(super) mod tests {
     /// heat of formation there.
     #[test]
     fn am1_optimises_to_a_minimum() {
-        let mut mol = read(OPTIMIZE_STARTS[0].2).unwrap();
+        let mut mol = read_molfile(OPTIMIZE_STARTS[0].2).unwrap();
         let am1 = Am1Builder::default();
         let start = single_point(&mol, &am1).unwrap().heat_of_formation;
         let vacuum = Solvation::default();
@@ -2657,7 +2565,7 @@ pub(super) mod tests {
     /// energy is AM1's own, the restraint's penalty left out.
     #[test]
     fn am1_holds_restraints() {
-        let mut mol = read(&pentane().molfile).unwrap();
+        let mut mol = pentane().structure().unwrap();
         let held = [Constraint::Torsion([0, 1, 2, 3], 75.0), Constraint::Fix(1)];
         let vacuum = Solvation::default();
         let from = mol.coords.clone();
@@ -2697,14 +2605,14 @@ pub(super) mod tests {
         let refused = Err(Error::ForceField(ForceField::Am1));
         let check = |mol: &Molecule| check(mol, ForceField::Am1);
         let salt = OPTIMIZE_STARTS[3].2;
-        assert_eq!(check(&read(salt).unwrap()), refused);
+        assert_eq!(check(&read_molfile(salt).unwrap()), refused);
         let model = model_from_molfile(salt, ForceField::Uff);
         let relaxed = crate::three_d::optimize(&model, ForceField::Am1, Solvation::default());
         assert_eq!(relaxed.unwrap().force_field, ForceField::Uff);
 
-        assert_eq!(check(&read(drawing("ethanol")).unwrap()), refused);
+        assert_eq!(check(&read_molfile(drawing("ethanol")).unwrap()), refused);
 
-        let waters = read(&two_waters().molfile).unwrap();
+        let waters = two_waters().structure().unwrap();
         assert_eq!(check(&waters), Ok(()));
         let mut radical = waters.clone();
         radical.atom_mut(0).formal_charge = 1;
@@ -2714,7 +2622,7 @@ pub(super) mod tests {
         assert_eq!(check(&radical), refused);
         assert!(
             energy(
-                drawing("ethanol"),
+                &as_read(drawing("ethanol")),
                 ForceField::Am1,
                 Solvation::default(),
                 &[]
@@ -2726,7 +2634,7 @@ pub(super) mod tests {
     /// A soft-core build under AM1 takes its steps under MMFF94 and ends at AM1's minimum.
     #[test]
     fn a_soft_core_build_ends_under_am1() {
-        let mol = read(&two_waters().molfile).unwrap();
+        let mol = two_waters().structure().unwrap();
         let mut stages = 0;
         let done = soft_core(
             &mol,

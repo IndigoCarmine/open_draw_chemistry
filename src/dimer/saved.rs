@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 use serde::{Deserialize, Serialize};
 
 use super::{Fingerprint, Found, RUNS, Run, Settings};
-use crate::three_d::{Constraint, PeriodicTorsion};
+use crate::three_d::{self, Constraint, PeriodicTorsion};
 
 /// A finished dimer search, as a package saves it.
 #[derive(Debug, Clone, PartialEq)]
@@ -138,7 +138,7 @@ impl Run {
         }
         Some(SavedDimers {
             settings: self.settings,
-            molfile: self.molfile.clone(),
+            molfile: three_d::molblock(&self.structure, &self.structure.coords),
             elements: self.elements.clone(),
             terms: self.terms.clone(),
             constraints: self.constraints.clone(),
@@ -168,8 +168,9 @@ impl Run {
             cancelled,
             elapsed,
         } = saved;
-        let (system, kind) =
-            Run::system(&molfile, &settings, &terms, &constraints).map_err(|_| mismatch())?;
+        let structure = three_d::read_molfile(&molfile).map_err(|_| mismatch())?;
+        let (system, kind) = Run::system(structure.clone(), &settings, &terms, &constraints)
+            .map_err(|_| mismatch())?;
         let atoms = system.ab.num_atoms();
         let fits = elements.len() * if kind == super::Kind::Copies { 2 } else { 1 } == atoms
             && dimers.iter().all(|d| {
@@ -186,7 +187,7 @@ impl Run {
             handle: None,
             system: Arc::new(system),
             kind,
-            molfile,
+            structure,
             elements,
             terms,
             constraints,

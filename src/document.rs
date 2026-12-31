@@ -1,19 +1,20 @@
 //! One open document: an editor tab and where it is saved.
 
+use crate::three_d::StructureFormat;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use chembuider_rs::{ChemStructEditor, Config, Molecule};
 
 use crate::assembly::{AssemblyState, Design};
+use crate::glide::Glide;
 use crate::io::package::{self, Package};
 use crate::io::{self, Format, Loaded};
 use crate::ole_server::model3d::{Look3d, Object3d};
-use crate::three_d::read::{Format3d, Opened3d};
+use crate::three_d::read::Opened3d;
 use crate::three_d::{Atom3d, Bond3d, Job, Saved3d, Task};
-use crate::ui::ViewMode;
-use crate::ui::glide::Glide;
-use crate::ui::viewport3d::{CameraState, Picture};
+use crate::view_state::ViewMode;
+use crate::view_state::{CameraState, Picture};
 
 pub struct Document {
     /// Tells this document from every other one opened in this run of the app (never saved):
@@ -31,10 +32,8 @@ pub struct Document {
     original_pasted: bool,
     /// Objects in [`Document::original`] other than structures.
     pub other_objects: usize,
-    /// The structure as last opened or saved: the document has unsaved changes while the
-    /// editor's differs from it. (A snapshot rather than a flag, so undoing back to the saved
-    /// state counts as unchanged, and every kind of edit is caught.)
-    saved: Molecule,
+    /// What the document's file holds of it, which tells its unsaved changes.
+    saved: SavedState,
     /// Keep a newly opened drawing fitted to its canvas until the user takes over the view
     /// (see [`Document::show`]).
     auto_fit: Option<AutoFit>,
@@ -47,11 +46,6 @@ pub struct Document {
     untitled_number: usize,
     /// The structure's 3D model, generated on demand.
     pub three_d: Job,
-    /// The 3D model as last opened or saved in a package: a package document has unsaved
-    /// changes while [`Document::three_d`] differs from it (see [`Job::differs_from`]). `None`
-    /// for a CDX/CDXML document, whose file holds no model: any it has is work that file
-    /// cannot hold (see [`Document::unheld_work`]).
-    saved_3d: Option<Saved3d>,
     /// Where the 3D view's camera was when it last showed the model (the app keeps it up to
     /// date), saved in a package so the model opens as it was seen.
     pub camera3d: Option<CameraState>,
@@ -60,16 +54,11 @@ pub struct Document {
     pub open_with_camera: bool,
     /// Set when [`Document::path`] is a 3D structure file the document was read from. That
     /// file is never written: saving asks for a new file instead.
-    pub imported_3d: Option<Format3d>,
+    pub imported_3d: Option<StructureFormat>,
     /// The molecular assembly built from the document's monomers (the 集合体 view). Saved with
     /// the drawing in a package ([`Format::Package`]); beside a CDX/CDXML drawing, to its own
     /// `.odasm` file.
     pub assembly: AssemblyState,
-    /// The assembly as last opened or saved in a package: a package document has unsaved
-    /// changes while [`AssemblyState::design`] differs from it (see [`Document::is_dirty`]).
-    /// For a CDX/CDXML document, the assembly as last saved to or opened from an `.odasm`
-    /// file (see [`Document::assembly_in_own_file`]), none until then.
-    saved_assembly: Design,
     /// The view the document is shown in (2D, 3D, 集合体): the app keeps it up to date while
     /// the document is the active one, and a package saves it.
     pub view: ViewMode,
@@ -86,10 +75,6 @@ pub struct Document {
     /// The last dimer search of the 3D model (２量体探索), running or done. A package saves it
     /// once it has ended.
     pub dimers: Option<crate::dimer::Run>,
-    /// The runs (their [`crate::conformer::Run::id`] and [`crate::scan::Run::id`]) whose results
-    /// a package document's file holds, as last opened or saved: one that has ended since is
-    /// an unsaved change (see [`Document::is_dirty`]). None for a CDX/CDXML document.
-    saved_results: SavedResults,
     /// The last soft-core build of the 3D model or the assembly (ソフトコア最適化), running or
     /// done.
     pub softcore: Option<crate::softcore::Run>,
@@ -104,21 +89,54 @@ pub struct Document {
     /// Ctrl+C or Ctrl+X pressed on the canvas, for the app to run as Copy or Cut.
     clipboard_request: Option<crate::ole::Clip>,
     /// The palette's ring and chain tools, which the editor widget does not have.
-    pub canvas_tools: crate::ui::canvas_tools::CanvasTools,
+    pub canvas_tools: crate::canvas::canvas_tools::CanvasTools,
     /// The curly arrows suggested for the drawing's reactions, and whether to suggest them
     /// (the app's setting).
-    pub mechanism: crate::ui::mechanism_preview::MechanismPreview,
+    pub mechanism: crate::canvas::mechanism_preview::MechanismPreview,
     pub suggest_mechanism: bool,
     /// Ctrl+Enter was pressed on the canvas (see [`Document::take_mechanism_request`]).
     mechanism_requested: bool,
     /// The document's copy in the recovery folder, and whether it was brought back from
     /// there (see [`crate::recovery`]).
-    pub recovery: crate::recovery::Mark,
+    pub recovery: RecoveryMark,
     /// The parts of the package the document was opened from that a later version wrote and
     /// this one does not know: saving as a package writes them back unchanged (see
     /// [`Package::unknown_parts`]). Shared, as they never change, so that autosave does not
     /// copy them.
     unknown_parts: Arc<[package::UnknownPart]>,
+}
+
+/// A document as last opened or saved: it has unsaved changes while it differs from this.
+/// (A snapshot rather than a flag, so undoing back to the saved state counts as unchanged, and
+/// every kind of edit is caught.)
+#[derive(Default)]
+struct SavedState {
+    /// The editor's molecule.
+    drawing: Molecule,
+    /// The 3D model as last opened or saved in a package: a package document has unsaved
+    /// changes while [`Document::three_d`] differs from it (see [`Job::differs_from`]). `None`
+    /// for a CDX/CDXML document, whose file holds no model: any it has is work that file
+    /// cannot hold (see [`Document::unheld_work`]).
+    model3d: Option<Saved3d>,
+    /// The assembly as last opened or saved in a package: a package document has unsaved
+    /// changes while [`AssemblyState::design`] differs from it (see [`Document::is_dirty`]).
+    /// For a CDX/CDXML document, the assembly as last saved to or opened from an `.odasm`
+    /// file (see [`Document::assembly_in_own_file`]), none until then.
+    assembly: Design,
+    /// The runs (their [`crate::conformer::Run::id`] and [`crate::scan::Run::id`]) whose results
+    /// a package document's file holds, as last opened or saved: one that has ended since is
+    /// an unsaved change (see [`Document::is_dirty`]). None for a CDX/CDXML document.
+    results: SavedResults,
+}
+
+/// A document's place in the recovery folder.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct RecoveryMark {
+    /// The number of its copy in this app's session, once it has had one.
+    pub id: Option<u64>,
+    /// It was restored from the recovery folder and has not been saved since: it has unsaved
+    /// changes whatever it holds (see [`Document::is_dirty`]).
+    pub restored: bool,
 }
 
 /// A part of a document that a CDX/CDXML file does not hold (see [`Document::left_out_of`] and
@@ -210,18 +228,16 @@ impl Document {
             original: None,
             original_pasted: false,
             other_objects: 0,
-            saved: Molecule::default(),
+            saved: SavedState::default(),
             auto_fit: None,
             fit_asked: false,
             glide: Glide::default(),
             untitled_number,
             three_d: Job::default(),
-            saved_3d: None,
             camera3d: None,
             open_with_camera: false,
             imported_3d: None,
             assembly: AssemblyState::default(),
-            saved_assembly: Design::default(),
             view: ViewMode::TwoD,
             embedded: None,
             scan: None,
@@ -230,7 +246,6 @@ impl Document {
             softcore: None,
             push: None,
             plate: None,
-            saved_results: SavedResults::default(),
             paste_shortcut: Default::default(),
             paste_requested: false,
             clipboard_request: None,
@@ -245,47 +260,20 @@ impl Document {
 
     /// A document holding what was read from `path`.
     pub fn from_loaded(config: &Config, path: &Path, format: Format, loaded: Loaded) -> Self {
-        let mut editor = editor(config);
-        editor.molecule = loaded.molecule.clone();
-        Self {
-            key: next_key(),
-            editor,
-            path: Some(path.to_owned()),
-            format,
-            original: Some(loaded.original),
-            original_pasted: false,
-            other_objects: loaded.other_objects,
-            saved: loaded.molecule,
-            auto_fit: Some(AutoFit::default()),
-            fit_asked: false,
-            glide: Glide::default(),
-            untitled_number: 0,
-            three_d: Job::default(),
-            saved_3d: None,
-            camera3d: None,
-            open_with_camera: false,
-            imported_3d: None,
-            assembly: AssemblyState::default(),
-            saved_assembly: Design::default(),
-            view: ViewMode::TwoD,
-            embedded: None,
-            scan: None,
-            conformers: None,
-            dimers: None,
-            softcore: None,
-            push: None,
-            plate: None,
-            saved_results: SavedResults::default(),
-            paste_shortcut: Default::default(),
-            paste_requested: false,
-            clipboard_request: None,
-            canvas_tools: Default::default(),
-            mechanism: Default::default(),
-            suggest_mechanism: true,
-            mechanism_requested: false,
-            recovery: Default::default(),
-            unknown_parts: Default::default(),
-        }
+        let mut doc = Self::new(config, 0);
+        doc.path = Some(path.to_owned());
+        doc.format = format;
+        doc.take_loaded(loaded);
+        doc
+    }
+
+    /// Hold the drawing read from a file or an object, unchanged since.
+    fn take_loaded(&mut self, loaded: Loaded) {
+        self.editor.molecule = loaded.molecule.clone();
+        self.saved.drawing = loaded.molecule;
+        self.original = Some(loaded.original);
+        self.other_objects = loaded.other_objects;
+        self.auto_fit = Some(AutoFit::default());
     }
 
     /// A document holding the package read from `path`: its drawing, its assembly, its 3D
@@ -296,10 +284,10 @@ impl Document {
     pub fn from_package(config: &Config, path: &Path, package: Package) -> Self {
         let mut doc = Self::from_loaded(config, path, Format::Package, package.drawing);
         doc.assembly = AssemblyState::with_design(package.assembly.clone());
-        doc.saved_assembly = package.assembly;
+        doc.saved.assembly = package.assembly;
         if let Some(saved) = package.model3d {
             doc.three_d = Job::from_saved(saved.clone());
-            doc.saved_3d = Some(saved);
+            doc.saved.model3d = Some(saved);
         }
         // Read and checked with the package: a search that could not be made again here was
         // left out there (see `Package::unread`).
@@ -310,7 +298,7 @@ impl Document {
             .dimers
             .and_then(|saved| crate::dimer::Run::from_saved(saved).ok());
         doc.scan = package.scan.map(crate::scan::Run::from_saved);
-        doc.saved_results = doc.finished_results();
+        doc.saved.results = doc.finished_results();
         doc.unknown_parts = package.unknown_parts.into();
         if let Some(view) = package.view {
             if let Some((zoom, pan)) = view.zoom_and_pan() {
@@ -343,7 +331,7 @@ impl Document {
         doc.imported_3d = path
             .as_deref()
             .filter(|_| imported_3d)
-            .and_then(Format3d::from_path);
+            .and_then(StructureFormat::from_path);
         doc.path = path;
         doc.format = format;
         doc.untitled_number = untitled_number;
@@ -434,15 +422,21 @@ impl Document {
         opened: Opened3d,
     ) -> Self {
         let mut doc = Self::new(config, untitled_number);
-        doc.editor.molecule = opened.drawing.clone();
-        if let Some(model) = opened.model {
-            doc.three_d = Job::with_model(model, &opened.drawing);
-            doc.three_d.edit.segments = opened.segments;
-        }
-        doc.saved_3d = doc.three_d.to_saved().0;
-        doc.saved = opened.drawing;
-        doc.auto_fit = Some(AutoFit::default());
+        doc.take_structure_3d(opened);
         doc
+    }
+
+    /// Hold a structure with its own coordinates and its depiction. It is unchanged until
+    /// edited: saving goes to a new package, which then holds the model.
+    fn take_structure_3d(&mut self, opened: Opened3d) {
+        self.editor.molecule = opened.drawing.clone();
+        if let Some(model) = opened.model {
+            self.three_d = Job::with_model(model, &opened.drawing);
+            self.three_d.edit.segments = opened.segments;
+        }
+        self.saved.model3d = self.three_d.to_saved().0;
+        self.saved.drawing = opened.drawing;
+        self.auto_fit = Some(AutoFit::default());
     }
 
     /// A document holding the structure read from the 3D file at `path`: the file's model as
@@ -451,60 +445,14 @@ impl Document {
     pub fn from_structure_3d(
         config: &Config,
         path: &Path,
-        format: Format3d,
+        format: StructureFormat,
         opened: Opened3d,
     ) -> Self {
-        let mut editor = editor(config);
-        editor.molecule = opened.drawing.clone();
-        let three_d = match opened.model {
-            Some(model) => {
-                let mut job = Job::with_model(model, &opened.drawing);
-                job.edit.segments = opened.segments;
-                job
-            }
-            None => Job::default(),
-        };
-        // Unchanged until edited: saving goes to a new package, which then holds the model.
-        let saved_3d = three_d.to_saved().0;
-        Self {
-            key: next_key(),
-            editor,
-            path: Some(path.to_owned()),
-            format: Format::Package,
-            original: None,
-            original_pasted: false,
-            other_objects: 0,
-            saved: opened.drawing,
-            auto_fit: Some(AutoFit::default()),
-            fit_asked: false,
-            glide: Glide::default(),
-            untitled_number: 0,
-            three_d,
-            saved_3d,
-            camera3d: None,
-            open_with_camera: false,
-            imported_3d: Some(format),
-            assembly: AssemblyState::default(),
-            saved_assembly: Design::default(),
-            view: ViewMode::TwoD,
-            embedded: None,
-            scan: None,
-            conformers: None,
-            dimers: None,
-            softcore: None,
-            push: None,
-            plate: None,
-            saved_results: SavedResults::default(),
-            paste_shortcut: Default::default(),
-            paste_requested: false,
-            clipboard_request: None,
-            canvas_tools: Default::default(),
-            mechanism: Default::default(),
-            suggest_mechanism: true,
-            mechanism_requested: false,
-            recovery: Default::default(),
-            unknown_parts: Default::default(),
-        }
+        let mut doc = Self::new(config, 0);
+        doc.path = Some(path.to_owned());
+        doc.imported_3d = Some(format);
+        doc.take_structure_3d(opened);
+        doc
     }
 
     /// A document editing the embedded OLE object `embedded`, holding what was read from the
@@ -512,11 +460,7 @@ impl Document {
     pub fn embedded(config: &Config, loaded: Option<Loaded>, embedded: Embedded) -> Self {
         let mut doc = Self::new(config, 0);
         if let Some(loaded) = loaded {
-            doc.editor.molecule = loaded.molecule.clone();
-            doc.saved = loaded.molecule;
-            doc.original = Some(loaded.original);
-            doc.other_objects = loaded.other_objects;
-            doc.auto_fit = Some(AutoFit::default());
+            doc.take_loaded(loaded);
         }
         doc.format = Format::Cdx;
         doc.embedded = Some(embedded);
@@ -549,7 +493,7 @@ impl Document {
                         doc.three_d = Job::with_model(model, &opened.drawing);
                         doc.three_d.edit.segments = segments;
                     }
-                    doc.saved = opened.drawing;
+                    doc.saved.drawing = opened.drawing;
                     doc.auto_fit = Some(AutoFit::default());
                 }
                 Err(e) => error = Some(e.to_string()),
@@ -581,7 +525,7 @@ impl Document {
             Object3d::new(model, embedded.look.clone(), picture).map_err(|e| e.to_string())?;
         embedded.look.extent = object.look.extent;
         embedded.mark_saved(model);
-        self.saved = self.editor.molecule.clone();
+        self.saved.drawing = self.editor.molecule.clone();
         Ok(object)
     }
 
@@ -623,7 +567,7 @@ impl Document {
     /// object's original CDX so what the editor cannot show is kept. Marks it saved.
     pub fn commit_embedded(&mut self) -> Result<Vec<u8>, io::Error> {
         let cdx = io::encode(Format::Cdx, &self.editor.molecule, self.original())?;
-        self.saved = self.editor.molecule.clone();
+        self.saved.drawing = self.editor.molecule.clone();
         Ok(cdx)
     }
 
@@ -664,7 +608,7 @@ impl Document {
             self.paste_requested = true;
         }
         // Ctrl+Enter puts the suggested curly arrows in, by the app (which says so).
-        if crate::ui::mechanism_preview::take_apply_shortcut(&self.editor, ui.ctx()) {
+        if crate::canvas::mechanism_preview::take_apply_shortcut(&self.editor, ui.ctx()) {
             self.mechanism_requested = true;
         }
         if let Some((zoom, pan)) = self.glide.step(ui.ctx()) {
@@ -703,7 +647,7 @@ impl Document {
             fit.view = Some((self.editor.zoom, self.editor.pan));
             // Edits made before (from the 3D view) were fitted with the rest.
             fit.drawing =
-                (self.editor.molecule != self.saved).then(|| self.editor.molecule.clone());
+                (self.editor.molecule != self.saved.drawing).then(|| self.editor.molecule.clone());
         }
         response
     }
@@ -721,7 +665,7 @@ impl Document {
         self.auto_fit.as_ref().is_some_and(|fit| match fit.view {
             Some(fitted) => {
                 fitted == view
-                    && self.editor.molecule == *fit.drawing.as_ref().unwrap_or(&self.saved)
+                    && self.editor.molecule == *fit.drawing.as_ref().unwrap_or(&self.saved.drawing)
             }
             // Not fitted yet, the 2D view not shown: an edit made meanwhile (from the 3D view,
             // say, laying the model out in 2D) is fitted with the rest when it is shown.
@@ -775,12 +719,12 @@ impl Document {
     pub fn is_dirty(&self) -> bool {
         // Brought back after a crash: nothing of it is in its file until it is saved.
         self.recovery.restored
-            || self.editor.molecule != self.saved
+            || self.editor.molecule != self.saved.drawing
             || (self.format == Format::Package
-                && (self.assembly.design != self.saved_assembly
+                && (self.assembly.design != self.saved.assembly
                     || (self.embedded.is_none()
-                        && (self.three_d.differs_from(self.saved_3d.as_ref())
-                            || self.finished_results() != self.saved_results))))
+                        && (self.three_d.differs_from(self.saved.model3d.as_ref())
+                            || self.finished_results() != self.saved.results))))
             || self
                 .embedded
                 .as_ref()
@@ -809,19 +753,19 @@ impl Document {
         let results = self.finished_results();
         [
             (
-                self.three_d.differs_from(self.saved_3d.as_ref()),
+                self.three_d.differs_from(self.saved.model3d.as_ref()),
                 LeftOut::Model3d,
             ),
             (
-                self.assembly.design != self.saved_assembly,
+                self.assembly.design != self.saved.assembly,
                 LeftOut::Assembly,
             ),
             (
-                results.conformers != self.saved_results.conformers,
+                results.conformers != self.saved.results.conformers,
                 LeftOut::Conformers,
             ),
-            (results.dimers != self.saved_results.dimers, LeftOut::Dimers),
-            (results.scan != self.saved_results.scan, LeftOut::Scan),
+            (results.dimers != self.saved.results.dimers, LeftOut::Dimers),
+            (results.scan != self.saved.results.scan, LeftOut::Scan),
         ]
         .into_iter()
         .filter_map(|(has, part)| has.then_some(part))
@@ -833,7 +777,7 @@ impl Document {
     /// [`Document::unheld_work`]); a package document's is still to be saved in the package.
     pub fn assembly_in_own_file(&mut self) {
         if Format::CHEMDRAW.contains(&self.format) {
-            self.saved_assembly = self.assembly.design.clone();
+            self.saved.assembly = self.assembly.design.clone();
         }
     }
 
@@ -841,9 +785,9 @@ impl Document {
     /// assembly and the results the document has are then work still to be saved (see
     /// [`Document::unheld_work`]).
     fn hold_drawing_only(&mut self) {
-        self.saved_3d = None;
-        self.saved_assembly = Design::default();
-        self.saved_results = SavedResults::default();
+        self.saved.model3d = None;
+        self.saved.assembly = Design::default();
+        self.saved.results = SavedResults::default();
     }
 
     /// What the document has that a file in `format` does not hold, so saving it there leaves
@@ -957,8 +901,8 @@ impl Document {
                 let (saving, running) = self.to_package();
                 package::save(path, &saving)?;
                 done = running;
-                self.saved_3d = saving.model3d;
-                self.saved_results = self.finished_results();
+                self.saved.model3d = saving.model3d;
+                self.saved.results = self.finished_results();
             }
             Format::Cdx | Format::Cdxml => {
                 io::save(path, format, &self.editor.molecule, self.original())?
@@ -973,9 +917,9 @@ impl Document {
         self.format = format;
         self.imported_3d = None;
         self.recovery.restored = false;
-        self.saved = self.editor.molecule.clone();
+        self.saved.drawing = self.editor.molecule.clone();
         if format == Format::Package {
-            self.saved_assembly = self.assembly.design.clone();
+            self.saved.assembly = self.assembly.design.clone();
         }
         Ok(done)
     }
@@ -1096,11 +1040,12 @@ pub(crate) mod tests {
 
     /// A design with one monomer placed twice by hand: something to save.
     fn small_design() -> Design {
-        use crate::assembly::math::Rigid;
         use crate::assembly::{Component, Instance};
+        use crate::geometry::math::Rigid;
         let atom = |element: &str, pos| Atom3d {
             element: element.into(),
             pos,
+            ..Default::default()
         };
         let placed = |x| Instance {
             component: 0,
@@ -1119,11 +1064,13 @@ pub(crate) mod tests {
                         begin: 0,
                         end: 1,
                         order: 1,
+                        ..Default::default()
                     },
                     Bond3d {
                         begin: 0,
                         end: 2,
                         order: 1,
+                        ..Default::default()
                     },
                 ],
                 orient: None,
@@ -1464,7 +1411,8 @@ pub(crate) mod tests {
     fn a_3d_file_saves_to_a_new_package() {
         let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/ethanol.xyz");
         let opened = io::load_3d(&path).unwrap();
-        let mut doc = Document::from_structure_3d(&Config::default(), &path, Format3d::Xyz, opened);
+        let mut doc =
+            Document::from_structure_3d(&Config::default(), &path, StructureFormat::Xyz, opened);
         assert_eq!(doc.format, Format::Package);
         assert!(doc.save().unwrap().is_none(), "asks for a file");
     }
@@ -2033,7 +1981,7 @@ pub(crate) mod tests {
     fn embedded_3d_doc() -> (Document, Object3d) {
         let model = crate::ole_server::model3d::tests::ethanol();
         let look = Look3d {
-            style: crate::ui::viewport3d::Style3d::Spheres,
+            style: crate::view_state::Style3d::Spheres,
             ..Look3d::default()
         };
         let object = Object3d::new(&model, look, None).unwrap();
@@ -2131,7 +2079,7 @@ pub(crate) mod tests {
         doc.embedded_3d_mut().unwrap().look.view_points = [999.0, 333.0];
         assert!(!doc.is_dirty());
         // A turned camera is.
-        doc.embedded_3d_mut().unwrap().look.camera = Some(crate::ui::viewport3d::CameraState {
+        doc.embedded_3d_mut().unwrap().look.camera = Some(crate::view_state::CameraState {
             center: [0.0; 3],
             rotation: [0.0, 1.0, 0.0, 0.0],
             radius: 2.0,

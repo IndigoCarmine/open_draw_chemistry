@@ -13,7 +13,7 @@ use chembuider_rs::widget::{DEFAULT_BOND_LENGTH, SCALE_FACTOR};
 use egui::{Color32, Rect, Stroke, vec2};
 
 use crate::fragments::{Entry, Source, check_name};
-use crate::ui::button::Button;
+use crate::widgets::button::Button;
 
 /// What the user asked the manager to do.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -78,9 +78,7 @@ pub fn read(text: &str, bond_length: f32) -> Option<Drawn> {
     if text.len() > MAX_LEN || !well_formed(text) {
         return None;
     }
-    crate::io::guarded(|| Ok(drawn(text, bond_length)))
-        .ok()
-        .flatten()
+    crate::fs_util::caught(|| drawn(text, bond_length)).flatten()
 }
 
 fn drawn(text: &str, bond_length: f32) -> Option<Drawn> {

@@ -1,23 +1,24 @@
 //! The assembly builder end to end: a benzene monomer built into a stack of rosettes, written
 //! out as PDB, XYZ and MOL2, and read back with every atom.
 
+use open_draw_chemistry::three_d::StructureFormat;
 use std::time::Instant;
 
-use open_draw_chemistry::assembly::export::{self, AssemblyExport};
+use open_draw_chemistry::assembly::export;
 use open_draw_chemistry::assembly::math::{self, Rigid};
 use open_draw_chemistry::assembly::model::{Ring, Stack};
 use open_draw_chemistry::assembly::{
     AssemblyState, Component, Design, Instance, Step, build, clash, file,
 };
 use open_draw_chemistry::three_d::geom::Clash;
-use open_draw_chemistry::three_d::read::{Format3d, read};
+use open_draw_chemistry::three_d::read::read;
 use open_draw_chemistry::three_d::{Atom3d, Bond3d};
 
 /// Benzene, from the test file through the app's 3D reader.
 fn benzene() -> Component {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/data/benzene.mol2");
     let text = std::fs::read_to_string(path).unwrap();
-    let model = read(Format3d::Mol2, &text).unwrap().model.unwrap();
+    let model = read(StructureFormat::Mol2, &text).unwrap().model.unwrap();
     Component::from_model("benzene", &model)
 }
 
@@ -70,28 +71,28 @@ fn a_benzene_rosette_stack_exports_and_reads_back() {
     assert!((centre(6)[2] - centre(0)[2] - 3.6).abs() < 1e-6);
 
     let design = &state.design;
-    for format in AssemblyExport::ALL {
-        let text = export::export(format, &built, design, "benzene rosette");
+    for format in StructureFormat::ASSEMBLY {
+        let text = export::export(format, &built, design, "benzene rosette").unwrap();
         assert!(!text.is_empty());
         let reader = match format {
-            AssemblyExport::Pdb => molecule_optimizer_rs::io::Format::Pdb,
-            AssemblyExport::Xyz => molecule_optimizer_rs::io::Format::Xyz,
-            AssemblyExport::Mol2 => molecule_optimizer_rs::io::Format::Mol2,
-            AssemblyExport::Cif => unreachable!("not offered without a crystal"),
+            StructureFormat::Pdb => molecule_optimizer_rs::io::Format::Pdb,
+            StructureFormat::Xyz => molecule_optimizer_rs::io::Format::Xyz,
+            StructureFormat::Mol2 => molecule_optimizer_rs::io::Format::Mol2,
+            other => unreachable!("{other:?} is not offered without a crystal"),
         };
         let mols = molecule_optimizer_rs::io::read_str(&text, reader)
             .unwrap_or_else(|e| panic!("the {format:?} export could not be read back: {e}"));
         let atoms: usize = mols.iter().map(|m| m.num_atoms()).sum();
         assert_eq!(atoms, 720, "{format:?}");
-        if format != AssemblyExport::Xyz {
+        if format != StructureFormat::Xyz {
             let bonds: usize = mols.iter().map(|m| m.num_bonds()).sum();
             assert_eq!(bonds, 720, "{format:?} keeps the bonds");
         }
     }
 
     // The app's own 3D reader opens the PDB export (as the app does on File ▸ Open).
-    let pdb = export::export(AssemblyExport::Pdb, &built, design, "rosette");
-    let opened = read(Format3d::Pdb, &pdb).unwrap();
+    let pdb = export::export(StructureFormat::Pdb, &built, design, "rosette").unwrap();
+    let opened = read(StructureFormat::Pdb, &pdb).unwrap();
     assert_eq!(opened.model.unwrap().atoms.len(), 720);
 
     // And the design survives an .odasm round trip.
@@ -126,6 +127,7 @@ fn water() -> Component {
     let atom = |element: &str, pos| Atom3d {
         element: element.to_owned(),
         pos,
+        ..Default::default()
     };
     Component {
         name: "water".to_owned(),
@@ -139,11 +141,13 @@ fn water() -> Component {
                 begin: 0,
                 end: 1,
                 order: 1,
+                ..Default::default()
             },
             Bond3d {
                 begin: 0,
                 end: 2,
                 order: 1,
+                ..Default::default()
             },
         ],
         orient: None,

@@ -23,12 +23,13 @@ pub mod build;
 pub mod clash;
 pub mod export;
 pub mod file;
-pub mod math;
+#[cfg(test)]
+mod ion_tests;
 pub mod measure;
 pub mod model;
 pub mod place;
 pub mod symop;
 
+pub use crate::geometry::math;
 pub use build::{BuildError, Built};
-pub use export::AssemblyExport;
 pub use model::{AssemblyState, AtomMap, Component, Design, Followed, Instance, ModelSource, Step};

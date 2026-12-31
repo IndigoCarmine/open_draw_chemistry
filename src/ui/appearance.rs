@@ -267,7 +267,7 @@ impl Selection {
     pub fn of(editor: &ChemStructEditor) -> Self {
         Self {
             shadow: editor.selected_shadow(),
-            everything: nothing_selected(editor),
+            everything: crate::canvas::nothing_selected(editor),
             structure: structure_selected(editor),
             frame: editor
                 .selected_layout()
@@ -358,15 +358,6 @@ impl Colors {
             fill: Value::of(fill),
         }
     }
-}
-
-/// Whether nothing at all is selected, a layout frame neither: what a command for the selection
-/// takes as the whole drawing.
-pub fn nothing_selected(editor: &ChemStructEditor) -> bool {
-    editor.selected_atoms.is_empty()
-        && editor.selected_bonds.is_empty()
-        && editor.selected_objects.is_empty()
-        && editor.selected_layout().is_none()
 }
 
 /// Whether atoms or bonds are selected.

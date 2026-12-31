@@ -4,19 +4,16 @@
 
 use std::path::PathBuf;
 
-use serde::{Deserialize, Serialize};
-
-use crate::assembly::AssemblyExport;
 use crate::io::Export;
-use crate::three_d::{Export3d, ForceField, Solvation};
+use crate::three_d::{ForceField, Solvation, StructureFormat};
 
+pub mod app_keys;
 pub mod appearance;
 pub mod assembly;
 pub mod background;
-pub mod button;
-pub mod canvas_tools;
 pub mod color_edit;
 pub mod compare;
+pub mod compound_items;
 pub mod conformer;
 pub mod design_panel;
 pub mod designs;
@@ -24,14 +21,11 @@ pub mod dimer;
 pub mod eyedropper;
 pub mod format_bar;
 pub mod fragments;
-pub mod glide;
 pub mod hover_slider;
-pub mod icons;
 pub mod interactions;
 pub mod layout_panel;
 pub mod live;
 pub mod look_picker;
-pub mod mechanism_preview;
 pub mod menu;
 pub mod online_row;
 pub mod page_objects;
@@ -49,6 +43,9 @@ pub mod update;
 pub mod view3d;
 pub mod viewport3d;
 
+pub use crate::canvas::{canvas_tools, mechanism_preview};
+pub use crate::widgets::{button, icons};
+
 /// The state of the panels of the searches run on the 3D model, kept while the app runs (not
 /// saved): the パラメータスキャン tab of the 3D panel (also the assembly panel's), and its
 /// 配座探索 tab, which also runs the ２量体 search.
@@ -59,62 +56,9 @@ pub struct Searches {
     pub dimers: dimer::DimerPanel,
 }
 
-/// What the window's central area shows: the 2D drawing, the 3D model or the molecular
-/// assembly, one at a time. The right panel follows it (2D 構造 for the drawing, 3D 編集 for the
-/// model, 集合体 for the assembly; see [`panel`]).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize, Hash)]
-#[serde(from = "SavedViewMode")]
-pub enum ViewMode {
-    #[default]
-    TwoD,
-    ThreeD,
-    Assembly,
-}
-
-/// A view mode as saved by any version: the 2D＋3D split view that once existed (`Split`), and
-/// anything else unknown, opens the drawing.
-#[derive(Deserialize)]
-enum SavedViewMode {
-    ThreeD,
-    Assembly,
-    #[serde(other)]
-    Other,
-}
-
-impl From<SavedViewMode> for ViewMode {
-    fn from(saved: SavedViewMode) -> Self {
-        match saved {
-            SavedViewMode::ThreeD => ViewMode::ThreeD,
-            SavedViewMode::Assembly => ViewMode::Assembly,
-            SavedViewMode::Other => ViewMode::TwoD,
-        }
-    }
-}
+pub use crate::view_state::ViewMode;
 
 impl ViewMode {
-    pub const ALL: [ViewMode; 3] = [ViewMode::TwoD, ViewMode::ThreeD, ViewMode::Assembly];
-
-    pub fn label(self) -> &'static str {
-        match self {
-            ViewMode::TwoD => "2D",
-            ViewMode::ThreeD => "3D",
-            ViewMode::Assembly => t!("view.assembly"),
-        }
-    }
-
-    pub fn is_3d(self) -> bool {
-        self == ViewMode::ThreeD
-    }
-
-    pub fn is_assembly(self) -> bool {
-        self == ViewMode::Assembly
-    }
-
-    /// Whether the drawing (and its tool palette) is shown.
-    pub fn is_drawing(self) -> bool {
-        self == ViewMode::TwoD
-    }
-
     /// Whether `command` acts on what this view shows. The drawing's own commands (paste, and
     /// the 構造, 書式 and 反応 menus' items, tools included) would change the hidden drawing
     /// from the 3D or assembly view, so they do not apply there: the menus grey them out and
@@ -281,7 +225,7 @@ pub enum Command {
     Optimize3d,
     /// Give up the generation or optimisation running, leaving the model as it was.
     Cancel3d,
-    Export3d(Export3d),
+    Export3d(StructureFormat),
     /// Save the 3D view as a picture with a transparent background (PNG).
     Export3dImage,
     /// Copy the 3D view: on Windows an OLE object (its picture with a transparent background,
@@ -334,7 +278,7 @@ pub enum Command {
     /// Add a monomer to the active assembly from a 3D file the user picks.
     AssemblyAddFile,
     /// Write the active assembly to a file the user picks.
-    AssemblyExport(AssemblyExport),
+    AssemblyExport(StructureFormat),
     /// Save the assembly view as a picture with a transparent background (PNG).
     AssemblyImage,
     /// Save the active assembly as `.odasm`, or open one into it.

@@ -19,9 +19,9 @@ use egui::{Color32, PopupCloseBehavior, Rect, Ui, vec2};
 
 use super::Command;
 use super::appearance::{self, Appearance, Colors, Selection};
-use super::icons::{self, Frame, Icon, State};
 use super::page_objects;
 use super::text_format::{self, LabelState, TextFormatBar, TextSummary};
+use crate::widgets::icons::{self, Frame, Icon, State};
 
 /// One value over the selection: the same throughout it, or differing.
 #[derive(Debug, Clone, Copy, PartialEq)]

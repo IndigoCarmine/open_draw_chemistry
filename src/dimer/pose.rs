@@ -9,7 +9,8 @@
 //! the centre normal to it: the frame of one molecule does not flip as its geometry relaxes a
 //! little, and two copies of one molecule get frames that correspond.
 
-use crate::assembly::math::{Mat3, mat_vec};
+pub use crate::geometry::centroid;
+use crate::geometry::math::{Mat3, mat_vec};
 use crate::three_d::geom::{self, Vec3};
 
 /// An atom closer than this (Å) to the plane normal to an axis does not decide its sign.
@@ -192,15 +193,6 @@ impl Parts {
     }
 }
 
-pub fn centroid(points: &[Vec3]) -> Vec3 {
-    if points.is_empty() {
-        return [0.0; 3];
-    }
-    let n = points.len() as f64;
-    let s = points.iter().fold([0.0; 3], |s, p| geom::add(s, *p));
-    geom::scale(s, 1.0 / n)
-}
-
 /// The eigenvalues of the symmetric `a` and its eigenvectors (the columns), by cyclic Jacobi
 /// rotations.
 fn symmetric_eigen3(mut a: [[f64; 3]; 3]) -> ([f64; 3], [[f64; 3]; 3]) {
@@ -242,7 +234,7 @@ fn symmetric_eigen3(mut a: [[f64; 3]; 3]) -> ([f64; 3], [[f64; 3]; 3]) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assembly::math::euler_xyz;
+    use crate::geometry::math::euler_xyz;
 
     /// A benzene-like hexagon of carbons in the xy plane, radius 1.4 Å, centred at `c`, turned
     /// by `rot`.

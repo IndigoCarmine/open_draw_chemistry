@@ -20,8 +20,8 @@ use super::Command;
 use super::hover_slider::HoverSlider;
 use super::live::Change;
 use super::panel::caption;
-use crate::ui::button::Button;
-use crate::ui::icons::Icon;
+use crate::widgets::button::Button;
+use crate::widgets::icons::Icon;
 
 /// Points in print per molecule unit, as in the exported pictures.
 const PT_PER_UNIT: f32 = crate::acauda::PT_PER_PX * SCALE_FACTOR;

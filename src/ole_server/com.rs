@@ -901,7 +901,7 @@ fn picture(mol: Option<&Molecule>) -> HENHMETAFILE {
         mol.and_then(|m| chembuider_rs::molecule::image::molecule_to_emf_styled(m, &style))
     {
         let emf = picture3d::Emf(HENHMETAFILE(h as *mut core::ffi::c_void));
-        return match crate::ole::clipboard::at_drawn_size(emf.0) {
+        return match super::emf::at_drawn_size(emf.0) {
             Some((_, sized)) => sized,
             None => emf.into_raw(),
         };

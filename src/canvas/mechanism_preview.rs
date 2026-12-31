@@ -15,7 +15,7 @@ use chembuider_rs::render::{DisplayList, RenderOpts};
 use chembuider_rs::widget::{draw, scene};
 
 use crate::mechanism::{Proposal, Refusal, propose};
-use crate::ui::button::Button;
+use crate::widgets::button::Button;
 
 /// How long (seconds) the drawing has to be left alone before a mechanism is looked for.
 const PAUSE: f64 = 0.3;

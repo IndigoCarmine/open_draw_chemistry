@@ -15,11 +15,11 @@
 //! chain; a file of one residue gives none, as before there were segments.
 
 use std::fmt;
-use std::path::Path;
 
 use chembuider_rs::Molecule;
 
 use super::Model3d;
+use super::StructureFormat;
 use super::segments::Segments;
 
 /// The largest file read at all, before it is parsed.
@@ -27,53 +27,6 @@ pub const MAX_FILE_BYTES: u64 = 16 * 1024 * 1024;
 
 /// Average bond length of the editor's drawings, in its units.
 const BOND_LENGTH_2D: f64 = 1.5;
-
-/// A 3D structure format that can be opened.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Format3d {
-    Mol2,
-    Pdb,
-    Xyz,
-    Mol,
-    Sdf,
-}
-
-impl Format3d {
-    pub const ALL: [Format3d; 5] = [
-        Format3d::Mol2,
-        Format3d::Pdb,
-        Format3d::Xyz,
-        Format3d::Mol,
-        Format3d::Sdf,
-    ];
-
-    /// Every file extension the formats are recognised by (lower case).
-    pub const EXTENSIONS: [&'static str; 8] =
-        ["mol2", "pdb", "ent", "xyz", "mol", "mdl", "sdf", "sd"];
-
-    /// The format a path's extension names, ignoring case.
-    pub fn from_path(path: &Path) -> Option<Self> {
-        let ext = path.extension()?.to_str()?.to_ascii_lowercase();
-        match ext.as_str() {
-            "mol2" => Some(Format3d::Mol2),
-            "pdb" | "ent" => Some(Format3d::Pdb),
-            "xyz" => Some(Format3d::Xyz),
-            "mol" | "mdl" => Some(Format3d::Mol),
-            "sdf" | "sd" => Some(Format3d::Sdf),
-            _ => None,
-        }
-    }
-
-    pub fn description(self) -> &'static str {
-        match self {
-            Format3d::Mol2 => "Tripos MOL2",
-            Format3d::Pdb => "Protein Data Bank",
-            Format3d::Xyz => "XYZ",
-            Format3d::Mol => "MDL Molfile",
-            Format3d::Sdf => "SD File",
-        }
-    }
-}
 
 /// A structure read from a 3D file.
 #[derive(Debug, Clone, PartialEq)]
@@ -99,7 +52,7 @@ pub enum Error {
     /// The file holds no atoms.
     Empty,
     /// The file could not be read in this format.
-    Unreadable(Format3d),
+    Unreadable(StructureFormat),
 }
 
 impl fmt::Display for Error {
@@ -121,7 +74,7 @@ impl fmt::Display for Error {
 impl std::error::Error for Error {}
 
 /// Read the first structure of `text`, a file in `format`.
-pub fn read(format: Format3d, text: &str) -> Result<Opened3d, Error> {
+pub fn read(format: StructureFormat, text: &str) -> Result<Opened3d, Error> {
     if text.trim().is_empty() {
         return Err(Error::Empty);
     }
@@ -129,11 +82,23 @@ pub fn read(format: Format3d, text: &str) -> Result<Opened3d, Error> {
     engine::read(format, text, records)
 }
 
+/// `model` as a structure to open in a document of its own, with a depiction of it.
+pub fn of_model(model: Model3d) -> Result<Opened3d, super::Error> {
+    let (drawing, projected) = engine::depict(&model.structure()?, false);
+    Ok(Opened3d {
+        model: Some(model),
+        drawing,
+        records: 1,
+        projected,
+        segments: Segments::default(),
+    })
+}
+
 /// How many structures the file holds (at least one).
-fn record_count(format: Format3d, text: &str) -> usize {
+fn record_count(format: StructureFormat, text: &str) -> usize {
     let count = |pred: &dyn Fn(&str) -> bool| text.lines().filter(|l| pred(l)).count();
     let n = match format {
-        Format3d::Sdf => {
+        StructureFormat::Sdf => {
             let ends = count(&|l| l.trim_end() == "$$$$");
             // The last record may lack its terminator.
             let tail = text
@@ -142,9 +107,9 @@ fn record_count(format: Format3d, text: &str) -> usize {
                 .trim();
             ends + usize::from(!tail.is_empty())
         }
-        Format3d::Mol2 => count(&|l| l.trim_end() == "@<TRIPOS>MOLECULE"),
-        Format3d::Pdb => count(&|l| l.starts_with("MODEL ")),
-        Format3d::Xyz | Format3d::Mol => 1,
+        StructureFormat::Mol2 => count(&|l| l.trim_end() == "@<TRIPOS>MOLECULE"),
+        StructureFormat::Pdb => count(&|l| l.starts_with("MODEL ")),
+        StructureFormat::Xyz | StructureFormat::Mol | StructureFormat::Cif => 1,
     };
     n.max(1)
 }
@@ -246,19 +211,20 @@ mod engine {
     use molecule_optimizer_rs::perception::{self, SanitizeOptions};
     use molecule_optimizer_rs::{Atom, BondOrder as Order, Molecule as Structure};
 
-    use super::{Error, Format3d, Opened3d};
-    use crate::three_d::{self, ForceField, Model3d, Segments};
+    use super::{Error, Opened3d};
+    use crate::three_d::{self, ForceField, Model3d, Segments, StructureFormat};
 
-    pub fn read(format: Format3d, text: &str, records: usize) -> Result<Opened3d, Error> {
+    pub fn read(format: StructureFormat, text: &str, records: usize) -> Result<Opened3d, Error> {
         let unreadable = || Error::Unreadable(format);
         let first = match format {
             // A bad record further on must not stop the first from opening.
-            Format3d::Sdf => io::molfile::read_sdf_lenient(text).into_iter().next(),
-            Format3d::Mol => Some(io::read_molfile(text)),
-            Format3d::Mol2 | Format3d::Pdb | Format3d::Xyz => {
+            StructureFormat::Sdf => io::molfile::read_sdf_lenient(text).into_iter().next(),
+            StructureFormat::Mol => Some(io::read_molfile(text)),
+            StructureFormat::Cif => return Err(unreadable()),
+            StructureFormat::Mol2 | StructureFormat::Pdb | StructureFormat::Xyz => {
                 let reader = match format {
-                    Format3d::Mol2 => Format::Mol2,
-                    Format3d::Pdb => Format::Pdb,
+                    StructureFormat::Mol2 => Format::Mol2,
+                    StructureFormat::Pdb => Format::Pdb,
                     _ => Format::Xyz,
                 };
                 io::read_str(text, reader)
@@ -276,8 +242,8 @@ mod engine {
         }
         // Only a molfile can be 2D (every z zero); a planar molecule in the other formats is
         // still a 3D structure.
-        let flat =
-            matches!(format, Format3d::Mol | Format3d::Sdf) && !perception::has_3d_coords(&mol);
+        let flat = matches!(format, StructureFormat::Mol | StructureFormat::Sdf)
+            && !perception::has_3d_coords(&mol);
         // A coordinates-only file (XYZ, a PDB without CONECT) has its bonds perceived by the
         // reader already; make sure of it.
         if !flat && mol.num_bonds() == 0 && atoms > 1 {
@@ -285,7 +251,7 @@ mod engine {
         }
         let model = (!flat).then(|| model(&mol));
         let segments = match (&model, format) {
-            (Some(_), Format3d::Pdb | Format3d::Mol2) => residues(&mol, format, text),
+            (Some(_), StructureFormat::Pdb | StructureFormat::Mol2) => residues(&mol, format, text),
             _ => Segments::default(),
         };
         let (drawing, projected) = depict(&mol, flat);
@@ -300,10 +266,10 @@ mod engine {
 
     /// The segments of `mol`, read from `text` as `format` (PDB or MOL2): one for each residue
     /// (substructure) its atoms are in, when there are two or more.
-    fn residues(mol: &Structure, format: Format3d, text: &str) -> Segments {
+    fn residues(mol: &Structure, format: StructureFormat, text: &str) -> Segments {
         let read = mol.atoms().iter().map(|a| a.residue.as_ref());
         let residues: Vec<Option<(String, i32, char)>> = match format {
-            Format3d::Mol2 => {
+            StructureFormat::Mol2 => {
                 let subst: Vec<(i32, String)> = read
                     .map(|r| {
                         r.map_or((1, String::new()), |r| {
@@ -411,7 +377,7 @@ mod engine {
     /// The 2D drawing of `mol`: hydrogens folded into labels, laid out by the depictor (or, if
     /// that fails, projected onto the best-fit plane — reported by the `bool`). A `flat` file
     /// keeps its own layout.
-    fn depict(mol: &Structure, flat: bool) -> (Molecule, bool) {
+    pub fn depict(mol: &Structure, flat: bool) -> (Molecule, bool) {
         let heavy = heavy_atoms(mol);
         let mut projected = false;
         let points: Vec<[f64; 2]> = if flat {
@@ -450,21 +416,34 @@ mod engine {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::path::Path;
 
     #[test]
     fn formats_follow_the_extension_in_any_case() {
         assert_eq!(
-            Format3d::from_path(Path::new("a/b.MOL2")),
-            Some(Format3d::Mol2)
+            StructureFormat::from_path(Path::new("a/b.MOL2")),
+            Some(StructureFormat::Mol2)
         );
-        assert_eq!(Format3d::from_path(Path::new("x.pdb")), Some(Format3d::Pdb));
-        assert_eq!(Format3d::from_path(Path::new("x.Xyz")), Some(Format3d::Xyz));
-        assert_eq!(Format3d::from_path(Path::new("x.mol")), Some(Format3d::Mol));
-        assert_eq!(Format3d::from_path(Path::new("x.sdf")), Some(Format3d::Sdf));
-        assert_eq!(Format3d::from_path(Path::new("x.cdx")), None);
-        for ext in Format3d::EXTENSIONS {
+        assert_eq!(
+            StructureFormat::from_path(Path::new("x.pdb")),
+            Some(StructureFormat::Pdb)
+        );
+        assert_eq!(
+            StructureFormat::from_path(Path::new("x.Xyz")),
+            Some(StructureFormat::Xyz)
+        );
+        assert_eq!(
+            StructureFormat::from_path(Path::new("x.mol")),
+            Some(StructureFormat::Mol)
+        );
+        assert_eq!(
+            StructureFormat::from_path(Path::new("x.sdf")),
+            Some(StructureFormat::Sdf)
+        );
+        assert_eq!(StructureFormat::from_path(Path::new("x.cdx")), None);
+        for ext in StructureFormat::READ_EXTENSIONS {
             assert!(
-                Format3d::from_path(Path::new(&format!("f.{ext}"))).is_some(),
+                StructureFormat::from_path(Path::new(&format!("f.{ext}"))).is_some(),
                 "{ext}"
             );
         }
@@ -473,15 +452,21 @@ mod tests {
     #[test]
     fn records_are_counted() {
         let one = "m\n  x\n\n  0  0  0  0  0  0            999 V2000\nM  END\n$$$$\n";
-        assert_eq!(record_count(Format3d::Sdf, one), 1);
-        assert_eq!(record_count(Format3d::Sdf, &format!("{one}{one}{one}")), 3);
+        assert_eq!(record_count(StructureFormat::Sdf, one), 1);
         assert_eq!(
-            record_count(Format3d::Sdf, one.trim_end_matches("$$$$\n")),
+            record_count(StructureFormat::Sdf, &format!("{one}{one}{one}")),
+            3
+        );
+        assert_eq!(
+            record_count(StructureFormat::Sdf, one.trim_end_matches("$$$$\n")),
             1
         );
-        assert_eq!(record_count(Format3d::Pdb, "ATOM  \nEND\n"), 1);
+        assert_eq!(record_count(StructureFormat::Pdb, "ATOM  \nEND\n"), 1);
         assert_eq!(
-            record_count(Format3d::Pdb, "MODEL        1\nENDMDL\nMODEL        2\n"),
+            record_count(
+                StructureFormat::Pdb,
+                "MODEL        1\nENDMDL\nMODEL        2\n"
+            ),
             2
         );
     }

@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 use chembuider_rs::{Config, Molecule};
 
 use crate::smiles;
-use crate::ui::button::Button;
+use crate::widgets::button::Button;
 
 #[derive(Default)]
 struct State {

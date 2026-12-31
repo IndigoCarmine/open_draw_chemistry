@@ -377,14 +377,15 @@ pub fn design_params(design: &Design, selected_manual: Option<usize>) -> Vec<Par
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::assembly::math::Rigid;
     use crate::assembly::model::{Component, Instance};
+    use crate::geometry::math::Rigid;
     use crate::three_d::{Atom3d, Bond3d};
 
     fn component() -> Component {
         let atom = |e: &str, pos| Atom3d {
             element: e.into(),
             pos,
+            ..Default::default()
         };
         Component {
             name: "x".into(),
@@ -393,6 +394,7 @@ mod tests {
                 begin: 0,
                 end: 1,
                 order: 2,
+                ..Default::default()
             }],
             orient: None,
             ..Default::default()

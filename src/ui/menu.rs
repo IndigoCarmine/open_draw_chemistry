@@ -7,7 +7,6 @@ use egui::vec2;
 use super::appearance::{self, Appearance};
 use super::format_bar::{self, FormatState};
 use super::hover_slider::HoverSlider;
-use super::icons::{self, Frame, Icon};
 use super::text_format::TextFormatBar;
 use super::viewport3d::{Style3d, ViewLook};
 use super::{Command, UiZoom, ViewMode};
@@ -15,8 +14,9 @@ use crate::i18n::{Lang, keys};
 use crate::io::Export;
 use crate::theme;
 use crate::three_d::to_2d::Refusal;
-use crate::three_d::{Export3d, Task};
-use crate::ui::button::{Button, Press, RunButton};
+use crate::three_d::{StructureFormat, Task};
+use crate::widgets::button::{Button, Press, RunButton};
+use crate::widgets::icons::{self, Frame, Icon};
 
 /// What the menus need to know about the app to grey out or tick their items.
 pub struct MenuState<'a> {
@@ -415,7 +415,7 @@ pub fn menu_bar(
             ui.add_enabled_ui(state.view.is_drawing(), |ui| {
                 let labels = state
                     .editor
-                    .map(|e| crate::compound::Items::of(e, None, None));
+                    .map(|e| crate::ui::compound_items::Items::of(e, None, None));
                 labels.unwrap_or_default().show(ui, out);
             });
             ui.separator();
@@ -662,7 +662,7 @@ pub fn menu_bar(
             );
             ui.add_enabled_ui(state.can_export_3d, |ui| {
                 ui.menu_button(t!("menu.three_d.export"), |ui| {
-                    for export in Export3d::ALL {
+                    for export in StructureFormat::MODEL {
                         let label = format!("{} (.{})…", export.description(), export.extension());
                         if ui.button(label).clicked() {
                             out.push(Command::Export3d(export));

@@ -140,7 +140,7 @@ In a text a label is a style of its characters like bold (`SpanStyle::label`, `{
 guessed from what is typed. `PageText::lines` leaves it out, so nothing that draws or exports a text knows of
 it; `PageText::labels` tells it, and `Molecule::compound_in` whose it is. The text at an arrow is read with a
 letter in the place of each (`src/reaction/written_labels.rs`).
-`src/compound.rs` has the menu items and what the status bar says.
+`src/ui/compound_items.rs` has the menu items, `src/compound.rs` what the status bar says.
 
 In CDX and CDXML (`cdx_compound.rs` in chembuider-rs) a label is a node of type `Fragment` with the
 whole structure inside, tagged `ChemBuilder/Compound`; the named structure has the same key and is
@@ -153,18 +153,45 @@ whose structure is not on the page, since the outline does not tell of an edit i
 Every icon is drawn once, in [`scripts/icons.py`](../scripts/icons.py), on a 20 × 20 grid in two
 roles, the ink and the accent. To change or add one, edit that file and run
 `python scripts/icons.py` (Python 3, nothing to install): it writes the SVGs in
-[`assets/icons/`](../assets/icons) and the table the app paints from, `src/ui/icons/data.rs`. A new
-one also needs its variant in `Icon` (`src/ui/icons.rs`). `cargo test` fails when the SVGs and the
+[`assets/icons/`](../assets/icons) and the table the app paints from, `src/widgets/icons/data.rs`. A new
+one also needs its variant in `Icon` (`src/widgets/icons.rs`). `cargo test` fails when the SVGs and the
 table do not belong together. Hovered, selected and disabled icons are never drawn: their colours,
-for every icon and both themes, are `button_colors` in `src/ui/icons.rs`. The page
+for every icon and both themes, are `button_colors` in `src/widgets/icons.rs`. The page
 `python scripts/icons.py --preview icons.html` writes shows them all.
 
 ## Buttons
 
-A push button with a label is a `Button` of `src/ui/button.rs`, not egui's: `.icon(…)` puts an icon
+A push button with a label is a `Button` of `src/widgets/button.rs`, not egui's: `.icon(…)` puts an icon
 before the label, `.or(…)` makes room for what it says at other times, and `.stops(…)` turns it into
 the button that stops what it started, in the same place and as wide. Icons alone are
 `icons::icon_button`; menu items and the cells of lists stay egui's.
+
+## Structures, and what may use what
+
+A structure is held in one of four types, by what is done with it. They are not meant to become one:
+
+| Type | For | Holds |
+|---|---|---|
+| `chembuider_rs::Molecule` | The drawing | Labels, looks, page objects; 2D positions, y down |
+| `three_d::Model3d`, and an assembly's `Component` and `Built` (`Atom3d`, `Bond3d`) | The 3D model, its files | Elements, positions in Å, charges, isotopes, radicals, bond orders and kinds |
+| `molecule_optimizer_rs::Molecule` | Computing; reading 3D files | The same, and the chemistry perceived of it |
+| `moleucle_3dview_rs::Molecule` | Drawing in 3D only | Positions in nm |
+
+```text
+drawing ── three_d/molfile.rs ─→ 2D molfile ─→ molecule_optimizer_rs ─→ Model3d ─→ Component ─→ Built
+                                                      ↑ three_d/convert.rs ↓          │
+                                                      └────────── computing, files ───┴────────┘
+```
+
+- `Atom3d` and `Bond3d` are the only copy of a 3D structure. What an atom or a bond is to carry is
+  added there and in `src/three_d/convert.rs`, whose test takes everything through a file and back.
+- `src/three_d/ctab.rs` is the only writer of molfiles, `three_d::StructureFormat` the only list of 3D
+  formats.
+- Files are written with `fs_util::write_atomically`, and 3D files read with `io::load_3d`.
+
+The modules of `src/` are in layers, and none uses one above it: `tests/layering.rs` has the order and
+fails when one does. Roughly: `geometry` and other helpers, `three_d`, `assembly`, the calculations,
+`view_state` and `io`, `canvas` and Office, `document`, `ui`, `app`.
 
 ## File formats
 
@@ -411,7 +438,7 @@ cargo install cargo-deb && cargo deb --no-build
 
 ## How the controls feel
 
-The views do not read the mouse, the trackpad or the keys themselves. They ask chembuider-rs's input interface what the user wants of them (`chembuider_rs::input::InputMap`: move, zoom, turn, select, a command); its `Recommended` map answers from egui's input. [`src/input.rs`](../src/input.rs) picks the map for every view of the app, and has the app's own shortcuts.
+The views do not read the mouse, the trackpad or the keys themselves. They ask chembuider-rs's input interface what the user wants of them (`chembuider_rs::input::InputMap`: move, zoom, turn, select, a command); its `Recommended` map answers from egui's input. [`src/input.rs`](../src/input.rs) picks the map for every view of the app; the app's own shortcuts are in [`src/ui/app_keys.rs`](../src/ui/app_keys.rs).
 
 | To change | Change |
 | --- | --- |
