@@ -134,6 +134,19 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Changed
 
+- **Windows, macOS and Linux behave alike** but for the keys and what concerns ChemDraw and Microsoft Office:
+  - The PNG of a drawing, exported or copied, is the same on every OS: 300 dpi, in a font that comes
+    with the app and has Arial's metrics. A font you choose is used where it is installed. The object
+    and pictures that a copy gives to Office on Windows are drawn as before.
+  - On Linux, Copy gives other programs a picture of the drawing beside the structure, on X11 and on Wayland,
+    and Edit > Paste pastes.
+  - On macOS, `.odchem` files open with a double-click, "Open With" or a drop on the Dock icon, in a new tab
+    when the app is running.
+  - An error that ends the app is told at the next start on Windows too, no longer in a message box at once,
+    unless the window had not been shown yet: then a message box says so on every OS.
+  - The logo is in the menu bar on Windows too.
+  - Tables on the canvas are in the drawing's font (Arial or one like it) instead of Segoe UI or Helvetica Neue.
+  - AcaudaOffice gets the picture of an object as an SVG on Windows too.
 - **Documents, structures, pictures and results are read and written from the File menu.** Export has
   one row for each thing: the 2D figure, the 3D model, the assembly, and the results of a conformer
   search, a dimer search and a scan. You choose the format in the save dialog, and the one last used is
@@ -175,6 +188,9 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- Japanese, Chinese and Korean text was set too tightly in the PNG of a drawing, its characters on top of each other.
+- The PNG of a drawing left out the bonds of the textured designs (Chalk, Crayon, Graphite pencil and
+  others) on macOS and Linux.
 - **An ion of one atom has its hydrogens in the drawing too**: N with a plus is NH₄⁺ and O with a minus OH⁻, in the
   label, the formula, the mass and the CDX and CDXML files, as they already were in 3D and SMILES. They were drawn
   N⁺ and O⁻ and counted without hydrogens. An atom alone with no charge is still its bare symbol, and Na⁺ or Cl⁻

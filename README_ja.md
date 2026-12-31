@@ -92,7 +92,6 @@ AcaudaOffice は [acauda-embed](https://github.com/IndigoCarmine/acauda-embed) �
 
 - **エディターが扱わない ChemDraw の情報**（同位体、ラジカル、enhanced stereo、query 属性）は、保存しても残りますが、表示も編集もできません。編集によって正しくなくなった情報は消えます。
 - **コード署名がありません。** Windows ではインストーラに SmartScreen の警告が出ることがあります。macOS では公証を受けていないので、初回は右クリック →「開く」で起動してください。
-- **macOS：** `.odchem` ファイルをダブルクリックしてもアプリで開きません。ファイル → 開く、またはウィンドウへのドロップで開いてください。
 - **翻訳：** 英語と日本語以外は機械翻訳で、まだネイティブの確認を受けていません。修正を歓迎します。
 - **Word / PowerPoint との連携**は Windows だけです（AcaudaOffice はどの OS でも使えます）。
 

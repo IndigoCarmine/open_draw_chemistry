@@ -98,7 +98,6 @@ so ChemDraw and Word can still open it.
 
 - **ChemDraw data the editor does not model** (isotopes, radicals, enhanced stereo, query properties) is kept when you save, but not shown or edited. An edit that makes it wrong drops it.
 - **Not code-signed.** Windows SmartScreen may warn about the installer, and on macOS the app is not notarised (right-click → Open the first time).
-- **macOS:** double-clicking an `.odchem` file does not open it in the app. Open it with File → Open or drop it on the window.
 - **Translations** other than English and Japanese are machine translations that no native speaker has reviewed yet. Corrections are welcome.
 - **Word / PowerPoint integration** is Windows only (AcaudaOffice works on every OS).
 

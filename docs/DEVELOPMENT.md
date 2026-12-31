@@ -223,6 +223,9 @@ monomer, first record only.
 | PDB, XYZ, MOL2, CIF (crystals) | — | from the assembly: `src/assembly/export.rs` (`export`) |
 
 The 2D drawing is also exported as SMILES and PNG by `io::export` (the PNG by `src/picture.rs`).
+The PNG is the same on every OS: text without a font of its own is in Arimo, which chembuider-rs
+brings (Arial's metrics), and what that lacks is in the app's Noto Sans. Pictures for Office
+(`src/ole/clipboard.rs`) are drawn by chembuider-rs in Arial.
 
 What can be exported and in which formats is one table, `src/export.rs`: a row of File > Export for
 each thing, its formats in the save dialog. The dialog does not say which format was picked in its
@@ -257,7 +260,24 @@ not autosave.
 Reading a file (opening or dropping it) and pasting go through `io::guarded`, so a panic in a
 parser is a "could not read" error instead of the end of the app. A panic on the main thread
 otherwise writes a crash report, on every OS; the next start says the app ended unexpectedly and
-where the report is (Windows release builds also show a message box at once).
+where the report is. Only when the window had not been shown yet does a release build also say so
+at once, in a message box (`src/fatal.rs`): the next start might get no further. With a window
+there, a box from within the panic could run into the app's code again, or hang.
+
+## Files opened from the desktop
+
+Windows and Linux start the app with the file on its command line. macOS sends an Apple event
+instead, also to an app that is running, which `src/opened.rs` takes beside winit's application
+delegate; the window opens the file in a new tab. The `.odchem` type is declared by
+`installer/windows.iss`, `installer/linux/` and `installer/macos/document-types.plist` (put into
+`Info.plist` by cargo-bundle).
+
+## The clipboard on Linux
+
+A copy of the drawing offers the app's own text and a PNG at once (`src/ole/linux.rs`), which
+arboard, egui's clipboard, cannot: through wl-clipboard-rs on Wayland, and from a window of its
+own on X11. If both fail the text alone is copied. What was copied is served by the app while it
+runs; after that it is up to the desktop's clipboard manager.
 
 ## Cutting a release
 
