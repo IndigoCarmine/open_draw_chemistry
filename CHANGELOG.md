@@ -124,8 +124,22 @@ their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/rel
 Files with these shapes open in earlier versions, which show the shapes but cannot edit them; one with an
 arc arrow opens there as a file changed outside the app does.
 
+- **2D figure as PNG on macOS and Linux** (File > Export > 2D figure…), which only Windows had: on a
+  transparent background, at 300 dpi.
+- **Import, and opening assemblies**: File > Import adds a 3D file to the assembly as a monomer, or
+  loads an assembly (`.odasm`) into the open document. Open, a drop and the recent files now open an
+  `.odasm` file too, as a new document; saving asks for a file of its own.
+
 ### Changed
 
+- **Documents, structures, pictures and results are read and written from the File menu.** Export has
+  one row for each thing: the 2D figure, the 3D model, the assembly, and the results of a conformer
+  search, a dimer search and a scan. You choose the format in the save dialog, and the one last used is
+  offered first. `Ctrl`+`Shift`+`E` exports what is shown. A row that cannot be used now says why and
+  what to do first. 3D > Export 3D and the Export section of the assembly panel are gone; the buttons
+  beside the results stay.
+- **Save always saves the document.** In the 3D and assembly views, Save and Save as… no longer offer
+  MOL2, XYZ and PDB: use Export.
 - **The knob that turns the selection is a curved arrow now, and a round one beside it moves the
   selection**, as `Shift`+drag does, in every tool. One atom, a text or an arrow, which cannot be turned
   so, has the round one alone. They keep off atoms, texts and other handles, and stay in the window.
@@ -159,6 +173,11 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- Opening a file no longer replaces an untitled document that holds only an assembly or a 3D model.
+- Save as… on a drawing opened from Word or PowerPoint writes a copy, and the changes still go back
+  into the document. They were taken as saved, and closing the tab then dropped them.
+- A file name with an extension that is not offered gets the right one, as before, but a file that is
+  already there under that name is no longer replaced without asking.
 - **Ions and complexes lost their charges in an assembly**: a carboxylate, an ammonium or a metal ion was taken for
   the neutral atom, and a dative bond for a single one, when an assembly was scanned or soft-core optimized (GAFF and
   AM1 refused it, MMFF94 computed another species), and in the new model that made. Its PDB file had no charges.

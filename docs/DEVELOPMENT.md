@@ -205,7 +205,7 @@ standard CDXML ⊂ extended CDXML ⊂ `.odchem`.
 | `.odchem` (ZIP; new documents default to it) | `manifest.json` (format, version, parts), `drawing.cdxml` (the extended CDXML: taken out, ChemDraw opens it), `assembly.odasm`, `model3d/model.mol` and `model3d/meta.json` (the 3D model as a molfile; its energy, force field, the drawing atoms it was made from, its restraints and fixed atom), `conformers/conformers.sdf` and `conformers/meta.json` (the last conformer search: its conformers as an SD file for other programs; its settings, the structure searched, the restraints held and the conformers at full precision, which the app reads back), `scan/scan.json` (the last parameter scan: its axes, each point's energy, a relaxed scan's minimised structures, and the design or model scanned, so a point can still be applied), `view.json` (zoom, pan, the view shown, the 3D view's camera). | `src/io/package.rs`; the assembly part `src/assembly/file.rs`, the 3D model `src/three_d/saved.rs`, the conformer search `src/conformer/saved.rs`, the scan `src/scan/saved.rs` |
 
 A CDX/CDXML file has no room for the 3D model, the assembly (saved beside it to an `.odasm` file
-of its own with Save assembly…) or the calculation results; saving to one says in the status bar
+of its own with File > Export > Assembly…) or the calculation results; saving to one says in the status bar
 which of them were left out. Saving a package while a 3D model is being generated or optimised
 saves the model shown (none while generating) and says so in the status bar; a conformer search
 or scan is saved once it has ended (a cancelled one with what it found by then), and saving while
@@ -219,10 +219,15 @@ monomer, first record only.
 
 | Formats | Read | Written |
 |---|---|---|
-| MOL, SDF, XYZ, PDB, MOL2 | `src/three_d/read.rs` | from the 3D model: `src/three_d/mod.rs` (`Export3d`) |
-| PDB, XYZ, MOL2, CIF (crystals) | — | from the assembly: `src/assembly/export.rs` (`AssemblyExport`) |
+| MOL, SDF, XYZ, PDB, MOL2 | `src/three_d/read.rs` | from the 3D model: `src/three_d/mod.rs` (`export_with`) |
+| PDB, XYZ, MOL2, CIF (crystals) | — | from the assembly: `src/assembly/export.rs` (`export`) |
 
-The 2D drawing is also exported as SMILES (and PNG on Windows) by `io::Export`.
+The 2D drawing is also exported as SMILES and PNG by `io::export` (the PNG by `src/picture.rs`).
+
+What can be exported and in which formats is one table, `src/export.rs`: a row of File > Export for
+each thing, its formats in the save dialog. The dialog does not say which format was picked in its
+list, so the file's extension decides. The file dialogs (but the MACE model's) are opened from commands in
+`src/app/files.rs`, through `src/app/dialogs.rs`, where tests give the answers instead.
 
 ## Per-user files, autosave and crash reports
 
