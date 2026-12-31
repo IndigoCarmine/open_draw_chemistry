@@ -79,6 +79,17 @@ fn set_ui_zoom(ctx: &egui::Context, change: ui::UiZoom) {
     ctx.set_zoom_factor(change.after(ctx.zoom_factor()));
 }
 
+/// Scale the UI by `zoom` from the first frame on; only before that. A zoom factor multiplies
+/// the OS's scale factor. (`set_pixels_per_point` would replace it instead, leaving the UI tiny
+/// on a display scaled to 150% or 200%.)
+///
+/// Not by `set_zoom_factor`: that changes the zoom in the next pass, which egui then lays out for
+/// the size of the pass before, rescaled, and not for the window's. Before the first pass that is
+/// egui's placeholder of 10000 × 10000 points.
+fn start_ui_zoom(ctx: &egui::Context, zoom: f32) {
+    ctx.options_mut(|o| o.zoom_factor = zoom);
+}
+
 /// A request to close something that has unsaved changes, waiting on the user's answer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum PendingClose {
@@ -305,10 +316,8 @@ impl OpenDrawApp {
             .storage
             .and_then(|storage| eframe::get_value(storage, eframe::APP_KEY))
             .unwrap_or_default();
-        // A zoom factor multiplies the OS's scale factor. (`set_pixels_per_point` would replace
-        // it instead, leaving the UI tiny on a display scaled to 150% or 200%.)
         app.ui_zoom = sanitized_ui_zoom(app.ui_zoom);
-        cc.egui_ctx.set_zoom_factor(app.ui_zoom);
+        start_ui_zoom(&cc.egui_ctx, app.ui_zoom);
         crate::compute::ahead();
         crate::compute::set_devices(app.devices);
         crate::compute::gpu::note_in(crate::user_dir());
@@ -4307,6 +4316,28 @@ mod tests {
             ui::assembly::ColorMode::Component
         );
         assert!(restored.docs.is_empty(), "documents are not persisted");
+    }
+
+    /// The first frame is laid out for the window, not for egui's placeholder of 10000 points:
+    /// a 3D view that wide is more than the GPU can draw.
+    #[test]
+    fn the_first_frame_is_laid_out_for_the_window() {
+        let ctx = egui::Context::default();
+        start_ui_zoom(&ctx, DEFAULT_UI_ZOOM);
+        // As egui-winit gives the window's size: in points at the zoom in effect.
+        let window = egui::vec2(1280.0, 820.0) / ctx.zoom_factor();
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(egui::Pos2::ZERO, window)),
+            ..Default::default()
+        };
+        let mut seen = None;
+        let mut output = ctx.run_ui(raw, |ui| {
+            seen = Some((ui.ctx().viewport_rect().size(), ui.ctx().pixels_per_point()));
+        });
+        output.textures_delta.clear();
+        let (size, ppp) = seen.unwrap();
+        assert!((size - window).length() < 0.1, "{size:?}");
+        assert_eq!(ppp, DEFAULT_UI_ZOOM);
     }
 
     /// The UI scale is relative to the OS's: remembered, defaulted for older state files and
@@ -8592,6 +8623,53 @@ mod tests {
         assert!(w.app.menu_state().can_cut);
         w.app.view = ViewMode::ThreeD;
         assert!(!w.app.menu_state().can_cut);
+    }
+
+    /// The 3D and the assembly view are shown in a window wider than the GPU's largest texture.
+    #[test]
+    #[ignore = "draws on a GPU: run with --ignored"]
+    fn the_3d_views_are_shown_wider_than_the_gpu_can_draw() {
+        use crate::ui::viewport3d::tests::headless_render_state;
+        let Some(render_state) = headless_render_state() else {
+            eprintln!("no GPU: skipped");
+            return;
+        };
+        let max_side = render_state.device.limits().max_texture_dimension_2d;
+        let ctx = egui::Context::default();
+        let mut app = app_with_one_untitled();
+        let drawing = app.docs[0].editor.molecule.clone();
+        app.docs[0].three_d = three_d::Job::with_model(water_model(), &drawing);
+        app.run(&ctx, Command::CreateAssembly);
+        let look = app.view3d.display().look;
+        while !app.view3d.compile_shaders(&render_state, &ctx)
+            || !(app.assembly_view).compile_shaders(look, &render_state, &ctx)
+        {
+            std::thread::yield_now();
+        }
+        let raw = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(max_side as f32 + 1500.0, 300.0),
+            )),
+            ..Default::default()
+        };
+        let mut output = ctx.run_ui(raw, |ui| {
+            let area = ui.max_rect();
+            let state = Some(&render_state);
+            ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                let doc = app.docs.get_mut(0);
+                ui::view3d::viewer_area(ui, "test", doc, &mut app.view3d, state, &mut Vec::new());
+            });
+            ui.scope_builder(egui::UiBuilder::new().max_rect(area), |ui| {
+                let (doc, display) = (app.docs.get_mut(0), app.view3d.display());
+                let view = &mut app.assembly_view;
+                ui::assembly::viewer_area(ui, "test", doc, view, &display, state);
+            });
+        });
+        output.textures_delta.clear();
+        assert!(app.view3d.render_png(&render_state).is_ok(), "3D shown");
+        let assembly = app.assembly_view.render_png(&render_state);
+        assert!(assembly.is_ok(), "assembly shown");
     }
 
     /// The assembly view's copy puts its picture on the clipboard.

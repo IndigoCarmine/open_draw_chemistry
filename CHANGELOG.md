@@ -170,6 +170,10 @@ arc arrow opens there as a file changed outside the app does.
 - **A SMILES file has a numbered bracket written out** (`[CH2CH2O]3`), as the analysis panel does; it was refused.
 - **A failed export leaves the file that was there**, as a failed save does.
 - **A damaged or too large file added as a monomer is refused** as one opened is; it could end the app.
+- **Starting the app with a 3D structure file no longer crashes on a first start**: while no settings had been
+  saved yet, the first frame was laid out for a window of about 10000 points, and the 3D view asked the graphics
+  card for a picture larger than it can hold. The first frame is laid out for the window now, and the 3D and
+  assembly views are never drawn larger than the graphics card allows.
 - **A reaction table stays with its own arrow in a file**, also when another arrow is nearer and ChemDraw or another
   program saved the file again: it could show the substances of the other reaction there, without a word. The file
   says now which arrow it is. Deleted there, the arrow is not replaced by another: the table keeps the columns it
