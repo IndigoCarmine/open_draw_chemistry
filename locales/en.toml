@@ -310,7 +310,7 @@ straighten_upright = "The most vertical bond"
 straighten_off = "None"
 copy_iupac = "Copy IUPAC name"
 insert_iupac = "Insert IUPAC name as text"
-online_lookup = "Look up names and CAS numbers online (NCI)"
+online_lookup = "Look up names and CAS numbers online (NCI, Wikidata)"
 # Opens a small box by the selection to type an angle; the selection is turned by it.
 rotate = "Rotate…"
 # Mirrors the selected part of a structure in the line of the one bond that joins it to
@@ -644,19 +644,24 @@ label_separator = ", "
 
 [online.row]
 # The section of the analysis panel with what the NCI resolver (a public web service) knows.
-heading = "Online (NCI)"
+heading = "Online (NCI, Wikidata)"
 # Asked once, before anything is sent. Also the tip of the menu item.
-ask = "Look up IUPAC names and CAS numbers online? The structures you select are sent to the US National Cancer Institute (NCI), which logs them. Do not use it for structures that must stay secret."
+ask = "Look up IUPAC names and CAS numbers online? The structures you select are sent to the US National Cancer Institute (NCI), which logs them, and their InChIKeys and CAS numbers to Wikidata. Do not use it for structures that must stay secret."
 yes = "Look up online"
 no = "No"
 waiting = "Looking up…"
 name = "IUPAC name"
-# The CAS numbers NCI gives, of which one at most is right. Keep "CAS RN®", CAS's own spelling.
-cas = "CAS RN® candidates"
+# The CAS number, checked. Keep "CAS RN®", CAS's own spelling.
+cas = "CAS RN®"
+# The CAS numbers NCI gives when none could be checked
+candidates = "CAS RN® candidates"
 copy_tip = "Copy"
 none = "NCI does not know this structure"
-# Under the answers
-note = "Not verified. NCI often lists the numbers of other substances too. Stereochemistry is not sent."
+# Under the answers, one of these three and then `note`
+checked = "CAS number checked: Wikidata has it for the same structure."
+undecided = "No number could be matched to this structure. The names are Wikidata's."
+unchecked = "Not checked: Wikidata could not be asked. NCI often lists the numbers of other substances too."
+note = "Stereochemistry is not sent."
 # {error}: why, such as "network error: …"
 failed = "Could not look it up: {error}"
 retry = "Try again"

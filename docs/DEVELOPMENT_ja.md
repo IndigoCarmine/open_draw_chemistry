@@ -328,13 +328,16 @@ open-draw-chemistry-update-v1
 ### オンライン検索
 
 `src/online.rs` は、構造の IUPAC 名と CAS 番号を NCI/CADD Chemical Identifier Resolver
-（`cactus.nci.nih.gov`）に問い合わせます。表示は `src/ui/online_row.rs` です。通信は更新の確認と同じ `Transport`
-で、行き先はこのホストだけです。テストでは偽の通信を使います。実物は `cargo test real_nci -- --ignored` で確かめます。
+（`cactus.nci.nih.gov`）に問い合わせ、どの番号が同じ InChIKey の物質のものかを Wikidata（`query.wikidata.org`、SPARQL）で照合します。
+番号を NCI で逆引きしても、必ず元の構造に戻るので照合になりません。表示は `src/ui/online_row.rs` です。通信は更新の確認と同じ `Transport`
+で、行き先はこの 2 つのホストだけです。テストでは偽の通信を使います。実物は `cargo test real_nci -- --ignored` で確かめます。
 
 - **同意**：NCI は送られた構造を[記録します](https://cactus.nci.nih.gov/ncicadd/privacy.html)。利用者が同意するまで何も送りません。
   同意後も、1.5 秒変わらなかった構造だけを、起動ごとに 1 回ずつ送ります。
 - **利用条件**（2026 年 12 月に確認）：URL API の利用規約、ライセンス、回数制限の記載はありません。
   [免責事項](https://cactus.nci.nih.gov/ncicadd/disclaimer.html)は、正確さも、第三者の権利を侵害しないことも保証していません。
+- **Wikidata**：構造化データは [CC0](https://www.wikidata.org/wiki/Wikidata:Licensing) です。問い合わせが多いと断られ（429）、
+  そのときは番号を未照合として表示します。
 - **CAS 登録番号**：CAS は、公開されたプラットフォームの機能に番号を使うにはライセンスが必要だとしています。利用者自身が NCI に
   問い合わせる形がこれに当たるかは、はっきりしていません。アプリは番号を同梱も保存もしません。どちらも、CAS に確認せずに加えないでください。
 

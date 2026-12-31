@@ -1,5 +1,6 @@
-//! The online section under the 解析 panel's SMILES row: the IUPAC name and the candidates for the
-//! CAS number the NCI resolver gives for the structures ([`crate::online`]).
+//! The online section under the 解析 panel's SMILES row: the IUPAC name NCI gives for the structures
+//! and their CAS number, checked with Wikidata ([`crate::online`]). When no number could be
+//! checked, the candidates are listed with Wikidata's names for them.
 //!
 //! The structures drawn leave the computer, so the section first asks, once: until the user says
 //! yes nothing is sent, and after no it is gone (構造 menu > オンラインで調べる turns it on or off).
@@ -10,9 +11,10 @@ use std::collections::{HashMap, HashSet};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
+use chembuider_rs::naming::has_stereo_marks;
 use chembuider_rs::{Config, Molecule};
 
-use crate::online::{self, Found};
+use crate::online::{self, Check, Found};
 use crate::smiles;
 use crate::ui::button::Button;
 use crate::update::http::Transport;
@@ -30,8 +32,8 @@ struct State {
     result: Option<Result<Found, String>>,
     /// Bumped on every new structure, so a stale thread's answer is not shown.
     generation: u64,
-    /// The answers so far, by SMILES.
-    known: HashMap<String, Found>,
+    /// The answers so far, by SMILES and whether a configuration was drawn.
+    known: HashMap<(String, bool), Found>,
 }
 
 type Shared = Arc<Mutex<State>>;
@@ -143,7 +145,17 @@ fn show_with(
         }
         Some(Ok(found)) => {
             answer(ui, found);
-            ui.add(egui::Label::new(egui::RichText::new(t!("online.row.note")).weak()).wrap());
+            let mut weak = |text: &str| {
+                ui.add(egui::Label::new(egui::RichText::new(text).weak()).wrap());
+            };
+            if !found.cas.is_empty() {
+                weak(match found.check {
+                    Check::Same => t!("online.row.checked"),
+                    Check::Undecided => t!("online.row.undecided"),
+                    Check::Failed => t!("online.row.unchecked"),
+                });
+            }
+            weak(t!("online.row.note"));
         }
     }
 }
@@ -160,9 +172,11 @@ fn look_up(
     if !online::fits(&smiles) {
         return Err(t!("online.row.too_large").to_owned());
     }
+    let stereo = has_stereo_marks(target);
+    let key = (smiles, stereo);
     match shared.lock() {
         Ok(state) => {
-            if let Some(found) = state.known.get(&smiles) {
+            if let Some(found) = state.known.get(&key) {
                 return Ok(found.clone());
             }
             if state.generation != generation {
@@ -171,9 +185,12 @@ fn look_up(
         }
         Err(e) => return Err(e.to_string()),
     }
-    let found = online::look_up(transport, &smiles).map_err(|e| e.to_string())?;
-    if let Ok(mut state) = shared.lock() {
-        state.known.insert(smiles, found.clone());
+    let found = online::look_up(transport, &key.0, stereo).map_err(|e| e.to_string())?;
+    // Numbers Wikidata could not be asked about are asked about again the next time.
+    if found.check != Check::Failed
+        && let Ok(mut state) = shared.lock()
+    {
+        state.known.insert(key, found.clone());
     }
     Ok(found)
 }
@@ -201,12 +218,19 @@ fn answer(ui: &mut egui::Ui, found: &Found) {
                 ui.end_row();
             }
             if !found.cas.is_empty() {
-                ui.label(t!("online.row.cas"));
+                ui.label(match found.check {
+                    Check::Same => t!("online.row.cas"),
+                    _ => t!("online.row.candidates"),
+                });
                 ui.vertical(|ui| {
-                    for number in &found.cas {
-                        ui.horizontal(|ui| {
-                            ui.label(number);
-                            copy(ui, number);
+                    for cas in &found.cas {
+                        ui.horizontal_wrapped(|ui| {
+                            ui.label(&cas.number);
+                            copy(ui, &cas.number);
+                            // What tells the candidates apart; a checked number needs none.
+                            if found.check != Check::Same && !cas.names.is_empty() {
+                                ui.add(egui::Label::new(cas.names.join(", ")).wrap());
+                            }
                         });
                     }
                 });
@@ -228,7 +252,7 @@ mod tests {
     }
 
     impl Panel {
-        /// Propane, and the service's answers for it.
+        /// Propane, and the services' answers for it, of which none tells its number.
         fn new(allowed: Option<bool>) -> Self {
             let mut mol = Molecule::default();
             let ids = [0.0, 1.3, 2.6].map(|x| mol.add_atom("C".into(), [x, 0.0], 0));
@@ -240,7 +264,16 @@ mod tests {
             };
             let network = FakeTransport::default()
                 .with(&at("iupac_name"), Canned::Body(b"PROPANE".to_vec()))
-                .with(&at("cas"), Canned::Body(b"68476-49-3\n74-98-6".to_vec()));
+                .with(&at("cas"), Canned::Body(b"68476-49-3\n74-98-6".to_vec()))
+                .with(&at("stdinchikey"), Canned::Status(404))
+                .with(
+                    &online::question(&["74-98-6".into(), "68476-49-3".into()], None),
+                    Canned::Body(
+                        br#"{"results": {"bindings": [{"cas": {"value": "68476-49-3"},
+                            "name": {"value": "liquefied gas"}}]}}"#
+                            .to_vec(),
+                    ),
+                );
             Self {
                 ctx: egui::Context::default(),
                 mol,
@@ -320,13 +353,15 @@ mod tests {
         let texts = panel.frames_until("PROPANE");
         let place = |t: &str| texts.iter().position(|x| x == t).unwrap();
         assert!(place("74-98-6") < place("68476-49-3"));
-        assert_eq!(panel.requests(), 2);
+        assert!(texts.contains(&"liquefied gas".to_owned()));
+        // NCI three times, Wikidata once.
+        assert_eq!(panel.requests(), 4);
 
         // Moved: another drawing, the same structure. The answer is known.
         panel.mol.atoms.iter_mut().for_each(|a| a.pos[0] += 5.0);
         assert!(!panel.frame().contains(&"PROPANE".to_owned()));
         panel.frames_until("PROPANE");
-        assert_eq!(panel.requests(), 2);
+        assert_eq!(panel.requests(), 4);
     }
 
     #[test]
