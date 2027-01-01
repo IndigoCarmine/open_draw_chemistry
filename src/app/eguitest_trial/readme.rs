@@ -202,10 +202,11 @@ fn readme_pictures_dimer() {
 
 #[test]
 fn readme_pictures_drawing() {
-    for (lang, clean_up, design) in [
-        (Lang::En, "Clean up", "Design"),
-        (Lang::Ja, "クリーンアップ", "デザイン"),
-    ] {
+    for lang in [Lang::En, Lang::Ja] {
+        let (clean_up, design) = {
+            let _lang = crate::i18n::ScopedLanguage::new(lang);
+            (t!("toolbar.cleanup"), t!("format.design"))
+        };
         let set_up = |_: &mut OpenDrawApp, doc: &mut Document| doc.editor.molecule = drawn();
         let script = Script::new()
             .click(At::role(Role::Button, clean_up))
