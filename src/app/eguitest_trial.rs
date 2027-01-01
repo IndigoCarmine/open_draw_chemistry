@@ -32,6 +32,8 @@ mod keys_2d;
 mod labels;
 mod over_arrow;
 #[cfg(feature = "ui-pictures")]
+mod readme;
+#[cfg(feature = "ui-pictures")]
 mod ux;
 
 type App = Harness<'static, OpenDrawApp>;

@@ -1,0 +1,269 @@
+{
+ "version": 3,
+ "components": [
+  {
+   "name": "Isophthalic acid",
+   "atoms": [
+    {
+     "element": "C",
+     "pos": [
+      1.393,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "element": "C",
+     "pos": [
+      0.6965,
+      1.20637,
+      0.0
+     ]
+    },
+    {
+     "element": "C",
+     "pos": [
+      -0.6965,
+      1.20637,
+      0.0
+     ]
+    },
+    {
+     "element": "C",
+     "pos": [
+      -1.393,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "element": "C",
+     "pos": [
+      -0.6965,
+      -1.20637,
+      0.0
+     ]
+    },
+    {
+     "element": "C",
+     "pos": [
+      0.6965,
+      -1.20637,
+      0.0
+     ]
+    },
+    {
+     "element": "H",
+     "pos": [
+      2.475,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "element": "H",
+     "pos": [
+      1.2375,
+      2.14341,
+      0.0
+     ]
+    },
+    {
+     "element": "H",
+     "pos": [
+      -2.475,
+      0.0,
+      0.0
+     ]
+    },
+    {
+     "element": "H",
+     "pos": [
+      1.2375,
+      -2.14341,
+      0.0
+     ]
+    },
+    {
+     "element": "C",
+     "pos": [
+      -1.439,
+      2.49242,
+      0.0
+     ]
+    },
+    {
+     "element": "O",
+     "pos": [
+      -2.66325,
+      2.53517,
+      0.0
+     ]
+    },
+    {
+     "element": "O",
+     "pos": [
+      -0.70366,
+      3.58261,
+      0.0
+     ]
+    },
+    {
+     "element": "H",
+     "pos": [
+      -1.28263,
+      4.37949,
+      0.0
+     ]
+    },
+    {
+     "element": "C",
+     "pos": [
+      -1.439,
+      -2.49242,
+      0.0
+     ]
+    },
+    {
+     "element": "O",
+     "pos": [
+      -0.8639,
+      -3.57403,
+      0.0
+     ]
+    },
+    {
+     "element": "O",
+     "pos": [
+      -2.7508,
+      -2.40069,
+      0.0
+     ]
+    },
+    {
+     "element": "H",
+     "pos": [
+      -3.15143,
+      -3.30053,
+      0.0
+     ]
+    }
+   ],
+   "bonds": [
+    {
+     "begin": 0,
+     "end": 1,
+     "order": 2
+    },
+    {
+     "begin": 1,
+     "end": 2,
+     "order": 1
+    },
+    {
+     "begin": 2,
+     "end": 3,
+     "order": 2
+    },
+    {
+     "begin": 3,
+     "end": 4,
+     "order": 1
+    },
+    {
+     "begin": 4,
+     "end": 5,
+     "order": 2
+    },
+    {
+     "begin": 5,
+     "end": 0,
+     "order": 1
+    },
+    {
+     "begin": 0,
+     "end": 6,
+     "order": 1
+    },
+    {
+     "begin": 1,
+     "end": 7,
+     "order": 1
+    },
+    {
+     "begin": 3,
+     "end": 8,
+     "order": 1
+    },
+    {
+     "begin": 5,
+     "end": 9,
+     "order": 1
+    },
+    {
+     "begin": 2,
+     "end": 10,
+     "order": 1
+    },
+    {
+     "begin": 10,
+     "end": 11,
+     "order": 2
+    },
+    {
+     "begin": 10,
+     "end": 12,
+     "order": 1
+    },
+    {
+     "begin": 12,
+     "end": 13,
+     "order": 1
+    },
+    {
+     "begin": 4,
+     "end": 14,
+     "order": 1
+    },
+    {
+     "begin": 14,
+     "end": 15,
+     "order": 2
+    },
+    {
+     "begin": 14,
+     "end": 16,
+     "order": 1
+    },
+    {
+     "begin": 16,
+     "end": 17,
+     "order": 1
+    }
+   ],
+   "orient": null
+  }
+ ],
+ "base": 0,
+ "steps": [
+  {
+   "Ring": {
+    "enabled": true,
+    "n": 6,
+    "radius": 9.6,
+    "tilt_deg": 0.0
+   }
+  },
+  {
+   "Stack": {
+    "enabled": true,
+    "n": 4,
+    "rise": 3.4,
+    "twist_deg": 20.0,
+    "slip": 0.0
+   }
+  }
+ ],
+ "manual": [],
+ "excluded": []
+}

@@ -1,4 +1,4 @@
-//! Open DrawChemistry: a chemical structure and reaction drawing application.
+//! Open DrawChemistry: molecular modelling and quick calculations for molecular assemblies.
 //!
 //! The app lives in a library (rather than entirely in `main.rs`) so its state and logic stay
 //! unit-testable. The structure editor itself is chembuider-rs's widget; this crate arranges

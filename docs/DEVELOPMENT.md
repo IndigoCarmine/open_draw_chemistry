@@ -488,6 +488,7 @@ The tests in `src/app/eguitest_trial.rs` play scripts of input (clicks, drags, k
 - **When the UI is meant to behave differently**, record anew and read the diff before committing it: `EGUITEST_UPDATE=1 cargo test --lib eguitest_trial`. Records are the same on every OS.
 - **To see what a script does**, play it as a page of pictures: `EGUITEST_REPLAY="undo: menu" cargo test --lib --features eguitest/replay eguitest_trial::undo_three_ways`. The page is in `target/eguitest-replay`; the test is reported as failed, as it is meant to be.
 - **For pictures of the window** in several sizes and languages: `cargo test --lib --features ui-pictures ux_windows` (or `ux_langs`), into `target/ux-review`.
+- **For the pictures of the README**, from `docs/samples`: `cargo test --lib --features ui-pictures readme_pictures`, into `target/readme`. It needs a graphics card. Those in `docs/images` are reduced to 256 colours, and `looks.png` is three of them side by side.
 - `eguitest_trial/coverage.rs` lists every command and every row of `docs/KEYS.md`, with the script that covers it. A new command or row needs an entry there; `Todo` will do.
 
 Scripts work as a person does, by the palette, menus, mouse and keys, and aim at widgets by name. They never open a file dialog, a browser or the real clipboard.
