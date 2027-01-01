@@ -4,14 +4,13 @@
 
 # Open DrawChemistry
 
-**Draw chemical structures. Open your ChemDraw files. Name, analyse and build in 3D. Free and open source.**
+**Molecular modelling for molecular assemblies, with quick calculations built in.<br>Draw a molecule, stack it, and see what holds it together.**
 
 [![Website](https://img.shields.io/badge/website-open__draw__chemistry-7c5cff?logo=googlechrome&logoColor=white)](https://indigocarmine.github.io/open_draw_chemistry-site/en/)
 [![CI](https://github.com/IndigoCarmine/open_draw_chemistry/actions/workflows/ci.yml/badge.svg)](https://github.com/IndigoCarmine/open_draw_chemistry/actions/workflows/ci.yml)
 [![Release](https://img.shields.io/github/v/release/IndigoCarmine/open_draw_chemistry?color=7c5cff)](https://github.com/IndigoCarmine/open_draw_chemistry/releases/latest)
 [![License: AGPL-3.0-or-later](https://img.shields.io/badge/license-AGPL--3.0--or--later-blue)](LICENSE)
 ![Platforms](https://img.shields.io/badge/platform-Windows%20%7C%20macOS%20%7C%20Linux-lightgrey)
-![Rust](https://img.shields.io/badge/rust-1.95%2B-orange?logo=rust)
 
 **[🌐 Website](https://indigocarmine.github.io/open_draw_chemistry-site/en/)** · [日本語](README_ja.md) · [Download](https://github.com/IndigoCarmine/open_draw_chemistry/releases/latest) · [Keyboard and mouse reference](docs/KEYS.md) · [Development guide](docs/DEVELOPMENT.md)
 
@@ -19,41 +18,108 @@
 
 ---
 
-Open DrawChemistry is a desktop app for drawing chemical structures and reaction schemes,
-in the spirit of ChemDraw, ChemSketch and XDrawChem. It **reads and writes ChemDraw files
-(`.cdx` / `.cdxml`)**, gives each structure an **IUPAC name**, works out formula and mass on
-the fly, and turns a 2D drawing into a **3D model** you can optimise and assemble into larger
-structures. It is written in Rust with [egui](https://github.com/emilk/egui) and runs on
-Windows, macOS and Linux.
+Open DrawChemistry is a desktop app for people who work with **molecules that come together**:
+supramolecular polymers, hydrogen-bonded rings, π-stacks, helices and crystals. Draw the monomer as
+you would in ChemDraw, turn it into a 3D model, arrange copies of it into an assembly, and estimate how
+the energy changes with the packing. It all happens in one window and one file, and the calculations run
+on your own computer.
 
-> 🌐 **New here?** The [website](https://indigocarmine.github.io/open_draw_chemistry-site/en/) has a guided tour of the features, downloads and the user docs.
+It is meant for the stage **before** heavy computation: to try an idea, check whether a packing is
+plausible, make a starting structure for molecular dynamics or quantum chemistry, and draw the figure.
 
 <div align="center">
-<img src="docs/images/analysis-panel.png" alt="Analysis panel: formula, mass, isotope pattern, IUPAC name and other names" width="420">
-<br><sub>The analysis panel: formula, exact mass, isotope pattern, elemental analysis, the IUPAC name, and other names.</sub>
+<img src="docs/images/assembly.png" alt="A helical stack of ten benzene-1,3,5-tricarboxamide molecules, with its hydrogen bonds and π-stacking marked, beside the panel that builds it" width="860">
+<br><sub>Ten benzene-1,3,5-tricarboxamides (BTA) in a helix, built from one monomer and one step. Hydrogen bonds (blue) and π-stacking (yellow) are found as you build. Open it yourself: <a href="docs/samples/bta-helix.odasm">bta-helix.odasm</a>.</sub>
 </div>
 
-## ✨ Highlights
+## From a drawing to an assembly
+
+### 1. Draw the monomer
+
+<img src="docs/images/drawing.png" alt="The BTA monomer drawn in 2D, with the Design tab open" width="640">
+
+A full structure editor: bonds of every style, rings, abbreviations, reaction schemes, curly arrows and
+a reaction table. It **opens and saves ChemDraw files** (`.cdx`, `.cdxml`), and you can paste a SMILES
+string. You can also skip the drawing and open a MOL, SDF, MOL2, PDB or XYZ file.
+
+### 2. Make it 3D
+
+One click generates a 3D model that follows your wedges. Optimise it, set a distance, an angle or a
+dihedral, hold it there, and search the conformers. Each one found can be put into the model with a click.
+
+### 3. Assemble it
+
+Build by steps that stay editable. Change the twist, and the whole assembly follows.
+
+| Step | What it makes |
+|---|---|
+| **Ring** | Macrocycles and rosettes: count, radius, tilt |
+| **Stack / helix** | Columns and helices: rise, twist, slip |
+| **Array** | Rows and sheets: any shift and turn |
+| **Crystal** | A lattice from cell parameters and a space group |
+| **Move / Rotate**, **Arc** | The whole set moved, or bent along an arc |
+
+Steps add up: a ring, then a stack, makes a nanotube. The steps copy one monomer; molecules of it or of
+others can be added by hand. Hydrogen bonds, π-stacking and atoms that are too close are marked as you go.
+
+### 4. Ask what the energy says
+
+<img src="docs/images/scan.png" alt="Energy map of two stacked BTA molecules against twist and rise, with the minimum marked" width="860">
+
+**Scan** any parameter of the assembly. Here two BTA molecules are turned and pulled apart: the lowest of
+1189 points (MMFF94, in a vacuum) is at a twist of 57° and a rise of 3.7 Å. Click a point to put it into the assembly.
+
+<img src="docs/images/dimer.png" alt="Dimer search of BTA: the best pair found is stacked with three hydrogen bonds" width="860">
+
+**Search for dimers** when you do not know how two molecules meet. Starting from random placements,
+the search found the stacked pair with three hydrogen bonds by itself.
+
+### 5. Show it, or take it further
+
+<img src="docs/images/looks.png" alt="The same hydrogen-bonded nanotube in the Standard, Paper and Schematic looks" width="860">
+
+The same [isophthalic acid nanotube](docs/samples/isophthalic-nanotube.odasm) in three of the nine looks.
+Save a picture with a transparent background, or export the coordinates as PDB, MOL2, XYZ or, for a
+crystal, CIF to go on in another program.
+
+## What it calculates
 
 | | |
 |---|---|
-| ✏️ **Draw** | Bonds of every style (wedge, hash, bold, wavy, dative…), element picker, ChemDraw-style right-click menus, fragments, 2D clean-up, undo/redo. Reaction, resonance and retrosynthesis arrows, lone pairs and radicals, shapes, orbitals and TLC plates. A SMILES string can be pasted (its stereocentres are not drawn). Fonts, colours, ring fills and shadows. Curly arrows are suggested for a reaction you draw, intermediates included (one likely mechanism, for you to check). Reaction → Arrange as reaction scheme puts the structures in a row with “+”, an arrow and a reaction table, and turns the product and the reactants to lie alike. |
-| 🎨 **Designs** | Ready-made looks for slides and graphical abstracts from Format → Design: line style, widths, colours and label font at once, or the line and colour styles on their own. The right panel's Design tab sets every part of a design finely. |
-| 📂 **ChemDraw-compatible** | Open and save `.cdx` / `.cdxml`. Objects the editor can't show yet are kept when you save. New documents are saved as `.odchem`, the app's own file, which keeps the drawing together with its assembly and view; the drawing inside is a CDXML file ChemDraw opens. |
-| 🏷️ **IUPAC names** | Preferred IUPAC names (2013 recommendations), including E/Z and R/S, rings, fused systems (naphthalene, anthracene, indole, quinoline…), spiro and bicyclic systems, and inorganic salts. Alternatives are listed too: functional-class, retained and other systematic names. Copy a name or put it on the page. If you agree to send the structure to the US NCI, its name is looked up online too. |
-| 🔬 **Analysis** | Formula, exact mass and molecular weight, isotope pattern (m/z) and elemental analysis of the structures you select, and estimates of their critical point, boiling point and 25 °C vapour pressure, liquid density and enthalpy of vaporisation (group-contribution PC-SAFT). |
-| 🧊 **3D** | Generate a 3D model (ETKDG), which respects wedges and expands Ph / OMe. Optimise it with MMFF94, MMFF94s, UFF, GAFF or GAFF2 (with AM1-BCC charges), or with the semi-empirical quantum method AM1 — under MMFF and GAFF in a vacuum or in a solvent (water, DMSO, chloroform…, its dielectric constant screening the charges, under MMFF optionally distance-dependent) — build structures of several molecules by soft-core optimization (the interactions between molecules turned up gradually from weak and soft), search its conformers (ETKDG, random torsions or Monte Carlo (Metropolis) hops; the list sorted by energy, any one applied with a click, all saved as SDF; a long search shared with the graphics card where that is faster) and its dimers (homo- or hetero-, by basin hopping with the molecules rigid, flexible, or their pose and bonds turned in turn; listed by binding and interaction energy), view and edit it in 3D (the fast standard view, presentation looks, an abstract schematic or a hand-drawn sketch, each on its own background or one you pick, with outlines turned on or off for each look; pictures always with a transparent background), and export MOL, SDF, XYZ, PDB or MOL2. |
-| 🧩 **Assemblies and scans** | Build rings, stacks, helices and crystal lattices from monomers. Check clashes, and measure distances and angles. Run multi-dimensional energy scans, rigid or relaxed, and soft-core optimize an assembly into a new 3D model. |
-| 📝 **Office integration** (Windows) | Edit ChemDraw objects in Word and PowerPoint on a PC without ChemDraw. Copy puts a ChemDraw-compatible structure and a picture on the clipboard. |
-| 🌐 **11 languages** | English, 日本語, 简体中文, 繁體中文, 한국어, Deutsch, Français, Español, Italiano, Português (Brasil), Русский. |
+| **Force fields** | MMFF94, MMFF94s, UFF, GAFF and GAFF2 (with AM1-BCC charges), in a vacuum or with the charges screened by a solvent's dielectric constant (not under UFF) |
+| **Semi-empirical** | AM1, in the gas phase |
+| **Conformers** | ETKDG, random torsions or Monte Carlo; long searches can use the graphics card |
+| **Dimers** | Basin hopping of a pair, the same or different molecules, rigid or flexible; binding and interaction energies |
+| **Scans** | Any number of distances, angles, dihedrals or assembly parameters, rigid or relaxed; saved as CSV |
+| **Soft-core optimisation** | Relaxes several molecules together by turning their interactions up gradually |
+| **Properties** | Formula, exact mass, isotope pattern, elemental analysis, IUPAC name, SMILES, and estimates of boiling point, density and vapour pressure |
+
+> **What these numbers are.** They are quick estimates to compare arrangements and choose what to study
+> further. There is no molecular dynamics, no DFT and no free energy. A crystal is calculated as a finite
+> cluster, not a periodic one. Check conclusions with a method suited to your system.
+
+## Also in the box
+
+- **One file for everything.** `.odchem` keeps the drawing, the 3D model, the assembly and the results together.
+- **ChemDraw and Office.** Objects the editor cannot show are kept when a ChemDraw file is saved. On Windows, ChemDraw objects in Word and PowerPoint can be edited [without ChemDraw](#-chemdraw-objects-in-word--powerpoint-windows).
+- **Designs** for slides and graphical abstracts, from plain journal style to pencil and chalk.
+- **11 languages**: English, 日本語, 简体中文, 繁體中文, 한국어, Deutsch, Français, Español, Italiano, Português (Brasil), Русский.
+- **Free and open source**, the same on Windows, macOS and Linux.
 
 ## 🚀 Get started
 
-**Download** the installer or portable package for your platform from the
-[website](https://indigocarmine.github.io/open_draw_chemistry-site/en/) or the [latest release](https://github.com/IndigoCarmine/open_draw_chemistry/releases/latest). There is nothing else to install.
+**Download** the installer or portable package from the [website](https://indigocarmine.github.io/open_draw_chemistry-site/en/) or the
+[latest release](https://github.com/IndigoCarmine/open_draw_chemistry/releases/latest). There is nothing else to install.
 
 > macOS: the app isn't notarised yet, so the first time, right-click it and choose **Open**.
 > Windows: the installer isn't signed yet, so SmartScreen may warn you.
+
+**Your first assembly**
+
+1. Draw a molecule, or open a 3D file.
+2. Choose **3D > Generate 3D from 2D**, unless you opened a 3D file.
+3. Choose **3D > Create molecular assembly**, then add a **Stack / helix** or **Ring** step.
+4. Change the numbers, or open **Parameter scan…** to let the energy suggest them.
 
 **Build from source** (Rust 1.95+):
 

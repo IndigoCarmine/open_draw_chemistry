@@ -4,7 +4,7 @@ version = "0.20.0"
 edition = "2024"
 # Raised from edition 2024's 1.85 by the egui-winit fork in [patch.crates-io].
 rust-version = "1.95"
-description = "A chemical structure and reaction drawing application (ChemDraw-compatible CDX/CDXML)"
+description = "Molecular modelling and quick calculations for molecular assemblies, with a ChemDraw-compatible structure editor"
 authors = ["IndigoCarmine"]
 license = "AGPL-3.0-or-later"
 repository = "https://github.com/IndigoCarmine/open_draw_chemistry"
@@ -204,10 +204,10 @@ icon = ["resources/icon.icns"]
 category = "Education"
 # The .odchem type, for Finder: a double-click, "Open With" and the Dock icon (see `src/opened.rs`).
 osx_info_plist_exts = ["installer/macos/document-types.plist"]
-short_description = "Chemical structure and reaction drawing"
+short_description = "Molecular modelling for molecular assemblies"
 long_description = """
-Draw chemical structures and reaction schemes, and read and write ChemDraw
-CDX/CDXML files.
+Draw a molecule, turn it into a 3D model, arrange it into an assembly and estimate
+its energy. Reads and writes ChemDraw CDX/CDXML files.
 """
 
 # Release binaries: smaller and faster, at the cost of longer link times.
@@ -238,7 +238,7 @@ strip = true
 maintainer = "IndigoCarmine"
 copyright = "2026, IndigoCarmine"
 license-file = ["LICENSE", "0"]
-extended-description = "Draw chemical structures and reaction schemes; read and write ChemDraw CDX/CDXML files."
+extended-description = "Draw a molecule, turn it into a 3D model, arrange it into an assembly and estimate its energy; read and write ChemDraw CDX/CDXML files."
 section = "science"
 priority = "optional"
 # eframe dlopens its GL/X11/Wayland libraries rather than linking them, so `$auto`
