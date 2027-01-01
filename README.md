@@ -181,3 +181,14 @@ so ChemDraw and Word can still open it.
 ## 📄 License
 
 AGPL-3.0-or-later. See [LICENSE](LICENSE).
+
+## ™️ Trademarks
+
+- ChemDraw is a registered trademark of Revvity Signals Software, Inc. in the United States.
+- Microsoft, Excel, PowerPoint, Windows, and Word are trademarks of the Microsoft group of companies.
+- macOS is a trademark of Apple Inc., registered in the U.S. and other countries and regions.
+- Linux is the registered trademark of Linus Torvalds in the U.S. and other countries.
+- Other product and company names may be trademarks of their respective owners.
+
+Open DrawChemistry is an independent open-source project. It is not affiliated with, endorsed by or sponsored by
+any of these owners. Product names are used only to describe file compatibility, integrations and supported systems.

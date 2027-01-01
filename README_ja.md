@@ -161,3 +161,13 @@ AcaudaOffice は [acauda-embed](https://github.com/IndigoCarmine/acauda-embed) �
 ## 📄 ライセンス
 
 AGPL-3.0-or-later です。[LICENSE](LICENSE) を参照してください。
+
+## ™️ 商標について
+
+- ChemDraw は米国における Revvity Signals Software, Inc. の登録商標です。
+- Microsoft・Excel・PowerPoint・Windows・Word は Microsoft グループの企業の商標です。
+- macOS は米国およびその他の国や地域で登録された Apple Inc. の商標です。
+- Linux は米国およびその他の国における Linus Torvalds の登録商標です。
+- そのほかの製品名や会社名は各権利者の商標または登録商標である場合があります。
+
+Open DrawChemistry は独立したオープンソースプロジェクトです。上記の権利者とは提携しておらず、承認や後援も受けていません。製品名はファイル形式の互換性や連携先、対応する OS を説明するために使っています。
