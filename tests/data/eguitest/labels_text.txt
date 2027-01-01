@@ -1910,36 +1910,6 @@
 + unsaved = true
 + view = TwoD
 + zoom = 0.4493
-@1 key ArrowRight down, key ArrowRight up
-~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne" = focused
-~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3"
-@2
-~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
-~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
-@3 key ArrowRight down, key ArrowRight up
-~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne" = focused
-~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3"
-@4
-~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
-~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
-@5 key ArrowRight down, key ArrowRight up
-~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne" = focused
-~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3"
-@6
-~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
-~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
-@7 key ArrowRight down, key ArrowRight up
-~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne" = focused
-~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3"
-@8
-~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
-~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
-@9 key ArrowRight down, key ArrowRight up
-~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne" = focused
-~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3"
-@10
-~ Label "2\nD\ns\nt\nr\nu\nc\nt\nu\nr\ne"
-~ MultilineTextInput = "{#:3h} (1.2 eq), K2CO3" focused
 @16 hold Modifiers::NONE
 ~ CheckBox "Label of a structure" = off
 ~ MultilineTextInput = "3h (1.2 eq), K2CO3" focused
