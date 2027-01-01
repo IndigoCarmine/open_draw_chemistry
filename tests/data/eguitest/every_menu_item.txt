@@ -2645,7 +2645,7 @@
 + Window "About" / Label "License: AGPL-3.0-or-later"
 + Window "About" / Label "Molecular modelling and quick calculations for molecular assemblies, with a ChemDraw-compatible structure editor"
 + Window "About" / Label "Open DrawChemistry"
-+ Window "About" / Label "Version 0.20.0-dev"
++ Window "About" / Label "Version of the tests"
 + Window "About" / Link "https://github.com/IndigoCarmine/open_draw_chemistry"
 @end 14
 
