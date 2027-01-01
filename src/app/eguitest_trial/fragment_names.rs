@@ -2,6 +2,7 @@
 //! label's bond on its right.
 
 use super::*;
+use std::path::Path;
 
 /// Off the canvas, where no key is meant for what is under the pointer.
 const AWAY: &str = "Fit to window";

@@ -2,11 +2,12 @@ use std::path::{Path, PathBuf};
 
 use egui::{Key, Modifiers};
 
+use super::super::OpenDrawApp;
 use super::super::dialogs::answers;
-use super::super::{Command, OpenDrawApp};
 use super::*;
 use crate::assembly::{Component, Design, Step};
 use crate::export::Format as FileFormat;
+use crate::ui::Command;
 use crate::ui::appearance::tests::Harness;
 
 /// A folder of the test's own, removed when it ends.
