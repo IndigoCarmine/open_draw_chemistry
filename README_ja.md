@@ -4,7 +4,7 @@
 
 # Open DrawChemistry
 
-**分子集合体のための分子モデリングと手軽な計算<br>描いた分子を積み重ねて安定な並び方を探る**
+**分子集合体のモデリングと手軽な計算ができるアプリです。<br>描いた分子を積み重ねて安定な並び方を探れます。**
 
 [![Website](https://img.shields.io/badge/website-open__draw__chemistry-7c5cff?logo=googlechrome&logoColor=white)](https://indigocarmine.github.io/open_draw_chemistry-site/)
 [![CI](https://github.com/IndigoCarmine/open_draw_chemistry/actions/workflows/ci.yml/badge.svg)](https://github.com/IndigoCarmine/open_draw_chemistry/actions/workflows/ci.yml)
@@ -24,7 +24,7 @@ Open DrawChemistry は**分子集合体**を扱う人のためのデスクトッ
 
 <div align="center">
 <img src="docs/images/assembly-ja.png" alt="ベンゼン-1,3,5-トリカルボキサミド 10 分子のらせん積層。水素結合と π スタッキングが表示され、右に組み立て用のパネルがある" width="860">
-<br><sub>ベンゼン-1,3,5-トリカルボキサミド（BTA）10 分子のらせん。単量体 1 つと手順 1 つで組み立てられ、水素結合（青）と π スタッキング（黄）は自動で検出されます。ファイル：<a href="docs/samples/bta-helix.odasm">bta-helix.odasm</a></sub>
+<br><sub>ベンゼン-1,3,5-トリカルボキサミド（BTA）10 分子のらせんです。単量体 1 つと手順 1 つで組み立てられ、水素結合（青）と π スタッキング（黄）は自動で検出されます。<a href="docs/samples/bta-helix.odasm">bta-helix.odasm</a> をアプリで開いて試せます。</sub>
 </div>
 
 ## 構造式から集合体まで
@@ -43,13 +43,14 @@ Open DrawChemistry は**分子集合体**を扱う人のためのデスクトッ
 
 並べ方を「手順」として重ねていきます。手順は後から編集でき、たとえばねじれを変えると集合体全体が連動して変わります。
 
-| 手順 | 作れるもの |
+| 手順 | できること |
 |---|---|
-| **環状** | 環状の集合体やロゼット（個数・半径・傾き） |
-| **積層・らせん** | カラムやらせん（層間距離・ねじれ・ずれ） |
-| **配列** | 列やシート（間隔と回転は自由） |
-| **結晶** | 格子定数と空間群から作る結晶 |
-| **移動・回転** / **円弧** | 全体の移動と回転 / 円弧に沿った変形 |
+| **環状** | 個数・半径・傾きを決めて環状の集合体やロゼットを作ります |
+| **積層・らせん** | 層間距離・ねじれ・ずれを決めてカラムやらせんを作ります |
+| **配列** | 好きな間隔と回転で列やシートを作ります |
+| **結晶** | 格子定数と空間群から結晶を作ります |
+| **移動・回転** | 全体を動かしたり回したりします |
+| **円弧** | 全体を円弧に沿って曲げます |
 
 手順は組み合わせて使えます。「環状」に「積層・らせん」を重ねるとナノチューブになります。手順で並べられる単量体は 1 種類ですが、ほかの単量体も 1 分子ずつ手動で追加できます。水素結合や π スタッキング、近すぎる原子はその場で表示されます。
 
@@ -73,13 +74,13 @@ Open DrawChemistry は**分子集合体**を扱う人のためのデスクトッ
 
 | | |
 |---|---|
-| **力場** | MMFF94 / MMFF94s / UFF / GAFF / GAFF2（GAFF 系の電荷は AM1-BCC）。UFF 以外では溶媒の誘電率に応じて電荷を弱められます |
-| **半経験的計算** | AM1（気相） |
-| **配座探索** | ETKDG / ランダム二面角 / モンテカルロ。長い探索では GPU も使えます |
+| **力場** | MMFF94・MMFF94s・UFF・GAFF・GAFF2 を選べます。GAFF と GAFF2 の電荷には AM1-BCC を使います。UFF 以外では溶媒の誘電率に応じて電荷を弱められます |
+| **半経験的計算** | 気相の AM1 計算ができます |
+| **配座探索** | ETKDG・ランダム二面角・モンテカルロから方法を選べます。長い探索では GPU も使えます |
 | **２量体探索** | 同種または異種の 2 分子をベイスンホッピングで探索し、結合エネルギーと相互作用エネルギーを求めます。分子は剛体としても柔軟にも扱えます |
 | **パラメータスキャン** | 距離・角度・二面角・集合体の数値をいくつでも組み合わせて走査します。ほかの部分は固定も緩和もでき、結果は CSV に保存できます |
 | **ソフトコア最適化** | 分子間の力を少しずつ強めながら複数の分子をまとめて緩和します |
-| **物性など** | 分子式・精密質量・同位体パターン・元素分析・IUPAC 名・SMILES のほか、沸点・密度・蒸気圧を推算します |
+| **物性など** | 分子式・精密質量・同位体パターン・元素分析・IUPAC 名・SMILES を表示し、沸点・密度・蒸気圧を推算します |
 
 > **数値の位置づけ：** 並び方を比べて次に詳しく調べる候補を選ぶための手早い見積もりです。分子動力学や DFT、自由エネルギーの計算には対応していません。結晶は周期系ではなく有限の塊として計算します。結論は対象に合った方法で確かめてください。
 
@@ -88,7 +89,7 @@ Open DrawChemistry は**分子集合体**を扱う人のためのデスクトッ
 - **1 つのファイル：** 図・3D モデル・集合体・計算結果を `.odchem` にまとめて保存します。
 - **ChemDraw と Office：** エディターが表示できない ChemDraw のオブジェクトも保存時に残ります。Windows では Word や PowerPoint の ChemDraw オブジェクトを [ChemDraw なしで編集](#-word--powerpoint-の-chemdraw-オブジェクトwindows)できます。
 - **デザイン：** 論文向けの標準的なものから鉛筆やチョーク風まで、スライドやグラフィカルアブストラクト用の見た目を選べます。
-- **11 言語：** 日本語 / English / 简体中文 / 繁體中文 / 한국어 / Deutsch / Français / Español / Italiano / Português (Brasil) / Русский
+- **11 言語：** 日本語 / English / 简体中文 / 繁體中文 / 한국어 / Deutsch / Français / Español / Italiano / Português (Brasil) / Русский で使えます。
 - **無料のオープンソース：** Windows・macOS・Linux で同じように使えます。
 
 ## 🚀 はじめる
@@ -105,10 +106,12 @@ Open DrawChemistry は**分子集合体**を扱う人のためのデスクトッ
 3. 「3D」▸「分子集合体を作成」を選び、「積層・らせん」や「環状」の手順を追加します。
 4. 数値を変えて形を整えます。「パラメータスキャン…」でエネルギーの低い値を探すこともできます。
 
-**ソースからビルド**（Rust 1.95 以上）：
+**ソースからビルドする**
+
+Rust 1.95 以上が必要です。
 
 ```bash
-cargo run -- path/to/file.cdx     # ファイルの指定は省略可
+cargo run -- path/to/file.cdx     # ファイルの指定は省略できます
 ```
 
 OS ごとの注意やパッケージの作り方は **[開発ガイド](docs/DEVELOPMENT_ja.md)** を参照してください。
@@ -124,11 +127,11 @@ Word・PowerPoint・Excel に貼り付けると、表示どおり（表示スタ
 ダブルクリックするとこのアプリの 3D ビューで再び開き、保存するかタブを閉じると文書に反映されます。
 オブジェクトの中身はモデルの MOL2 です。
 
-設定はインストーラが現在のユーザーに対して行います（管理者権限は不要）。ChemDraw がある PC では、ChemDraw の設定は一切変更しません。手動で行う場合：
+設定はインストーラが現在のユーザーに対して行います。管理者権限は必要ありません。ChemDraw がある PC では、ChemDraw の設定は一切変更しません。手動で設定するときは次のコマンドを使います。
 
 ```sh
-open_draw_chemistry.exe --register-ole     # 登録
-open_draw_chemistry.exe --unregister-ole   # 登録したものだけを削除
+open_draw_chemistry.exe --register-ole     # 登録します
+open_draw_chemistry.exe --unregister-ole   # 登録したものだけを削除します
 ```
 
 ## 📎 AcaudaOffice の ChemDraw オブジェクト（Windows / macOS / Linux）
@@ -146,14 +149,14 @@ AcaudaOffice は [acauda-embed](https://github.com/IndigoCarmine/acauda-embed) �
 
 ## 🧱 使っているもの
 
-- [chembuider-rs](https://github.com/IndigoCarmine/chembuider-rs)：構造式エディタのウィジェット、SMILES、IUPAC 命名、解析パネル
-- [cdx_file_rs](https://github.com/IndigoCarmine/cdx_file_rs)：ChemDraw ファイルの読み書き
-- [molecule_optimizer_rs](https://github.com/IndigoCarmine/molecule_optimizer_rs)：純 Rust の分子力学と半経験的量子化学計算（RDKit から移植した UFF・MMFF94・ETKDG、AM1-BCC 電荷を使う GAFF、AM1。3D 生成、最適化、スキャン、3D ファイルの読み込み）
-- [moleucle_3dview_rs](https://github.com/IndigoCarmine/moleucle_3dview_rs)：3D ビューア（wgpu で描画）
-- [acauda-embed](https://github.com/IndigoCarmine/acauda-embed)：AcaudaOffice の埋め込みオブジェクト（COM を使わない）
-- [egui](https://github.com/emilk/egui)：UI
-- [winit](https://github.com/IndigoCarmine/winit) と [egui-winit](https://github.com/IndigoCarmine/egui-winit) のフォーク：Wayland でのネイティブなドラッグ＆ドロップ
-- [feos](https://github.com/feos-org/feos)：物性推算の PC-SAFT 状態方程式と、Sauer, Stavrou & Gross（*Ind. Eng. Chem. Res.* 2014, 53, 14854、[doi:10.1021/ie502203w](https://doi.org/10.1021/ie502203w)）の官能基パラメーター
+- [chembuider-rs](https://github.com/IndigoCarmine/chembuider-rs)：構造式エディターのウィジェットと解析パネルを提供し、SMILES と IUPAC 命名を扱います。
+- [cdx_file_rs](https://github.com/IndigoCarmine/cdx_file_rs)：ChemDraw ファイルを読み書きします。
+- [molecule_optimizer_rs](https://github.com/IndigoCarmine/molecule_optimizer_rs)：分子力学と半経験的量子化学計算を純 Rust で行います。RDKit から移植した UFF・MMFF94・ETKDG と、AM1-BCC 電荷を使う GAFF、AM1 を備えています。3D 生成や最適化、スキャン、3D ファイルの読み込みも担います。
+- [moleucle_3dview_rs](https://github.com/IndigoCarmine/moleucle_3dview_rs)：3D ビューを wgpu で描画します。
+- [acauda-embed](https://github.com/IndigoCarmine/acauda-embed)：COM を使わずに AcaudaOffice の埋め込みオブジェクトを扱います。
+- [egui](https://github.com/emilk/egui)：UI に使っています。
+- [winit](https://github.com/IndigoCarmine/winit) と [egui-winit](https://github.com/IndigoCarmine/egui-winit) のフォーク：Wayland でのネイティブなドラッグ＆ドロップに対応します。
+- [feos](https://github.com/feos-org/feos)：物性の推算に使います。PC-SAFT 状態方程式と Sauer, Stavrou & Gross（*Ind. Eng. Chem. Res.* 2014, 53, 14854、[doi:10.1021/ie502203w](https://doi.org/10.1021/ie502203w)）の官能基パラメーターを用います。
 
 ## 📄 ライセンス
 
