@@ -5,6 +5,14 @@ use crate::fragments;
 use crate::ui::fragments::{FragmentAction, ManagerContext};
 use crate::widgets::button::Button;
 
+/// The version the About window says. The tests have one of their own: what they see of the
+/// window is compared with a record, which a release would otherwise have to change.
+const SHOWN_VERSION: &str = if cfg!(test) {
+    "of the tests"
+} else {
+    crate::APP_VERSION
+};
+
 impl OpenDrawApp {
     /// Re-read the user's fragments and hand the merged list to the app's config and every open
     /// editor, so a change applies at once.
@@ -90,7 +98,7 @@ impl OpenDrawApp {
             .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
             .show(ctx, |ui| {
                 ui.heading(crate::APP_NAME);
-                ui.label(t!("dialog.about.version", version = crate::APP_VERSION));
+                ui.label(t!("dialog.about.version", version = SHOWN_VERSION));
                 ui.separator();
                 ui.label(env!("CARGO_PKG_DESCRIPTION"));
                 ui.label(t!(
