@@ -188,6 +188,8 @@ arc arrow opens there as a file changed outside the app does.
 
 ### Fixed
 
+- **Japanese can be typed into the boxes on the page**: a text, a cell of a reaction table. The input method was
+  interrupted every moment, so nothing could be converted. Chinese and Korean go the same way.
 - Japanese, Chinese and Korean text was set too tightly in the PNG of a drawing, its characters on top of each other.
 - The PNG of a drawing left out the bonds of the textured designs (Chalk, Crayon, Graphite pencil and
   others) on macOS and Linux.
