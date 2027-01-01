@@ -16,7 +16,7 @@
 
 use std::cell::RefCell;
 
-use super::*;
+use crate::ui::Command;
 
 /// How something is covered.
 #[derive(Clone, Copy)]

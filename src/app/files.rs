@@ -6,7 +6,8 @@
 use std::path::{Path, PathBuf};
 
 use super::dialogs::{self, Dialog};
-use super::{OpenDrawApp, read_component, saved_status};
+use super::opening::read_component;
+use super::{OpenDrawApp, saved_status};
 use crate::assembly;
 use crate::document::Document;
 use crate::export::{self, Subject};

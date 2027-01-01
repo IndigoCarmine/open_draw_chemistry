@@ -232,12 +232,18 @@ fn string_literals(line: &str) -> (Vec<&str>, bool) {
 
 /// The guard against UI text that skipped translation: no Japanese in string literals of the
 /// app's code. Allowed are comments, test modules (from `#[cfg(test)]` on, which this crate
-/// keeps at the end of each file) and lines marked `i18n-allow` with a reason (a language's own
+/// keeps at the end of each file, or in a folder `tests`) and lines marked `i18n-allow` with a reason (a language's own
 /// name, CLI output, a sample of text in the font menu, …).
 #[test]
 fn no_japanese_literals_outside_catalogs() {
     let mut found = Vec::new();
+    // A test module in files of its own, in a folder `tests`.
+    let of_tests = |path: &Path| path.components().any(|c| c.as_os_str() == "tests");
+    let src = Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
     for path in sources() {
+        if of_tests(path.strip_prefix(&src).unwrap()) {
+            continue;
+        }
         let text = std::fs::read_to_string(&path).unwrap();
         let mut in_string = false;
         // Inside a `#[cfg(test)]` item: its brace depth, once it has opened.

@@ -11,6 +11,7 @@
 //! only its cost is told. Buttons they would have are stood in for by places of a given size.
 
 use super::*;
+use crate::ui::Command;
 use chembuider_rs::{BondOrder, BondStereo, Molecule};
 use egui::PointerButton;
 use eguitest::Effort;
