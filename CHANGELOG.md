@@ -3,6 +3,16 @@
 What changed in each release of Open DrawChemistry. Versions before 0.15.0 are described in
 their [GitHub releases](https://github.com/IndigoCarmine/open_draw_chemistry/releases).
 
+## Unreleased
+
+### Added
+
+- **IUPAC names of barbiturates and other saturated rings**: 1,3-diazinane (barbituric acid and its
+  benzylidene compounds, such as `5-[(4-hydroxyphenyl)methylidene]-1,3-diazinane-2,4,6-trione`),
+  1,2-diazinane, imidazolidine (hydantoin), pyrazolidine, oxazolidine, thiazolidine and 1,3,5-triazinane.
+  Where it applies, the name with added hydrogen, `pyrimidine-2,4,6(1H,3H,5H)-trione`, is among the other
+  names.
+
 ## 0.21.0
 
 ### Added
